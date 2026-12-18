@@ -8,15 +8,19 @@ import {
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
 import { ValidationError } from "../errors/app-error.js";
+import type { AgentManifestRegistry } from "../modules/agents/agent-registry.js";
+import type { PrivateAssetService } from "../modules/assets/asset-service.js";
 import type { AuthTokenService } from "../modules/auth/token-service.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
+import type { FeatureFlagService } from "../modules/flags/feature-flags.js";
 import type { GovernanceService } from "../modules/governance/governance-service.js";
 import type { HermesRouter } from "../modules/hermes/hermes-router.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
+import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import { readJsonBody, sendJson, type RouteDefinition } from "./server.js";
 
@@ -185,6 +189,49 @@ const DecideApprovalBodySchema = z
   })
   .strict();
 
+const SetFeatureFlagBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    flagKey: z.string().min(1),
+    scopeType: z.enum(["global", "environment", "workspace", "provider", "agent", "commercial"]),
+    scopeId: z.string().min(1),
+    enabled: z.boolean(),
+    purpose: z.string().min(1),
+    rollbackBehavior: z.string().min(1),
+  })
+  .strict();
+
+const RegisterAssetBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    assetType: z.enum([
+      "digital_product",
+      "art_design",
+      "video",
+      "image",
+      "document",
+      "software_artifact",
+      "agent_evidence",
+    ]),
+    filename: z.string().min(1),
+    mimeType: z.string().min(1),
+    content: z.string(),
+    version: z.number().int().min(1).default(1),
+  })
+  .strict();
+
+const WebhookIngestBodySchema = z
+  .object({
+    provider: z.string().min(1),
+    externalEventId: z.string().min(1),
+    workspaceId: z.string().min(1),
+    rawPayload: z.string().min(1),
+    signatureHex: z.string().min(1),
+    timestampSeconds: z.number().int().positive(),
+    signingSecret: z.string().min(1),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -214,6 +261,10 @@ export interface CoreRouteServices {
   missions: MissionAndSentinelEngine;
   commerce: CommerceAndFinancialLedger;
   governance: GovernanceService;
+  flags: FeatureFlagService;
+  webhooks: WebhookGateway;
+  agents: AgentManifestRegistry;
+  assets: PrivateAssetService;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -610,6 +661,99 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 200, { logs });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agents",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, { agents: services.agents.list() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/flags",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(SetFeatureFlagBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        const flag = await services.flags.setFlag({
+          flagKey: body.flagKey,
+          scopeType: body.scopeType,
+          scopeId: body.scopeId,
+          enabled: body.enabled,
+          owner: principal.userId,
+          purpose: body.purpose,
+          rollbackBehavior: body.rollbackBehavior,
+        });
+        sendJson(ctx.res, 200, { flag });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/flags/check",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const flagKey = requireQueryParam(ctx.url, "flagKey");
+        const scopeType = requireQueryParam(ctx.url, "scopeType");
+        const scopeId = requireQueryParam(ctx.url, "scopeId");
+        if (
+          scopeType !== "global" &&
+          scopeType !== "environment" &&
+          scopeType !== "workspace" &&
+          scopeType !== "provider" &&
+          scopeType !== "agent" &&
+          scopeType !== "commercial"
+        ) {
+          throw new ValidationError(`Invalid scopeType: ${scopeType}`);
+        }
+        const enabled = await services.flags.isEnabled(flagKey, scopeType, scopeId);
+        sendJson(ctx.res, 200, { flagKey, scopeType, scopeId, enabled });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/assets",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterAssetBodySchema, await readJsonBody(ctx.req));
+        const asset = await services.assets.registerAsset({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          assetType: body.assetType,
+          filename: body.filename,
+          mimeType: body.mimeType,
+          content: body.content,
+          version: body.version,
+        });
+        sendJson(ctx.res, 201, { asset });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/assets",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const assetId = requireQueryParam(ctx.url, "assetId");
+        const asset = await services.assets.getAsset({
+          workspaceId,
+          actorUserId: principal.userId,
+          assetId,
+        });
+        sendJson(ctx.res, 200, { asset });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/webhooks/ingest",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(WebhookIngestBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const receipt = await services.webhooks.ingest(body);
+        sendJson(ctx.res, receipt.status === "duplicate" ? 200 : 202, { receipt });
       },
     },
   ];

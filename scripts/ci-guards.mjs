@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const REPO_ROOT = resolve(process.cwd());
-const IGNORED_DIRS = new Set(["node_modules", "dist", ".git", "coverage"]);
+const IGNORED_DIRS = new Set(["node_modules", "dist", ".git", "coverage", ".venv", "__pycache__", ".pytest_cache", ".next"]);
 
 const SECRET_PATTERNS = [
   { name: "Stripe live key", regex: /\bsk_live_[A-Za-z0-9]{16,}\b/ },
@@ -25,7 +25,7 @@ function walk(dir, files = []) {
     const st = statSync(full);
     if (st.isDirectory()) {
       walk(full, files);
-    } else if (/\.(?:ts|tsx|js|mjs|cjs|json|sql|yml|yaml|md)$/.test(entry)) {
+    } else if (/\.(?:ts|tsx|js|mjs|cjs|json|sql|yml|yaml|md|py)$/.test(entry)) {
       files.push(full);
     }
   }
@@ -41,7 +41,7 @@ for (const file of walk(REPO_ROOT)) {
   const content = readFileSync(file, "utf8");
   const lines = content.split(/\r?\n/);
 
-  const isProdSrc = /^(?:apps|packages)\/[^/]+\/src\//.test(rel);
+  const isProdSrc = /^(?:apps|packages|services)\/[^/]+\/src\//.test(rel);
 
   lines.forEach((line, idx) => {
     for (const rule of SECRET_PATTERNS) {

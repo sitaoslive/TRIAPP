@@ -34,6 +34,8 @@ export interface ApiServerDependencies {
   db: DatabaseClient;
   logger: Logger;
   routes?: readonly RouteDefinition[];
+  rateLimitMaxRequests?: number;
+  rateLimitWindowMs?: number;
 }
 
 export function setSecurityHeaders(res: ServerResponse, requestId: string): void {
@@ -80,6 +82,9 @@ export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
 export function createApiServer(deps: ApiServerDependencies): Server {
   const startedAtMs = Date.now();
   const extraRoutes = deps.routes ?? [];
+  const rateLimitMax = deps.rateLimitMaxRequests ?? 120;
+  const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
+  const requestWindows = new Map<string, { count: number; resetAtMs: number }>();
 
   return createServer((req, res) => {
     const incomingId = req.headers["x-request-id"];
@@ -95,6 +100,30 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       const host = req.headers.host ?? `${deps.config.HOST}:${deps.config.PORT}`;
       const url = new URL(req.url ?? "/", `http://${host}`);
       const path = url.pathname;
+
+      if (path !== "/health/live") {
+        const clientKey = req.socket.remoteAddress ?? "unknown";
+        const nowMs = Date.now();
+        const existing = requestWindows.get(clientKey);
+        if (!existing || nowMs >= existing.resetAtMs) {
+          requestWindows.set(clientKey, { count: 1, resetAtMs: nowMs + rateLimitWindowMs });
+        } else {
+          existing.count += 1;
+          if (existing.count > rateLimitMax) {
+            const retryAfterSeconds = Math.max(1, Math.ceil((existing.resetAtMs - nowMs) / 1000));
+            res.setHeader("Retry-After", String(retryAfterSeconds));
+            sendJson(res, 429, {
+              error: {
+                code: "RATE_LIMITED",
+                message: "Too many requests; retry after the indicated window.",
+                requestId,
+                retryable: true,
+              },
+            });
+            return;
+          }
+        }
+      }
 
       if (method === "GET" && path === "/health/live") {
         const payload: HealthLiveResponse = {

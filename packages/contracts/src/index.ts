@@ -18,6 +18,7 @@ export const ErrorCodeSchema = z.enum([
   "EMERGENCY_HALT_ACTIVE",
   "APPROVAL_REQUIRED",
   "TOOL_NOT_REGISTERED",
+  "RATE_LIMITED",
   "DATABASE_ERROR",
   "SERVICE_UNAVAILABLE",
   "INTERNAL_ERROR",
@@ -30,6 +31,7 @@ export const PublicErrorEnvelopeSchema = z.object({
     code: ErrorCodeSchema,
     message: z.string().min(1),
     requestId: z.string().min(1),
+    retryable: z.boolean().optional(),
     details: z.record(z.string(), z.unknown()).optional(),
   }),
 });

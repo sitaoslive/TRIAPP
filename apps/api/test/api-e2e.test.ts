@@ -365,5 +365,59 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
     const auditBody = (await auditRes.json()) as { logs: Array<{ action: string }> };
     expect(auditBody.logs.some((l) => l.action === "workspace.created")).toBe(true);
     expect(auditBody.logs.some((l) => l.action === "approval.approved")).toBe(true);
+
+    // Agents, Feature Flags, Private Assets & HMAC Webhook Ingest over HTTP
+    const agentsRes = await fetch(`${baseUrl}/v1/agents`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    expect(agentsRes.status).toBe(200);
+    const agentsBody = (await agentsRes.json()) as { agents: Array<{ name: string }> };
+    expect(agentsBody.agents).toHaveLength(5);
+
+    const setFlagRes = await fetch(`${baseUrl}/v1/flags`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        flagKey: "studio.preview",
+        scopeType: "workspace",
+        scopeId: workspaceId,
+        enabled: true,
+        purpose: "Enable preview mode",
+        rollbackBehavior: "Disable flag",
+      }),
+    });
+    expect(setFlagRes.status).toBe(200);
+
+    const checkFlagRes = await fetch(
+      `${baseUrl}/v1/flags/check?flagKey=studio.preview&scopeType=workspace&scopeId=${workspaceId}`,
+      { headers: { authorization: `Bearer ${ownerToken}` } },
+    );
+    expect(checkFlagRes.status).toBe(200);
+    expect(((await checkFlagRes.json()) as { enabled: boolean }).enabled).toBe(true);
+
+    const assetPost = await fetch(`${baseUrl}/v1/assets`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        assetType: "document",
+        filename: "spec.md",
+        mimeType: "text/markdown",
+        content: "# Verified Spec",
+        version: 1,
+      }),
+    });
+    expect(assetPost.status).toBe(201);
+    const { asset } = (await assetPost.json()) as { asset: { id: string; sha256Checksum: string } };
+
+    const assetGet = await fetch(
+      `${baseUrl}/v1/assets?workspaceId=${workspaceId}&assetId=${asset.id}`,
+      { headers: { authorization: `Bearer ${ownerToken}` } },
+    );
+    expect(assetGet.status).toBe(200);
+    expect(((await assetGet.json()) as { asset: { sha256Checksum: string } }).asset.sha256Checksum).toBe(
+      asset.sha256Checksum,
+    );
   });
 });

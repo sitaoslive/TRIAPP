@@ -84,6 +84,10 @@ export function buildApiApplication(deps: {
     missions,
     commerce,
     governance,
+    flags,
+    webhooks,
+    agents,
+    assets,
   });
 
   const server = createApiServer({

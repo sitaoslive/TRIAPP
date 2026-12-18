@@ -84,4 +84,33 @@ describe("HTTP server foundation", () => {
     const body = PublicErrorEnvelopeSchema.parse(await res.json());
     expect(body.error.code).toBe("NOT_FOUND");
   });
+
+  it("enforces sliding-window HTTP rate limiting with 429 and Retry-After", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    const config = loadConfig({ NODE_ENV: "test", PORT: "0", LOG_LEVEL: "error" });
+    const logger = createLogger("error", () => {});
+    const server = createApiServer({
+      config,
+      db,
+      logger,
+      rateLimitMaxRequests: 2,
+      rateLimitWindowMs: 60_000,
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+    try {
+      expect((await fetch(`${baseUrl}/health/ready`)).status).toBe(200);
+      expect((await fetch(`${baseUrl}/health/ready`)).status).toBe(200);
+      const limited = await fetch(`${baseUrl}/health/ready`);
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get("retry-after")).toBeTruthy();
+      const body = PublicErrorEnvelopeSchema.parse(await limited.json());
+      expect(body.error.code).toBe("RATE_LIMITED");
+      expect(body.error.retryable).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await db.close();
+    }
+  });
 });
