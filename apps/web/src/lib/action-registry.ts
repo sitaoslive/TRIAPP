@@ -61,4 +61,28 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Renders explicit unreachable error detail without fabricated metrics",
     testReference: "apps/api/test/http-server.test.ts",
   },
+  {
+    actionId: "LOAD_WORKSPACES",
+    intent: "Fetch authorized workspaces for authenticated owner session",
+    requiredPermission: "authenticated",
+    target: "GET /v1/workspaces",
+    errorBehavior: "Displays HTTP error without leaking secrets or showing fake workspaces",
+    testReference: "apps/api/test/api-e2e.test.ts",
+  },
+  {
+    actionId: "LOAD_CAPABILITIES",
+    intent: "Fetch live Capability Store snapshot for active workspace",
+    requiredPermission: "authenticated",
+    target: "GET /v1/capabilities",
+    errorBehavior: "Fails closed and reports error if unauthenticated or backend unreachable",
+    testReference: "apps/api/test/prompt03-voice-proactive-capabilities.test.ts",
+  },
+  {
+    actionId: "SEND_APEX_COMMAND",
+    intent: "Submit bilingual ES/EN command to TRI/JARVIS router",
+    requiredPermission: "authenticated",
+    target: "POST /v1/jarvis/command",
+    errorBehavior: "Returns deterministic error or fail-closed LLM notice without fake output",
+    testReference: "apps/api/test/prompt03-intelligence.test.ts",
+  },
 ] as const;

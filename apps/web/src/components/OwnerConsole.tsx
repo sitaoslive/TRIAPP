@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { probeBackendHealth, type LiveBackendProbe } from "../lib/api-client";
+import {
+  fetchCapabilitySnapshot,
+  fetchWorkspaces,
+  probeBackendHealth,
+  sendJarvisCommand,
+  type CapabilitySnapshotResponse,
+  type JarvisCommandApiResponse,
+  type LiveBackendProbe,
+  type WorkspaceListResponse,
+} from "../lib/api-client";
 
 type Destination = "HOME" | "APEX" | "WORKSPACES" | "STUDIO" | "CONTROL";
 
@@ -24,6 +33,19 @@ export function OwnerConsole() {
   });
   const [loading, setLoading] = useState(false);
 
+  // Ephemeral in-memory session state (never persisted to localStorage)
+  const [bearerToken, setBearerToken] = useState("");
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [workspaces, setWorkspaces] = useState<WorkspaceListResponse["workspaces"]>([]);
+  const [capabilities, setCapabilities] = useState<CapabilitySnapshotResponse["capabilities"] | null>(
+    null,
+  );
+  const [commandInput, setCommandInput] = useState("");
+  const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
+    null,
+  );
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const refreshHealth = useCallback(async () => {
     setLoading(true);
     const result = await probeBackendHealth(API_BASE_URL);
@@ -35,6 +57,60 @@ export function OwnerConsole() {
     void refreshHealth();
   }, [refreshHealth]);
 
+  const handleLoadWorkspaces = async () => {
+    setActionError(null);
+    if (!bearerToken.trim()) {
+      setActionError("Owner bearer token is required (fail-closed).");
+      return;
+    }
+    try {
+      const data = await fetchWorkspaces(API_BASE_URL, bearerToken.trim());
+      setWorkspaces(data.workspaces);
+      if (data.workspaces[0] && !workspaceId) {
+        setWorkspaceId(data.workspaces[0].workspace.id);
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to load workspaces");
+    }
+  };
+
+  const handleLoadCapabilities = async () => {
+    setActionError(null);
+    if (!bearerToken.trim() || !workspaceId.trim()) {
+      setActionError("Owner bearer token and workspaceId are required.");
+      return;
+    }
+    try {
+      const data = await fetchCapabilitySnapshot(
+        API_BASE_URL,
+        workspaceId.trim(),
+        bearerToken.trim(),
+      );
+      setCapabilities(data.capabilities);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to load capability store");
+    }
+  };
+
+  const handleSendCommand = async () => {
+    setActionError(null);
+    if (!bearerToken.trim() || !workspaceId.trim() || !commandInput.trim()) {
+      setActionError("Owner bearer token, workspaceId, and command are required.");
+      return;
+    }
+    try {
+      const res = await sendJarvisCommand(
+        API_BASE_URL,
+        workspaceId.trim(),
+        commandInput.trim(),
+        bearerToken.trim(),
+      );
+      setCommandResponse(res.result);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Command failed");
+    }
+  };
+
   return (
     <main className="shell">
       <header className="topbar">
@@ -44,7 +120,9 @@ export function OwnerConsole() {
           <span className="editorial-accent">APEX OMNI</span>
         </div>
         <div className="workspace-pill" role="status">
-          Context: Owner Session Required (Fail-Closed)
+          {bearerToken.trim()
+            ? `Session Active · Workspace: ${workspaceId || "unselected"}`
+            : "Context: Owner Session Required (Fail-Closed)"}
         </div>
       </header>
 
@@ -64,6 +142,8 @@ export function OwnerConsole() {
 
       <section className="panel" aria-live="polite">
         <h2>{active}</h2>
+        {actionError && <p className="muted">Error: {actionError}</p>}
+
         {active === "HOME" && (
           <>
             <p className="muted">
@@ -93,18 +173,81 @@ export function OwnerConsole() {
         )}
 
         {active === "APEX" && (
-          <p className="muted">
-            APEX OMNI executive interface (Spanish default, English supported). Requires owner bearer
-            authentication and an authorized Model Gateway provider before executing missions.
-          </p>
+          <>
+            <p className="muted">
+              APEX OMNI bilingual command interface (Español / English). Dispatches deterministic
+              commands directly to verified backend services and fails closed when an LLM provider
+              is uncommissioned.
+            </p>
+            <div className="status-row">
+              <input
+                type="password"
+                placeholder="Owner Bearer Token (in-memory only)"
+                value={bearerToken}
+                onChange={(e) => setBearerToken(e.target.value)}
+                aria-label="Owner Bearer Token"
+              />
+              <input
+                type="text"
+                placeholder="Workspace ID"
+                value={workspaceId}
+                onChange={(e) => setWorkspaceId(e.target.value)}
+                aria-label="Workspace ID"
+              />
+              <input
+                type="text"
+                placeholder="Command (e.g. Which agents are working?)"
+                value={commandInput}
+                onChange={(e) => setCommandInput(e.target.value)}
+                aria-label="APEX Command"
+              />
+            </div>
+            <button
+              type="button"
+              className="action-btn"
+              onClick={() => void handleSendCommand()}
+            >
+              Send Command to APEX
+            </button>
+            {commandResponse && (
+              <div className="status-row">
+                <div className="status-chip">Intent: {commandResponse.intent}</div>
+                <div className="status-chip">Lang: {commandResponse.language.toUpperCase()}</div>
+                <p className="muted">{commandResponse.summary}</p>
+              </div>
+            )}
+          </>
         )}
 
         {active === "WORKSPACES" && (
-          <p className="muted">
-            Isolated Workspaces (Personal HQ, Trinity Studio, Trinity Factory, Trinity To Start,
-            Trinity Action Lab, Telegram Academy, PETWISE, Atomé Design). Sign in to query
-            <code> /v1/workspaces</code>. LEX Supreme Colombia remains strictly isolated.
-          </p>
+          <>
+            <p className="muted">
+              Isolated Workspaces (Personal HQ, Trinity Studio, Trinity Factory, Trinity To Start,
+              Trinity Action Lab, Telegram Academy, PETWISE, Atomé Design). LEX Supreme Colombia
+              remains strictly isolated.
+            </p>
+            <button
+              type="button"
+              className="action-btn"
+              onClick={() => void handleLoadWorkspaces()}
+            >
+              Load Workspaces
+            </button>
+            {workspaces.length > 0 && (
+              <div className="status-row">
+                {workspaces.map((item) => (
+                  <button
+                    key={item.workspace.id}
+                    type="button"
+                    className="status-chip"
+                    onClick={() => setWorkspaceId(item.workspace.id)}
+                  >
+                    {item.workspace.name} ({item.role})
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         {active === "STUDIO" && (
@@ -116,11 +259,29 @@ export function OwnerConsole() {
         )}
 
         {active === "CONTROL" && (
-          <p className="muted">
-            Financial Governor (USD $5/day prepaid ceiling, no automatic top-ups), NEXUS worker
-            heartbeats, Hermes quiet hours (20:00–06:00 America/New_York), and Owner Emergency
-            Controls (<code>/v1/controls/emergency</code>).
-          </p>
+          <>
+            <p className="muted">
+              Live Capability Center, Financial Governor (USD $5/day prepaid ceiling), NEXUS worker
+              heartbeats, and Owner Emergency Controls.
+            </p>
+            <button
+              type="button"
+              className="action-btn"
+              onClick={() => void handleLoadCapabilities()}
+            >
+              Load Live Capabilities
+            </button>
+            {capabilities && (
+              <div className="status-row">
+                <div className="status-chip">DB: {capabilities.database.status}</div>
+                <div className="status-chip">Core Agents: {capabilities.coreAgents.length}</div>
+                <div className="status-chip">
+                  Skills: {capabilities.skills.certified} certified / {capabilities.skills.experimental} experimental
+                </div>
+                <div className="status-chip">MCP Servers: {capabilities.mcpServers.length}</div>
+              </div>
+            )}
+          </>
         )}
       </section>
     </main>

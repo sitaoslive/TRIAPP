@@ -67,3 +67,57 @@ export async function fetchCapabilitySnapshot(
   }
   return (await res.json()) as CapabilitySnapshotResponse;
 }
+
+export interface WorkspaceListResponse {
+  workspaces: Array<{
+    workspace: { id: string; slug: string; name: string };
+    role: string;
+  }>;
+}
+
+export async function fetchWorkspaces(
+  apiBaseUrl: string,
+  bearerToken: string,
+): Promise<WorkspaceListResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/workspaces`, {
+    cache: "no-store",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Workspaces request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as WorkspaceListResponse;
+}
+
+export interface JarvisCommandApiResponse {
+  result: {
+    intent: string;
+    language: "es" | "en";
+    workspaceId: string;
+    executedDeterministically: boolean;
+    summary: string;
+  };
+}
+
+export async function sendJarvisCommand(
+  apiBaseUrl: string,
+  workspaceId: string,
+  command: string,
+  bearerToken: string,
+): Promise<JarvisCommandApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/jarvis/command`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({ workspaceId, command }),
+  });
+  if (!res.ok) {
+    throw new Error(`JARVIS command failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as JarvisCommandApiResponse;
+}
