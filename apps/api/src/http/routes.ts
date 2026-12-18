@@ -17,9 +17,14 @@ import type { FinancialGovernor } from "../modules/financial/financial-governor.
 import type { FeatureFlagService } from "../modules/flags/feature-flags.js";
 import type { GovernanceService } from "../modules/governance/governance-service.js";
 import type { HermesRouter } from "../modules/hermes/hermes-router.js";
+import type { HermesSessionService } from "../modules/hermes/hermes-session-service.js";
+import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
+import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
+import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
+import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import { readJsonBody, sendJson, type RouteDefinition } from "./server.js";
@@ -232,6 +237,72 @@ const WebhookIngestBodySchema = z
   })
   .strict();
 
+const CreateHermesSessionBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    agentRole: z.enum(["APEX", "TRINITY", "NEXUS", "SENTINEL", "FINANCE"]),
+    projectId: z.string().min(1).nullable().optional(),
+    missionId: z.string().min(1).nullable().optional(),
+    modelConfig: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+
+const RegisterSkillBodySchema = z
+  .object({
+    skillId: z.string().min(1),
+    version: z.string().min(1),
+    workspaceId: z.string().min(1),
+    category: z.string().min(1),
+    purpose: z.string().min(1),
+    procedure: z.array(z.string().min(1)).min(1),
+    requiredTools: z.array(z.string().min(1)).default([]),
+    maxCostCents: z.number().int().min(0).max(500).default(0),
+    provenance: z.string().min(1),
+  })
+  .strict();
+
+const PromoteSkillBodySchema = z
+  .object({
+    skillId: z.string().min(1),
+    version: z.string().min(1),
+    workspaceId: z.string().min(1),
+    targetAgentId: z.string().min(1),
+  })
+  .strict();
+
+const RegisterMcpServerBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    serverId: z.string().min(1),
+    name: z.string().min(1),
+    sourceRepo: z.string().min(1),
+    pinnedVersion: z.string().min(1),
+    license: z.string().min(1),
+    permissionScope: z.string().min(1),
+    networkPolicy: z.string().min(1),
+    costPolicy: z.string().min(1),
+    timeoutMs: z.number().int().positive().default(15000),
+    enabled: z.boolean().default(false),
+  })
+  .strict();
+
+const IngestDocumentBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    filename: z.string().min(1),
+    mimeType: z.string().min(1),
+    sourceAttribution: z.string().min(1),
+    rawContent: z.string().min(1),
+  })
+  .strict();
+
+const JarvisCommandBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    command: z.string().min(1).max(2000),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -265,6 +336,11 @@ export interface CoreRouteServices {
   webhooks: WebhookGateway;
   agents: AgentManifestRegistry;
   assets: PrivateAssetService;
+  hermesSessions: HermesSessionService;
+  skills: SkillRegistryService;
+  mcpServers: McpServerRegistry;
+  documents: DocumentIngestionService;
+  jarvis: JarvisCommandRouter;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -754,6 +830,96 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         const receipt = await services.webhooks.ingest(body);
         sendJson(ctx.res, receipt.status === "duplicate" ? 200 : 202, { receipt });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/hermes/sessions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CreateHermesSessionBodySchema, await readJsonBody(ctx.req));
+        const session = await services.hermesSessions.createSession({
+          workspaceId: body.workspaceId,
+          ownerUserId: principal.userId,
+          agentRole: body.agentRole,
+          ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),
+          ...(body.missionId !== undefined ? { missionId: body.missionId } : {}),
+          modelConfig: body.modelConfig,
+        });
+        sendJson(ctx.res, 201, { session });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skills",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterSkillBodySchema, await readJsonBody(ctx.req));
+        const skill = await services.skills.registerExperimentalSkill({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { skill });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skills/promote",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(PromoteSkillBodySchema, await readJsonBody(ctx.req));
+        const skill = await services.skills.promoteSkill({
+          ...body,
+          ownerUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { skill });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/mcp/servers",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterMcpServerBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        const server = await services.mcpServers.registerServer(body);
+        sendJson(ctx.res, 201, { server });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/mcp/servers",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const servers = await services.mcpServers.listServers();
+        sendJson(ctx.res, 200, { servers });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/knowledge/documents",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(IngestDocumentBodySchema, await readJsonBody(ctx.req));
+        const document = await services.documents.ingest({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, document.deduplicated ? 200 : 201, { document });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/command",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(JarvisCommandBodySchema, await readJsonBody(ctx.req));
+        const result = await services.jarvis.execute({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          command: body.command,
+        });
+        sendJson(ctx.res, 200, { result });
       },
     },
   ];

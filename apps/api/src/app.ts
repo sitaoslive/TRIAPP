@@ -14,9 +14,14 @@ import { FinancialGovernor } from "./modules/financial/financial-governor.js";
 import { FeatureFlagService } from "./modules/flags/feature-flags.js";
 import { GovernanceService } from "./modules/governance/governance-service.js";
 import { HermesRouter, type HermesTransportAdapter } from "./modules/hermes/hermes-router.js";
+import { HermesSessionService } from "./modules/hermes/hermes-session-service.js";
+import { JarvisCommandRouter } from "./modules/jarvis/command-router.js";
+import { DocumentIngestionService } from "./modules/knowledge/document-ingestion.js";
+import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
 import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
 import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
+import { SkillRegistryService } from "./modules/skills/skill-registry.js";
 import { ToolGateway } from "./modules/tools/tool-gateway.js";
 import { WebhookGateway } from "./modules/webhooks/webhook-gateway.js";
 import { WorkspaceService } from "./modules/workspaces/workspace-service.js";
@@ -40,6 +45,11 @@ export interface BuiltApiApplication {
     webhooks: WebhookGateway;
     agents: AgentManifestRegistry;
     assets: PrivateAssetService;
+    hermesSessions: HermesSessionService;
+    skills: SkillRegistryService;
+    mcpServers: McpServerRegistry;
+    documents: DocumentIngestionService;
+    jarvis: JarvisCommandRouter;
   };
 }
 
@@ -72,6 +82,17 @@ export function buildApiApplication(deps: {
   const webhooks = new WebhookGateway(deps.db, outbox);
   const agents = new AgentManifestRegistry();
   const assets = new PrivateAssetService(deps.db, workspaces);
+  const hermesSessions = new HermesSessionService(deps.db, workspaces);
+  const skills = new SkillRegistryService(deps.db, workspaces, agents);
+  const mcpServers = new McpServerRegistry(deps.db);
+  const documents = new DocumentIngestionService(deps.db, workspaces);
+  const jarvis = new JarvisCommandRouter({
+    workspaces,
+    emergency,
+    commerce,
+    agents,
+    memory,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -88,6 +109,11 @@ export function buildApiApplication(deps: {
     webhooks,
     agents,
     assets,
+    hermesSessions,
+    skills,
+    mcpServers,
+    documents,
+    jarvis,
   });
 
   const server = createApiServer({
@@ -116,6 +142,11 @@ export function buildApiApplication(deps: {
       webhooks,
       agents,
       assets,
+      hermesSessions,
+      skills,
+      mcpServers,
+      documents,
+      jarvis,
     },
   };
 }

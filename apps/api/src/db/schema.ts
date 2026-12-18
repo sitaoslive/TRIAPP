@@ -333,6 +333,64 @@ CREATE TABLE IF NOT EXISTS private_assets (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS hermes_sessions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  mission_id TEXT REFERENCES missions(id) ON DELETE SET NULL,
+  owner_user_id TEXT NOT NULL,
+  agent_role TEXT NOT NULL CHECK (agent_role IN ('APEX', 'TRINITY', 'NEXUS', 'SENTINEL', 'FINANCE')),
+  hermes_session_ref TEXT NOT NULL UNIQUE,
+  model_config_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'closed')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS skills_registry (
+  skill_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  procedure_json TEXT NOT NULL,
+  required_tools_json TEXT NOT NULL,
+  max_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (max_cost_cents >= 0),
+  lifecycle_status TEXT NOT NULL CHECK (lifecycle_status IN ('experimental', 'certified', 'deprecated', 'revoked')),
+  provenance TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (skill_id, version, workspace_id)
+);
+
+CREATE TABLE IF NOT EXISTS mcp_servers (
+  server_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  source_repo TEXT NOT NULL,
+  pinned_version TEXT NOT NULL,
+  license TEXT NOT NULL,
+  permission_scope TEXT NOT NULL,
+  network_policy TEXT NOT NULL,
+  cost_policy TEXT NOT NULL,
+  timeout_ms INTEGER NOT NULL DEFAULT 15000 CHECK (timeout_ms > 0),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_documents (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  content_sha256 TEXT NOT NULL,
+  byte_size INTEGER NOT NULL CHECK (byte_size >= 0),
+  source_attribution TEXT NOT NULL,
+  parsed_text TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (workspace_id, content_sha256)
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

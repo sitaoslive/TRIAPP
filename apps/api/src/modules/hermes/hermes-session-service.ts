@@ -1,0 +1,134 @@
+import { randomUUID } from "node:crypto";
+import type { DatabaseClient } from "../../db/types.js";
+import { AuthorizationError, NotFoundError } from "../../errors/app-error.js";
+import type { WorkspaceService } from "../workspaces/workspace-service.js";
+
+export type HermesAgentRole = "APEX" | "TRINITY" | "NEXUS" | "SENTINEL" | "FINANCE";
+export type HermesSessionStatus = "active" | "paused" | "closed";
+
+export interface HermesSessionRecord {
+  id: string;
+  workspaceId: string;
+  projectId: string | null;
+  missionId: string | null;
+  ownerUserId: string;
+  agentRole: HermesAgentRole;
+  hermesSessionRef: string;
+  modelConfig: Record<string, unknown>;
+  status: HermesSessionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Prompt 03 Sections 8–10: Authoritative Hermes Session Mapping.
+ * Prevents silent cross-workspace session switching and preserves state across restarts.
+ */
+export class HermesSessionService {
+  private readonly db: DatabaseClient;
+  private readonly workspaces: WorkspaceService;
+
+  public constructor(db: DatabaseClient, workspaces: WorkspaceService) {
+    this.db = db;
+    this.workspaces = workspaces;
+  }
+
+  public async createSession(params: {
+    workspaceId: string;
+    ownerUserId: string;
+    agentRole: HermesAgentRole;
+    projectId?: string | null;
+    missionId?: string | null;
+    modelConfig?: Record<string, unknown>;
+    now?: Date;
+  }): Promise<HermesSessionRecord> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.ownerUserId, "member");
+    const id = randomUUID();
+    const hermesSessionRef = `hermes:${params.workspaceId}:${id}`;
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const modelConfig = params.modelConfig ?? {};
+
+    await this.db.query(
+      `INSERT INTO hermes_sessions
+        (id, workspace_id, project_id, mission_id, owner_user_id, agent_role,
+         hermes_session_ref, model_config_json, status, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', $9, $10)`,
+      [
+        id,
+        params.workspaceId,
+        params.projectId ?? null,
+        params.missionId ?? null,
+        params.ownerUserId,
+        params.agentRole,
+        hermesSessionRef,
+        JSON.stringify(modelConfig),
+        nowIso,
+        nowIso,
+      ],
+    );
+
+    return {
+      id,
+      workspaceId: params.workspaceId,
+      projectId: params.projectId ?? null,
+      missionId: params.missionId ?? null,
+      ownerUserId: params.ownerUserId,
+      agentRole: params.agentRole,
+      hermesSessionRef,
+      modelConfig,
+      status: "active",
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  }
+
+  public async resumeSession(params: {
+    sessionId: string;
+    expectedWorkspaceId: string;
+    actorUserId: string;
+  }): Promise<HermesSessionRecord> {
+    await this.workspaces.assertWorkspaceAccess(params.expectedWorkspaceId, params.actorUserId, "member");
+    const res = await this.db.query<{
+      id: string;
+      workspace_id: string;
+      project_id: string | null;
+      mission_id: string | null;
+      owner_user_id: string;
+      agent_role: HermesAgentRole;
+      hermes_session_ref: string;
+      model_config_json: string;
+      status: HermesSessionStatus;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT id, workspace_id, project_id, mission_id, owner_user_id, agent_role,
+              hermes_session_ref, model_config_json, status, created_at, updated_at
+       FROM hermes_sessions WHERE id = $1`,
+      [params.sessionId],
+    );
+    const row = res.rows[0];
+    if (!row) {
+      throw new NotFoundError(`Hermes session not found: ${params.sessionId}`);
+    }
+    if (row.workspace_id !== params.expectedWorkspaceId) {
+      throw new AuthorizationError(
+        "Hermes session cannot silently switch workspaces",
+        "WORKSPACE_ACCESS_DENIED",
+      );
+    }
+
+    return {
+      id: row.id,
+      workspaceId: row.workspace_id,
+      projectId: row.project_id,
+      missionId: row.mission_id,
+      ownerUserId: row.owner_user_id,
+      agentRole: row.agent_role,
+      hermesSessionRef: row.hermes_session_ref,
+      modelConfig: JSON.parse(row.model_config_json) as Record<string, unknown>,
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+}
