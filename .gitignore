@@ -18,3 +18,5 @@ __pycache__/
 apps/android/.gradle/
 apps/android/build/
 apps/android/app/build/
+*.tsbuildinfo
+*.egg-info/
