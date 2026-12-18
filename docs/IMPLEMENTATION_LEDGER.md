@@ -105,3 +105,21 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run typecheck`: PASS (0 errors)
   - `npm run test`: PASS (16 test files, 39/39 tests passed)
   - `npm run backup:verify`: Executed and verified after commit.
+
+---
+
+## Entry 006 — WP-5A (Next.js Owner Web), WP-5B (TRI Android Kotlin/Compose) & WP-5C (Python FastAPI Worker)
+
+- **Date:** 2026-12-18
+- **Status:** `VERIFIED` (`WP-5A`, `WP-5C`), `IMPLEMENTED_SDK_PENDING` (`WP-5B` — JDK 17 + Android SDK not installed on host)
+- **Artifacts Added:**
+  - `WP-5A`: `apps/web/` (`package.json`, `tsconfig.json`, `next.config.ts`, `src/app/layout.tsx`, `src/app/globals.css`, `src/app/page.tsx`, `src/components/OwnerConsole.tsx`, `src/lib/api-client.ts`)
+  - `WP-5B`: `apps/android/` (`settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts`, `AndroidManifest.xml`, `theme/TrinityTheme.kt`, `model/TriModels.kt`, `MainActivity.kt`, `README.md`)
+  - `WP-5C`: `services/python-worker/` (`pyproject.toml`, `src/triapp_worker/contracts.py`, `src/triapp_worker/app.py`, `tests/test_worker.py`) + `verify-python-worker` job in `.github/workflows/ci.yml`
+- **Verification Results:**
+  - `npm run lint:guards`: PASS (0 violations)
+  - `npm run build`: PASS (`@triapp/contracts`, `@triapp/api`, `@triapp/web` Next.js 15 production build)
+  - `npm run typecheck`: PASS (0 errors across all 3 TS workspaces)
+  - `npm run test` (Vitest): PASS (16 test files, 39/39 tests passed)
+  - `pytest -q` (Python 3.12.10): PASS (4/4 tests passed)
+  - `npm run backup:verify`: Executed and verified after commit.

@@ -1,0 +1,142 @@
+:root {
+  --trinity-black: #000000;
+  --trinity-graphite: #161616;
+  --trinity-orange: #ff6a00;
+  --trinity-white: #f4f3ef;
+  --trinity-smoke: #b3b3b3;
+  --trinity-border: #2a2a2a;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background-color: var(--trinity-black);
+  color: var(--trinity-white);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: "Archivo", "Inter", sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.editorial-accent {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+}
+
+.shell {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--trinity-border);
+  padding-bottom: 16px;
+}
+
+.brand-mark {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--trinity-orange);
+  display: inline-block;
+}
+
+.workspace-pill {
+  background: var(--trinity-graphite);
+  border: 1px solid var(--trinity-border);
+  color: var(--trinity-smoke);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nav-btn {
+  background: var(--trinity-graphite);
+  color: var(--trinity-smoke);
+  border: 1px solid var(--trinity-border);
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.nav-btn[aria-current="page"] {
+  background: var(--trinity-orange);
+  color: var(--trinity-black);
+  border-color: var(--trinity-orange);
+}
+
+.panel {
+  background: var(--trinity-graphite);
+  border: 1px solid var(--trinity-border);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.muted {
+  color: var(--trinity-smoke);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.status-chip {
+  background: var(--trinity-black);
+  border: 1px solid var(--trinity-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.action-btn {
+  align-self: flex-start;
+  background: var(--trinity-white);
+  color: var(--trinity-black);
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -9,3 +9,12 @@ coverage/
 *.sha256
 .DS_Store
 Thumbs.db
+.next/
+next-env.d.ts
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/

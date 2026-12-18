@@ -1,0 +1,10 @@
+pyproject.toml
+src/triapp_python_worker.egg-info/PKG-INFO
+src/triapp_python_worker.egg-info/SOURCES.txt
+src/triapp_python_worker.egg-info/dependency_links.txt
+src/triapp_python_worker.egg-info/requires.txt
+src/triapp_python_worker.egg-info/top_level.txt
+src/triapp_worker/__init__.py
+src/triapp_worker/app.py
+src/triapp_worker/contracts.py
+tests/test_worker.py

@@ -35,3 +35,6 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-APEX-MISSIONS` | Orchestration | Universal project provisioning, APEX missions & SENTINEL verification gate | `ACTIVE_LOCAL` | WP-4A verified |
 | `CAP-COMMERCE-LEDGER` | Finance | Order -> Verified Payment -> Entitlement -> Refund & exact P&L ledger | `ACTIVE_LOCAL` | WP-4B verified |
 | `CAP-MODEL-GATEWAY` | AI Providers | Canonical fail-closed Model Gateway & cost-aware catalogue routing | `ACTIVE_LOCAL` | WP-4C verified |
+| `CAP-OWNER-WEB` | Web UI | Next.js 15 Owner Console (Trinity design system, 5 destinations, live health probe) | `ACTIVE_LOCAL` | WP-5A verified (`next build` + `tsc`) |
+| `CAP-TRI-ANDROID` | Mobile | TRI Native Android Kotlin/Compose shell (Trinity theme, 5 destinations, fail-closed) | `PLANNED` | Source implemented; APK build requires JDK 17 + Android SDK + physical device |
+| `CAP-PYTHON-WORKER` | Worker | Python 3.12 FastAPI + Pydantic v2 governed Hermes worker adapter | `ACTIVE_LOCAL` | WP-5C verified (`pytest` 4/4 passed) |
