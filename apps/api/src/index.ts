@@ -1,6 +1,6 @@
+import { buildApiApplication } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "./db/postgres.js";
-import { createApiServer } from "./http/server.js";
 import { createLogger } from "./logging/logger.js";
 
 async function main(): Promise<void> {
@@ -17,7 +17,7 @@ async function main(): Promise<void> {
         })
       : new UnconfiguredDatabaseClient();
 
-  const server = createApiServer({ config, db, logger });
+  const { server } = buildApiApplication({ config, db, logger });
 
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

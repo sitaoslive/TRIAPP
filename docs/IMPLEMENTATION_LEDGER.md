@@ -87,3 +87,21 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run typecheck`: PASS (0 errors)
   - `npm run test`: PASS (12 test files, 33/33 tests passed)
   - `npm run backup:verify`: Executed and verified after commit.
+
+---
+
+## Entry 005 — WP-3A, WP-4A, WP-4B & WP-4C (REST API, Memory, APEX/SENTINEL, Commerce P&L, Model Gateway)
+
+- **Date:** 2026-12-18
+- **Status:** `VERIFIED`
+- **Artifacts Added:**
+  - `WP-3A`: `apps/api/src/http/routes.ts`, `apps/api/src/app.ts`, `apps/api/test/api-e2e.test.ts`
+  - `WP-4A`: `supabase/migrations/20261218000002_projects_missions_memory_commerce.sql`, `apps/api/src/modules/memory/memory-service.ts`, `apps/api/src/modules/missions/mission-engine.ts`, `apps/api/test/memory-and-missions.test.ts`
+  - `WP-4B`: `apps/api/src/modules/commerce/commerce-ledger.ts`, `apps/api/test/commerce-ledger.test.ts`
+  - `WP-4C`: `apps/api/src/modules/providers/model-gateway.ts`, `apps/api/test/model-gateway.test.ts`
+- **Verification Results:**
+  - `npm run lint:guards`: PASS (0 violations)
+  - `npm run build`: PASS (0 errors)
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (16 test files, 39/39 tests passed)
+  - `npm run backup:verify`: Executed and verified after commit.

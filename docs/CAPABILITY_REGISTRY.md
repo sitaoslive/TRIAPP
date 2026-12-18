@@ -30,3 +30,8 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-TOOL-GATEWAY` | Security | Deterministic Tool Gateway (schema, RBAC, approval, budget, halt gates) | `ACTIVE_LOCAL` | WP-2H verified |
 | `CAP-EMERGENCY-CONTROLS` | Governance | Owner emergency halts (global paid, comms, missions, workspace, agent, provider) | `ACTIVE_LOCAL` | WP-2H verified |
 | `CAP-CI-GUARDS` | Quality | Automated static secret, placeholder & strict-typing CI scanner | `ACTIVE_LOCAL` | WP-2I verified |
+| `CAP-REST-API-V1` | API | Authenticated workspace-scoped `/v1/...` HTTP endpoints | `ACTIVE_LOCAL` | WP-3A verified |
+| `CAP-MEMORY-SCOPED` | Intelligence | Workspace-scoped memory with epistemic types & owner_private isolation | `ACTIVE_LOCAL` | WP-4A verified |
+| `CAP-APEX-MISSIONS` | Orchestration | Universal project provisioning, APEX missions & SENTINEL verification gate | `ACTIVE_LOCAL` | WP-4A verified |
+| `CAP-COMMERCE-LEDGER` | Finance | Order -> Verified Payment -> Entitlement -> Refund & exact P&L ledger | `ACTIVE_LOCAL` | WP-4B verified |
+| `CAP-MODEL-GATEWAY` | AI Providers | Canonical fail-closed Model Gateway & cost-aware catalogue routing | `ACTIVE_LOCAL` | WP-4C verified |

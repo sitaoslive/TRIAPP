@@ -15,8 +15,11 @@ Every work package specifies requirement ID, canonical capability, dependencies,
 | **WP-2G** | `RTM-017` | All 21 Section 10 Versioned Shared Contracts | `WP-1` | `VERIFIED` | `packages/contracts/src/` |
 | **WP-2H** | `RTM-018` | Deterministic Tool Gateway (Section 20) & Owner Emergency Controls (Section 84) | `WP-2B`, `WP-2C` | `VERIFIED` | `apps/api/src/modules/{tools,control}/` |
 | **WP-2I** | `RTM-019` | Automated Static CI Guards (Secret Scan, Placeholder Scan, Strict Typing) | `WP-1` | `VERIFIED` | `scripts/ci-guards.mjs`, `.github/workflows/ci.yml` |
-| **WP-3A** | `RTM-020` | Authenticated Workspace-Scoped REST API Routes & E2E HTTP Integration Tests | `WP-2A`..`WP-2H` | `PLANNED` | `apps/api/src/http/routes/` |
-| **WP-3B** | `RTM-021` | Live Supabase Staging Audit, Migration Apply & Isolated RLS Role Tests | Owner Supabase Sign-In | `BLOCKED_EXTERNAL` | `supabase/migrations/` |
+| **WP-3A** | `RTM-020` | Authenticated Workspace-Scoped REST API Routes & E2E HTTP Integration Tests | `WP-2A`..`WP-2H` | `VERIFIED` | `apps/api/src/http/routes.ts`, `apps/api/src/app.ts` |
+| **WP-4A** | `RTM-021` | Scoped Organizational Memory, Projects, APEX Missions & SENTINEL Verifier | `WP-2B`, `WP-2D` | `VERIFIED` | `apps/api/src/modules/{memory,missions}/`, `supabase/migrations/000002` |
+| **WP-4B** | `RTM-022` | Commercial Order-to-Entitlement & Verified Financial P&L Ledger | `WP-2B`, `WP-2D` | `VERIFIED` | `apps/api/src/modules/commerce/` |
+| **WP-4C** | `RTM-023` | Canonical Provider Adapter Framework & Model Gateway | `WP-2C`, `WP-2H` | `VERIFIED` | `apps/api/src/modules/providers/` |
+| **WP-3B** | `RTM-024` | Live Supabase Staging Audit, Migration Apply & Isolated RLS Role Tests | Owner Supabase Sign-In | `BLOCKED_EXTERNAL` | `supabase/migrations/` |
 
 ## Security, Cost & Rollback Invariants
 
