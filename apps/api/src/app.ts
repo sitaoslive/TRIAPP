@@ -5,8 +5,13 @@ import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
 import { AgentManifestRegistry } from "./modules/agents/agent-registry.js";
+import {
+  AgentEvaluationRunner,
+  SpecialistDelegationService,
+} from "./modules/agents/team-delegation.js";
 import { PrivateAssetService } from "./modules/assets/asset-service.js";
 import { AuthTokenService } from "./modules/auth/token-service.js";
+import { CapabilityStoreService } from "./modules/capabilities/capability-store.js";
 import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
@@ -21,8 +26,10 @@ import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
 import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
 import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
+import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluator.js";
 import { SkillRegistryService } from "./modules/skills/skill-registry.js";
 import { ToolGateway } from "./modules/tools/tool-gateway.js";
+import { VoiceSessionService } from "./modules/voice/voice-session-service.js";
 import { WebhookGateway } from "./modules/webhooks/webhook-gateway.js";
 import { WorkspaceService } from "./modules/workspaces/workspace-service.js";
 
@@ -50,6 +57,11 @@ export interface BuiltApiApplication {
     mcpServers: McpServerRegistry;
     documents: DocumentIngestionService;
     jarvis: JarvisCommandRouter;
+    voice: VoiceSessionService;
+    proactive: ProactiveTriggerEvaluator;
+    capabilities: CapabilityStoreService;
+    delegations: SpecialistDelegationService;
+    evaluator: AgentEvaluationRunner;
   };
 }
 
@@ -93,6 +105,11 @@ export function buildApiApplication(deps: {
     agents,
     memory,
   });
+  const voice = new VoiceSessionService(workspaces, jarvis);
+  const proactive = new ProactiveTriggerEvaluator(workspaces, outbox);
+  const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
+  const delegations = new SpecialistDelegationService(workspaces, emergency);
+  const evaluator = new AgentEvaluationRunner(jarvis);
 
   const routes = createCoreRoutes({
     auth,
@@ -114,6 +131,10 @@ export function buildApiApplication(deps: {
     mcpServers,
     documents,
     jarvis,
+    voice,
+    proactive,
+    capabilities,
+    delegations,
   });
 
   const server = createApiServer({
@@ -147,6 +168,11 @@ export function buildApiApplication(deps: {
       mcpServers,
       documents,
       jarvis,
+      voice,
+      proactive,
+      capabilities,
+      delegations,
+      evaluator,
     },
   };
 }

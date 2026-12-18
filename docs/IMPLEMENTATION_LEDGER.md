@@ -197,3 +197,23 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run build`: PASS (`@triapp/contracts`, `@triapp/api`, `@triapp/web`)
   - `npm run typecheck`: PASS (0 errors)
   - `npm run test`: PASS (16 test files, 40/40 tests passed)
+
+---
+
+## Entry 010 — Prompt 02 Final Wiring + Prompt 03 Full Intelligence Layer (Voice, Proactive, Capability Store, Delegation, Skills, MCP, Hermes Sessions, JARVIS)
+
+- **Date:** 2026-12-18
+- **Status:** `LIVE_VERIFIED` (Supabase 29-table `triapp` schema) & `VERIFIED` (API + Worker + Web)
+- **Live Supabase Expansion:**
+  - `20261218000005_triapp_flags_webhooks_assets.sql` & `20261218000006_triapp_prompt03_intelligence.sql` applied to `Trinityai` (`fboljvcgbtoijbfbojjs`): **29/29 tables** and **29/29 RLS policies** in isolated `triapp` schema; 99 legacy `public.*` tables untouched.
+- **Modules & Endpoints Added:**
+  - Prompt 02 completion: `FeatureFlagService`, `WebhookGateway`, `AgentManifestRegistry`, `PrivateAssetService`, sliding-window HTTP rate limiting (`429 RATE_LIMITED`), Python CI guards, Frontend Action Registry, Architectural Fitness tests, and 4 Vertical Slices.
+  - Prompt 03 intelligence: `HermesSessionService`, `SkillRegistryService`, `McpServerRegistry`, `DocumentIngestionService`, bilingual ES/EN `JarvisCommandRouter`, `VoiceSessionService` (audio interruption separated from operation cancellation), `ProactiveTriggerEvaluator`, `CapabilityStoreService` (`GET /v1/capabilities` + `apps/web` client), `SpecialistDelegationService` (6 teams), and `AgentEvaluationRunner`.
+  - Complete gitignored `.env` manifest + synced `.env.example` + `docs/architecture/OPEN_SOURCE_ADOPTION_MATRIX.md`.
+- **Verification Results:**
+  - `npm run lint:guards`: PASS (0 violations across TS & Python)
+  - `npm run build`: PASS (`@triapp/contracts`, `@triapp/api`, `@triapp/web`)
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test` (Vitest): PASS (20 test files, 56/56 tests passed)
+  - `pytest -q services/python-worker/tests`: PASS (12/12 tests passed)
+  - `npm run backup:verify`: Executed and verified after commit.

@@ -9,8 +9,13 @@ import {
 } from "@triapp/contracts";
 import { ValidationError } from "../errors/app-error.js";
 import type { AgentManifestRegistry } from "../modules/agents/agent-registry.js";
+import {
+  SPECIALIST_TEAMS,
+  type SpecialistDelegationService,
+} from "../modules/agents/team-delegation.js";
 import type { PrivateAssetService } from "../modules/assets/asset-service.js";
 import type { AuthTokenService } from "../modules/auth/token-service.js";
+import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
@@ -24,7 +29,9 @@ import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
+import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-evaluator.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
+import type { VoiceSessionService } from "../modules/voice/voice-session-service.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import { readJsonBody, sendJson, type RouteDefinition } from "./server.js";
@@ -303,6 +310,60 @@ const JarvisCommandBodySchema = z
   })
   .strict();
 
+const StartVoiceSessionBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    language: z.enum(["es", "en"]).default("es"),
+  })
+  .strict();
+
+const VoiceUtteranceBodySchema = z
+  .object({
+    sessionId: z.string().min(1),
+    transcript: z.string().min(1).max(2000),
+    backgroundOperationId: z.string().min(1).optional(),
+  })
+  .strict();
+
+const VoiceSessionActionBodySchema = z
+  .object({
+    sessionId: z.string().min(1),
+  })
+  .strict();
+
+const ProactiveEvaluateBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    eventId: z.string().min(1),
+    triggerType: z.enum([
+      "payment.verified",
+      "delivery.failed",
+      "mission.completed",
+      "budget.threshold",
+      "emergency_control.halted",
+      "opportunity.qualified",
+    ]),
+    summary: z.string().min(1),
+    localHour: z.number().int().min(0).max(23).optional(),
+  })
+  .strict();
+
+const DelegationValidateBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    projectId: z.string().min(1),
+    missionId: z.string().min(1),
+    team: z.enum(["research", "commercial", "creative", "engineering", "art", "product"]),
+    role: z.string().min(1),
+    objective: z.string().min(1),
+    budgetCapCents: z.number().int().min(0).max(500),
+    delegationDepth: z.number().int().min(0),
+    maxDelegationDepth: z.number().int().min(0).max(3).optional(),
+    acceptanceCriteria: z.array(z.string().min(1)).min(1),
+    evidenceRequirements: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -341,6 +402,10 @@ export interface CoreRouteServices {
   mcpServers: McpServerRegistry;
   documents: DocumentIngestionService;
   jarvis: JarvisCommandRouter;
+  voice: VoiceSessionService;
+  proactive: ProactiveTriggerEvaluator;
+  capabilities: CapabilityStoreService;
+  delegations: SpecialistDelegationService;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -920,6 +985,123 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           command: body.command,
         });
         sendJson(ctx.res, 200, { result });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/voice/sessions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(StartVoiceSessionBodySchema, await readJsonBody(ctx.req));
+        const session = await services.voice.startSession({
+          workspaceId: body.workspaceId,
+          ownerUserId: principal.userId,
+          language: body.language,
+        });
+        sendJson(ctx.res, 201, { session });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/voice/utterance",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(VoiceUtteranceBodySchema, await readJsonBody(ctx.req));
+        const outcome = await services.voice.submitUtterance({
+          sessionId: body.sessionId,
+          actorUserId: principal.userId,
+          transcript: body.transcript,
+          ...(body.backgroundOperationId !== undefined
+            ? { backgroundOperationId: body.backgroundOperationId }
+            : {}),
+        });
+        sendJson(ctx.res, 200, outcome);
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/voice/interrupt-audio",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(VoiceSessionActionBodySchema, await readJsonBody(ctx.req));
+        const session = services.voice.interruptAudioPlayback({
+          sessionId: body.sessionId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { session });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/voice/cancel-operation",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(VoiceSessionActionBodySchema, await readJsonBody(ctx.req));
+        const session = services.voice.cancelOperation({
+          sessionId: body.sessionId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { session });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/proactive/evaluate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ProactiveEvaluateBodySchema, await readJsonBody(ctx.req));
+        const decision = await services.proactive.evaluate({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          eventId: body.eventId,
+          triggerType: body.triggerType,
+          summary: body.summary,
+          ...(body.localHour !== undefined ? { localHour: body.localHour } : {}),
+        });
+        sendJson(ctx.res, 200, { decision });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/capabilities",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const snapshot = await services.capabilities.getSnapshot(workspaceId);
+        sendJson(ctx.res, 200, { capabilities: snapshot });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/teams",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, { teams: SPECIALIST_TEAMS });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/delegations/validate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(DelegationValidateBodySchema, await readJsonBody(ctx.req));
+        const delegation = await services.delegations.validateAssignment(principal.userId, {
+          workspaceId: body.workspaceId,
+          projectId: body.projectId,
+          missionId: body.missionId,
+          team: body.team,
+          role: body.role,
+          objective: body.objective,
+          budgetCapCents: body.budgetCapCents,
+          delegationDepth: body.delegationDepth,
+          ...(body.maxDelegationDepth !== undefined
+            ? { maxDelegationDepth: body.maxDelegationDepth }
+            : {}),
+          acceptanceCriteria: body.acceptanceCriteria,
+          evidenceRequirements: body.evidenceRequirements,
+        });
+        sendJson(ctx.res, 200, { delegation });
       },
     },
   ];
