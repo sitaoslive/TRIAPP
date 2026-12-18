@@ -11,6 +11,7 @@ async function main(): Promise<void> {
     config.DATABASE_URL !== undefined
       ? new PostgresDatabaseClient({
           connectionString: config.DATABASE_URL,
+          schema: config.DATABASE_SCHEMA,
           maxConnections: config.DATABASE_POOL_MAX,
           connectionTimeoutMs: config.DATABASE_CONNECT_TIMEOUT_MS,
           healthTimeoutMs: config.DATABASE_HEALTH_TIMEOUT_MS,

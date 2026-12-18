@@ -188,4 +188,182 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
       "TRANSPORT_UNCONFIGURED",
     );
   });
+
+  it("supports projects, missions, SENTINEL completion, memory, commerce P&L, approvals, and audit logs over HTTP", async () => {
+    const { baseUrl, auth } = await startApp();
+    const ownerToken = auth.signToken("owner-daniela");
+    const headers = {
+      "content-type": "application/json",
+      authorization: `Bearer ${ownerToken}`,
+    };
+
+    const wsRes = await fetch(`${baseUrl}/v1/workspaces`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ slug: "trinity-commerce", name: "Trinity Commerce" }),
+    });
+    expect(wsRes.status).toBe(201);
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+    const workspaceId = workspace.id;
+
+    // Project -> Mission -> SENTINEL -> Complete Mission
+    const projRes = await fetch(`${baseUrl}/v1/projects`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        name: "TRINITY TO START",
+        objective: "Launch verified digital product funnel",
+      }),
+    });
+    expect(projRes.status).toBe(201);
+    const { project } = (await projRes.json()) as { project: { id: string } };
+
+    const misRes = await fetch(`${baseUrl}/v1/missions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        projectId: project.id,
+        objective: "Ship verified landing page",
+        priority: "high",
+        autonomyLevel: 2,
+        budgetCapCents: 200,
+        stopConditions: ["budget_cap_reached"],
+      }),
+    });
+    expect(misRes.status).toBe(201);
+    const { mission } = (await misRes.json()) as { mission: { id: string } };
+
+    const sentinelRes = await fetch(`${baseUrl}/v1/sentinel/inspect`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        targetType: "mission_output",
+        targetId: mission.id,
+        criticalDefects: [],
+        evidenceSummary: "All automated checks passed",
+      }),
+    });
+    expect(sentinelRes.status).toBe(201);
+
+    const completeRes = await fetch(`${baseUrl}/v1/missions/complete`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId, missionId: mission.id }),
+    });
+    expect(completeRes.status).toBe(200);
+    const completed = (await completeRes.json()) as { mission: { status: string } };
+    expect(completed.mission.status).toBe("completed");
+
+    // Scoped memory store + query
+    const memStore = await fetch(`${baseUrl}/v1/memory`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        category: "executive",
+        epistemicType: "decision",
+        provenance: "owner-console",
+        confidence: 1,
+        sensitivity: "owner_private",
+        content: "Keep daily ceiling at USD $5/day prepaid",
+      }),
+    });
+    expect(memStore.status).toBe(201);
+
+    const memList = await fetch(`${baseUrl}/v1/memory?workspaceId=${workspaceId}`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    expect(memList.status).toBe(200);
+    const memBody = (await memList.json()) as { records: Array<{ content: string }> };
+    expect(memBody.records).toHaveLength(1);
+
+    // Commerce: Product -> Order -> Verified Payment -> P&L
+    const prodRes = await fetch(`${baseUrl}/v1/commerce/products`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        code: "TTS-13",
+        name: "TRINITY TO START",
+        priceCents: 1300,
+        stripePriceId: "price_verified_tts13",
+        checkoutEnabled: true,
+      }),
+    });
+    expect(prodRes.status).toBe(201);
+    const { product } = (await prodRes.json()) as { product: { id: string } };
+
+    const orderRes = await fetch(`${baseUrl}/v1/commerce/orders`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        productId: product.id,
+        customerRef: "cust_001",
+      }),
+    });
+    expect(orderRes.status).toBe(201);
+    const { order } = (await orderRes.json()) as { order: { id: string } };
+
+    const verifyPayRes = await fetch(`${baseUrl}/v1/commerce/orders/verify-payment`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        orderId: order.id,
+        externalPaymentId: "pi_verified_001",
+        paymentFeeCents: 68,
+        paymentSignatureVerified: true,
+      }),
+    });
+    expect(verifyPayRes.status).toBe(200);
+
+    const pnlRes = await fetch(`${baseUrl}/v1/commerce/pnl?workspaceId=${workspaceId}`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    expect(pnlRes.status).toBe(200);
+    const pnl = (await pnlRes.json()) as { summary: { collectedRevenueCents: number; netProfitCents: number } };
+    expect(pnl.summary.collectedRevenueCents).toBe(1300);
+    expect(pnl.summary.netProfitCents).toBe(1232);
+
+    // Approvals workflow + Audit logs
+    const aprCreate = await fetch(`${baseUrl}/v1/approvals`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        actionType: "mission.launch",
+        targetId: mission.id,
+        summary: "Approve mission launch",
+        estimatedCostCents: 100,
+      }),
+    });
+    expect(aprCreate.status).toBe(201);
+    const { approval } = (await aprCreate.json()) as { approval: { id: string } };
+
+    const aprDecide = await fetch(`${baseUrl}/v1/approvals/decide`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        approvalId: approval.id,
+        decision: "approved",
+        reason: "Verified within budget",
+      }),
+    });
+    expect(aprDecide.status).toBe(200);
+    const decided = (await aprDecide.json()) as { approval: { status: string } };
+    expect(decided.approval.status).toBe("approved");
+
+    const auditRes = await fetch(`${baseUrl}/v1/audit-logs?workspaceId=${workspaceId}`, {
+      headers: { authorization: `Bearer ${ownerToken}` },
+    });
+    expect(auditRes.status).toBe(200);
+    const auditBody = (await auditRes.json()) as { logs: Array<{ action: string }> };
+    expect(auditBody.logs.some((l) => l.action === "workspace.created")).toBe(true);
+    expect(auditBody.logs.some((l) => l.action === "approval.approved")).toBe(true);
+  });
 });

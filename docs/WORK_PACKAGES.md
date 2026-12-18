@@ -22,7 +22,7 @@ Every work package specifies requirement ID, canonical capability, dependencies,
 | **WP-5A** | `RTM-024` | Next.js 15 Owner Web Application (`apps/web`) | `WP-1`, `WP-3A` | `VERIFIED` | `apps/web/` |
 | **WP-5B** | `RTM-025` | TRI Native Android Kotlin/Compose Foundation (`apps/android`) | `WP-1` | `IMPLEMENTED_SDK_PENDING` | `apps/android/` |
 | **WP-5C** | `RTM-026` | Python 3.12 / FastAPI Persistent Worker & Hermes Adapter (`services/python-worker`) | `WP-1`, `WP-2C` | `VERIFIED` | `services/python-worker/`, `.github/workflows/ci.yml` |
-| **WP-3B** | `RTM-027` | Live Supabase Staging Audit, Migration Apply & Isolated RLS Role Tests | Owner Supabase Sign-In | `BLOCKED_EXTERNAL` | `supabase/migrations/` |
+| **WP-3B** | `RTM-027` | Live Supabase Staging Audit, Migration Apply & Isolated RLS Role Tests | Owner Supabase Sign-In | `LIVE_VERIFIED` | `supabase/migrations/`, `triapp` schema on `fboljvcgbtoijbfbojjs` |
 
 ## Security, Cost & Rollback Invariants
 

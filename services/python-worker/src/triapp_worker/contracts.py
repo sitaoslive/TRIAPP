@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,6 +13,65 @@ class WorkerHealthResponse(BaseModel):
     service: Literal["triapp-python-worker"] = "triapp-python-worker"
     version: str = "0.1.0"
     timestamp: datetime
+
+
+class WorkerReadinessResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ready", "not_ready"]
+    service: Literal["triapp-python-worker"] = "triapp-python-worker"
+    database: Literal["connected", "unconfigured", "unreachable"]
+    dialect: str | None = None
+    worker_id: str
+    timestamp: datetime
+
+
+class HeartbeatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["healthy", "degraded", "draining"] = "healthy"
+    workspace_id: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class HeartbeatResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    worker_id: str
+    workspace_id: str | None = None
+    status: Literal["healthy", "degraded", "draining"]
+    last_seen_at: str
+
+
+class NexusTickRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    workspace_id: str = Field(min_length=1)
+
+
+class NexusTickResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: Literal["idle", "completed", "failed"]
+    job_id: str | None = None
+    job_type: str | None = None
+    reason: str | None = None
+
+
+class OutboxDrainRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    workspace_id: str = Field(min_length=1)
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class OutboxDrainResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    processed: int
+    published: int
+    failed: int
+    dead_lettered: int
 
 
 class HermesTaskRequest(BaseModel):

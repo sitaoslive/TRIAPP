@@ -22,7 +22,7 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-EVENT-OUTBOX` | Messaging | Transactional outbox, idempotent deduplication, retry/DLQ | `ACTIVE_LOCAL` | WP-2D verified |
 | `CAP-NEXUS-CORE` | Orchestration | Deterministic job state machine, leases, heartbeats, budget gate | `ACTIVE_LOCAL` | WP-2E verified |
 | `CAP-HERMES-CORE` | Communications | Quiet-hours, opt-out suppression & fail-closed dispatch router | `ACTIVE_LOCAL` | WP-2F verified |
-| `CAP-EXT-SUPABASE` | External DB | Live Supabase project integration | `BLOCKED_EXTERNAL` | Requires `supabase` plugin sign-in |
+| `CAP-EXT-SUPABASE` | External DB | Live Supabase `triapp` isolated schema (22 tables, 22 RLS policies, 0 security advisor findings) on `Trinityai` (`fboljvcgbtoijbfbojjs`) | `ACTIVE_LOCAL` | Live-verified via Supabase MCP (`WP-3B`) |
 | `CAP-EXT-STRIPE` | Commerce | Live checkout & webhook settlement | `BLOCKED_EXTERNAL` | Requires tax confirmation & Stripe keys |
 | `CAP-EXT-GHL` | CRM | Outbound GoHighLevel messaging & booking relay | `BLOCKED_EXTERNAL` | Requires verified sender, address, unsubscribe & HMAC |
 | `CAP-EXT-AI-MEDIA` | AI Providers | Neokens, Apify, fal.ai, LTX, ElevenLabs execution | `BLOCKED_EXTERNAL` | Requires owner budget policy & prepaid verification |
@@ -37,4 +37,5 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-MODEL-GATEWAY` | AI Providers | Canonical fail-closed Model Gateway & cost-aware catalogue routing | `ACTIVE_LOCAL` | WP-4C verified |
 | `CAP-OWNER-WEB` | Web UI | Next.js 15 Owner Console (Trinity design system, 5 destinations, live health probe) | `ACTIVE_LOCAL` | WP-5A verified (`next build` + `tsc`) |
 | `CAP-TRI-ANDROID` | Mobile | TRI Native Android Kotlin/Compose shell (Trinity theme, 5 destinations, fail-closed) | `PLANNED` | Source implemented; APK build requires JDK 17 + Android SDK + physical device |
-| `CAP-PYTHON-WORKER` | Worker | Python 3.12 FastAPI + Pydantic v2 governed Hermes worker adapter | `ACTIVE_LOCAL` | WP-5C verified (`pytest` 4/4 passed) |
+| `CAP-PYTHON-WORKER` | Worker | Python 3.12 FastAPI + psycopg pool + NEXUS/Outbox/Audit/Hermes worker | `ACTIVE_LOCAL` | WP-5C verified (`pytest` 12/12 passed) |
+| `CAP-GOVERNANCE-AUDIT` | Governance | Immutable `audit_logs` trail & owner `approval_requests` workflow (API + Worker + Supabase RLS) | `ACTIVE_LOCAL` | Live-verified DB + E2E HTTP + Pytest |

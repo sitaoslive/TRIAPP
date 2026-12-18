@@ -1,13 +1,21 @@
 import { z } from "zod";
 import {
+  AutonomyLevelSchema,
   EmergencyControlScopeSchema,
   HermesChannelSchema,
+  MemoryRecordSchema,
+  MissionContractSchema,
+  QualityInspectionContractSchema,
 } from "@triapp/contracts";
 import { ValidationError } from "../errors/app-error.js";
 import type { AuthTokenService } from "../modules/auth/token-service.js";
+import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
+import type { GovernanceService } from "../modules/governance/governance-service.js";
 import type { HermesRouter } from "../modules/hermes/hermes-router.js";
+import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
+import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import { readJsonBody, sendJson, type RouteDefinition } from "./server.js";
@@ -80,6 +88,103 @@ const EmergencyControlBodySchema = z
   })
   .strict();
 
+const CreateProjectBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    name: z.string().min(1).max(160),
+    objective: z.string().min(1).max(2000),
+  })
+  .strict();
+
+const CreateMissionBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    projectId: z.string().min(1),
+    objective: z.string().min(1).max(2000),
+    priority: MissionContractSchema.shape.priority,
+    autonomyLevel: AutonomyLevelSchema,
+    budgetCapCents: z.number().int().nonnegative(),
+    stopConditions: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+
+const SentinelInspectBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    targetType: QualityInspectionContractSchema.shape.targetType,
+    targetId: z.string().min(1),
+    criticalDefects: z.array(z.string()).default([]),
+    evidenceSummary: z.string().min(1),
+  })
+  .strict();
+
+const CompleteMissionBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    missionId: z.string().min(1),
+  })
+  .strict();
+
+const StoreMemoryBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    category: MemoryRecordSchema.shape.category,
+    epistemicType: MemoryRecordSchema.shape.epistemicType,
+    provenance: z.string().min(1),
+    confidence: z.number().min(0).max(1),
+    sensitivity: MemoryRecordSchema.shape.sensitivity,
+    content: z.string().min(1),
+  })
+  .strict();
+
+const RegisterProductBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    code: z.string().min(1).max(64),
+    name: z.string().min(1).max(160),
+    priceCents: z.number().int().nonnegative(),
+    stripePriceId: z.string().min(1).nullable().optional(),
+    checkoutEnabled: z.boolean().default(false),
+  })
+  .strict();
+
+const CreateOrderBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    productId: z.string().min(1),
+    customerRef: z.string().min(1),
+  })
+  .strict();
+
+const VerifyPaymentBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    orderId: z.string().min(1),
+    externalPaymentId: z.string().min(1),
+    paymentFeeCents: z.number().int().nonnegative(),
+    paymentSignatureVerified: z.boolean(),
+  })
+  .strict();
+
+const CreateApprovalBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    actionType: z.string().min(1),
+    targetId: z.string().min(1),
+    summary: z.string().min(1),
+    estimatedCostCents: z.number().int().nonnegative().default(0),
+  })
+  .strict();
+
+const DecideApprovalBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    approvalId: z.string().min(1),
+    decision: z.enum(["approved", "rejected"]),
+    reason: z.string().min(1),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -90,6 +195,14 @@ function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, r
   return parsed.data;
 }
 
+function requireQueryParam(url: URL, name: string): string {
+  const value = url.searchParams.get(name)?.trim();
+  if (!value) {
+    throw new ValidationError(`Missing required query parameter: ${name}`);
+  }
+  return value;
+}
+
 export interface CoreRouteServices {
   auth: AuthTokenService;
   workspaces: WorkspaceService;
@@ -97,6 +210,10 @@ export interface CoreRouteServices {
   nexus: NexusOrchestrator;
   hermes: HermesRouter;
   emergency: EmergencyControlsService;
+  memory: ScopedMemoryService;
+  missions: MissionAndSentinelEngine;
+  commerce: CommerceAndFinancialLedger;
+  governance: GovernanceService;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -111,6 +228,15 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           slug: body.slug,
           name: body.name,
           ownerUserId: principal.userId,
+        });
+        await services.governance.recordAudit({
+          workspaceId: created.workspace.id,
+          actorId: principal.userId,
+          action: "workspace.created",
+          resourceType: "workspace",
+          resourceId: created.workspace.id,
+          outcome: "allowed",
+          metadata: { slug: created.workspace.slug },
         });
         sendJson(ctx.res, 201, created);
       },
@@ -192,6 +318,22 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "GET",
+      path: "/v1/nexus/heartbeats",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const maxAge = Number(ctx.url.searchParams.get("maxAgeSeconds") ?? "120");
+        const heartbeats = await services.nexus.listFreshHeartbeats(
+          Number.isFinite(maxAge) && maxAge > 0 ? maxAge : 120,
+        );
+        sendJson(ctx.res, 200, {
+          heartbeats: heartbeats.filter((h) => h.workspaceId === workspaceId || h.workspaceId === null),
+        });
+      },
+    },
+    {
       method: "POST",
       path: "/v1/hermes/dispatches",
       handler: async (ctx) => {
@@ -228,7 +370,246 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           reason: body.reason,
           updatedBy: principal.userId,
         });
+        await services.governance.recordAudit({
+          workspaceId: body.workspaceId,
+          actorId: principal.userId,
+          action: body.halted ? "emergency_control.halted" : "emergency_control.resumed",
+          resourceType: "emergency_control",
+          resourceId: `${body.scopeType}:${body.scopeId}`,
+          outcome: "allowed",
+          metadata: { reason: body.reason },
+        });
         sendJson(ctx.res, 200, { control });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/projects",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CreateProjectBodySchema, await readJsonBody(ctx.req));
+        const project = await services.missions.createProject({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          name: body.name,
+          objective: body.objective,
+        });
+        sendJson(ctx.res, 201, { project });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CreateMissionBodySchema, await readJsonBody(ctx.req));
+        await services.emergency.assertNotHalted([
+          { scopeType: "global_autonomous_missions", scopeId: "global" },
+          { scopeType: "workspace", scopeId: body.workspaceId },
+        ]);
+        const mission = await services.missions.createMission({
+          workspaceId: body.workspaceId,
+          projectId: body.projectId,
+          actorUserId: principal.userId,
+          objective: body.objective,
+          priority: body.priority,
+          autonomyLevel: body.autonomyLevel,
+          budgetCapCents: body.budgetCapCents,
+          stopConditions: body.stopConditions,
+        });
+        sendJson(ctx.res, 201, { mission });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/sentinel/inspect",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(SentinelInspectBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const inspection = await services.missions.recordSentinelInspection({
+          workspaceId: body.workspaceId,
+          targetType: body.targetType,
+          targetId: body.targetId,
+          criticalDefects: body.criticalDefects,
+          evidenceSummary: body.evidenceSummary,
+        });
+        sendJson(ctx.res, 201, { inspection });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions/complete",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CompleteMissionBodySchema, await readJsonBody(ctx.req));
+        const mission = await services.missions.completeMissionWithSentinelEvidence({
+          workspaceId: body.workspaceId,
+          missionId: body.missionId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { mission });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/memory",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(StoreMemoryBodySchema, await readJsonBody(ctx.req));
+        const record = await services.memory.store({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          category: body.category,
+          epistemicType: body.epistemicType,
+          provenance: body.provenance,
+          confidence: body.confidence,
+          sensitivity: body.sensitivity,
+          content: body.content,
+        });
+        sendJson(ctx.res, 201, { record });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/memory",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const records = await services.memory.queryWorkspaceMemories({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { records });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/products",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterProductBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        const product = await services.commerce.registerProduct({
+          workspaceId: body.workspaceId,
+          code: body.code,
+          name: body.name,
+          priceCents: body.priceCents,
+          ...(body.stripePriceId !== undefined ? { stripePriceId: body.stripePriceId } : {}),
+          checkoutEnabled: body.checkoutEnabled,
+        });
+        sendJson(ctx.res, 201, { product });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/orders",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CreateOrderBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const order = await services.commerce.createOrder({
+          workspaceId: body.workspaceId,
+          productId: body.productId,
+          customerRef: body.customerRef,
+        });
+        sendJson(ctx.res, 201, { order });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/orders/verify-payment",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(VerifyPaymentBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        const result = await services.commerce.verifyPaymentAndGrantEntitlement({
+          workspaceId: body.workspaceId,
+          orderId: body.orderId,
+          externalPaymentId: body.externalPaymentId,
+          paymentFeeCents: body.paymentFeeCents,
+          paymentSignatureVerified: body.paymentSignatureVerified,
+        });
+        sendJson(ctx.res, 200, result);
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/commerce/pnl",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
+        const summary = await services.commerce.computeVerifiedProfitLoss(workspaceId);
+        sendJson(ctx.res, 200, { summary });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/approvals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CreateApprovalBodySchema, await readJsonBody(ctx.req));
+        const approval = await services.governance.createApprovalRequest({
+          workspaceId: body.workspaceId,
+          requestedBy: principal.userId,
+          actionType: body.actionType,
+          targetId: body.targetId,
+          summary: body.summary,
+          estimatedCostCents: body.estimatedCostCents,
+        });
+        sendJson(ctx.res, 201, { approval });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/approvals/decide",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(DecideApprovalBodySchema, await readJsonBody(ctx.req));
+        const approval = await services.governance.decideApproval({
+          workspaceId: body.workspaceId,
+          approvalId: body.approvalId,
+          decidedBy: principal.userId,
+          decision: body.decision,
+          reason: body.reason,
+        });
+        sendJson(ctx.res, 200, { approval });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/approvals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const statusParam = ctx.url.searchParams.get("status");
+        const validStatus =
+          statusParam === "pending" ||
+          statusParam === "approved" ||
+          statusParam === "rejected" ||
+          statusParam === "expired"
+            ? statusParam
+            : undefined;
+        const approvals = await services.governance.listApprovals({
+          workspaceId,
+          actorUserId: principal.userId,
+          ...(validStatus !== undefined ? { status: validStatus } : {}),
+        });
+        sendJson(ctx.res, 200, { approvals });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/audit-logs",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const logs = await services.governance.listAuditLogs({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { logs });
       },
     },
   ];

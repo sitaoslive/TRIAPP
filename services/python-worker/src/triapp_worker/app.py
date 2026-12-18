@@ -1,72 +1,308 @@
 from __future__ import annotations
 
-import os
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from .audit import WorkerAuditLogger
+from .config import MAX_AUTHORIZED_DAILY_CEILING_CENTS, WorkerConfig
 from .contracts import (
+    HeartbeatRequest,
+    HeartbeatResponse,
     HermesTaskRequest,
+    NexusTickRequest,
+    NexusTickResponse,
+    OutboxDrainRequest,
+    OutboxDrainResponse,
     WorkerErrorDetail,
     WorkerErrorEnvelope,
     WorkerHealthResponse,
+    WorkerReadinessResponse,
 )
+from .db import PostgresDatabase, WorkerDatabase
+from .emergency import EmergencyControlsGuard, EmergencyHaltError
+from .finance import FinancialReservationVerifier, ReservationError
+from .logging_utils import StructuredRedactingLogger
+from .nexus_worker import JobHandler, LeasedNexusJob, NexusWorkerRuntime
+from .outbox import OutboxConsumer, OutboxEvent
 
-DAILY_PREPAID_CEILING_CENTS = 500
+DAILY_PREPAID_CEILING_CENTS = MAX_AUTHORIZED_DAILY_CEILING_CENTS
 
 
-def create_app() -> FastAPI:
+def _default_handlers() -> dict[str, JobHandler]:
+    """Built-in zero-cost deterministic NEXUS job handlers."""
+
+    def handle_diagnostic_ping(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
+        return (
+            {
+                "ok": True,
+                "job_id": job.id,
+                "workspace_id": job.workspace_id,
+                "echo": job.payload.get("echo", "pong"),
+            },
+            0,
+        )
+
+    return {
+        "system.diagnostic.ping": handle_diagnostic_ping,
+    }
+
+
+def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
+    body = WorkerErrorEnvelope(error=WorkerErrorDetail(code=code, message=message))
+    return JSONResponse(status_code=status_code, content=body.model_dump())
+
+
+def create_app(
+    *,
+    config: WorkerConfig | None = None,
+    db: WorkerDatabase | None = None,
+    handlers: dict[str, JobHandler] | None = None,
+    outbox_sink: object | None = None,
+) -> FastAPI:
+    cfg = config or WorkerConfig.from_env()
+    logger = StructuredRedactingLogger(level=cfg.log_level)
+    registered_handlers = handlers if handlers is not None else _default_handlers()
+
+    owned_db: WorkerDatabase | None = None
+    active_db: WorkerDatabase | None = db
+    if active_db is None and cfg.database_url:
+        owned_db = PostgresDatabase(
+            cfg.database_url,
+            schema=cfg.database_schema,
+            min_size=cfg.database_pool_min,
+            max_size=cfg.database_pool_max,
+            connect_timeout=cfg.database_connect_timeout_seconds,
+        )
+        active_db = owned_db
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        logger.info(
+            "Worker starting",
+            worker_id=cfg.worker_id,
+            database_configured=active_db is not None,
+        )
+        try:
+            yield
+        finally:
+            if owned_db is not None:
+                owned_db.close()
+
     app = FastAPI(
         title="TRINITY REBIRTH Python Worker",
         version="0.1.0",
         docs_url=None,
         redoc_url=None,
+        lifespan=lifespan,
     )
 
     @app.get("/health/live", response_model=WorkerHealthResponse)
     def health_live() -> WorkerHealthResponse:
         return WorkerHealthResponse(timestamp=datetime.now(timezone.utc))
 
+    @app.get("/health/ready", response_model=WorkerReadinessResponse)
+    def health_ready() -> JSONResponse:
+        now = datetime.now(timezone.utc)
+        if active_db is None:
+            payload = WorkerReadinessResponse(
+                status="not_ready",
+                database="unconfigured",
+                dialect=None,
+                worker_id=cfg.worker_id,
+                timestamp=now,
+            )
+            return JSONResponse(status_code=503, content=payload.model_dump(mode="json"))
+
+        if not active_db.health_check():
+            payload = WorkerReadinessResponse(
+                status="not_ready",
+                database="unreachable",
+                dialect=active_db.dialect,
+                worker_id=cfg.worker_id,
+                timestamp=now,
+            )
+            return JSONResponse(status_code=503, content=payload.model_dump(mode="json"))
+
+        payload = WorkerReadinessResponse(
+            status="ready",
+            database="connected",
+            dialect=active_db.dialect,
+            worker_id=cfg.worker_id,
+            timestamp=now,
+        )
+        return JSONResponse(status_code=200, content=payload.model_dump(mode="json"))
+
+    @app.post("/v1/worker/heartbeat", response_model=HeartbeatResponse)
+    def record_heartbeat(payload: HeartbeatRequest) -> JSONResponse:
+        if active_db is None:
+            return _error_response(
+                503,
+                "DATABASE_UNCONFIGURED",
+                "DATABASE_URL is required to persist worker heartbeats.",
+            )
+        runtime = NexusWorkerRuntime(
+            active_db,
+            worker_id=cfg.worker_id,
+            lease_seconds=cfg.lease_seconds,
+        )
+        recorded = runtime.record_heartbeat(
+            status=payload.status,
+            workspace_id=payload.workspace_id,
+            metadata=payload.metadata,
+        )
+        return JSONResponse(
+            status_code=200,
+            content=HeartbeatResponse(**recorded).model_dump(),
+        )
+
+    @app.post("/v1/nexus/tick", response_model=NexusTickResponse)
+    def nexus_tick(payload: NexusTickRequest) -> JSONResponse:
+        if active_db is None:
+            return _error_response(
+                503,
+                "DATABASE_UNCONFIGURED",
+                "DATABASE_URL is required to lease and execute NEXUS jobs.",
+            )
+        runtime = NexusWorkerRuntime(
+            active_db,
+            worker_id=cfg.worker_id,
+            lease_seconds=cfg.lease_seconds,
+        )
+        try:
+            outcome = runtime.process_next_job(payload.workspace_id, registered_handlers)
+        except EmergencyHaltError as exc:
+            return _error_response(423, "EMERGENCY_HALT_ACTIVE", str(exc))
+        except ReservationError as exc:
+            return _error_response(402, exc.code, exc.message)
+
+        return JSONResponse(
+            status_code=200,
+            content=NexusTickResponse(**outcome).model_dump(),
+        )
+
+    @app.post("/v1/outbox/drain", response_model=OutboxDrainResponse)
+    def drain_outbox(payload: OutboxDrainRequest) -> JSONResponse:
+        if active_db is None:
+            return _error_response(
+                503,
+                "DATABASE_UNCONFIGURED",
+                "DATABASE_URL is required to drain outbox events.",
+            )
+        if outbox_sink is None or not callable(outbox_sink):
+            return _error_response(
+                503,
+                "TRANSPORT_UNCONFIGURED",
+                "No verified event sink is configured; outbox drain fails closed.",
+            )
+
+        consumer = OutboxConsumer(active_db)
+        auditor = WorkerAuditLogger(active_db, actor_id=cfg.worker_id)
+        due: list[OutboxEvent] = consumer.list_due_events(payload.workspace_id, limit=payload.limit)
+
+        published = 0
+        failed = 0
+        dead_lettered = 0
+        for event in due:
+            try:
+                outbox_sink(event)
+                consumer.mark_published(payload.workspace_id, event.event_id)
+                auditor.record(
+                    workspace_id=payload.workspace_id,
+                    action="outbox.event.published",
+                    resource_type="event_outbox",
+                    resource_id=event.event_id,
+                    outcome="allowed",
+                    metadata={"event_type": event.event_type},
+                )
+                published += 1
+            except Exception as exc:
+                next_status = consumer.mark_failed(
+                    payload.workspace_id,
+                    event.event_id,
+                    str(exc) or exc.__class__.__name__,
+                )
+                auditor.record(
+                    workspace_id=payload.workspace_id,
+                    action="outbox.event.failed",
+                    resource_type="event_outbox",
+                    resource_id=event.event_id,
+                    outcome="failed",
+                    metadata={"next_status": next_status},
+                )
+                if next_status == "dead_letter":
+                    dead_lettered += 1
+                else:
+                    failed += 1
+
+        return JSONResponse(
+            status_code=200,
+            content=OutboxDrainResponse(
+                processed=len(due),
+                published=published,
+                failed=failed,
+                dead_lettered=dead_lettered,
+            ).model_dump(),
+        )
+
     @app.post("/v1/hermes/execute")
     def execute_hermes_task(payload: HermesTaskRequest) -> JSONResponse:
         # Section 16: Fail-closed prepaid budget ceiling & reservation requirement
-        if payload.estimated_cost_cents > DAILY_PREPAID_CEILING_CENTS:
-            body = WorkerErrorEnvelope(
-                error=WorkerErrorDetail(
-                    code="BUDGET_EXCEEDED",
-                    message="Requested task exceeds the USD $5/day (500 cents) prepaid ceiling.",
-                )
+        if payload.estimated_cost_cents > cfg.daily_ceiling_cents:
+            return _error_response(
+                402,
+                "BUDGET_EXCEEDED",
+                "Requested task exceeds the USD $5/day (500 cents) prepaid ceiling.",
             )
-            return JSONResponse(status_code=402, content=body.model_dump())
 
         if payload.estimated_cost_cents > 0 and not payload.reservation_id:
-            body = WorkerErrorEnvelope(
-                error=WorkerErrorDetail(
-                    code="PREPAID_ONLY_VIOLATION",
-                    message="Paid Hermes execution requires a verified Financial Governor reservation_id.",
-                )
+            return _error_response(
+                402,
+                "PREPAID_ONLY_VIOLATION",
+                "Paid Hermes execution requires a verified Financial Governor reservation_id.",
             )
-            return JSONResponse(status_code=402, content=body.model_dump())
+
+        # Section 84 & Section 16: Enforce DB emergency controls and reservation verification
+        if active_db is not None:
+            emergency = EmergencyControlsGuard(active_db)
+            checks: list[tuple[str, str]] = [
+                ("global_autonomous_missions", "global"),
+                ("workspace", payload.workspace_id),
+            ]
+            if payload.estimated_cost_cents > 0:
+                checks.append(("global_paid_execution", "global"))
+            try:
+                emergency.assert_not_halted(checks)  # type: ignore[arg-type]
+            except EmergencyHaltError as exc:
+                return _error_response(423, "EMERGENCY_HALT_ACTIVE", str(exc))
+
+            if payload.estimated_cost_cents > 0 and payload.reservation_id:
+                verifier = FinancialReservationVerifier(active_db)
+                try:
+                    verifier.verify_held_reservation(
+                        payload.workspace_id,
+                        payload.reservation_id,
+                        payload.estimated_cost_cents,
+                    )
+                except ReservationError as exc:
+                    return _error_response(402, exc.code, exc.message)
 
         # Section 21: Fail closed when no upstream verified Hermes runtime is configured
-        upstream_enabled = os.getenv("TRINITY_HERMES_UPSTREAM_ENABLED", "false").lower() == "true"
-        if not upstream_enabled:
-            body = WorkerErrorEnvelope(
-                error=WorkerErrorDetail(
-                    code="TRANSPORT_UNCONFIGURED",
-                    message="Upstream Hermes runtime is not commissioned; execution fails closed.",
-                )
+        if not cfg.hermes_upstream_enabled:
+            return _error_response(
+                503,
+                "TRANSPORT_UNCONFIGURED",
+                "Upstream Hermes runtime is not commissioned; execution fails closed.",
             )
-            return JSONResponse(status_code=503, content=body.model_dump())
 
-        body = WorkerErrorEnvelope(
-            error=WorkerErrorDetail(
-                code="TRANSPORT_UNCONFIGURED",
-                message="No verified model provider adapter attached to Hermes worker.",
-            )
+        return _error_response(
+            503,
+            "TRANSPORT_UNCONFIGURED",
+            "No verified model provider adapter attached to Hermes worker.",
         )
-        return JSONResponse(status_code=503, content=body.model_dump())
 
     return app
 

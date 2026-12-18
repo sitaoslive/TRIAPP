@@ -123,3 +123,77 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run test` (Vitest): PASS (16 test files, 39/39 tests passed)
   - `pytest -q` (Python 3.12.10): PASS (4/4 tests passed)
   - `npm run backup:verify`: Executed and verified after commit.
+
+---
+
+## Entry 007 — WP-5C Completion: Python Worker PostgreSQL/Supabase Runtime, NEXUS, Outbox & Guards
+
+- **Date:** 2026-12-18
+- **Status:** `TESTED` (local SQLite + psycopg pool ready; live Supabase verification pending owner Supabase sign-in for `WP-3B`)
+- **Artifacts Added / Updated:**
+  - `services/python-worker/pyproject.toml` (added `psycopg[binary]` and `psycopg-pool` for Supabase PostgreSQL connectivity)
+  - `services/python-worker/src/triapp_worker/config.py` (fail-closed `WorkerConfig` enforcing `TRINITY_PREPAID_ONLY=true` and `<= 500` cents daily ceiling)
+  - `services/python-worker/src/triapp_worker/logging_utils.py` (structured JSON logger with secret & DSN password redaction)
+  - `services/python-worker/src/triapp_worker/db.py` (`PostgresDatabase` pooled client with `$1` placeholder translation + `SqliteDatabase` test engine)
+  - `services/python-worker/src/triapp_worker/emergency.py` (Section 84 `emergency_controls` DB guard)
+  - `services/python-worker/src/triapp_worker/finance.py` (Section 16 `budget_reservations` DB verification, commit, and release)
+  - `services/python-worker/src/triapp_worker/outbox.py` (`event_outbox` enqueue, due-event listing, publish, retry backoff, and dead-letter transitions)
+  - `services/python-worker/src/triapp_worker/nexus_worker.py` (`NexusWorkerRuntime` heartbeats, `FOR UPDATE SKIP LOCKED` job leasing, bounded tick execution, budget commit/release, outbox completion event)
+  - `services/python-worker/src/triapp_worker/app.py` & `contracts.py` (`/health/ready`, `/v1/worker/heartbeat`, `/v1/nexus/tick`, DB-verified `/v1/hermes/execute`)
+  - `services/python-worker/tests/test_worker.py` (11 automated tests)
+  - `.env.example` (added blank Supabase & Python worker configuration variables)
+- **Verification Results:**
+  - `pytest -q services/python-worker/tests`: PASS (11/11 tests passed)
+  - `npm run lint:guards`: PASS (0 violations)
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test` (Vitest): PASS (16 test files, 39/39 tests passed)
+- **External Blocker for Live Supabase Connection (`WP-3B`):**
+  - Resolved in Entry 008 below.
+
+---
+
+## Entry 008 — WP-3B: Live Supabase Audit, Isolated `triapp` Schema Migrations & Search Path Wiring
+
+- **Date:** 2026-12-18
+- **Status:** `LIVE_VERIFIED`
+- **Live-Verified Infrastructure:**
+  - Supabase project `Trinityai` (`fboljvcgbtoijbfbojjs`, `https://fboljvcgbtoijbfbojjs.supabase.co`, Postgres 17.12, `us-west-2`): 99 existing `public.*` tables and 81 existing migrations preserved 100% untouched.
+  - Project `TelegramDiscord` (`nfloxbuxuozkfwxacxoj`) preserved 100% untouched.
+- **Migrations Applied to `Trinityai` (`triapp` schema):**
+  - `triapp_rebirth_core_schema` (10 core tables + covering FK indexes + RLS enabled + `anon` revoked)
+  - `triapp_rebirth_missions_memory_commerce` (8 domain tables + covering FK indexes + RLS enabled)
+- **Code & Config Updated:**
+  - `apps/api/src/config/env.ts`, `apps/api/src/db/postgres.ts`, `apps/api/src/index.ts` (`DATABASE_SCHEMA=triapp`, `-c search_path=triapp,public`)
+  - `services/python-worker/src/triapp_worker/config.py`, `db.py`, `app.py` (`DATABASE_SCHEMA=triapp`, `-c search_path=triapp,public`)
+  - `.env.example`, `docs/WORK_PACKAGES.md`, `docs/INFRASTRUCTURE_PRESERVATION_INVENTORY.md`
+- **Live & Local Verification Results:**
+  - Live `list_tables(schemas=["triapp"])`: 18/18 tables present, `rls_enabled: true` on 18/18.
+  - Live `execute_sql` transaction test: verified `search_path=triapp,public` insert/query round-trip, verified `anon` role denied with `insufficient_privilege`, cleaned up with 0 residual rows.
+  - Live `get_advisors` (`security` & `performance`): 0 `ERROR`, 0 `WARN` findings on `triapp` schema.
+  - `pytest -q services/python-worker/tests`: PASS (11/11 tests passed)
+  - `npm run lint:guards`: PASS (0 violations)
+  - `npm run build`: PASS
+  - `npm run typecheck`: PASS
+  - `npm run test`: PASS (16 test files, 39/39 tests passed)
+
+---
+
+## Entry 009 — Full Database Governance Expansion, Complete `/v1/...` REST API & Python Outbox/Audit Parity
+
+- **Date:** 2026-12-18
+- **Status:** `LIVE_VERIFIED` (Supabase `triapp` schema) & `VERIFIED` (API + Worker + Web)
+- **Database Expansion (`Trinityai` `triapp` schema — `triapp_rebirth_governance_and_rls`):**
+  - Added 4 governance/observability tables: `triapp.audit_logs`, `triapp.tool_invocations`, `triapp.approval_requests`, `triapp.model_usage_logs` (total: **22 tables**).
+  - Added `SECURITY INVOKER` `triapp.set_updated_at()` (`SET search_path = ''`) triggers across all 9 mutable tables.
+  - Added initplan-safe `TO authenticated` workspace-member `SELECT` RLS policies across all 22 tables (including `owner_private` sensitivity isolation on `triapp.memory_records`).
+  - Live Supabase Security Advisor: **0 findings** on `triapp` schema; live role-impersonation RLS test verified `member` vs. `owner` memory isolation with 0 residual rows.
+- **API & Worker Additions:**
+  - `apps/api/src/modules/governance/governance-service.ts`, `apps/api/src/db/schema.ts`, `apps/api/src/app.ts`, `apps/api/src/http/routes.ts` (exposed Projects, Missions, SENTINEL, Memory, Commerce/P&L, Approvals, Audit Logs, and Heartbeats on `/v1/...`).
+  - `services/python-worker/src/triapp_worker/audit.py`, `db.py`, `contracts.py`, `app.py` (added `WorkerAuditLogger`, 22-table SQLite parity, and fail-closed `POST /v1/outbox/drain`).
+  - Expanded `apps/api/test/api-e2e.test.ts` and `services/python-worker/tests/test_worker.py`.
+- **Verification Results:**
+  - `pytest -q services/python-worker/tests`: PASS (12/12 tests passed)
+  - `npm run lint:guards`: PASS (0 violations)
+  - `npm run build`: PASS (`@triapp/contracts`, `@triapp/api`, `@triapp/web`)
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (16 test files, 40/40 tests passed)

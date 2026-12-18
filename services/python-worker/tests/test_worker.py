@@ -1,19 +1,94 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
 from fastapi.testclient import TestClient
 
 from triapp_worker.app import create_app
+from triapp_worker.config import WorkerConfig
+from triapp_worker.db import SqliteDatabase
+from triapp_worker.logging_utils import StructuredRedactingLogger
+from triapp_worker.nexus_worker import LeasedNexusJob, NexusWorkerRuntime
+from triapp_worker.outbox import OutboxConsumer
 
 
-def test_health_live() -> None:
-    client = TestClient(create_app())
-    res = client.get("/health/live")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["status"] == "ok"
-    assert data["service"] == "triapp-python-worker"
+def _make_seeded_db() -> SqliteDatabase:
+    db = SqliteDatabase(":memory:")
+    db.apply_core_schema()
+    now = datetime.now(timezone.utc).isoformat()
+    db.execute(
+        "INSERT INTO workspaces (id, slug, name, created_at) VALUES ($1, $2, $3, $4)",
+        ("ws-1", "personal-hq", "Personal HQ", now),
+    )
+    db.execute(
+        "INSERT INTO workspaces (id, slug, name, created_at) VALUES ($1, $2, $3, $4)",
+        ("ws-2", "atome-design", "Atome Design", now),
+    )
+    return db
+
+
+def test_health_live_and_unconfigured_readiness() -> None:
+    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    live = client.get("/health/live")
+    assert live.status_code == 200
+    assert live.json()["status"] == "ok"
+    assert live.json()["service"] == "triapp-python-worker"
+
+    ready = client.get("/health/ready")
+    assert ready.status_code == 503
+    assert ready.json()["status"] == "not_ready"
+    assert ready.json()["database"] == "unconfigured"
+
+
+def test_health_ready_with_connected_database() -> None:
+    db = _make_seeded_db()
+    try:
+        client = TestClient(create_app(config=WorkerConfig(), db=db))
+        ready = client.get("/health/ready")
+        assert ready.status_code == 200
+        body = ready.json()
+        assert body["status"] == "ready"
+        assert body["database"] == "connected"
+        assert body["dialect"] == "sqlite"
+    finally:
+        db.close()
+
+
+def test_config_enforces_prepaid_and_daily_ceiling() -> None:
+    with pytest.raises(ValueError, match="prepaid-only"):
+        WorkerConfig.from_env({"TRINITY_PREPAID_ONLY": "false"})
+
+    with pytest.raises(ValueError):
+        WorkerConfig.from_env({"TRINITY_DAILY_CEILING_CENTS": "501"})
+
+    cfg = WorkerConfig.from_env({"DATABASE_URL": "   ", "TRINITY_WORKER_ID": "w-99"})
+    assert cfg.database_url is None
+    assert cfg.worker_id == "w-99"
+    assert cfg.daily_ceiling_cents == 500
+
+
+def test_logger_redacts_secrets_and_connection_strings() -> None:
+    logger = StructuredRedactingLogger()
+    entry = logger.format_entry(
+        "INFO",
+        "Connected via postgresql://postgres:supersecretpass@db.supabase.co:5432/postgres",
+        database_url="postgresql://user:pass@host/db",
+        authorization="Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature12345",
+        safe_field="ws-1",
+    )
+    assert "supersecretpass" not in entry
+    assert "signature12345" not in entry
+    assert "postgresql://[REDACTED]@" in entry
+    parsed = json.loads(entry)
+    assert parsed["fields"]["database_url"] == "[REDACTED]"
+    assert parsed["fields"]["authorization"] == "[REDACTED]"
+    assert parsed["fields"]["safe_field"] == "ws-1"
 
 
 def test_hermes_blocks_paid_without_reservation() -> None:
-    client = TestClient(create_app())
+    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
     res = client.post(
         "/v1/hermes/execute",
         json={
@@ -31,7 +106,7 @@ def test_hermes_blocks_paid_without_reservation() -> None:
 
 
 def test_hermes_blocks_above_daily_ceiling() -> None:
-    client = TestClient(create_app())
+    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
     res = client.post(
         "/v1/hermes/execute",
         json={
@@ -49,8 +124,65 @@ def test_hermes_blocks_above_daily_ceiling() -> None:
     assert res.json()["error"]["code"] == "BUDGET_EXCEEDED"
 
 
+def test_hermes_verifies_db_reservation_and_emergency_controls() -> None:
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute(
+            """
+            INSERT INTO budget_reservations
+              (id, workspace_id, idempotency_key, provider, reserved_cents, settled_cents, status, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, NULL, 'held', $6, $7)
+            """,
+            ("res-ws2", "ws-2", "idem-1", "openai", 100, now, now),
+        )
+        client = TestClient(create_app(config=WorkerConfig(), db=db))
+
+        # Cross-workspace reservation must be denied
+        cross = client.post(
+            "/v1/hermes/execute",
+            json={
+                "workspace_id": "ws-1",
+                "mission_id": "mis-1",
+                "idempotency_key": "k-cross",
+                "autonomy_level": 1,
+                "max_turns": 2,
+                "estimated_cost_cents": 50,
+                "reservation_id": "res-ws2",
+                "prompt": "Cross workspace attempt",
+            },
+        )
+        assert cross.status_code == 402
+        assert cross.json()["error"]["code"] == "PREPAID_ONLY_VIOLATION"
+
+        # Active workspace emergency halt must return 423
+        db.execute(
+            """
+            INSERT INTO emergency_controls (scope_type, scope_id, halted, reason, updated_by, updated_at)
+            VALUES ('workspace', 'ws-1', 1, 'Owner safety pause', 'owner-1', $1)
+            """,
+            (now,),
+        )
+        halted = client.post(
+            "/v1/hermes/execute",
+            json={
+                "workspace_id": "ws-1",
+                "mission_id": "mis-1",
+                "idempotency_key": "k-halt",
+                "autonomy_level": 1,
+                "max_turns": 2,
+                "estimated_cost_cents": 0,
+                "prompt": "Halted workspace",
+            },
+        )
+        assert halted.status_code == 423
+        assert halted.json()["error"]["code"] == "EMERGENCY_HALT_ACTIVE"
+    finally:
+        db.close()
+
+
 def test_hermes_fails_closed_when_unconfigured() -> None:
-    client = TestClient(create_app())
+    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
     res = client.post(
         "/v1/hermes/execute",
         json={
@@ -65,3 +197,237 @@ def test_hermes_fails_closed_when_unconfigured() -> None:
     )
     assert res.status_code == 503
     assert res.json()["error"]["code"] == "TRANSPORT_UNCONFIGURED"
+
+
+def test_nexus_worker_heartbeat_and_job_lifecycle_with_budget_commit() -> None:
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute(
+            """
+            INSERT INTO budget_reservations
+              (id, workspace_id, idempotency_key, provider, reserved_cents, settled_cents, status, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, NULL, 'held', $6, $7)
+            """,
+            ("res-1", "ws-1", "nexus:job-1", "openai", 50, now, now),
+        )
+        db.execute(
+            """
+            INSERT INTO nexus_jobs
+              (id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+               reservation_id, leased_by, lease_expires_at, payload_json, result_json,
+               last_error, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, 'pending', $5, $6, NULL, NULL, $7, NULL, NULL, $8, $9)
+            """,
+            (
+                "job-1",
+                "ws-1",
+                "analysis.summary",
+                "idem-job-1",
+                50,
+                "res-1",
+                json.dumps({"topic": "daily-brief"}),
+                now,
+                now,
+            ),
+        )
+
+        def summary_handler(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
+            return ({"summary": f"done:{job.payload['topic']}"}, 35)
+
+        client = TestClient(
+            create_app(
+                config=WorkerConfig(worker_id="worker-alpha"),
+                db=db,
+                handlers={"analysis.summary": summary_handler},
+            )
+        )
+
+        hb = client.post(
+            "/v1/worker/heartbeat",
+            json={"status": "healthy", "workspace_id": "ws-1", "metadata": {"slot": 1}},
+        )
+        assert hb.status_code == 200
+        assert hb.json()["worker_id"] == "worker-alpha"
+
+        # Workspace isolation: ticking ws-2 must stay idle and not touch ws-1 job
+        ws2_tick = client.post("/v1/nexus/tick", json={"workspace_id": "ws-2"})
+        assert ws2_tick.status_code == 200
+        assert ws2_tick.json()["outcome"] == "idle"
+
+        # Ticking ws-1 completes job-1, commits reservation at 35 cents, and writes outbox event
+        ws1_tick = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+        assert ws1_tick.status_code == 200
+        assert ws1_tick.json()["outcome"] == "completed"
+        assert ws1_tick.json()["job_id"] == "job-1"
+
+        job_row = db.fetchone("SELECT status, result_json FROM nexus_jobs WHERE id = $1", ("job-1",))
+        assert job_row is not None
+        assert job_row["status"] == "completed"
+        assert json.loads(str(job_row["result_json"])) == {"summary": "done:daily-brief"}
+
+        res_row = db.fetchone(
+            "SELECT status, settled_cents FROM budget_reservations WHERE id = $1",
+            ("res-1",),
+        )
+        assert res_row is not None
+        assert res_row["status"] == "committed"
+        assert res_row["settled_cents"] == 35
+
+        outbox_row = db.fetchone(
+            "SELECT event_type, status FROM event_outbox WHERE event_id = $1",
+            ("nexus.job.completed:job-1",),
+        )
+        assert outbox_row is not None
+        assert outbox_row["event_type"] == "nexus.job.completed"
+        assert outbox_row["status"] == "pending"
+    finally:
+        db.close()
+
+
+def test_nexus_worker_failure_releases_budget_and_expired_lease_takeover() -> None:
+    db = _make_seeded_db()
+    try:
+        t0 = datetime(2026, 12, 18, 12, 0, 0, tzinfo=timezone.utc)
+        t0_iso = t0.isoformat()
+        expired_iso = (t0 - timedelta(seconds=10)).isoformat()
+
+        db.execute(
+            """
+            INSERT INTO budget_reservations
+              (id, workspace_id, idempotency_key, provider, reserved_cents, settled_cents, status, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, NULL, 'held', $6, $7)
+            """,
+            ("res-fail", "ws-1", "nexus:job-fail", "openai", 40, t0_iso, t0_iso),
+        )
+        db.execute(
+            """
+            INSERT INTO nexus_jobs
+              (id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+               reservation_id, leased_by, lease_expires_at, payload_json, result_json,
+               last_error, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, 'leased', $5, $6, 'stale-worker', $7, '{}', NULL, NULL, $8, $9)
+            """,
+            ("job-fail", "ws-1", "broken.job", "idem-fail", 40, "res-fail", expired_iso, t0_iso, t0_iso),
+        )
+
+        def exploding_handler(_job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
+            raise RuntimeError("Upstream timeout")
+
+        runtime = NexusWorkerRuntime(db, worker_id="recovery-worker")
+        outcome = runtime.process_next_job("ws-1", {"broken.job": exploding_handler}, now=t0)
+        assert outcome["outcome"] == "failed"
+        assert outcome["reason"] == "HANDLER_ERROR"
+
+        job_row = db.fetchone("SELECT status, leased_by, last_error FROM nexus_jobs WHERE id = $1", ("job-fail",))
+        assert job_row is not None
+        assert job_row["status"] == "failed"
+        assert job_row["leased_by"] == "recovery-worker"
+        assert "Upstream timeout" in str(job_row["last_error"])
+
+        res_row = db.fetchone("SELECT status FROM budget_reservations WHERE id = $1", ("res-fail",))
+        assert res_row is not None
+        assert res_row["status"] == "released"
+    finally:
+        db.close()
+
+
+def test_outbox_consumer_publish_retry_and_dead_letter() -> None:
+    db = _make_seeded_db()
+    try:
+        consumer = OutboxConsumer(db)
+        t0 = datetime(2026, 12, 18, 12, 0, 0, tzinfo=timezone.utc)
+        consumer.enqueue(
+            event_id="evt-1",
+            workspace_id="ws-1",
+            event_type="mission.created",
+            payload={"missionId": "m-1"},
+            now=t0,
+        )
+        consumer.enqueue(
+            event_id="evt-2",
+            workspace_id="ws-1",
+            event_type="mission.failed",
+            payload={"missionId": "m-2"},
+            now=t0,
+        )
+
+        due = consumer.list_due_events("ws-1", now=t0)
+        assert [e.event_id for e in due] == ["evt-1", "evt-2"]
+
+        consumer.mark_published("ws-1", "evt-1", now=t0)
+
+        # Fail evt-2 until it transitions to dead_letter (max_attempts = 5)
+        status = "pending"
+        for attempt in range(5):
+            status = consumer.mark_failed(
+                "ws-1",
+                "evt-2",
+                f"delivery error {attempt + 1}",
+                now=t0 + timedelta(minutes=attempt * 10),
+            )
+        assert status == "dead_letter"
+
+        final_row = db.fetchone(
+            "SELECT status, attempts FROM event_outbox WHERE event_id = $1",
+            ("evt-2",),
+        )
+        assert final_row is not None
+        assert final_row["status"] == "dead_letter"
+        assert final_row["attempts"] == 5
+    finally:
+        db.close()
+
+
+def test_outbox_drain_endpoint_fail_closed_and_audit_logged() -> None:
+    db = _make_seeded_db()
+    try:
+        consumer = OutboxConsumer(db)
+        consumer.enqueue(
+            event_id="evt-drain-1",
+            workspace_id="ws-1",
+            event_type="nexus.job.completed",
+            payload={"jobId": "j-1"},
+        )
+
+        # Without a configured sink, drain must fail closed with 503
+        unconfigured = TestClient(create_app(config=WorkerConfig(), db=db))
+        res_unconfigured = unconfigured.post(
+            "/v1/outbox/drain",
+            json={"workspace_id": "ws-1", "limit": 10},
+        )
+        assert res_unconfigured.status_code == 503
+        assert res_unconfigured.json()["error"]["code"] == "TRANSPORT_UNCONFIGURED"
+
+        # With a verified sink, drain publishes event and writes audit_logs
+        delivered: list[str] = []
+        configured = TestClient(
+            create_app(
+                config=WorkerConfig(worker_id="worker-drain"),
+                db=db,
+                outbox_sink=lambda event: delivered.append(event.event_id),
+            )
+        )
+        res_ok = configured.post(
+            "/v1/outbox/drain",
+            json={"workspace_id": "ws-1", "limit": 10},
+        )
+        assert res_ok.status_code == 200
+        assert res_ok.json() == {
+            "processed": 1,
+            "published": 1,
+            "failed": 0,
+            "dead_lettered": 0,
+        }
+        assert delivered == ["evt-drain-1"]
+
+        audit_row = db.fetchone(
+            "SELECT action, resource_id, outcome FROM audit_logs WHERE workspace_id = $1",
+            ("ws-1",),
+        )
+        assert audit_row is not None
+        assert audit_row["action"] == "outbox.event.published"
+        assert audit_row["resource_id"] == "evt-drain-1"
+        assert audit_row["outcome"] == "allowed"
+    finally:
+        db.close()

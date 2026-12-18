@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "project": "TRINITY REBIRTH — APEX OMNI",
+  "repository": "sitaoslive/TRIAPP",
+  "updatedAt": "2026-12-18",
+  "entries": [
+    {
+      "requirementId": "RTM-001..RTM-003",
+      "workPackage": "WP-0",
+      "status": "live_verified",
+      "files": ["AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "docs/INFRASTRUCTURE_PRESERVATION_INVENTORY.md", "scripts/backup-repo.mjs"],
+      "tests": ["npm run backup:verify"],
+      "blockers": []
+    },
+    {
+      "requirementId": "RTM-004..RTM-010",
+      "workPackage": "WP-1",
+      "status": "tested",
+      "files": ["packages/contracts/src/", "apps/api/src/config/", "apps/api/src/errors/", "apps/api/src/logging/", "apps/api/src/db/", "apps/api/src/http/server.ts"],
+      "tests": ["apps/api/test/config.test.ts", "apps/api/test/errors-and-logger.test.ts", "apps/api/test/db.test.ts", "apps/api/test/http-server.test.ts"],
+      "blockers": []
+    },
+    {
+      "requirementId": "RTM-011..RTM-019",
+      "workPackage": "WP-2A..WP-2I",
+      "status": "tested",
+      "files": ["apps/api/src/modules/auth/", "apps/api/src/modules/workspaces/", "apps/api/src/modules/financial/", "apps/api/src/modules/events/", "apps/api/src/modules/nexus/", "apps/api/src/modules/hermes/", "apps/api/src/modules/tools/", "apps/api/src/modules/control/", "scripts/ci-guards.mjs"],
+      "tests": ["apps/api/test/auth.test.ts", "apps/api/test/workspaces.test.ts", "apps/api/test/financial.test.ts", "apps/api/test/events.test.ts", "apps/api/test/nexus.test.ts", "apps/api/test/hermes.test.ts", "apps/api/test/tool-gateway-and-controls.test.ts"],
+      "blockers": []
+    },
+    {
+      "requirementId": "RTM-020",
+      "workPackage": "WP-3A",
+      "status": "integrated",
+      "files": ["apps/api/src/http/routes.ts", "apps/api/src/app.ts", "apps/api/src/modules/governance/governance-service.ts", "apps/api/src/modules/flags/feature-flags.ts", "apps/api/src/modules/webhooks/webhook-gateway.ts", "apps/api/src/modules/agents/agent-registry.ts", "apps/api/src/modules/assets/asset-service.ts"],
+      "tests": ["apps/api/test/api-e2e.test.ts", "apps/api/test/architecture-fitness.test.ts", "apps/api/test/vertical-slices.test.ts"],
+      "blockers": []
+    },
+    {
+      "requirementId": "RTM-027",
+      "workPackage": "WP-3B",
+      "status": "live_verified",
+      "files": ["supabase/migrations/20261218000003_triapp_isolated_schema.sql", "supabase/migrations/20261218000004_triapp_governance_and_rls.sql", "supabase/migrations/20261218000005_triapp_flags_webhooks_assets.sql"],
+      "tests": ["Supabase MCP list_tables (25/25 RLS)", "Supabase MCP get_advisors (0 security lints on triapp)", "Supabase MCP live RLS role-impersonation SQL test"],
+      "blockers": []
+    },
+    {
+      "requirementId": "RTM-021..RTM-023",
+      "workPackage": "WP-4A..WP-4C",
+      "status": "tested",
+      "files": ["apps/api/src/modules/memory/", "apps/api/src/modules/missions/", "apps/api/src/modules/commerce/", "apps/api/src/modules/providers/"],
+      "tests": ["apps/api/test/memory-and-missions.test.ts", "apps/api/test/commerce-ledger.test.ts", "apps/api/test/model-gateway.test.ts"],
+      "blockers": ["External paid AI/Stripe credentials uncommissioned (fail-closed)"]
+    },
+    {
+      "requirementId": "RTM-024",
+      "workPackage": "WP-5A",
+      "status": "tested",
+      "files": ["apps/web/src/"],
+      "tests": ["npm run build", "npm run typecheck"],
+      "blockers": []
+    },
+    {
+      "requirementId": "RTM-025",
+      "workPackage": "WP-5B",
+      "status": "implemented",
+      "files": ["apps/android/"],
+      "tests": [],
+      "blockers": ["JDK 17 + Android SDK not installed on host"]
+    },
+    {
+      "requirementId": "RTM-026",
+      "workPackage": "WP-5C",
+      "status": "integrated",
+      "files": ["services/python-worker/src/triapp_worker/"],
+      "tests": ["services/python-worker/tests/test_worker.py (12/12 passed)"],
+      "blockers": ["Upstream Hermes LLM provider uncommissioned (fails closed 503)"]
+    }
+  ]
+}

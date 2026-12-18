@@ -9,6 +9,8 @@ description = "TRINITY REBIRTH persistent Python/FastAPI worker & governed Herme
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0,<1.0.0",
+    "psycopg[binary]>=3.2.0,<4.0.0",
+    "psycopg-pool>=3.2.0,<4.0.0",
     "pydantic>=2.10.0,<3.0.0",
     "uvicorn>=0.34.0,<1.0.0",
 ]

@@ -10,6 +10,7 @@ import type {
 
 export interface PostgresClientOptions {
   connectionString: string;
+  schema?: string;
   maxConnections?: number;
   connectionTimeoutMs?: number;
   healthTimeoutMs?: number;
@@ -22,10 +23,15 @@ export class PostgresDatabaseClient implements DatabaseClient {
 
   public constructor(options: PostgresClientOptions) {
     this.defaultHealthTimeoutMs = options.healthTimeoutMs ?? 2000;
+    const schema = options.schema ?? "triapp";
+    if (!/^[a-z_][a-z0-9_]*$/.test(schema)) {
+      throw new DatabaseError(`Invalid PostgreSQL schema identifier: ${schema}`);
+    }
     this.pool = new Pool({
       connectionString: options.connectionString,
       max: options.maxConnections ?? 10,
       connectionTimeoutMillis: options.connectionTimeoutMs ?? 5000,
+      options: `-c search_path=${schema},public`,
     });
   }
 

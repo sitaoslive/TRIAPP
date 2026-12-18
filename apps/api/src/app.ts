@@ -4,13 +4,21 @@ import type { DatabaseClient } from "./db/types.js";
 import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
+import { AgentManifestRegistry } from "./modules/agents/agent-registry.js";
+import { PrivateAssetService } from "./modules/assets/asset-service.js";
 import { AuthTokenService } from "./modules/auth/token-service.js";
+import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
 import { FinancialGovernor } from "./modules/financial/financial-governor.js";
+import { FeatureFlagService } from "./modules/flags/feature-flags.js";
+import { GovernanceService } from "./modules/governance/governance-service.js";
 import { HermesRouter, type HermesTransportAdapter } from "./modules/hermes/hermes-router.js";
+import { ScopedMemoryService } from "./modules/memory/memory-service.js";
+import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
 import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { ToolGateway } from "./modules/tools/tool-gateway.js";
+import { WebhookGateway } from "./modules/webhooks/webhook-gateway.js";
 import { WorkspaceService } from "./modules/workspaces/workspace-service.js";
 
 export interface BuiltApiApplication {
@@ -24,6 +32,14 @@ export interface BuiltApiApplication {
     hermes: HermesRouter;
     emergency: EmergencyControlsService;
     toolGateway: ToolGateway;
+    memory: ScopedMemoryService;
+    missions: MissionAndSentinelEngine;
+    commerce: CommerceAndFinancialLedger;
+    governance: GovernanceService;
+    flags: FeatureFlagService;
+    webhooks: WebhookGateway;
+    agents: AgentManifestRegistry;
+    assets: PrivateAssetService;
   };
 }
 
@@ -48,6 +64,14 @@ export function buildApiApplication(deps: {
   );
   const emergency = new EmergencyControlsService(deps.db);
   const toolGateway = new ToolGateway({ workspaces, financial, emergency });
+  const memory = new ScopedMemoryService(deps.db, workspaces);
+  const missions = new MissionAndSentinelEngine(deps.db, workspaces, outbox);
+  const commerce = new CommerceAndFinancialLedger(deps.db, outbox);
+  const governance = new GovernanceService(deps.db, workspaces, outbox);
+  const flags = new FeatureFlagService(deps.db);
+  const webhooks = new WebhookGateway(deps.db, outbox);
+  const agents = new AgentManifestRegistry();
+  const assets = new PrivateAssetService(deps.db, workspaces);
 
   const routes = createCoreRoutes({
     auth,
@@ -56,6 +80,10 @@ export function buildApiApplication(deps: {
     nexus,
     hermes,
     emergency,
+    memory,
+    missions,
+    commerce,
+    governance,
   });
 
   const server = createApiServer({
@@ -76,6 +104,14 @@ export function buildApiApplication(deps: {
       hermes,
       emergency,
       toolGateway,
+      memory,
+      missions,
+      commerce,
+      governance,
+      flags,
+      webhooks,
+      agents,
+      assets,
     },
   };
 }

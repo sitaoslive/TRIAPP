@@ -237,6 +237,102 @@ CREATE TABLE IF NOT EXISTS financial_transactions (
   occurred_at TEXT NOT NULL,
   UNIQUE (workspace_id, category, external_ref)
 );
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  actor_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  resource_type TEXT NOT NULL,
+  resource_id TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('allowed', 'denied', 'failed')),
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tool_invocations (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  actor_id TEXT NOT NULL,
+  tool_name TEXT NOT NULL,
+  risk_level TEXT NOT NULL CHECK (risk_level IN ('read_only', 'write_internal', 'external_side_effect', 'financial')),
+  status TEXT NOT NULL CHECK (status IN ('succeeded', 'blocked', 'failed')),
+  reservation_id TEXT REFERENCES budget_reservations(id) ON DELETE RESTRICT,
+  input_hash TEXT NOT NULL,
+  output_json TEXT,
+  error_code TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS approval_requests (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  requested_by TEXT NOT NULL,
+  action_type TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  estimated_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_cents >= 0),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'expired')),
+  decided_by TEXT,
+  decision_reason TEXT,
+  created_at TEXT NOT NULL,
+  decided_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS model_usage_logs (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  mission_id TEXT REFERENCES missions(id) ON DELETE SET NULL,
+  provider TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  reservation_id TEXT REFERENCES budget_reservations(id) ON DELETE RESTRICT,
+  input_tokens INTEGER NOT NULL DEFAULT 0 CHECK (input_tokens >= 0),
+  output_tokens INTEGER NOT NULL DEFAULT 0 CHECK (output_tokens >= 0),
+  cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+  status TEXT NOT NULL CHECK (status IN ('succeeded', 'blocked', 'failed')),
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feature_flags (
+  flag_key TEXT NOT NULL,
+  scope_type TEXT NOT NULL CHECK (scope_type IN ('global', 'environment', 'workspace', 'provider', 'agent', 'commercial')),
+  scope_id TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  owner TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  rollback_behavior TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (flag_key, scope_type, scope_id)
+);
+
+CREATE TABLE IF NOT EXISTS webhook_receipts (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  external_event_id TEXT NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  signature_verified INTEGER NOT NULL,
+  payload_sha256 TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('accepted', 'processed', 'rejected', 'duplicate')),
+  received_at TEXT NOT NULL,
+  UNIQUE (provider, external_event_id)
+);
+
+CREATE TABLE IF NOT EXISTS private_assets (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  owner_user_id TEXT NOT NULL,
+  asset_type TEXT NOT NULL CHECK (asset_type IN ('digital_product', 'art_design', 'video', 'image', 'document', 'software_artifact', 'agent_evidence')),
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  byte_size INTEGER NOT NULL CHECK (byte_size >= 0),
+  sha256_checksum TEXT NOT NULL,
+  storage_key TEXT NOT NULL UNIQUE,
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  metadata_json TEXT NOT NULL DEFAULT '{}',
+  deleted_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {
