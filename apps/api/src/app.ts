@@ -12,6 +12,7 @@ import {
 import { PrivateAssetService } from "./modules/assets/asset-service.js";
 import { AuthTokenService } from "./modules/auth/token-service.js";
 import { CapabilityStoreService } from "./modules/capabilities/capability-store.js";
+import { CinemaService } from "./modules/cinema/cinema-service.js";
 import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
@@ -62,6 +63,7 @@ export interface BuiltApiApplication {
     capabilities: CapabilityStoreService;
     delegations: SpecialistDelegationService;
     evaluator: AgentEvaluationRunner;
+    cinema: CinemaService;
   };
 }
 
@@ -110,6 +112,13 @@ export function buildApiApplication(deps: {
   const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
   const delegations = new SpecialistDelegationService(workspaces, emergency);
   const evaluator = new AgentEvaluationRunner(jarvis);
+  const cinema = new CinemaService({
+    db: deps.db,
+    workspaces,
+    financial,
+    emergency,
+    outbox,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -135,6 +144,7 @@ export function buildApiApplication(deps: {
     proactive,
     capabilities,
     delegations,
+    cinema,
   });
 
   const server = createApiServer({
@@ -173,6 +183,7 @@ export function buildApiApplication(deps: {
       capabilities,
       delegations,
       evaluator,
+      cinema,
     },
   };
 }

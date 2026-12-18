@@ -16,6 +16,7 @@ import {
 import type { PrivateAssetService } from "../modules/assets/asset-service.js";
 import type { AuthTokenService } from "../modules/auth/token-service.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
+import type { CinemaService } from "../modules/cinema/cinema-service.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
@@ -364,6 +365,75 @@ const DelegationValidateBodySchema = z
   })
   .strict();
 
+const CinemaBrandBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    brandName: z.string().min(1),
+    positioning: z.string().min(1),
+    voiceTone: z.string().min(1),
+    palette: z.record(z.string(), z.string()),
+    typography: z.record(z.string(), z.string()),
+    prohibitedElements: z.array(z.string()).default([]),
+    approvedClaims: z.array(z.string()).default([]),
+  })
+  .strict();
+
+const CinemaCampaignBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    projectId: z.string().min(1).nullable().optional(),
+    title: z.string().min(1),
+    commercialObjective: z.string().min(1),
+    budgetCapCents: z.number().int().min(0).max(500),
+    visualBible: z.record(z.string(), z.unknown()).default({}),
+    script: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+
+const CinemaMediaJobBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    campaignId: z.string().min(1),
+    sceneId: z.string().min(1).nullable().optional(),
+    provider: z.string().min(1),
+    model: z.string().min(1),
+    generationType: z.enum([
+      "text_to_image",
+      "image_edit",
+      "text_to_video",
+      "image_to_video",
+      "narration",
+    ]),
+    idempotencyKey: z.string().min(1),
+    prompt: z.string().min(1),
+    estimatedCostCents: z.number().int().min(0).max(500),
+    prepaidWalletVerified: z.boolean().default(false),
+    keyframeAssetId: z.string().min(1).nullable().optional(),
+  })
+  .strict();
+
+const CinemaScheduleBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    campaignId: z.string().min(1),
+    channel: z.enum([
+      "instagram_reels",
+      "instagram_carousel",
+      "tiktok",
+      "youtube_shorts",
+      "facebook",
+      "linkedin",
+    ]),
+    ghlAccountRef: z.string().min(1),
+    approvedAssetId: z.string().min(1),
+    approvedAssetVersion: z.number().int().min(1),
+    caption: z.string().min(1),
+    scheduledForIso: z.string().datetime(),
+    timezone: z.string().min(1).default("America/New_York"),
+    idempotencyKey: z.string().min(1),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -406,6 +476,7 @@ export interface CoreRouteServices {
   proactive: ProactiveTriggerEvaluator;
   capabilities: CapabilityStoreService;
   delegations: SpecialistDelegationService;
+  cinema: CinemaService;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -1102,6 +1173,74 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           evidenceRequirements: body.evidenceRequirements,
         });
         sendJson(ctx.res, 200, { delegation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/brands",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaBrandBodySchema, await readJsonBody(ctx.req));
+        const brand = await services.cinema.upsertBrandProfile({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { brand });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/campaigns",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaCampaignBodySchema, await readJsonBody(ctx.req));
+        const campaign = await services.cinema.createCampaign({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),
+          title: body.title,
+          commercialObjective: body.commercialObjective,
+          budgetCapCents: body.budgetCapCents,
+          visualBible: body.visualBible,
+          script: body.script,
+        });
+        sendJson(ctx.res, 201, { campaign });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/jobs",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaMediaJobBodySchema, await readJsonBody(ctx.req));
+        const job = await services.cinema.submitMediaJob({
+          workspaceId: body.workspaceId,
+          campaignId: body.campaignId,
+          ...(body.sceneId !== undefined ? { sceneId: body.sceneId } : {}),
+          actorUserId: principal.userId,
+          provider: body.provider,
+          model: body.model,
+          generationType: body.generationType,
+          idempotencyKey: body.idempotencyKey,
+          prompt: body.prompt,
+          estimatedCostCents: body.estimatedCostCents,
+          prepaidWalletVerified: body.prepaidWalletVerified,
+          ...(body.keyframeAssetId !== undefined ? { keyframeAssetId: body.keyframeAssetId } : {}),
+        });
+        sendJson(ctx.res, job.deduplicated ? 200 : 201, { job });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/schedules",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaScheduleBodySchema, await readJsonBody(ctx.req));
+        const schedule = await services.cinema.schedulePublication({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, schedule.deduplicated ? 200 : 201, { schedule });
       },
     },
   ];

@@ -391,6 +391,132 @@ CREATE TABLE IF NOT EXISTS knowledge_documents (
   created_at TEXT NOT NULL,
   UNIQUE (workspace_id, content_sha256)
 );
+
+CREATE TABLE IF NOT EXISTS brand_profiles (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE,
+  brand_name TEXT NOT NULL,
+  positioning TEXT NOT NULL,
+  voice_tone TEXT NOT NULL,
+  palette_json TEXT NOT NULL,
+  typography_json TEXT NOT NULL,
+  prohibited_elements_json TEXT NOT NULL DEFAULT '[]',
+  approved_claims_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS product_references (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  material_notes TEXT NOT NULL,
+  dimensions_json TEXT NOT NULL DEFAULT '{}',
+  preservation_rules_json TEXT NOT NULL DEFAULT '[]',
+  asset_id TEXT REFERENCES private_assets(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS creative_campaigns (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  commercial_objective TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN (
+    'draft', 'researching', 'strategy_ready', 'concept_ready', 'script_ready',
+    'storyboard_ready', 'generating_images', 'inspecting_images', 'generating_video',
+    'editing', 'inspecting_final_media', 'awaiting_approval', 'approved',
+    'scheduled', 'publishing', 'published', 'measuring_performance',
+    'completed', 'blocked', 'failed', 'cancelled'
+  )),
+  budget_cap_cents INTEGER NOT NULL DEFAULT 0 CHECK (budget_cap_cents >= 0 AND budget_cap_cents <= 500),
+  visual_bible_json TEXT NOT NULL DEFAULT '{}',
+  script_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS creative_scenes (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  campaign_id TEXT NOT NULL REFERENCES creative_campaigns(id) ON DELETE CASCADE,
+  scene_number INTEGER NOT NULL CHECK (scene_number >= 1),
+  duration_seconds INTEGER NOT NULL CHECK (duration_seconds >= 1 AND duration_seconds <= 60),
+  image_prompt TEXT NOT NULL,
+  motion_prompt TEXT NOT NULL DEFAULT '',
+  keyframe_asset_id TEXT REFERENCES private_assets(id) ON DELETE SET NULL,
+  video_asset_id TEXT REFERENCES private_assets(id) ON DELETE SET NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'image_ready', 'video_ready', 'rejected', 'approved')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (campaign_id, scene_number)
+);
+
+CREATE TABLE IF NOT EXISTS media_generation_jobs (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  campaign_id TEXT NOT NULL REFERENCES creative_campaigns(id) ON DELETE CASCADE,
+  scene_id TEXT REFERENCES creative_scenes(id) ON DELETE SET NULL,
+  provider TEXT NOT NULL CHECK (provider IN ('openai_images', 'ltx_direct', 'elevenlabs')),
+  model TEXT NOT NULL,
+  generation_type TEXT NOT NULL CHECK (generation_type IN ('text_to_image', 'image_edit', 'text_to_video', 'image_to_video', 'narration')),
+  idempotency_key TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  estimated_cost_cents INTEGER NOT NULL CHECK (estimated_cost_cents >= 0 AND estimated_cost_cents <= 500),
+  actual_cost_cents INTEGER CHECK (actual_cost_cents IS NULL OR actual_cost_cents >= 0),
+  reservation_id TEXT REFERENCES budget_reservations(id) ON DELETE RESTRICT,
+  provider_job_ref TEXT,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
+  result_asset_id TEXT REFERENCES private_assets(id) ON DELETE SET NULL,
+  last_error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS editable_timelines (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  campaign_id TEXT NOT NULL REFERENCES creative_campaigns(id) ON DELETE CASCADE,
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  tracks_json TEXT NOT NULL,
+  export_settings_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS carousel_compositions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  campaign_id TEXT NOT NULL REFERENCES creative_campaigns(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  slides_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'inspected', 'approved', 'exported')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS publication_schedules (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  campaign_id TEXT NOT NULL REFERENCES creative_campaigns(id) ON DELETE CASCADE,
+  channel TEXT NOT NULL CHECK (channel IN ('instagram_reels', 'instagram_carousel', 'tiktok', 'youtube_shorts', 'facebook', 'linkedin')),
+  ghl_account_ref TEXT NOT NULL,
+  approved_asset_id TEXT NOT NULL REFERENCES private_assets(id) ON DELETE RESTRICT,
+  approved_asset_version INTEGER NOT NULL CHECK (approved_asset_version >= 1),
+  caption TEXT NOT NULL,
+  scheduled_for TEXT NOT NULL,
+  timezone TEXT NOT NULL DEFAULT 'America/New_York',
+  idempotency_key TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('scheduled', 'publishing', 'published', 'failed', 'cancelled')),
+  external_post_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, idempotency_key)
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

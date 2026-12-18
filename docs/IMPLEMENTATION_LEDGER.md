@@ -217,3 +217,23 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run test` (Vitest): PASS (20 test files, 56/56 tests passed)
   - `pytest -q services/python-worker/tests`: PASS (12/12 tests passed)
   - `npm run backup:verify`: Executed and verified after commit.
+
+
+---
+
+## Entry 011 — Part 04: Trinity Cinema Automated Content System (OpenAI Images + Direct LTX Video, Zero `fal.ai`)
+
+- **Date:** 2026-12-18
+- **Status:** `LIVE_VERIFIED` (Supabase 37-table `triapp` schema) & `VERIFIED` (API + Worker + Web)
+- **Live Supabase Expansion (`20261218000007_triapp_cinema_system.sql`):**
+  - Added 8 Cinema tables (`brand_profiles`, `product_references`, `creative_campaigns`, `creative_scenes`, `media_generation_jobs`, `editable_timelines`, `carousel_compositions`, `publication_schedules`) — bringing `triapp` to **37/37 tables** and **37/37 RLS policies** with **0 Security Advisor findings**.
+- **Modules & Routes Added:**
+  - `apps/api/src/modules/cinema/providers.ts`: Canonical `OpenAiImageAdapter`, `LtxDirectVideoAdapter` (strictly forbids `fal.ai` routing, fails closed without keys), structured image prompt & LTX motion prompt engines.
+  - `apps/api/src/modules/cinema/cinema-service.ts`: Brand profiles, product references, 21-state creative campaign machine, budget-gated idempotent media jobs, SENTINEL keyframe gate before animation, non-destructive timelines, editable carousels, and version-pinned GHL publication schedules (never marks `scheduled` as `published`).
+  - Wired `/v1/cinema/brands`, `/v1/cinema/campaigns`, `/v1/cinema/jobs`, `/v1/cinema/schedules` + `docs/architecture/CINEMA_WORKFLOWS.md` (`CIN-01`..`CIN-20`).
+- **Verification Results:**
+  - `npm run lint:guards`: PASS (0 violations across TS & Python)
+  - `npm run build` & `npm run typecheck`: PASS (0 errors)
+  - `npm run test` (Vitest): PASS (22 test files, 62/62 tests passed — all 5 Part 04 vertical slices certified)
+  - `pytest -q services/python-worker/tests`: PASS (12/12 tests passed)
+  - `npm run backup:verify`: Executed and verified after commit.
