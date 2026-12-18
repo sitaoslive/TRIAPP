@@ -1,0 +1,59 @@
+import { loadConfig } from "./config/env.js";
+import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "./db/postgres.js";
+import { createApiServer } from "./http/server.js";
+import { createLogger } from "./logging/logger.js";
+
+async function main(): Promise<void> {
+  const config = loadConfig(process.env);
+  const logger = createLogger(config.LOG_LEVEL);
+
+  const db =
+    config.DATABASE_URL !== undefined
+      ? new PostgresDatabaseClient({
+          connectionString: config.DATABASE_URL,
+          maxConnections: config.DATABASE_POOL_MAX,
+          connectionTimeoutMs: config.DATABASE_CONNECT_TIMEOUT_MS,
+          healthTimeoutMs: config.DATABASE_HEALTH_TIMEOUT_MS,
+        })
+      : new UnconfiguredDatabaseClient();
+
+  const server = createApiServer({ config, db, logger });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(config.PORT, config.HOST, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+
+  logger.info("triapp-api listening", {
+    host: config.HOST,
+    port: config.PORT,
+    nodeEnv: config.NODE_ENV,
+    dbEngine: db.engine,
+    prepaidOnly: config.TRINITY_PREPAID_ONLY,
+  });
+
+  const shutdown = async (signal: string): Promise<void> => {
+    logger.info("Shutting down triapp-api", { signal });
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    await db.close();
+    process.exit(0);
+  };
+
+  process.once("SIGINT", () => {
+    void shutdown("SIGINT");
+  });
+  process.once("SIGTERM", () => {
+    void shutdown("SIGTERM");
+  });
+}
+
+void main().catch((error: unknown) => {
+  const logger = createLogger("error");
+  logger.error("Fatal boot error", { error });
+  process.exit(1);
+});

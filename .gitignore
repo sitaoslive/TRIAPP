@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.local
+.env.*.local
+*.log
+*.bundle
+*.sha256
+.DS_Store
+Thumbs.db

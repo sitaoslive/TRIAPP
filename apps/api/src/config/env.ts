@@ -1,0 +1,96 @@
+import { z } from "zod";
+import { ValidationError } from "../errors/app-error.js";
+
+const BooleanEnvSchema = z
+  .union([z.boolean(), z.string()])
+  .transform((value, ctx) => {
+    if (typeof value === "boolean") {
+      return value;
+    }
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "true" || normalized === "1") {
+      return true;
+    }
+    if (normalized === "false" || normalized === "0") {
+      return false;
+    }
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `Expected boolean ("true" | "false"), received "${value}"`,
+    });
+    return z.NEVER;
+  });
+
+const OptionalNonEmptyStringSchema = z
+  .string()
+  .optional()
+  .transform((v) => {
+    if (v === undefined) return undefined;
+    const trimmed = v.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  });
+
+export const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
+    APP_VERSION: z.string().trim().min(1).default("0.1.0"),
+    HOST: z.string().trim().min(1).default("127.0.0.1"),
+    PORT: z.coerce.number().int().min(0).max(65535).default(3001),
+    LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    DATABASE_URL: OptionalNonEmptyStringSchema,
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
+    DATABASE_HEALTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000),
+    TRINITY_PREPAID_ONLY: BooleanEnvSchema.default(true),
+    TRINITY_AUTH_TOKEN_SECRET: OptionalNonEmptyStringSchema,
+    TRINITY_AUTH_ISSUER: z.string().trim().min(1).default("trinity-rebirth"),
+    TRINITY_AUTH_AUDIENCE: z.string().trim().min(1).default("trinity-api"),
+  })
+  .superRefine((env, ctx) => {
+    if (env.DATABASE_URL !== undefined) {
+      const lower = env.DATABASE_URL.toLowerCase();
+      if (!lower.startsWith("postgres://") && !lower.startsWith("postgresql://")) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["DATABASE_URL"],
+          message: "DATABASE_URL must use postgres:// or postgresql:// scheme",
+        });
+      }
+    }
+
+    if (env.NODE_ENV === "production" || env.NODE_ENV === "staging") {
+      if (!env.DATABASE_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["DATABASE_URL"],
+          message: `DATABASE_URL is required in ${env.NODE_ENV}`,
+        });
+      }
+      if (!env.TRINITY_AUTH_TOKEN_SECRET || env.TRINITY_AUTH_TOKEN_SECRET.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["TRINITY_AUTH_TOKEN_SECRET"],
+          message: `TRINITY_AUTH_TOKEN_SECRET (min 32 chars) is required in ${env.NODE_ENV}`,
+        });
+      }
+    }
+  });
+
+export type AppConfig = z.infer<typeof EnvSchema>;
+
+export function loadConfig(rawEnv: Record<string, string | undefined> = process.env): AppConfig {
+  const parsed = EnvSchema.safeParse(rawEnv);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string[]> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.join(".") || "_root";
+      const existing = fieldErrors[key] ?? [];
+      existing.push(issue.message);
+      fieldErrors[key] = existing;
+    }
+    throw new ValidationError("Invalid environment configuration", {
+      fields: fieldErrors,
+    });
+  }
+  return parsed.data;
+}

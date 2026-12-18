@@ -1,0 +1,29 @@
+# Capability Registry — TRINITY REBIRTH
+
+Every runtime capability must be registered here with its truthful operational state. Unregistered or unverified capabilities are forbidden in production.
+
+## Status Definitions
+
+- `ACTIVE_LOCAL` — Implemented, tested, and verified in local/CI execution.
+- `PLANNED` — Scheduled in the master implementation sequence; no stub code exists.
+- `BLOCKED_EXTERNAL` — Requires external credentials, plugin sign-in, or explicit owner authorization before commissioning.
+
+## Registry
+
+| Capability ID | Domain | Description | Status | Gate / Dependency |
+| :--- | :--- | :--- | :--- | :--- |
+| `CAP-CORE-CONFIG` | Foundation | Zod-validated fail-closed configuration loader | `ACTIVE_LOCAL` | Phase 1 verified |
+| `CAP-CORE-HEALTH` | Foundation | HTTP liveness (`/health/live`) and DB-backed readiness (`/health/ready`) | `ACTIVE_LOCAL` | Phase 1 verified |
+| `CAP-CORE-DB` | Foundation | PostgreSQL (`pg.Pool`) connectivity + real SQL test adapter (`node:sqlite`) | `ACTIVE_LOCAL` | Phase 1 verified |
+| `CAP-OPS-BACKUP` | Governance | Independent local Git bundle backup + SHA-256 verification | `ACTIVE_LOCAL` | Phase 0/1 verified |
+| `CAP-AUTH-SESSION` | Security | Signed bearer token verification & fail-closed auth middleware | `PLANNED` | WP-2A |
+| `CAP-WORKSPACE-RBAC` | Multi-Tenancy | Workspace isolation, role enforcement & PostgreSQL RLS | `PLANNED` | WP-2B |
+| `CAP-FIN-GOVERNOR` | Finance | Prepaid-only spend governor, caps, atomic hold/commit/release ledger | `PLANNED` | WP-2C |
+| `CAP-EVENT-OUTBOX` | Messaging | Transactional outbox, idempotent deduplication, retry/DLQ | `PLANNED` | WP-2D |
+| `CAP-NEXUS-CORE` | Orchestration | Deterministic job state machine, leases, heartbeats, budget gate | `PLANNED` | WP-2E |
+| `CAP-HERMES-CORE` | Communications | Quiet-hours, opt-out suppression & fail-closed dispatch router | `PLANNED` | WP-2F |
+| `CAP-EXT-SUPABASE` | External DB | Live Supabase project integration | `BLOCKED_EXTERNAL` | Requires `supabase` plugin sign-in |
+| `CAP-EXT-STRIPE` | Commerce | Live checkout & webhook settlement | `BLOCKED_EXTERNAL` | Requires tax confirmation & Stripe keys |
+| `CAP-EXT-GHL` | CRM | Outbound GoHighLevel messaging & booking relay | `BLOCKED_EXTERNAL` | Requires verified sender, address, unsubscribe & HMAC |
+| `CAP-EXT-AI-MEDIA` | AI Providers | Neokens, Apify, fal.ai, LTX, ElevenLabs execution | `BLOCKED_EXTERNAL` | Requires owner budget policy & prepaid verification |
+| `CAP-EXT-PUSH` | Mobile | Native Android/FCM or iOS/APNs push notifications | `BLOCKED_EXTERNAL` | Requires Firebase/APNs commissioning & device tests |

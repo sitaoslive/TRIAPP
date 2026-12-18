@@ -1,0 +1,20 @@
+# Requirements Traceability Matrix (RTM)
+
+| Req ID | Phase / WP | Requirement | Architectural Artifact / Code Path | Verification Evidence | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `RTM-001` | Phase 0 | Read-only audit of existing authorized infrastructure without overwriting resources | `docs/INFRASTRUCTURE_PRESERVATION_INVENTORY.md` | Live GitHub & Cloudflare MCP reads + read-only local artifact catalog | `VERIFIED` |
+| `RTM-002` | Phase 0 | Private Git repository with independent verified backup procedure | `sitaoslive/TRIAPP`, `scripts/backup-repo.mjs`, `docs/BACKUP_AND_RECOVERY.md` | `npm run backup:verify` + `git bundle verify` | `VERIFIED` |
+| `RTM-003` | Phase 0 | Project constitution, architecture, engineering rules, threat model, dependency & contract policies | `AGENTS.md`, `docs/*.md` | Files authored and reviewed | `VERIFIED` |
+| `RTM-004` | Phase 1 | Shared schema-first contract package | `packages/contracts/` | `npm run build` & `npm run typecheck` | `VERIFIED` |
+| `RTM-005` | Phase 1 | Strict Zod-validated environment configuration with fail-closed defaults | `apps/api/src/config/env.ts` | `apps/api/test/config.test.ts` (5 passed) | `VERIFIED` |
+| `RTM-006` | Phase 1 | Structured error hierarchy and safe HTTP serialization | `apps/api/src/errors/app-error.ts` | `apps/api/test/errors-and-logger.test.ts` (5 passed) | `VERIFIED` |
+| `RTM-007` | Phase 1 | Structured JSON logger with automatic secret redaction | `apps/api/src/logging/logger.ts` | `apps/api/test/errors-and-logger.test.ts` (5 passed) | `VERIFIED` |
+| `RTM-008` | Phase 1 | Real database connectivity (`pg` pool + `SELECT 1` health check) | `apps/api/src/db/` | `apps/api/test/db.test.ts` (3 passed) | `VERIFIED` |
+| `RTM-009` | Phase 1 | Minimal real HTTP backend (`/health/live`, `/health/ready`) | `apps/api/src/http/server.ts` | `apps/api/test/http-server.test.ts` (3 passed) | `VERIFIED` |
+| `RTM-010` | Phase 1 | Mandatory CI checks (typecheck, test, build, backup verification) | `.github/workflows/ci.yml` | Local parity run of build, typecheck, test, backup | `VERIFIED` |
+| `RTM-011` | WP-2A | Fail-closed authentication & signed token/session verification | `apps/api/src/modules/auth/` | Auth unit & HTTP middleware tests | `PENDING` |
+| `RTM-012` | WP-2B | Workspace isolation, RBAC, and PostgreSQL RLS migration | `apps/api/src/modules/workspaces/`, `supabase/migrations/` | Cross-tenant denial & RBAC tests | `PENDING` |
+| `RTM-013` | WP-2C | Financial governor: prepaid-only enforcement & atomic budget reservations | `apps/api/src/modules/financial/`, `supabase/migrations/` | Budget cap, idempotency & release tests | `PENDING` |
+| `RTM-014` | WP-2D | Transactional event outbox with deduplication & dead-letter state machine | `apps/api/src/modules/events/`, `supabase/migrations/` | Outbox atomicity & retry tests | `PENDING` |
+| `RTM-015` | WP-2E | NEXUS core: worker heartbeats, bounded job leases & budget-gated execution | `apps/api/src/modules/nexus/`, `supabase/migrations/` | Lease, heartbeat & policy gate tests | `PENDING` |
+| `RTM-016` | WP-2F | Hermes core: quiet-hours, suppression checks & fail-closed dispatch router | `apps/api/src/modules/hermes/`, `supabase/migrations/` | Quiet-hours, opt-out & fail-closed tests | `PENDING` |

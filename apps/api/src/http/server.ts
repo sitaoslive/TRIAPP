@@ -1,0 +1,153 @@
+import { randomUUID } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { HealthLiveResponse, HealthReadyResponse } from "@triapp/contracts";
+import type { AppConfig } from "../config/env.js";
+import type { DatabaseClient } from "../db/types.js";
+import {
+  NotFoundError,
+  ValidationError,
+  normalizeUnknownError,
+} from "../errors/app-error.js";
+import type { Logger } from "../logging/logger.js";
+
+const MAX_JSON_BODY_BYTES = 1024 * 1024; // 1 MiB
+
+export interface RequestContext {
+  requestId: string;
+  method: string;
+  path: string;
+  url: URL;
+  req: IncomingMessage;
+  res: ServerResponse;
+}
+
+export type RouteHandler = (ctx: RequestContext) => Promise<void>;
+
+export interface RouteDefinition {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  path: string;
+  handler: RouteHandler;
+}
+
+export interface ApiServerDependencies {
+  config: AppConfig;
+  db: DatabaseClient;
+  logger: Logger;
+  routes?: readonly RouteDefinition[];
+}
+
+export function setSecurityHeaders(res: ServerResponse, requestId: string): void {
+  res.setHeader("X-Request-Id", requestId);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Cache-Control", "no-store");
+}
+
+export function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.statusCode = statusCode;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Content-Length", Buffer.byteLength(payload));
+  res.end(payload);
+}
+
+export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > MAX_JSON_BODY_BYTES) {
+      throw new ValidationError("Request payload exceeds maximum allowed size");
+    }
+    chunks.push(buf);
+  }
+
+  if (totalBytes === 0) {
+    return {};
+  }
+
+  const raw = Buffer.concat(chunks).toString("utf8");
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    throw new ValidationError("Malformed JSON request body");
+  }
+}
+
+export function createApiServer(deps: ApiServerDependencies): Server {
+  const startedAtMs = Date.now();
+  const extraRoutes = deps.routes ?? [];
+
+  return createServer((req, res) => {
+    const incomingId = req.headers["x-request-id"];
+    const requestId =
+      typeof incomingId === "string" && incomingId.trim().length > 0 && incomingId.length <= 128
+        ? incomingId.trim()
+        : randomUUID();
+
+    setSecurityHeaders(res, requestId);
+
+    const handle = async (): Promise<void> => {
+      const method = (req.method ?? "GET").toUpperCase();
+      const host = req.headers.host ?? `${deps.config.HOST}:${deps.config.PORT}`;
+      const url = new URL(req.url ?? "/", `http://${host}`);
+      const path = url.pathname;
+
+      if (method === "GET" && path === "/health/live") {
+        const payload: HealthLiveResponse = {
+          status: "ok",
+          service: "triapp-api",
+          version: deps.config.APP_VERSION,
+          uptimeSeconds: Math.round(((Date.now() - startedAtMs) / 1000) * 100) / 100,
+          timestamp: new Date().toISOString(),
+        };
+        sendJson(res, 200, payload);
+        return;
+      }
+
+      if (method === "GET" && path === "/health/ready") {
+        const dbHealth = await deps.db.healthCheck(deps.config.DATABASE_HEALTH_TIMEOUT_MS);
+        const isReady = dbHealth.status === "up";
+        const payload: HealthReadyResponse = {
+          status: isReady ? "ready" : "degraded",
+          service: "triapp-api",
+          version: deps.config.APP_VERSION,
+          timestamp: new Date().toISOString(),
+          checks: {
+            database: dbHealth,
+          },
+        };
+        sendJson(res, isReady ? 200 : 503, payload);
+        return;
+      }
+
+      const matched = extraRoutes.find((r) => r.method === method && r.path === path);
+      if (matched) {
+        await matched.handler({ requestId, method, path, url, req, res });
+        return;
+      }
+
+      throw new NotFoundError(`Route not found: ${method} ${path}`);
+    };
+
+    void handle().catch((error: unknown) => {
+      const appError = normalizeUnknownError(error);
+      deps.logger.error("HTTP request failed", {
+        requestId,
+        method: req.method,
+        url: req.url,
+        statusCode: appError.statusCode,
+        code: appError.code,
+        error: appError.cause ?? appError,
+      });
+      if (!res.headersSent) {
+        sendJson(res, appError.statusCode, appError.toPublicEnvelope(requestId));
+      } else {
+        res.end();
+      }
+    });
+  });
+}

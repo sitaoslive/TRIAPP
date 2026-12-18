@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Test, Build & Backup Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared contracts & workspaces
+        run: npm run build
+
+      - name: Strict TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Automated test suite
+        run: npm run test
+
+      - name: Verify independent Git bundle backup
+        env:
+          TRIAPP_BACKUP_DIR: ${{ runner.temp }}/triapp-backups
+        run: npm run backup:verify
