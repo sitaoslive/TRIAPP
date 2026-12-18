@@ -104,6 +104,26 @@ CREATE TABLE IF NOT EXISTS hermes_dispatches (
   created_at TEXT NOT NULL,
   UNIQUE (workspace_id, idempotency_key)
 );
+
+CREATE TABLE IF NOT EXISTS emergency_controls (
+  scope_type TEXT NOT NULL CHECK (
+    scope_type IN (
+      'global_paid_execution',
+      'global_external_comms',
+      'global_autonomous_missions',
+      'workspace',
+      'project',
+      'agent',
+      'provider'
+    )
+  ),
+  scope_id TEXT NOT NULL,
+  halted INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL,
+  updated_by TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (scope_type, scope_id)
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

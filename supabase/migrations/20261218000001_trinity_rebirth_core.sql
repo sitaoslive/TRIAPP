@@ -185,3 +185,29 @@ CREATE POLICY workspaces_member_select
         AND wm.user_id = (select auth.uid())::text
     )
   );
+
+-- ============================================================================
+-- Section 84: Owner Emergency Controls
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.emergency_controls (
+  scope_type text NOT NULL CHECK (
+    scope_type IN (
+      'global_paid_execution',
+      'global_external_comms',
+      'global_autonomous_missions',
+      'workspace',
+      'project',
+      'agent',
+      'provider'
+    )
+  ),
+  scope_id text NOT NULL,
+  halted boolean NOT NULL DEFAULT false,
+  reason text NOT NULL,
+  updated_by text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (scope_type, scope_id)
+);
+
+ALTER TABLE public.emergency_controls ENABLE ROW LEVEL SECURITY;

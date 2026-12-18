@@ -149,4 +149,66 @@ describe("WP-2C: FinancialGovernor (Prepaid-Only Controls)", () => {
     expect(committed.status).toBe("committed");
     expect(committed.settledCents).toBe(18);
   });
+
+  it("prevents concurrent overspend above USD $5/day and isolates workspace budgets", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    clients.push(db);
+    await applyCoreSchema(db);
+    const workspaces = new WorkspaceService(db);
+    const governor = new FinancialGovernor(db, true);
+
+    const wsA = await workspaces.createWorkspace({
+      slug: "trinity-studio",
+      name: "Trinity Studio",
+      ownerUserId: "owner-1",
+    });
+    const wsB = await workspaces.createWorkspace({
+      slug: "atome-art",
+      name: "Atomé Art",
+      ownerUserId: "owner-1",
+    });
+
+    await governor.setPolicy({
+      workspaceId: wsA.workspace.id,
+      prepaidOnly: true,
+      dailyCapCents: 500, // Section 16: USD $5/day prepaid ceiling
+      weeklyCapCents: 3500,
+      monthlyCapCents: 15000,
+    });
+    await governor.setPolicy({
+      workspaceId: wsB.workspace.id,
+      prepaidOnly: true,
+      dailyCapCents: 200,
+      weeklyCapCents: 1000,
+      monthlyCapCents: 4000,
+    });
+
+    // Attempt 5 concurrent reservations of 200 cents each against a 500-cent daily cap -> at most 2 can succeed (400 <= 500)
+    const outcomes = await Promise.allSettled(
+      [1, 2, 3, 4, 5].map((i) =>
+        governor.reserveBudget({
+          workspaceId: wsA.workspace.id,
+          idempotencyKey: `conc-${i}`,
+          provider: "neokens",
+          estimatedCostCents: 200,
+          prepaidWalletVerified: true,
+        }),
+      ),
+    );
+
+    const succeeded = outcomes.filter((o) => o.status === "fulfilled");
+    const rejected = outcomes.filter((o) => o.status === "rejected");
+    expect(succeeded).toHaveLength(2);
+    expect(rejected).toHaveLength(3);
+
+    // Workspace B still has its own independent 200-cent cap untouched
+    const wsBRes = await governor.reserveBudget({
+      workspaceId: wsB.workspace.id,
+      idempotencyKey: "wsb-1",
+      provider: "neokens",
+      estimatedCostCents: 200,
+      prepaidWalletVerified: true,
+    });
+    expect(wsBRes.reservedCents).toBe(200);
+  });
 });

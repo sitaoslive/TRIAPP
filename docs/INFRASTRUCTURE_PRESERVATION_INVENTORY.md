@@ -1,33 +1,42 @@
-# Infrastructure Preservation Inventory (Phase 0)
+# Resource Recovery Inventory (Section 3)
 
+**Owner:** Daniela Wild  
 **Audit Date:** 2026-12-18  
-**Audit Mode:** Strictly read-only. Zero existing resources were modified, overwritten, or provisioned.
+**Audit Mode:** Strictly read-only. Zero existing resources were modified, overwritten, reset, or provisioned.
 
-## Verification Legend
+## Official Classification Legend (Section 3)
 
-- **LIVE_VERIFIED** — Directly inspected via an authorized API/MCP in this session.
-- **ARTIFACT_REFERENCED** — Observed in read-only local/sibling repository artifacts (`trinity-hq` or GitHub metadata); live runtime state not directly queried in this session.
-- **UNVERIFIED_BLOCKED** — No active credential/connector authorized in this session; preserved untouched until owner grants access.
+- `Available and verified` — Directly inspected via an authorized API/MCP or local filesystem read in this session.
+- `Available but unverified` — Known to exist from authorized local artifacts, but live runtime state/credentials not directly queried in this session.
+- `Recoverable` — Local source copies, exports, or blueprints exist and can be legitimately migrated/adopted after review.
+- `Inaccessible` — Previous upstream repository or external service cannot be reached from this session.
+- `Missing` — Not found in inspected local or remote authorized scopes.
+- `Requires owner authorization` — Live access, credential connection, or paid commissioning requires explicit owner approval.
 
-## Inventory Table
+## Complete Infrastructure & Asset Inventory
 
-| Domain / System | Status | Verified / Observed Findings | Preservation Action |
+| Resource / Asset | Classification | Observed Evidence | Preservation & Recovery Action |
 | :--- | :--- | :--- | :--- |
-| **GitHub (`sitaoslive`)** | `LIVE_VERIFIED` | Authenticated as `sitaoslive` (20 repos: 14 private, 6 public). Private greenfield repo `sitaoslive/TRIAPP` created and cloned locally. Existing repos (`trinity-hq`, `trinity-ai-platform`, `sita-os-core`, `sita-os-foundation`, `sita-os-insights`, `sita-os-phases`, `sitaos`, `anitaxfly`, `prompt-design-studio`, `elegant-brand-showcase`, `velvet-admin-studio`, `cinematic-brand-studio`, etc.) left untouched. | Preserve all existing repos untouched; build TRINITY REBIRTH cleanly in private `sitaoslive/TRIAPP` with independent local bundle backups. |
-| **Cloudflare** | `LIVE_VERIFIED` | Account `34a764021c9c9dab67da5773dfa401a4` (`alphavisionmethod@gmail.com`). Active DNS zones: `alphavisionm.com`, `alphavisionmethod.com`, `sitaos.com`, `trinityai.studio`. Workers: `avm-smartlead-qa-verifier`. Pages: `alphavisionm` (`alphavisionm.pages.dev`). D1: none. KV: none. R2: not enabled (HTTP 403 / code 10042). | Preserve existing zones, Worker, and Pages project untouched. Do not enable R2 or alter DNS without explicit owner authorization. |
-| **Supabase** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | `supabase_mcp` plugin is installed but awaiting user sign-in. Local `trinity-hq` docs reference project `fboljvcgbtoijbfbojjs` (dedicated project with existing workspace/owner membership and migrations `000091`–`000093`). | Preserve existing project untouched. Develop TRINITY REBIRTH schema cleanly in `TRIAPP/supabase/migrations/` and target an isolated staging/dev database once Supabase sign-in is completed. |
-| **GoHighLevel (GHL)** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | No live GHL credentials accessed. `trinity-hq` docs reference location `n4sb0M0P3oQhIux2e1Um`, 4 pipelines, 41 workflows (10 published, 31 draft), sending domain `mg.trinityai.studio`, and `ops/ghl/organic-drafts.mjs`. | Preserve untouched. Never enable outbound GHL dispatch until sender, physical address, unsubscribe path, and HMAC relay are verified. |
-| **n8n** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | No live n8n instance credentials accessed. `trinity-hq/ops/n8n/` contains `hq-readiness.json` and `hq-worker-scheduler.json` templates (inactive placeholders). | Preserve templates as read-only reference. Do not import or activate schedules until owner provides verified n8n access. |
-| **Vercel** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | No connected Vercel account in this session. `trinity-hq` contains `vercel.json` and references `https://trinity-hq-one.vercel.app`. | Preserve untouched. Do not deploy or modify existing Vercel projects. |
-| **Render** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | No connected Render account in this session. `trinity-hq/render.yaml` defines standby cron `trinity-hq-standby` (`25 * * * *`, starter plan, `autoDeploy: false`). | Preserve blueprint as reference. Do not provision paid Render services without authorization. |
-| **Stripe** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | No live Stripe API access in this session. `trinity-hq` docs reference live account `acct_1SuYBYAUN274E4Tr` (ALPHA VISION METHOD LLC) and 12 offers without verified Stripe price IDs. | Preserve untouched. Checkout remains disabled by default until tax policy and price mappings are confirmed. |
-| **Neokens / OpenAI / Anthropic / OpenRouter / Wokey** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | Env manifests exist in `trinity-hq/.env.example`. No live API keys read or called. | Preserve untouched. All inference paths remain fail-closed behind prepaid financial governor controls. |
-| **Apify / LTX / fal.ai / ElevenLabs** | `UNVERIFIED_BLOCKED` / `ARTIFACT_REFERENCED` | Env manifests and `ops/apex/apify-usage.mjs` exist in `trinity-hq`. No live keys read or called. | Preserve untouched. Paid media/research providers remain blocked until budget caps and explicit authorization exist. |
-| **Firebase** | `UNVERIFIED_BLOCKED` | No active Firebase project or credentials verified in inspected local/remote artifacts. `trinity-hq/docs/TRI_POCKET_INDEPENDENT_COMPANION.md` confirms native FCM push is uncommissioned. | Do not provision Firebase or fake push delivery. Hermes notification router enforces fail-closed transport verification. |
-| **Existing Digital Products** | `ARTIFACT_REFERENCED` | 12 service offers noted in `trinity-hq` docs (without verified Stripe price IDs) plus sibling repos (`trinity-ai-platform`, `prompt-design-studio`, `anitaxfly`, `elegant-brand-showcase`, etc.). | Preserve all product assets and repos untouched. |
-| **Android Artifacts** | `ARTIFACT_REFERENCED` | Local `trinity-hq/mobile/android/` Gradle project (`app/`, `build.gradle`, `gradle.properties`, `settings.gradle`, `sign-release.sh`, `verify-apk.py`). | Preserve untouched as read-only reference for future mobile commissioning. |
-
-## Blocking External Authorizations Required for Live Integration
-
-1. **Supabase MCP Sign-In:** Sign in to the `supabase` plugin to inspect existing project `fboljvcgbtoijbfbojjs` or target an isolated staging database.
-2. **Vercel / Render / n8n / GHL / Stripe / Provider Credentials:** Only connect when ready for staging commissioning; local and CI development proceeds safely in complete isolation.
+| **Previous Source Repository** | `Inaccessible` | Previous upstream GitHub source repository is unavailable per Directive Section 3. | Greenfield reconstruction in private `sitaoslive/TRIAPP` with independent offline `git bundle` backups. |
+| **GitHub (`sitaoslive`)** | `Available and verified` | Live-verified via GitHub MCP (`sitaoslive`, 20 repos: 14 private, 6 public). New private repo `sitaoslive/TRIAPP` established; existing repos (`trinity-hq`, `trinity-ai-platform`, `sita-os-*`, `anitaxfly`, `prompt-design-studio`, etc.) preserved untouched. | Keep all existing repos untouched; use `sitaoslive/TRIAPP` as canonical greenfield repo. |
+| **Cloudflare** | `Available and verified` | Live-verified via Cloudflare MCP (account `34a764021c9c9dab67da5773dfa401a4`). Active zones: `alphavisionm.com`, `alphavisionmethod.com`, `sitaos.com`, `trinityai.studio`. Worker: `avm-smartlead-qa-verifier`. Pages: `alphavisionm`. D1/KV: empty. R2: not enabled (403/10042). | Preserve zones, Worker, and Pages untouched. Do not alter DNS or enable R2 without owner authorization. |
+| **Supabase** | `Requires owner authorization` / `Available but unverified` | `supabase_mcp` plugin is installed and awaiting owner sign-in. Local `trinity-hq` docs reference project `fboljvcgbtoijbfbojjs` with existing migrations `000091`–`000093`. | Sign in to `supabase` plugin, audit existing schema read-only before applying any migration, never duplicate compatible tables. |
+| **GoHighLevel (GHL)** | `Requires owner authorization` / `Available but unverified` | Local `trinity-hq` docs reference single-sub-account location `n4sb0M0P3oQhIux2e1Um`, 4 pipelines, 41 workflows (10 published, 31 draft), sending domain `mg.trinityai.studio`, and `ops/ghl/organic-drafts.mjs`. | Preserve untouched. Audit live permissions and verify sender/address/unsubscribe before enabling outbound messaging. |
+| **n8n** | `Requires owner authorization` / `Recoverable` | No live n8n access in session. `trinity-hq/ops/n8n/` contains `hq-readiness.json` and `hq-worker-scheduler.json` templates. | Preserve templates as read-only reference; audit live n8n instance once access is granted. |
+| **Vercel** | `Requires owner authorization` / `Available but unverified` | No connected Vercel account. `trinity-hq/vercel.json` and reference to `https://trinity-hq-one.vercel.app` exist locally. | Preserve untouched until owner connects Vercel account. |
+| **Render** | `Requires owner authorization` / `Recoverable` | No connected Render account. `trinity-hq/render.yaml` defines standby cron `trinity-hq-standby` (`25 * * * *`, `autoDeploy: false`). | Preserve blueprint; do not provision paid Render services without approval. |
+| **Google Workspace** | `Requires owner authorization` | No Google Workspace plugin/account connected in this session. | Keep personal/TRINITY calendar & email integrations disabled until authorized. |
+| **Neokens** | `Requires owner authorization` / `Available but unverified` | Env keys referenced in `trinity-hq/.env.example`; no live API key read or called. | Fail-closed behind USD \$5/day prepaid Financial Governor; verify wallet balance & model catalogue before enabling. |
+| **Apify** | `Requires owner authorization` / `Recoverable` | `trinity-hq/ops/apex/apify-usage.mjs` exists locally; no live API token read or called. | Preserve reference; enable only through governed provider adapter with budget reservations. |
+| **LTX** | `Requires owner authorization` | Env keys referenced in `trinity-hq/.env.example`; no live access verified. | Verify actual account capabilities before commissioning. |
+| **fal.ai** | `Requires owner authorization` | Env keys referenced in `trinity-hq/.env.example`; no live access verified. | Verify commercial-use terms and integrate via governed adapter. |
+| **ElevenLabs** | `Requires owner authorization` | Env keys referenced in `trinity-hq/.env.example`; no live access verified. | Keep voice disabled until authorized voices and budget policy are verified. |
+| **Firebase** | `Missing` / `Requires owner authorization` | No Firebase config or FCM credentials found in inspected repos. `TRI_POCKET_INDEPENDENT_COMPANION.md` confirms FCM is uncommissioned. | Commission isolated Firebase project only when TRI native Android push is authorized. |
+| **Payment Processors (Stripe)** | `Requires owner authorization` / `Available but unverified` | `trinity-hq` docs reference live Stripe account `acct_1SuYBYAUN274E4Tr` (ALPHA VISION METHOD LLC) and 12 offers without verified Stripe price IDs. | Preserve untouched. Confirm tax policy and verified price IDs before enabling checkout. |
+| **Telegram** | `Available but unverified` / `Requires owner authorization` | `trinity-hq/docs/HQ_TELEGRAM_COMPANION.md` and GHL Telegram payment-observation workflows referenced; no live bot token inspected. | Preserve untouched; do not grant entitlements from observation workflows. |
+| **Existing Digital Product Packages** | `Available but unverified` / `Recoverable` | Directive & docs identify `TRINITY TO START` (\$13), `TRINITY ACTION LAB` (\$29), `Telegram Academy`, and `PETWISE`, plus sibling product repos (`trinity-ai-platform`, `prompt-design-studio`, `anitaxfly`). | Preserve separate product IDs; verify live deliverables, prices, and checkout before activating sales. |
+| **Existing Android Artifacts & APKs** | `Recoverable` | Local `trinity-hq/mobile/android/` Gradle project (`app/`, `build.gradle`, `sign-release.sh`, `verify-apk.py`) preserved read-only. No signed release `.apk` binary found in `TRIAPP`. | Preserve as reference; build TRI native Android (Kotlin + Jetpack Compose) cleanly in Phase 12. |
+| **Existing Workflow Exports** | `Recoverable` | `trinity-hq/ops/n8n/*.json`, `ops/ghl/*`, `ops/render/*`, `ops/apex/*`. | Preserved read-only; reconcile before creating replacements. |
+| **Existing Local Source Copies** | `Available and verified` / `Recoverable` | `C:\Users\alpha\.gemini\antigravity\scratch\trinity-hq` and `prompt-design-studio` exist locally and are untouched. | Read-only reference only; zero overwrites. |
+| **Existing Deployment Artifacts** | `Recoverable` | `trinity-hq/.vercel`, `.wrangler`, `vercel.json`, `render.yaml`, `supabase/migrations/`. | Read-only reference only; zero mutations. |
+| **Existing Backups** | `Available and verified` | Independent offline `git bundle` + `.sha256` backups established at `C:\Users\alpha\.gemini\antigravity\scratch\TRIAPP-backups\` via `npm run backup:verify`. | Run after every verified milestone commit and mirror to encrypted offline storage. |

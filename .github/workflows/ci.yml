@@ -28,6 +28,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Static constitution, secret & placeholder guards
+        run: npm run lint:guards
+
       - name: Build shared contracts & workspaces
         run: npm run build
 

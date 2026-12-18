@@ -27,3 +27,6 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-EXT-GHL` | CRM | Outbound GoHighLevel messaging & booking relay | `BLOCKED_EXTERNAL` | Requires verified sender, address, unsubscribe & HMAC |
 | `CAP-EXT-AI-MEDIA` | AI Providers | Neokens, Apify, fal.ai, LTX, ElevenLabs execution | `BLOCKED_EXTERNAL` | Requires owner budget policy & prepaid verification |
 | `CAP-EXT-PUSH` | Mobile | Native Android/FCM or iOS/APNs push notifications | `BLOCKED_EXTERNAL` | Requires Firebase/APNs commissioning & device tests |
+| `CAP-TOOL-GATEWAY` | Security | Deterministic Tool Gateway (schema, RBAC, approval, budget, halt gates) | `ACTIVE_LOCAL` | WP-2H verified |
+| `CAP-EMERGENCY-CONTROLS` | Governance | Owner emergency halts (global paid, comms, missions, workspace, agent, provider) | `ACTIVE_LOCAL` | WP-2H verified |
+| `CAP-CI-GUARDS` | Quality | Automated static secret, placeholder & strict-typing CI scanner | `ACTIVE_LOCAL` | WP-2I verified |

@@ -15,6 +15,9 @@ export const ErrorCodeSchema = z.enum([
   "TRANSPORT_UNCONFIGURED",
   "QUIET_HOURS_BLOCKED",
   "RECIPIENT_SUPPRESSED",
+  "EMERGENCY_HALT_ACTIVE",
+  "APPROVAL_REQUIRED",
+  "TOOL_NOT_REGISTERED",
   "DATABASE_ERROR",
   "SERVICE_UNAVAILABLE",
   "INTERNAL_ERROR",
@@ -238,3 +241,5 @@ export const HermesDispatchRecordSchema = z.object({
 });
 
 export type HermesDispatchRecord = z.infer<typeof HermesDispatchRecordSchema>;
+
+export * from "./domain.js";

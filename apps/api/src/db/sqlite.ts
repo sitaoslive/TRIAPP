@@ -35,6 +35,7 @@ export class SqliteDatabaseClient implements DatabaseClient {
   public readonly engine = "sqlite" as const;
   private readonly db: DatabaseSync;
   private closed = false;
+  private txQueue: Promise<void> = Promise.resolve();
 
   public constructor(location = ":memory:") {
     this.db = new DatabaseSync(location);
@@ -86,18 +87,33 @@ export class SqliteDatabaseClient implements DatabaseClient {
     if (this.closed) {
       throw new DatabaseError("Database connection is closed");
     }
-    this.db.exec("BEGIN IMMEDIATE;");
+
+    const previous = this.txQueue;
+    let releaseQueue!: () => void;
+    this.txQueue = new Promise<void>((resolve) => {
+      releaseQueue = resolve;
+    });
+
+    await previous;
     try {
-      const result = await fn(this);
-      this.db.exec("COMMIT;");
-      return result;
-    } catch (error) {
-      try {
-        this.db.exec("ROLLBACK;");
-      } catch {
-        // Ignore rollback errors
+      if (this.closed) {
+        throw new DatabaseError("Database connection is closed");
       }
-      throw error;
+      this.db.exec("BEGIN IMMEDIATE;");
+      try {
+        const result = await fn(this);
+        this.db.exec("COMMIT;");
+        return result;
+      } catch (error) {
+        try {
+          this.db.exec("ROLLBACK;");
+        } catch {
+          // Ignore rollback errors
+        }
+        throw error;
+      }
+    } finally {
+      releaseQueue();
     }
   }
 

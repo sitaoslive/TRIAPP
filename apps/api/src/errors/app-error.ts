@@ -111,7 +111,13 @@ export class BudgetPolicyError extends AppError {
 export class PolicyBlockedError extends AppError {
   public constructor(
     message: string,
-    code: "TRANSPORT_UNCONFIGURED" | "QUIET_HOURS_BLOCKED" | "RECIPIENT_SUPPRESSED",
+    code:
+      | "TRANSPORT_UNCONFIGURED"
+      | "QUIET_HOURS_BLOCKED"
+      | "RECIPIENT_SUPPRESSED"
+      | "EMERGENCY_HALT_ACTIVE"
+      | "APPROVAL_REQUIRED"
+      | "TOOL_NOT_REGISTERED",
     statusCode = 409,
     details?: Record<string, unknown>,
   ) {

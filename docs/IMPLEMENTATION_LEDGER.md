@@ -67,3 +67,23 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run typecheck`: PASS (0 errors)
   - `npm run test`: PASS (10 test files, 29/29 tests passed)
   - `npm run backup:verify`: Executed and verified after commit.
+
+---
+
+## Entry 004 — Master Directive Alignment Audit & WP-2G / WP-2H / WP-2I
+
+- **Date:** 2026-12-18
+- **Status:** `VERIFIED`
+- **Directive Alignment Additions:**
+  - Exact Section 3 recovery classifications across all 22 infrastructure/asset categories (`docs/INFRASTRUCTURE_PRESERVATION_INVENTORY.md`)
+  - Four Architecture Decision Records (`docs/adr/ADR-001` through `ADR-004`)
+  - All 18 Section 4 rules & Section 9 ownership boundaries in `AGENTS.md`, plus `.node-version`, `docs/TEST_ARCHITECTURE.md`, and `docs/WORK_PACKAGES.md`
+  - `WP-2G`: All 21 versioned Section 10 shared contracts (`packages/contracts/src/domain.ts`, `packages/contracts/test/contracts.test.ts`)
+  - `WP-2H`: Deterministic Section 20 Tool Gateway (`apps/api/src/modules/tools/tool-gateway.ts`) and Section 84 Owner Emergency Controls (`apps/api/src/modules/control/emergency-controls.ts`, `emergency_controls` table in SQL migration & schema)
+  - `WP-2I`: Automated static CI guards (`scripts/ci-guards.mjs`, wired into `npm run lint:guards` and `.github/workflows/ci.yml`) + Section 67 concurrent USD \$5/day overspend prevention & cross-workspace budget isolation tests (and serialized `SqliteDatabaseClient.withTransaction` queue fix)
+- **Verification Results:**
+  - `npm run lint:guards`: PASS (0 violations)
+  - `npm run build`: PASS (0 errors)
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (12 test files, 33/33 tests passed)
+  - `npm run backup:verify`: Executed and verified after commit.

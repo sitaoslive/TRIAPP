@@ -11,6 +11,7 @@
     "apps/*"
   ],
   "scripts": {
+    "lint:guards": "node scripts/ci-guards.mjs",
     "typecheck": "npm run typecheck --workspaces",
     "test": "vitest run",
     "test:watch": "vitest",
