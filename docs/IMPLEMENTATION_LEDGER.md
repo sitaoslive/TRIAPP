@@ -46,3 +46,24 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run typecheck`: PASS (0 errors)
   - `npm run test`: PASS (4 test files, 16/16 tests passed)
   - `npm run backup:verify`: Executed and verified after baseline commit.
+
+---
+
+## Entry 003 — Core Work Packages WP-2A through WP-2F
+
+- **Date:** 2026-12-18
+- **Status:** `VERIFIED`
+- **Baseline Commit:** `9a9ce22` (`feat: establish Phase 0 governance and Phase 1 verified backend baseline`)
+- **Work Packages Implemented:**
+  - `WP-2A` Auth: `apps/api/src/modules/auth/token-service.ts`, `apps/api/test/auth.test.ts`
+  - `WP-2B` Workspaces & RBAC: `apps/api/src/modules/workspaces/workspace-service.ts`, `apps/api/test/workspaces.test.ts`
+  - `WP-2C` Financial Governor: `apps/api/src/modules/financial/financial-governor.ts`, `apps/api/test/financial.test.ts`
+  - `WP-2D` Event Outbox: `apps/api/src/modules/events/outbox-service.ts`, `apps/api/test/events.test.ts`
+  - `WP-2E` NEXUS Core: `apps/api/src/modules/nexus/nexus-orchestrator.ts`, `apps/api/test/nexus.test.ts`
+  - `WP-2F` Hermes Core: `apps/api/src/modules/hermes/hermes-router.ts`, `apps/api/test/hermes.test.ts`
+  - Shared Contracts & Authoritative Schema: `packages/contracts/src/index.ts`, `supabase/migrations/20261218000001_trinity_rebirth_core.sql`, `apps/api/src/db/schema.ts`
+- **Verification Results:**
+  - `npm run build`: PASS (0 errors)
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (10 test files, 29/29 tests passed)
+  - `npm run backup:verify`: Executed and verified after commit.

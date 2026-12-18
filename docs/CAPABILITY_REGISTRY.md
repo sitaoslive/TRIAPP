@@ -16,12 +16,12 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-CORE-HEALTH` | Foundation | HTTP liveness (`/health/live`) and DB-backed readiness (`/health/ready`) | `ACTIVE_LOCAL` | Phase 1 verified |
 | `CAP-CORE-DB` | Foundation | PostgreSQL (`pg.Pool`) connectivity + real SQL test adapter (`node:sqlite`) | `ACTIVE_LOCAL` | Phase 1 verified |
 | `CAP-OPS-BACKUP` | Governance | Independent local Git bundle backup + SHA-256 verification | `ACTIVE_LOCAL` | Phase 0/1 verified |
-| `CAP-AUTH-SESSION` | Security | Signed bearer token verification & fail-closed auth middleware | `PLANNED` | WP-2A |
-| `CAP-WORKSPACE-RBAC` | Multi-Tenancy | Workspace isolation, role enforcement & PostgreSQL RLS | `PLANNED` | WP-2B |
-| `CAP-FIN-GOVERNOR` | Finance | Prepaid-only spend governor, caps, atomic hold/commit/release ledger | `PLANNED` | WP-2C |
-| `CAP-EVENT-OUTBOX` | Messaging | Transactional outbox, idempotent deduplication, retry/DLQ | `PLANNED` | WP-2D |
-| `CAP-NEXUS-CORE` | Orchestration | Deterministic job state machine, leases, heartbeats, budget gate | `PLANNED` | WP-2E |
-| `CAP-HERMES-CORE` | Communications | Quiet-hours, opt-out suppression & fail-closed dispatch router | `PLANNED` | WP-2F |
+| `CAP-AUTH-SESSION` | Security | Signed bearer token verification & fail-closed auth middleware | `ACTIVE_LOCAL` | WP-2A verified |
+| `CAP-WORKSPACE-RBAC` | Multi-Tenancy | Workspace isolation, role enforcement & PostgreSQL RLS | `ACTIVE_LOCAL` | WP-2B verified |
+| `CAP-FIN-GOVERNOR` | Finance | Prepaid-only spend governor, caps, atomic hold/commit/release ledger | `ACTIVE_LOCAL` | WP-2C verified |
+| `CAP-EVENT-OUTBOX` | Messaging | Transactional outbox, idempotent deduplication, retry/DLQ | `ACTIVE_LOCAL` | WP-2D verified |
+| `CAP-NEXUS-CORE` | Orchestration | Deterministic job state machine, leases, heartbeats, budget gate | `ACTIVE_LOCAL` | WP-2E verified |
+| `CAP-HERMES-CORE` | Communications | Quiet-hours, opt-out suppression & fail-closed dispatch router | `ACTIVE_LOCAL` | WP-2F verified |
 | `CAP-EXT-SUPABASE` | External DB | Live Supabase project integration | `BLOCKED_EXTERNAL` | Requires `supabase` plugin sign-in |
 | `CAP-EXT-STRIPE` | Commerce | Live checkout & webhook settlement | `BLOCKED_EXTERNAL` | Requires tax confirmation & Stripe keys |
 | `CAP-EXT-GHL` | CRM | Outbound GoHighLevel messaging & booking relay | `BLOCKED_EXTERNAL` | Requires verified sender, address, unsubscribe & HMAC |
