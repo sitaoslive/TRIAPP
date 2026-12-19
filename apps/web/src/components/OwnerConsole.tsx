@@ -8,10 +8,12 @@ import {
   explainWorkspaceKnowledge,
   fetchAcquisitionDashboard,
   fetchAcquisitionProspects,
+  fetchAgenticCommerceCatalog,
   fetchApexBriefing,
   fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
   fetchCommercialReadiness,
+  fetchCorrelatedIncidents,
   fetchDisasterRecoveryStatus,
   fetchExecutionTraces,
   fetchGhlCapabilityMatrix,
@@ -25,6 +27,7 @@ import {
   fetchSevenDayPilotReport,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
+  fetchTraceIntelligenceAnalysis,
   fetchUniversalInbox,
   fetchWealthCenterReport,
   fetchWeeklyExecutiveReview,
@@ -150,6 +153,12 @@ export function OwnerConsole() {
   } | null>(null);
   const [quickIdeaTitle, setQuickIdeaTitle] = useState("");
   const [quickIdeaStatus, setQuickIdeaStatus] = useState<string | null>(null);
+  const [autonomousOsPulse, setAutonomousOsPulse] = useState<{
+    skillCandidates: number;
+    repeatedErrors: number;
+    agenticOffers: number;
+    confirmedIncidents: number;
+  } | null>(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -301,6 +310,9 @@ export function OwnerConsole() {
         ghlData,
         drData,
         tracesData,
+        traceIntelData,
+        agenticCatData,
+        incidentsData,
       ] = await Promise.all([
         fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
@@ -313,6 +325,9 @@ export function OwnerConsole() {
         fetchGhlCapabilityMatrix(API_BASE_URL, bearerToken.trim()),
         fetchDisasterRecoveryStatus(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchExecutionTraces(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchTraceIntelligenceAnalysis(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchAgenticCommerceCatalog(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchCorrelatedIncidents(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
       ]);
       setCapabilities(capData.capabilities);
       setRoutingDashboard(dashData.dashboard);
@@ -327,6 +342,12 @@ export function OwnerConsole() {
         rpoTargetMinutes: drData.drStatus.rpoTargetMinutes,
         rtoTargetMinutes: drData.drStatus.rtoTargetMinutes,
         tracesCount: tracesData.traces.length,
+      });
+      setAutonomousOsPulse({
+        skillCandidates: traceIntelData.analysis.skillFoundryCandidates.length,
+        repeatedErrors: traceIntelData.analysis.repeatedErrors.length,
+        agenticOffers: agenticCatData.catalog.offers.length,
+        confirmedIncidents: incidentsData.incidents.confirmedIncidents.length,
       });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
@@ -951,6 +972,13 @@ export function OwnerConsole() {
                   <div className="status-chip">
                     DR Posture: RPO {drPosture.rpoTargetMinutes}m / RTO {drPosture.rtoTargetMinutes}
                     m · Traces: {drPosture.tracesCount}
+                  </div>
+                )}
+                {autonomousOsPulse && (
+                  <div className="status-chip">
+                    APEX OMNI 12.0 Pulse: {autonomousOsPulse.agenticOffers} agentic offers ·{" "}
+                    {autonomousOsPulse.skillCandidates} skill candidates ·{" "}
+                    {autonomousOsPulse.confirmedIncidents} incidents
                   </div>
                 )}
               </div>

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T12:39:34.664Z",
-  "headSha": "acf126b",
+  "generatedAt": "2026-12-19T12:41:13.878Z",
+  "headSha": "e5a0d59",
   "totals": {
-    "exportedSymbols": 142,
+    "exportedSymbols": 143,
     "httpRoutes": 218,
     "duplicateRoutes": 0,
     "databaseTables": 84,
@@ -2000,6 +2000,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchCreativeTasteProfile",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchCorrelatedIncidents",
       "classification": "verified"
     },
     {

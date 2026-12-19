@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T12:39:34.664Z",
-  "headSha": "acf126b",
+  "generatedAt": "2026-12-19T12:41:13.878Z",
+  "headSha": "e5a0d59",
   "scopeDisclaimer": "Static & sandbox verification passed; live external provider & physical Android device verification remain externally blocked until credentials/hardware are supplied.",
   "staticIntegrity": {
     "passed": true,
@@ -9,7 +9,7 @@
     "duplicateRoutes": 0,
     "databaseTables": 84,
     "httpRoutes": 218,
-    "exportedSymbols": 142
+    "exportedSymbols": 143
   },
   "externalBlockers": [
     "OmniRoute live Linux VPS + Cloudflare Tunnel (ai.trinityai.studio)",

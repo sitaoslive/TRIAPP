@@ -731,3 +731,9 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Implemented scope-classified owner memory correction (`temporary_task`, `reusable_preference`, `project_rule`, `permanent_memory`), right-to-forget archiving, and owner-only memory export with strict `owner_private` enforcement.
 - **Section 4 — APEX Live Runtime Capability Negotiation (`apps/api/src/modules/voice/voice-session-service.ts`, `POST /v1/voice/negotiate-mode`):**
   - Implemented deterministic graceful degradation (`full_duplex_voice` → `push_to_talk` → `text_only`) based on runtime microphone permission, streaming STT/TTS availability, and measured RTT latency.
+
+## Milestone 43 — Trinity HQ Live Owner Console APEX OMNI 12.0 Pulse Integration
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`218` HTTP routes, `58` Web HQ actions, `30` Android TRI endpoints, `84/84` DB schema parity, `152/152` automated tests passing).
+- **Live Owner Console (`apps/web/src/components/OwnerConsole.tsx`, `apps/web/src/lib/api-client.ts`):**
+  - Added `fetchCorrelatedIncidents()` and wired live `Trace Intelligence`, `Agentic Commerce Catalog`, and `Incident Intelligence` calls directly into the `CONTROL` panel (`APEX OMNI 12.0 Pulse`) with zero mock data and strict workspace auth.
