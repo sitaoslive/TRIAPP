@@ -12,6 +12,8 @@ import {
   fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
   fetchCommercialReadiness,
+  fetchDisasterRecoveryStatus,
+  fetchExecutionTraces,
   fetchGhlCapabilityMatrix,
   fetchIntegrationsHealth,
   fetchIntegrityDashboard,
@@ -130,6 +132,11 @@ export function OwnerConsole() {
     honestStatus: string;
   } | null>(null);
   const [prospectCount, setProspectCount] = useState<number>(0);
+  const [drPosture, setDrPosture] = useState<{
+    rpoTargetMinutes: number;
+    rtoTargetMinutes: number;
+    tracesCount: number;
+  } | null>(null);
   const [wealthCenter, setWealthCenter] = useState<{
     operatingStage: string;
     netProfitCents: number;
@@ -292,6 +299,8 @@ export function OwnerConsole() {
         platCapData,
         schedData,
         ghlData,
+        drData,
+        tracesData,
       ] = await Promise.all([
         fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
@@ -302,6 +311,8 @@ export function OwnerConsole() {
         fetchPlatformCapabilityRegistry(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchAutonomousScheduleCatalog(API_BASE_URL, bearerToken.trim()),
         fetchGhlCapabilityMatrix(API_BASE_URL, bearerToken.trim()),
+        fetchDisasterRecoveryStatus(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchExecutionTraces(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
       ]);
       setCapabilities(capData.capabilities);
       setRoutingDashboard(dashData.dashboard);
@@ -312,6 +323,11 @@ export function OwnerConsole() {
       setPlatformCaps(platCapData.capabilities);
       setScheduleCount(schedData.totalSchedules);
       setGhlCapCount(ghlData.capabilities.length);
+      setDrPosture({
+        rpoTargetMinutes: drData.drStatus.rpoTargetMinutes,
+        rtoTargetMinutes: drData.drStatus.rtoTargetMinutes,
+        tracesCount: tracesData.traces.length,
+      });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
     }
@@ -930,6 +946,12 @@ export function OwnerConsole() {
                 )}
                 {knowledgeSummary && (
                   <div className="status-chip">Knowledge OS: {knowledgeSummary}</div>
+                )}
+                {drPosture && (
+                  <div className="status-chip">
+                    DR Posture: RPO {drPosture.rpoTargetMinutes}m / RTO {drPosture.rtoTargetMinutes}
+                    m · Traces: {drPosture.tracesCount}
+                  </div>
                 )}
               </div>
             )}
