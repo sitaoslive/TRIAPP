@@ -28,7 +28,18 @@ try {
   assert.equal(outcomes.filter((result) => result.status === "rejected").length, 1);
   const row = await clients[0]!.query("SELECT SUM(reserved_cents) AS total FROM budget_reservations WHERE status = 'held'");
   assert.equal(Number(row.rows[0]?.total), 1);
-  console.log("PostgreSQL cross-replica global budget race: passed");
+  const winnerIndex = outcomes.findIndex(result => result.status === "fulfilled");
+  const winner = outcomes[winnerIndex];
+  assert(winner?.status === "fulfilled");
+  const winningWorkspace = workspaces[winnerIndex]!.workspace.id;
+  await assert.rejects(governors[1 - winnerIndex]!.commitReservation(workspaces[1 - winnerIndex]!.workspace.id, winner.value.id, 1));
+  const settlements = await Promise.allSettled([
+    governors[0]!.commitReservation(winningWorkspace, winner.value.id, 1),
+    governors[1]!.commitReservation(winningWorkspace, winner.value.id, 1),
+  ]);
+  assert.equal(settlements.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(settlements.filter(result => result.status === "rejected").length, 1);
+  console.log("PostgreSQL cross-replica global budget, tenant isolation and settlement race: passed");
 } finally {
   try {
     for (const id of testIds) await clients[0]!.query("DELETE FROM workspaces WHERE id = $1", [id]);

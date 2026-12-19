@@ -38,3 +38,5 @@
 | Worker endpoint protection | WorkerConfig and authentication middleware; regression test | PARTIAL; live service commissioning pending |
 | Production configuration vs live evidence | scripts/commission-verify.mjs exits nonzero if missing | PARTIAL; live adapters not verified |
 | Isolated acceptance environment | npm run sandbox:certify; no provider credentials | PARTIAL; CI pending |
+
+| CI 84 regression remediation | Explicit exit-code and configuration checks, internal Docker health checks, wallet exposure and duplicate dispatch regressions | PARTIAL; new CI pending |

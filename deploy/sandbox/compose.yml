@@ -30,6 +30,11 @@ services:
       TRINITY_MAX_DAILY_BUDGET_CENTS: "1"
     depends_on:
       db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
     ports: ["127.0.0.1:18301:3001"]
     networks: [isolated]
   web:
@@ -39,6 +44,11 @@ services:
     command: ["npm", "run", "start", "--workspace=@triapp/web"]
     environment:
       PORT: "3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
     ports: ["127.0.0.1:18300:3000"]
     networks: [isolated]
   worker:
@@ -53,6 +63,11 @@ services:
       TRINITY_DAILY_CEILING_CENTS: "0"
     depends_on:
       db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=4)"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
     networks: [isolated]
 networks:
   isolated:

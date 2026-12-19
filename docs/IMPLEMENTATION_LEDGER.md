@@ -808,3 +808,6 @@ Append-only engineering evidence log. Every phase and work package records exact
 - Added isolated Docker Compose sandbox with clean migrations, API, web, Python worker and real PostgreSQL cross-replica budget test. No provider keys or runtime external network access are supplied.
 - Commission checks now distinguish configuration from verification and fail nonzero when required settings are missing.
 - CI now records coverage, verifies backup and runs sandbox smoke. Status: PARTIAL until CI evidence; no production changes or paid provider calls.
+
+### CI 84 follow-up
+- Observed run 50508940320: build, typecheck, guards and Python suite passed; 142/143 Vitest tests passed; commissioning test used obsolete 18-key contract; sandbox host readiness probe failed. Replaced stale test with explicit 22-key exit/status assertions and internal network readiness checks; added coverage on failure and wallet exposure/replay tests. New CI pending. No live provider activation.

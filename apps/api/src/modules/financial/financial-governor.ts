@@ -257,7 +257,17 @@ export class FinancialGovernor {
       const walletExpired = walletEntry !== undefined && now.getTime() > walletEntry.expiresAtMs;
       let walletVerified = false;
       if (walletEntry !== undefined) {
-        walletVerified = !walletExpired && walletEntry.balanceCents >= estimatedCostCents;
+        // A balance snapshot is not reusable for every call: subtract all outstanding
+        // reservations and settlements since verification across every workspace.
+        const exposure = await tx.query<{ total: number | string | null }>(
+          `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
+           FROM budget_reservations WHERE LOWER(TRIM(provider)) = $1
+           AND (status = 'held' OR (status = 'committed' AND updated_at >= $2))`,
+          [input.provider.trim().toLowerCase(), new Date(walletEntry.verifiedAtMs).toISOString()],
+        );
+        const used = Number(exposure.rows[0]?.total ?? 0);
+        walletVerified = !walletExpired && now.getTime() >= walletEntry.verifiedAtMs &&
+          walletEntry.balanceCents - used >= estimatedCostCents;
       } else if (!this.requireServerSideWalletVerification) {
         walletVerified = input.prepaidWalletVerified;
       }
@@ -272,7 +282,7 @@ export class FinancialGovernor {
       const globalDailyRes = await tx.query<{ total: number | string | null }>(
         `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
          FROM budget_reservations
-         WHERE status = 'held' OR (status = 'committed' AND created_at >= $1)`,
+         WHERE status = 'held' OR (status = 'committed' AND updated_at >= $1)`,
         [dayStart],
       );
       const globalDailyUsed = Number(globalDailyRes.rows[0]?.total ?? 0);
@@ -294,7 +304,7 @@ export class FinancialGovernor {
           `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
            FROM budget_reservations
            WHERE workspace_id = $1
-             AND (status = 'held' OR (status = 'committed' AND created_at >= $2))`,
+             AND (status = 'held' OR (status = 'committed' AND updated_at >= $2))`,
           [input.workspaceId, sinceIso],
         );
         return Number(res.rows[0]?.total ?? 0);
