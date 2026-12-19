@@ -531,3 +531,11 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Cross-session persistent goals (`POST/GET /v1/intelligence/goals`), quiet-hour executive briefing bundling, and `L0`–`L4` action authorization (`POST /v1/intelligence/autonomy/authorize`).
 - **Business Digital Twin & Financial Sensitivity Simulator (`apps/api/src/modules/intelligence/business-digital-twin.ts`):**
   - Deterministic pessimistic/base/optimistic unit-economics simulator (`POST /v1/intelligence/simulation/digital-twin`), explicitly tagged `simulationOnly: true, verifiedRevenueCents: 0`.
+
+## Milestone 28 — Zero In-Memory State: Full Durable Database Persistence (Migration 000016, 68/68 Live Supabase Tables & RLS)
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema on `Trinityai`: **`68/68` tables**, **`68/68` RLS enabled**, **`68/68` RLS policies**, **`0` `anon` table grants**, `142` HTTP routes).
+- **Database Migration (`supabase/migrations/20261219000016_triapp_intelligence_persistence.sql`):**
+  - Added and live-verified `triapp.integration_sync_mappings`, `triapp.youtube_production_plans`, `triapp.persistent_goals`, and `triapp.knowledge_graph_edges` with workspace-scoped RLS (`TO authenticated`), composite indexes, and `68/68` TS↔Python↔Supabase parity.
+- **Zero In-Memory State Upgrades:**
+  - Upgraded `GhlSyncRegistryService`, `YouTubeBusinessEngine`, `GoalAndAutonomyEngine`, and `KnowledgeContextCompiler` from in-memory Maps/arrays to full `DatabaseClient` SQL persistence so zero state is ever lost across Render worker restarts.

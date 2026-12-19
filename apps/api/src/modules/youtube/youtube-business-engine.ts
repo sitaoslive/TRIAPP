@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { DatabaseClient } from "../../db/types.js";
 import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 export type YouTubePipelineStage =
@@ -36,14 +37,18 @@ export interface YouTubeProductionPlan {
 }
 
 /**
- * Part 18 Section 23: Dedicated YouTube Business Engine.
- * Enforces mandatory rights validation (strictly blocking unauthorized viral clip republishing),
+ * Durable PostgreSQL / SQLite backed YouTube Business Engine (`youtube_production_plans`).
+ * Enforces mandatory rights validation (blocking unauthorized viral clip republishing),
  * native ranking editorial structure, and honest forecast-only ad revenue accounting.
  */
 export class YouTubeBusinessEngine {
-  private readonly plans = new Map<string, YouTubeProductionPlan>();
+  private readonly db: DatabaseClient;
 
-  public createOriginalProductionPlan(params: {
+  public constructor(db: DatabaseClient) {
+    this.db = db;
+  }
+
+  public async createOriginalProductionPlan(params: {
     workspaceId: string;
     channelHandle: string;
     format: YouTubeProductionPlan["format"];
@@ -51,7 +56,7 @@ export class YouTubeBusinessEngine {
     licenseType: AssetLicenseType;
     rankingTopics?: string[];
     now?: Date;
-  }): YouTubeProductionPlan {
+  }): Promise<YouTubeProductionPlan> {
     if (!params.workspaceId.trim() || !params.channelHandle.trim() || !params.topic.trim()) {
       throw new ValidationError("workspaceId, channelHandle, and topic are required");
     }
@@ -76,8 +81,29 @@ export class YouTubeBusinessEngine {
           }))
         : [];
 
-    const plan: YouTubeProductionPlan = {
-      id: randomUUID(),
+    const id = randomUUID();
+    const createdAt = (params.now ?? new Date()).toISOString();
+
+    await this.db.query(
+      `INSERT INTO youtube_production_plans
+        (id, workspace_id, channel_handle, format, topic, stage, rights_validated,
+         license_type, ranking_items_json, revenue_status, verified_ad_revenue_cents, created_at)
+       VALUES ($1, $2, $3, $4, $5, 'rights_validation', $6, $7, $8, 'forecast_only_unverified', 0, $9)`,
+      [
+        id,
+        params.workspaceId,
+        params.channelHandle.trim(),
+        params.format,
+        params.topic.trim(),
+        true,
+        params.licenseType,
+        JSON.stringify(rankingItems),
+        createdAt,
+      ],
+    );
+
+    return {
+      id,
       workspaceId: params.workspaceId,
       channelHandle: params.channelHandle.trim(),
       format: params.format,
@@ -88,14 +114,43 @@ export class YouTubeBusinessEngine {
       rankingItems,
       revenueStatus: "forecast_only_unverified",
       verifiedAdRevenueCents: 0,
-      createdAt: (params.now ?? new Date()).toISOString(),
+      createdAt,
     };
-
-    this.plans.set(plan.id, plan);
-    return plan;
   }
 
-  public listWorkspacePlans(workspaceId: string): YouTubeProductionPlan[] {
-    return Array.from(this.plans.values()).filter((p) => p.workspaceId === workspaceId);
+  public async listWorkspacePlans(workspaceId: string): Promise<YouTubeProductionPlan[]> {
+    const res = await this.db.query<{
+      id: string;
+      workspace_id: string;
+      channel_handle: string;
+      format: YouTubeProductionPlan["format"];
+      topic: string;
+      stage: YouTubePipelineStage;
+      rights_validated: boolean | number;
+      license_type: AssetLicenseType;
+      ranking_items_json: string;
+      created_at: string;
+    }>(
+      `SELECT id, workspace_id, channel_handle, format, topic, stage, rights_validated,
+              license_type, ranking_items_json, created_at
+       FROM youtube_production_plans
+       WHERE workspace_id = $1
+       ORDER BY created_at DESC`,
+      [workspaceId],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      workspaceId: r.workspace_id,
+      channelHandle: r.channel_handle,
+      format: r.format,
+      topic: r.topic,
+      stage: r.stage,
+      rightsValidated: Boolean(r.rights_validated),
+      licenseType: r.license_type,
+      rankingItems: JSON.parse(r.ranking_items_json) as YouTubeProductionPlan["rankingItems"],
+      revenueStatus: "forecast_only_unverified",
+      verifiedAdRevenueCents: 0,
+      createdAt: r.created_at,
+    }));
   }
 }

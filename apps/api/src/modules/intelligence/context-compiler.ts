@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import type { DatabaseClient } from "../../db/types.js";
 import { ValidationError } from "../../errors/app-error.js";
 
 /**
@@ -72,27 +74,52 @@ export interface CompiledAgentContext {
  * Temporal Knowledge Resolver, Relational Knowledge Graph & Centralized Agent Context Compiler.
  */
 export class KnowledgeContextCompiler {
-  private readonly edges: KnowledgeGraphEdge[] = [];
+  private readonly db: DatabaseClient;
 
-  public linkEntities(edge: KnowledgeGraphEdge): KnowledgeGraphEdge {
+  public constructor(db: DatabaseClient) {
+    this.db = db;
+  }
+
+  public async linkEntities(edge: KnowledgeGraphEdge): Promise<KnowledgeGraphEdge & { id: string }> {
     if (!edge.workspaceId.trim() || !edge.fromId.trim() || !edge.toId.trim() || !edge.relation.trim()) {
       throw new ValidationError("workspaceId, fromId, relation, and toId are required");
     }
-    this.edges.push(edge);
-    return edge;
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    await this.db.query(
+      `INSERT INTO knowledge_graph_edges (id, workspace_id, from_type, from_id, relation, to_type, to_id, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, edge.workspaceId, edge.fromType, edge.fromId, edge.relation, edge.toType, edge.toId, createdAt],
+    );
+    return { id, ...edge };
   }
 
-  public queryGraphByTarget(params: {
+  public async queryGraphByTarget(params: {
     workspaceId: string;
     toType: string;
     toId: string;
-  }): KnowledgeGraphEdge[] {
-    return this.edges.filter(
-      (e) =>
-        e.workspaceId === params.workspaceId &&
-        e.toType === params.toType &&
-        e.toId === params.toId,
+  }): Promise<KnowledgeGraphEdge[]> {
+    const res = await this.db.query<{
+      workspace_id: string;
+      from_type: string;
+      from_id: string;
+      relation: string;
+      to_type: string;
+      to_id: string;
+    }>(
+      `SELECT workspace_id, from_type, from_id, relation, to_type, to_id
+       FROM knowledge_graph_edges
+       WHERE workspace_id = $1 AND to_type = $2 AND to_id = $3`,
+      [params.workspaceId, params.toType, params.toId],
     );
+    return res.rows.map((r) => ({
+      workspaceId: r.workspace_id,
+      fromType: r.from_type,
+      fromId: r.from_id,
+      relation: r.relation,
+      toType: r.to_type,
+      toId: r.to_id,
+    }));
   }
 
   /**

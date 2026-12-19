@@ -3517,7 +3517,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
-        const record = services.ghlSync.recordSyncMapping({
+        const record = await services.ghlSync.recordSyncMapping({
           workspaceId: body.workspaceId,
           locationId: body.locationId,
           entityType: body.entityType,
@@ -3549,7 +3549,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
-        const plan = services.youtube.createOriginalProductionPlan({
+        const plan = await services.youtube.createOriginalProductionPlan({
           workspaceId: body.workspaceId,
           channelHandle: body.channelHandle,
           format: body.format,
@@ -3567,7 +3567,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         const workspaceId = requireQueryParam(ctx.url, "workspaceId");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
-        sendJson(ctx.res, 200, { plans: services.youtube.listWorkspacePlans(workspaceId) });
+        sendJson(ctx.res, 200, { plans: await services.youtube.listWorkspacePlans(workspaceId) });
       },
     },
     {
@@ -3678,7 +3678,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
-        const goal = services.goalAutonomy.createGoal(body);
+        const goal = await services.goalAutonomy.createGoal(body);
         sendJson(ctx.res, 201, { goal });
       },
     },
@@ -3689,7 +3689,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         const workspaceId = requireQueryParam(ctx.url, "workspaceId");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
-        sendJson(ctx.res, 200, { goals: services.goalAutonomy.listWorkspaceGoals(workspaceId) });
+        sendJson(ctx.res, 200, { goals: await services.goalAutonomy.listWorkspaceGoals(workspaceId) });
       },
     },
     {

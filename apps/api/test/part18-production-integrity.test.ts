@@ -416,11 +416,13 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
     const ghlSyncJson = (await ghlSyncRes.json()) as { record: { syncStatus: string } };
     expect(ghlSyncJson.record.syncStatus).toBe("synced");
     expect(
-      app.services.ghlSync.isLoopbackWebhookEvent({
-        origin: "triapp_sync",
-        workspaceId,
-        entityType: "contact",
-      }).isLoop,
+      (
+        await app.services.ghlSync.isLoopbackWebhookEvent({
+          origin: "triapp_sync",
+          workspaceId,
+          entityType: "contact",
+        })
+      ).isLoop,
     ).toBe(true);
 
     // 3. YouTube Business Engine: unauthorized viral clips strictly blocked (403); original ranking passes

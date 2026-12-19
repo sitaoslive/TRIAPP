@@ -280,10 +280,10 @@ export function buildApiApplication(deps: {
     emergency,
     outbox,
   });
-  const ghlSync = new GhlSyncRegistryService();
-  const youtube = new YouTubeBusinessEngine();
-  const contextCompiler = new KnowledgeContextCompiler();
-  const goalAutonomy = new GoalAndAutonomyEngine();
+  const ghlSync = new GhlSyncRegistryService(deps.db);
+  const youtube = new YouTubeBusinessEngine(deps.db);
+  const contextCompiler = new KnowledgeContextCompiler(deps.db);
+  const goalAutonomy = new GoalAndAutonomyEngine(deps.db);
 
   const routes = createCoreRoutes({
     auth,

@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { DatabaseClient } from "../../db/types.js";
 import { ValidationError } from "../../errors/app-error.js";
 
 export type GhlCapabilitySupport =
@@ -25,6 +27,7 @@ export const GHL_CAPABILITY_MATRIX: readonly GhlCapabilityEntry[] = [
 ];
 
 export interface GhlSyncRecord {
+  id: string;
   workspaceId: string;
   locationId: string;
   entityType: "contact" | "opportunity" | "social_post" | "product" | "order";
@@ -32,28 +35,30 @@ export interface GhlSyncRecord {
   externalEntityId: string;
   lastKnownVersion: number;
   lastSyncedAt: string;
+  lastVerifiedAt: string | null;
   syncStatus: "synced" | "pending_verification" | "conflict" | "failed";
   sourceOfTruth: "ghl" | "triapp" | "payment_processor";
   conflictState: string | null;
+  payloadChecksum: string;
 }
 
 /**
- * Part 18 Sections 19–21: Canonical GHL External Synchronization Registry.
- * Prevents webhook echo loops, tracks conflict state, and requires read-after-write
- * verification before reporting external operations as synced/published.
+ * Durable PostgreSQL / SQLite backed GHL External Synchronization Registry.
+ * Persists every mapping to `integration_sync_mappings` with SHA-256 payload checksum,
+ * version conflict detection, read-after-write verification, and webhook echo-loop guard.
  */
 export class GhlSyncRegistryService {
-  private readonly records = new Map<string, GhlSyncRecord>();
+  private readonly db: DatabaseClient;
 
-  private key(workspaceId: string, entityType: string, internalEntityId: string): string {
-    return `${workspaceId}:${entityType}:${internalEntityId}`;
+  public constructor(db: DatabaseClient) {
+    this.db = db;
   }
 
   public getCapabilityMatrix(): readonly GhlCapabilityEntry[] {
     return GHL_CAPABILITY_MATRIX;
   }
 
-  public recordSyncMapping(params: {
+  public async recordSyncMapping(params: {
     workspaceId: string;
     locationId: string;
     entityType: GhlSyncRecord["entityType"];
@@ -63,66 +68,153 @@ export class GhlSyncRegistryService {
     verifiedReadAfterWrite: boolean;
     incomingVersion?: number;
     now?: Date;
-  }): GhlSyncRecord {
+  }): Promise<GhlSyncRecord> {
     if (!params.workspaceId.trim() || !params.locationId.trim() || !params.internalEntityId.trim() || !params.externalEntityId.trim()) {
       throw new ValidationError("workspaceId, locationId, internalEntityId, and externalEntityId are required");
     }
-    const k = this.key(params.workspaceId, params.entityType, params.internalEntityId);
-    const existing = this.records.get(k);
-    const incomingVersion = params.incomingVersion ?? (existing ? existing.lastKnownVersion + 1 : 1);
+
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const existingRes = await this.db.query<{
+      id: string;
+      last_known_version: number | string;
+    }>(
+      `SELECT id, last_known_version FROM integration_sync_mappings
+       WHERE workspace_id = $1 AND external_provider = 'ghl' AND external_entity_type = $2 AND internal_entity_id = $3`,
+      [params.workspaceId, params.entityType, params.internalEntityId.trim()],
+    );
+    const existing = existingRes.rows[0];
+    const currentVersion = existing ? Number(existing.last_known_version) : 0;
+    const incomingVersion = params.incomingVersion ?? currentVersion + 1;
 
     let conflictState: string | null = null;
     let syncStatus: GhlSyncRecord["syncStatus"] = params.verifiedReadAfterWrite
       ? "synced"
       : "pending_verification";
 
-    if (existing && incomingVersion < existing.lastKnownVersion) {
-      conflictState = `stale_version_conflict(incoming=${incomingVersion} < current=${existing.lastKnownVersion})`;
+    if (existing && incomingVersion < currentVersion) {
+      conflictState = `stale_version_conflict(incoming=${incomingVersion} < current=${currentVersion})`;
       syncStatus = "conflict";
     }
 
-    const record: GhlSyncRecord = {
+    const nextVersion = Math.max(incomingVersion, currentVersion, 1);
+    const payloadChecksum = createHash("sha256")
+      .update(`${params.workspaceId}:${params.locationId}:${params.entityType}:${params.internalEntityId}:${params.externalEntityId}:${nextVersion}`)
+      .digest("hex");
+    const lastVerifiedAt = params.verifiedReadAfterWrite ? nowIso : null;
+    const id = existing?.id ?? randomUUID();
+
+    await this.db.query(
+      `INSERT INTO integration_sync_mappings
+        (id, workspace_id, external_provider, external_account_id, external_entity_type,
+         internal_entity_id, external_entity_id, source_of_truth, last_known_version,
+         sync_status, conflict_state, payload_checksum, last_synced_at, last_verified_at)
+       VALUES ($1, $2, 'ghl', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       ON CONFLICT (workspace_id, external_provider, external_entity_type, internal_entity_id) DO UPDATE SET
+         external_account_id = EXCLUDED.external_account_id,
+         external_entity_id = EXCLUDED.external_entity_id,
+         source_of_truth = EXCLUDED.source_of_truth,
+         last_known_version = EXCLUDED.last_known_version,
+         sync_status = EXCLUDED.sync_status,
+         conflict_state = EXCLUDED.conflict_state,
+         payload_checksum = EXCLUDED.payload_checksum,
+         last_synced_at = EXCLUDED.last_synced_at,
+         last_verified_at = EXCLUDED.last_verified_at`,
+      [
+        id,
+        params.workspaceId,
+        params.locationId.trim(),
+        params.entityType,
+        params.internalEntityId.trim(),
+        params.externalEntityId.trim(),
+        params.sourceOfTruth,
+        nextVersion,
+        syncStatus,
+        conflictState,
+        payloadChecksum,
+        nowIso,
+        lastVerifiedAt,
+      ],
+    );
+
+    return {
+      id,
       workspaceId: params.workspaceId,
       locationId: params.locationId.trim(),
       entityType: params.entityType,
       internalEntityId: params.internalEntityId.trim(),
       externalEntityId: params.externalEntityId.trim(),
-      lastKnownVersion: Math.max(incomingVersion, existing?.lastKnownVersion ?? 1),
-      lastSyncedAt: (params.now ?? new Date()).toISOString(),
+      lastKnownVersion: nextVersion,
+      lastSyncedAt: nowIso,
+      lastVerifiedAt,
       syncStatus,
       sourceOfTruth: params.sourceOfTruth,
       conflictState,
+      payloadChecksum,
     };
-    this.records.set(k, record);
-    return record;
   }
 
-  /**
-   * Part 18 Section 21: Prevents infinite GHL webhook echo loops.
-   */
-  public isLoopbackWebhookEvent(eventMetadata: {
+  public async isLoopbackWebhookEvent(eventMetadata: {
     origin?: string;
-    correlationId?: string;
     workspaceId: string;
     entityType: GhlSyncRecord["entityType"];
     internalEntityId?: string;
     version?: number;
-  }): { isLoop: boolean; reason: string | null } {
+  }): Promise<{ isLoop: boolean; reason: string | null }> {
     if (eventMetadata.origin === "triapp_sync") {
       return { isLoop: true, reason: "origin_is_triapp_sync_echo" };
     }
     if (eventMetadata.internalEntityId && eventMetadata.version !== undefined) {
-      const existing = this.records.get(
-        this.key(eventMetadata.workspaceId, eventMetadata.entityType, eventMetadata.internalEntityId),
+      const existing = await this.db.query<{ last_known_version: number | string; sync_status: string }>(
+        `SELECT last_known_version, sync_status FROM integration_sync_mappings
+         WHERE workspace_id = $1 AND external_provider = 'ghl' AND external_entity_type = $2 AND internal_entity_id = $3`,
+        [eventMetadata.workspaceId, eventMetadata.entityType, eventMetadata.internalEntityId],
       );
-      if (existing && existing.lastKnownVersion === eventMetadata.version && existing.syncStatus === "synced") {
+      const row = existing.rows[0];
+      if (row && Number(row.last_known_version) === eventMetadata.version && row.sync_status === "synced") {
         return { isLoop: true, reason: "duplicate_synced_version_echo" };
       }
     }
     return { isLoop: false, reason: null };
   }
 
-  public listWorkspaceSyncRecords(workspaceId: string): GhlSyncRecord[] {
-    return Array.from(this.records.values()).filter((r) => r.workspaceId === workspaceId);
+  public async listWorkspaceSyncRecords(workspaceId: string): Promise<GhlSyncRecord[]> {
+    const res = await this.db.query<{
+      id: string;
+      workspace_id: string;
+      external_account_id: string;
+      external_entity_type: GhlSyncRecord["entityType"];
+      internal_entity_id: string;
+      external_entity_id: string;
+      source_of_truth: GhlSyncRecord["sourceOfTruth"];
+      last_known_version: number | string;
+      sync_status: GhlSyncRecord["syncStatus"];
+      conflict_state: string | null;
+      payload_checksum: string;
+      last_synced_at: string;
+      last_verified_at: string | null;
+    }>(
+      `SELECT id, workspace_id, external_account_id, external_entity_type, internal_entity_id,
+              external_entity_id, source_of_truth, last_known_version, sync_status,
+              conflict_state, payload_checksum, last_synced_at, last_verified_at
+       FROM integration_sync_mappings
+       WHERE workspace_id = $1 AND external_provider = 'ghl'
+       ORDER BY last_synced_at DESC`,
+      [workspaceId],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      workspaceId: r.workspace_id,
+      locationId: r.external_account_id,
+      entityType: r.external_entity_type,
+      internalEntityId: r.internal_entity_id,
+      externalEntityId: r.external_entity_id,
+      lastKnownVersion: Number(r.last_known_version),
+      lastSyncedAt: r.last_synced_at,
+      lastVerifiedAt: r.last_verified_at,
+      syncStatus: r.sync_status,
+      sourceOfTruth: r.source_of_truth,
+      conflictState: r.conflict_state,
+      payloadChecksum: r.payload_checksum,
+    }));
   }
 }

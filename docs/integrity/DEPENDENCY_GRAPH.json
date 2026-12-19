@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T06:40:03.672Z",
-  "headSha": "3627718",
+  "generatedAt": "2026-12-19T06:43:41.028Z",
+  "headSha": "959b957",
   "nodeCount": 80,
-  "edgeCount": 274,
+  "edgeCount": 278,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -955,6 +955,11 @@
     },
     {
       "from": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
@@ -990,7 +995,17 @@
     },
     {
       "from": "apps/api/src/modules/intelligence/context-compiler.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/context-compiler.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
+      "to": "apps/api/src/db/types.ts",
       "relation": "imports"
     },
     {
@@ -1406,6 +1421,11 @@
     {
       "from": "apps/api/src/modules/workspaces/workspace-service.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/youtube/youtube-business-engine.ts",
+      "to": "apps/api/src/db/types.ts",
       "relation": "imports"
     },
     {

@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-19T06:40:03.672Z",
-  "headSha": "3627718",
+  "generatedAt": "2026-12-19T06:43:41.028Z",
+  "headSha": "959b957",
   "totals": {
     "exportedSymbols": 117,
     "httpRoutes": 142,
     "duplicateRoutes": 0,
-    "databaseTables": 64,
+    "databaseTables": 68,
     "registeredUiActions": 30
   },
   "routes": [
@@ -642,7 +642,11 @@
     "prospect_businesses",
     "creative_previews",
     "recurring_subscriptions",
-    "customer_referrals"
+    "customer_referrals",
+    "integration_sync_mappings",
+    "youtube_production_plans",
+    "persistent_goals",
+    "knowledge_graph_edges"
   ],
   "uiActions": [
     "NAV_HOME",

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { DatabaseClient } from "../../db/types.js";
 import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 export type AutonomyModeLevel =
@@ -57,13 +58,17 @@ const LEVEL_RANK: Record<AutonomyModeLevel, number> = {
 };
 
 /**
- * Part IV Sections 30, 31, 33 & 34:
- * Persistent Goal Engine, Executive Attention Manager & 5-Level Autonomy Governance.
+ * Durable PostgreSQL / SQLite backed Persistent Goal Engine (`persistent_goals`),
+ * Executive Attention Manager & 5-Level Autonomy Governance.
  */
 export class GoalAndAutonomyEngine {
-  private readonly goals = new Map<string, PersistentGoal>();
+  private readonly db: DatabaseClient;
 
-  public createGoal(params: {
+  public constructor(db: DatabaseClient) {
+    this.db = db;
+  }
+
+  public async createGoal(params: {
     workspaceId: string;
     businessObjective: string;
     targetOutcome: string;
@@ -74,13 +79,38 @@ export class GoalAndAutonomyEngine {
     dependencies: string[];
     nextAction: string;
     now?: Date;
-  }): PersistentGoal {
+  }): Promise<PersistentGoal> {
     if (!params.workspaceId.trim() || !params.businessObjective.trim() || !params.targetOutcome.trim()) {
       throw new ValidationError("workspaceId, businessObjective, and targetOutcome are required");
     }
+    const id = randomUUID();
     const nowIso = (params.now ?? new Date()).toISOString();
-    const goal: PersistentGoal = {
-      id: randomUUID(),
+    const dependencies = params.dependencies.map((d) => d.trim()).filter(Boolean);
+
+    await this.db.query(
+      `INSERT INTO persistent_goals
+        (id, workspace_id, business_objective, target_outcome, current_baseline, success_metric,
+         priority, autonomy_level, dependencies_json, status, progress_pct, supporting_evidence_json,
+         next_action, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active', 0, '[]', $10, $11, $12)`,
+      [
+        id,
+        params.workspaceId,
+        params.businessObjective.trim(),
+        params.targetOutcome.trim(),
+        params.currentBaseline.trim(),
+        params.successMetric.trim(),
+        params.priority,
+        params.autonomyLevel,
+        JSON.stringify(dependencies),
+        params.nextAction.trim(),
+        nowIso,
+        nowIso,
+      ],
+    );
+
+    return {
+      id,
       workspaceId: params.workspaceId,
       businessObjective: params.businessObjective.trim(),
       targetOutcome: params.targetOutcome.trim(),
@@ -88,7 +118,7 @@ export class GoalAndAutonomyEngine {
       successMetric: params.successMetric.trim(),
       priority: params.priority,
       autonomyLevel: params.autonomyLevel,
-      dependencies: params.dependencies.map((d) => d.trim()).filter(Boolean),
+      dependencies,
       status: "active",
       progressPct: 0,
       supportingEvidence: [],
@@ -96,17 +126,53 @@ export class GoalAndAutonomyEngine {
       createdAt: nowIso,
       updatedAt: nowIso,
     };
-    this.goals.set(goal.id, goal);
-    return goal;
   }
 
-  public listWorkspaceGoals(workspaceId: string): PersistentGoal[] {
-    return Array.from(this.goals.values()).filter((g) => g.workspaceId === workspaceId);
+  public async listWorkspaceGoals(workspaceId: string): Promise<PersistentGoal[]> {
+    const res = await this.db.query<{
+      id: string;
+      workspace_id: string;
+      business_objective: string;
+      target_outcome: string;
+      current_baseline: string;
+      success_metric: string;
+      priority: PersistentGoal["priority"];
+      autonomy_level: AutonomyModeLevel;
+      dependencies_json: string;
+      status: PersistentGoal["status"];
+      progress_pct: number | string;
+      supporting_evidence_json: string;
+      next_action: string;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT id, workspace_id, business_objective, target_outcome, current_baseline, success_metric,
+              priority, autonomy_level, dependencies_json, status, progress_pct,
+              supporting_evidence_json, next_action, created_at, updated_at
+       FROM persistent_goals
+       WHERE workspace_id = $1
+       ORDER BY created_at DESC`,
+      [workspaceId],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      workspaceId: r.workspace_id,
+      businessObjective: r.business_objective,
+      targetOutcome: r.target_outcome,
+      currentBaseline: r.current_baseline,
+      successMetric: r.success_metric,
+      priority: r.priority,
+      autonomyLevel: r.autonomy_level,
+      dependencies: JSON.parse(r.dependencies_json) as string[],
+      status: r.status,
+      progressPct: Number(r.progress_pct),
+      supportingEvidence: JSON.parse(r.supporting_evidence_json) as string[],
+      nextAction: r.next_action,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
   }
 
-  /**
-   * Part IV Section 33 & 34: Enforce action authorization against workspace autonomy level.
-   */
   public authorizeAction(params: {
     workspaceAutonomyLevel: AutonomyModeLevel;
     actionCategory: ActionCategory;
@@ -144,7 +210,6 @@ export class GoalAndAutonomyEngine {
       return { permitted: true, mode: "autonomous_internal" };
     }
 
-    // delegated_external
     if (rank < LEVEL_RANK.L3_DELEGATED_EXTERNAL || !params.hasValidStandingDelegation) {
       throw new PolicyBlockedError(
         "Delegated external action requires L3+ autonomy and a valid bounded standing delegation",
@@ -155,10 +220,6 @@ export class GoalAndAutonomyEngine {
     return { permitted: true, mode: "delegated_external" };
   }
 
-  /**
-   * Part IV Section 31: Executive Attention Management with quiet-hour respect.
-   * Bundles routine updates into briefings so the owner is never spammed.
-   */
   public triageAttentionItem(params: {
     category: AttentionCategory;
     isQuietHours: boolean;
