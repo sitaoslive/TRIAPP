@@ -39,6 +39,7 @@ export async function probeBackendHealth(apiBaseUrl: string): Promise<LiveBacken
 export interface CapabilitySnapshotResponse {
   capabilities: {
     generatedAt: string;
+    operationalGraph: { nodes: Array<{ id: string; kind: string; status: string }>; edges: Array<{ from: string; to: string; relation: string }> };
     database: { status: string; engine: string };
     coreAgents: Array<{ agentId: string; name: string; maxAutonomyLevel: number; maxCostCentsPerRun: number }>;
     mcpServers: Array<{ serverId: string; name: string; pinnedVersion: string; enabled: boolean }>;

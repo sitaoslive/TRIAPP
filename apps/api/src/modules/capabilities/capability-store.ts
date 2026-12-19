@@ -1,3 +1,4 @@
+import { buildOperationalGraph, type OperationalGraph } from "./operational-graph.js";
 import type { GovernedExecutionProtocol } from "../protocol/execution-protocol.js";
 import type { CanonicalModelGateway, VerifiedModelDescriptor } from "../providers/model-gateway.js";
 import { NATIVE_WORKFLOW_CATALOG, type NativeWorkflowDefinition } from "../workflows/native-workflow-catalog.js";
@@ -7,6 +8,7 @@ import type { McpServerRegistry } from "../mcp/mcp-registry.js";
 
 export interface CapabilityStoreSnapshot {
   generatedAt: string;
+  operationalGraph: OperationalGraph;
   executableCapabilities: Array<ReturnType<GovernedExecutionProtocol["listRegisteredCapabilities"]>[number] & {
     version: string;
     status: "registered_unverified" | "completed_execution_record";
@@ -22,6 +24,7 @@ export interface CapabilityStoreSnapshot {
     name: string;
     maxAutonomyLevel: number;
     maxCostCentsPerRun: number;
+    toolAllowlist: string[];
   }>;
   mcpServers: Array<{
     serverId: string;
@@ -112,7 +115,7 @@ export class CapabilityStoreService {
     const checkEnv = (key: string): "configured" | "unconfigured_fail_closed" =>
       env[key] && env[key].trim().length > 0 ? "configured" : "unconfigured_fail_closed";
 
-    return {
+    const snapshot: Omit<CapabilityStoreSnapshot, "operationalGraph"> = {
       generatedAt: new Date().toISOString(),
       executableCapabilities,
       reviewedModels: this.models.listReviewedModels(),
@@ -124,6 +127,7 @@ export class CapabilityStoreService {
         name: a.name,
         maxAutonomyLevel: a.maxAutonomyLevel,
         maxCostCentsPerRun: a.maxCostCentsPerRun,
+        toolAllowlist: [...a.toolAllowlist],
       })),
       mcpServers: servers.map((s) => ({
         serverId: s.serverId,
@@ -145,5 +149,6 @@ export class CapabilityStoreService {
         { id: "apify", status: checkEnv("APIFY_API_TOKEN") },
       ],
     };
+    return { ...snapshot, operationalGraph: buildOperationalGraph(workspaceId, snapshot) };
   }
 }

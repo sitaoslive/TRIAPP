@@ -300,7 +300,9 @@ export function buildApiApplication(deps: {
     workspaces,
     commerce,
   });
+  const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers, protocol, modelGateway);
   const jarvis = new JarvisCommandRouter({
+    capabilities,
     nexus,
     workspaces,
     emergency,
@@ -317,7 +319,6 @@ export function buildApiApplication(deps: {
   });
   const voice = new VoiceSessionService(deps.db, workspaces, jarvis, nexus);
   const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
-  const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers, protocol, modelGateway);
   const delegations = new SpecialistDelegationService(workspaces, emergency);
   const evaluator = new AgentEvaluationRunner(jarvis);
   const cinema = new CinemaService({

@@ -1,3 +1,4 @@
+import type { CapabilityStoreService } from "../capabilities/capability-store.js";
 import { createHash } from "node:crypto";
 import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import type { SlashCommandEngine } from "../agent-manager/slash-commands.js";
@@ -22,6 +23,7 @@ export type JarvisIntent =
   | "QUERY_TOP_OPPORTUNITIES"
   | "MISSION_PLANNING_QUEUED"
   | "QUERY_SYSTEM_EVIDENCE"
+  | "QUERY_OPERATIONAL_CAPABILITIES"
   | "COMMERCIAL_ACQUISITION_COMMAND"
   | "WEALTH_CENTER_COMMAND"
   | "SKILL_FACTORY_COMMAND"
@@ -43,6 +45,7 @@ export interface JarvisCommandResult {
  * without fabricating metrics or invoking unnecessary paid AI calls.
  */
 export class JarvisCommandRouter {
+  private readonly capabilities: CapabilityStoreService | undefined;
   private readonly workspaces: WorkspaceService;
   private readonly nexus: NexusOrchestrator | undefined;
   private readonly emergency: EmergencyControlsService;
@@ -58,6 +61,7 @@ export class JarvisCommandRouter {
   private readonly wealthExpansion: WealthAndExpansionService | undefined;
 
   public constructor(deps: {
+    capabilities?: CapabilityStoreService;
     nexus?: NexusOrchestrator;
     workspaces: WorkspaceService;
     emergency: EmergencyControlsService;
@@ -72,6 +76,7 @@ export class JarvisCommandRouter {
     acquisition?: ClientAcquisitionFactory;
     wealthExpansion?: WealthAndExpansionService;
   }) {
+    this.capabilities = deps.capabilities;
     this.workspaces = deps.workspaces;
     this.nexus = deps.nexus;
     this.emergency = deps.emergency;
@@ -99,6 +104,23 @@ export class JarvisCommandRouter {
         normalized,
       );
     const language: "es" | "en" = isSpanish ? "es" : "en";
+
+    if (this.capabilities && /^(?:what can you execute|show operational capabilities|qué puedes ejecutar|que puedes ejecutar|muestra las capacidades operativas)[?.!]*$/i.test(normalized)) {
+      const snapshot = await this.capabilities.getSnapshot(params.workspaceId);
+      const registered = snapshot.executableCapabilities.length;
+      const verified = snapshot.executableCapabilities.filter(cap => cap.status === "completed_execution_record").length;
+      const spanish = /^(qué|que|muestra)/i.test(normalized);
+      return {
+        intent: "QUERY_OPERATIONAL_CAPABILITIES",
+        language: spanish ? "es" : "en",
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary: spanish
+          ? `Hay ${registered} capacidades registradas en el protocolo; ${verified} tienen un registro de ejecución con inspección. Esto no certifica disponibilidad actual ni autorización.`
+          : `There are ${registered} registered protocol capabilities; ${verified} have an inspected execution record. This is not current availability or authorization.`,
+        data: { registered, verified, graph: snapshot.operationalGraph },
+      };
+    }
 
     if (this.slashCommands && this.slashCommands.isSlashCommand(params.command)) {
       const result = await this.slashCommands.execute({

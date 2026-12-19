@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T22:57:46.793Z",
-  "headSha": "54dbb3d",
+  "generatedAt": "2026-12-19T23:52:22.441Z",
+  "headSha": "93ad2b3",
   "totals": {
-    "exportedSymbols": 161,
-    "httpRoutes": 240,
+    "exportedSymbols": 163,
+    "httpRoutes": 241,
     "duplicateRoutes": 0,
     "databaseTables": 88,
     "registeredUiActions": 68
@@ -208,6 +208,10 @@
     {
       "method": "GET",
       "path": "/v1/capabilities"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/capabilities/plan-preview"
     },
     {
       "method": "GET",
@@ -1416,6 +1420,20 @@
       "file": "apps/api/src/modules/capabilities/capability-store.ts",
       "kind": "class",
       "symbol": "CapabilityStoreService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capabilities/operational-graph.ts",
+      "kind": "function",
+      "symbol": "buildOperationalGraph",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capabilities/operational-graph.ts",
+      "kind": "function",
+      "symbol": "compileCandidatePlan",
       "classification": "verified"
     },
     {

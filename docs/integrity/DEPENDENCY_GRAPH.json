@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T22:57:46.793Z",
-  "headSha": "54dbb3d",
-  "nodeCount": 92,
-  "edgeCount": 345,
+  "generatedAt": "2026-12-19T23:52:22.441Z",
+  "headSha": "93ad2b3",
+  "nodeCount": 93,
+  "edgeCount": 350,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -29,6 +29,7 @@
     "apps/api/src/modules/assets/asset-service.ts",
     "apps/api/src/modules/auth/token-service.ts",
     "apps/api/src/modules/capabilities/capability-store.ts",
+    "apps/api/src/modules/capabilities/operational-graph.ts",
     "apps/api/src/modules/cinema/cinema-service.ts",
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
@@ -443,6 +444,11 @@
     {
       "from": "apps/api/src/http/optimizer-routes.ts",
       "to": "apps/api/src/http/server.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/capabilities/operational-graph.ts",
       "relation": "imports"
     },
     {
@@ -917,6 +923,11 @@
     },
     {
       "from": "apps/api/src/modules/capabilities/capability-store.ts",
+      "to": "apps/api/src/modules/capabilities/operational-graph.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/capability-store.ts",
       "to": "apps/api/src/modules/protocol/execution-protocol.ts",
       "relation": "imports"
     },
@@ -943,6 +954,16 @@
     {
       "from": "apps/api/src/modules/capabilities/capability-store.ts",
       "to": "apps/api/src/modules/mcp/mcp-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/operational-graph.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/operational-graph.ts",
+      "to": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
       "relation": "imports"
     },
     {
@@ -1223,6 +1244,11 @@
     {
       "from": "apps/api/src/modules/intelligence/state-transition-guard.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/capabilities/capability-store.ts",
       "relation": "imports"
     },
     {

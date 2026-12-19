@@ -70,6 +70,41 @@ describe("Part IV — governed discovery and evidence boundaries", () => {
     expect(integrity.capabilities.find((c:{capabilityId:string}) => c.capabilityId === "core.supabase.schema_rls")).toMatchObject({lifecycle:"INTEGRATED"});
   });
 
+  it("derives an operational graph from scoped registrations and previews only governed dependency plans", async () => {
+    const { db, a, b, request } = await setup();
+    const snapshot = await (await request("owner-a", `/v1/capabilities?workspaceId=${a.id}`)).json();
+    const graph = snapshot.capabilities.operationalGraph;
+    expect(graph.workspaceId).toBe(a.id);
+    expect(graph.nodes.some((node: {kind:string; status:string}) => node.kind === "capability" && node.status === "registered_unverified")).toBe(true);
+    expect(graph.nodes.some((node: {kind:string; status:string}) => node.kind === "workflow" && node.status === "catalogued_unverified")).toBe(true);
+    const ids = new Set(graph.nodes.map((node: {id:string}) => node.id));
+    expect(graph.edges.every((edge: {from:string;to:string}) => ids.has(edge.from) && ids.has(edge.to))).toBe(true);
+    expect(JSON.stringify(graph)).not.toContain(b.id);
+    expect(graph.nodes.some((node: {kind:string;status:string}) => node.kind === "tool_reference" && node.status === "not_registered_in_execution_protocol")).toBe(true);
+    const voice = await request("owner-a","/v1/jarvis/command",{workspaceId:a.id,command:"qué puedes ejecutar"});
+    expect(voice.status).toBe(200);
+    expect((await voice.json()).result).toMatchObject({intent:"QUERY_OPERATIONAL_CAPABILITIES",language:"es",executedDeterministically:true});
+    const step = { stepId:"readiness", capabilityId:"cap:daily-check", producerAgent:"APEX", dependsOn:[], estimatedCostCents:0 };
+    const next = {...step, stepId:"health", capabilityId:"nexus.health_check", dependsOn:["readiness"]};
+    const extra = {...step, stepId:"independent"};
+    const path = "/v1/capabilities/plan-preview";
+    const before = await db.query("SELECT id FROM nexus_jobs");
+    const result = await request("owner-a", path, {workspaceId:a.id,steps:[next,step,extra]});
+    expect(result.status).toBe(200);
+    expect((await result.json()).plan).toMatchObject({status:"advisory_only",executionAuthorized:false,totalEstimatedCostCents:0,layers:[["readiness","independent"],["health"]],blockers:expect.arrayContaining([{stepId:"readiness",reason:"execution_not_yet_verified"}])});
+    expect((await db.query("SELECT id FROM nexus_jobs")).rowCount).toBe(before.rowCount);
+    expect((await request("viewer-a",path,{workspaceId:a.id,steps:[step]})).status).toBe(403);
+    expect((await request("owner-b",path,{workspaceId:a.id,steps:[step]})).status).toBe(403);
+    for (const steps of [
+      [{...step,capabilityId:"fabricated.capability"}],
+      [{...step,producerAgent:"unregistered"}],
+      [{...step,estimatedCostCents:1}],
+      [{...step,dependsOn:["missing"]}],
+      [{...step,dependsOn:["health"]},next],
+      [step,step],
+    ]) expect((await request("owner-a",path,{workspaceId:a.id,steps})).status).toBe(400);
+  });
+
   it("rejects viewer-issued owner approval, compute approval, forged evidence and cross-workspace project IDs", async () => {
     const { db, a, b, request } = await setup();
     const oss = {workspaceId:a.id,name:"Fixture",repoUrl:"https://example.org/tool",category:"local",license:"MIT",pinnedVersion:"1.0.0",maintenanceScore:50,securityScore:50,compatibilityScore:50,commercialValueScore:50,decision:"approved_pinned",rationale:"synthetic evaluation"};

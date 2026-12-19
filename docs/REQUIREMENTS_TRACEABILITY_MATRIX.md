@@ -77,3 +77,11 @@ Implemented dedicated container installation, authenticated model discovery, rev
 | 3, 5, 19 | `omniroute-free-first.test.ts`, `master-directive-revenue-apex.test.ts`, `financial.test.ts`, `model-gateway.test.ts` | Reviewed-model admission, explicit private workspace opt-in, zero-cost APEX receipt; live commissioning blocked |
 | 14, 27, 28, 30, 31 | `nexus.test.ts`, Python worker suite, isolated Docker sandbox definition, real local git bundle restore | Paid stale lease blocked, ambiguous cost held; Docker/mobile/database recovery gates pending |
 | 1–34 | `docs/operations/PART_IV_RECONCILIATION_AUDIT_20261219.md` | 166 TypeScript tests, 25 Python worker tests, static 88-table parity, no verified live commercial journey; section and journey-specific gaps disclosed |
+
+## Part 20 — Operational intelligence increment (2026-12-19)
+| Requirement | Canonical implementation | Evidence | Status |
+|---|---|---|---|
+| P20-02/03 graph and capability discovery | CapabilityStoreService, operational-graph.ts | Scoped HTTP regression, graph relation integrity, explicit unverified catalogue/tool states | LOCAL_TESTED_PARTIAL |
+| P20-04/06 dependency compiler | POST /v1/capabilities/plan-preview | Admin scope, registered identity, missing/duplicate/cyclic dependencies, cost validation, zero job creation | LOCAL_TESTED_ADVISORY_ONLY |
+| P20-42/44 capability explanation | JARVIS command router, Owner Console | Spanish query HTTP regression; web production build | LOCAL_TESTED_PARTIAL |
+| P20-01/52–55 operational truth & closure | PART20_OPERATIONAL_INTELLIGENCE.md | Section-level gap register; integrity scan; no live certification | PENDING_EXTERNAL_AND_IMPLEMENTATION |

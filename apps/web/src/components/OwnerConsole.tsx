@@ -877,6 +877,9 @@ export function OwnerConsole() {
               <div className="status-row">
                 <div className="status-chip">DB: {capabilities.database.status}</div>
                 <div className="status-chip">Core Agents: {capabilities.coreAgents.length}</div>
+                {capabilities.operationalGraph && <div className="status-chip">
+                  Operational graph: {capabilities.operationalGraph.nodes.length} objects / {capabilities.operationalGraph.edges.length} relationships (registry scope)
+                </div>}
                 <div className="status-chip">
                   Skills: {capabilities.skills.certified} certified / {capabilities.skills.experimental} experimental
                 </div>

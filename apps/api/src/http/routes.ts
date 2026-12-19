@@ -1,3 +1,4 @@
+import { compileCandidatePlan } from "../modules/capabilities/operational-graph.js";
 import { timingSafeEqual } from "node:crypto";
 import type { CanonicalModelGateway } from "../modules/providers/model-gateway.js";
 import { z } from "zod";
@@ -1980,6 +1981,27 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
         const snapshot = await services.capabilities.getSnapshot(workspaceId);
         sendJson(ctx.res, 200, { capabilities: snapshot });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/capabilities/plan-preview",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          steps: z.array(z.object({
+            stepId: z.string().min(1).max(128),
+            capabilityId: z.string().min(1).max(128),
+            producerAgent: z.string().min(1).max(128),
+            dependsOn: z.array(z.string().min(1).max(128)).max(64),
+            estimatedCostCents: z.number().int().nonnegative().max(500),
+          }).strict()).min(1).max(64),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const snapshot = await services.capabilities.getSnapshot(body.workspaceId);
+        const plan = compileCandidatePlan(snapshot, body.steps);
+        sendJson(ctx.res, 200, { workspaceId: body.workspaceId, plan });
       },
     },
     {

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T22:57:46.793Z",
-  "headSha": "54dbb3d",
+  "generatedAt": "2026-12-19T23:52:22.441Z",
+  "headSha": "93ad2b3",
   "scopeDisclaimer": "Static source inspection only; separate test, live provider, database and physical device acceptance evidence is required.",
   "staticIntegrity": {
     "passed": true,
@@ -8,8 +8,8 @@
     "fitnessViolations": 0,
     "duplicateRoutes": 0,
     "databaseTables": 88,
-    "httpRoutes": 240,
-    "exportedSymbols": 161
+    "httpRoutes": 241,
+    "exportedSymbols": 163
   },
   "externalBlockers": [
     "OmniRoute live Linux VPS + Cloudflare Tunnel (ai.trinityai.studio)",
