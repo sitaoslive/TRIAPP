@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T16:16:03.848Z",
-  "headSha": "6e3af50",
+  "generatedAt": "2026-12-19T16:22:03.013Z",
+  "headSha": "8a744b3",
   "totals": {
-    "exportedSymbols": 152,
+    "exportedSymbols": 154,
     "httpRoutes": 233,
     "duplicateRoutes": 0,
     "databaseTables": 86,
-    "registeredUiActions": 66
+    "registeredUiActions": 68
   },
   "routes": [
     {
@@ -1096,7 +1096,9 @@
     "LOAD_SHOWROOM_CATALOG",
     "RECOMMEND_SHOWROOM_LAYOUT",
     "SAVE_SHOWROOM_SESSION",
-    "CREATE_SHOWROOM_SHARE_QR"
+    "CREATE_SHOWROOM_SHARE_QR",
+    "ANALYZE_SHOWROOM_ROOM",
+    "CONVERT_SHOWROOM_TO_LEAD_ORDER"
   ],
   "symbols": [
     {
@@ -2140,6 +2142,20 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "createShowroomShareQr",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "analyzeShowroomRoom",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "convertShowroomToLeadAndOrder",
       "classification": "verified"
     },
     {

@@ -541,4 +541,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Blocks sharing empty selections (403) and never grants edit authority",
     testReference: "apps/api/test/design-showroom.test.ts",
   },
+  {
+    actionId: "ANALYZE_SHOWROOM_ROOM",
+    intent: "Analyze uploaded showroom room photo & notes to detect room category, style, palette, and lighting",
+    requiredPermission: "authenticated",
+    target: "POST /v1/showroom/analyze-room",
+    errorBehavior: "Enforces workspace viewer isolation and returns honest reference confidence",
+    testReference: "apps/api/test/design-showroom.test.ts",
+  },
+  {
+    actionId: "CONVERT_SHOWROOM_TO_LEAD_ORDER",
+    intent: "Convert consented showroom design session into canonical Customer 360 profile & optional Commerce order",
+    requiredPermission: "authenticated",
+    target: "POST /v1/showroom/convert-to-order",
+    errorBehavior: "Strictly blocks unconsented capture (403) and enforces workspace isolation",
+    testReference: "apps/api/test/design-showroom.test.ts",
+  },
 ] as const;

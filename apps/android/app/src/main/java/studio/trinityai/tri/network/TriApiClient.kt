@@ -315,6 +315,37 @@ class TriApiClient(private val baseUrl: String) {
         )
     }
 
+    fun fetchShowroomCatalog(
+        workspaceId: String,
+        brandPreset: String,
+        bearerToken: String,
+    ): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/showroom/catalog?workspaceId=$workspaceId&brandPreset=$brandPreset",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun recommendShowroomLayout(
+        workspaceId: String,
+        brandPreset: String,
+        roomCategory: String,
+        style: String,
+        conceptTier: String,
+        budgetAmount: Int,
+        strictBudget: Boolean,
+        bearerToken: String,
+    ): Pair<Int, String> {
+        val body = """{"workspaceId":"$workspaceId","brandPreset":"$brandPreset","roomCategory":"$roomCategory","style":"$style","conceptTier":"$conceptTier","budgetAmount":$budgetAmount,"strictBudget":$strictBudget}"""
+        return request(
+            method = "POST",
+            path = "/v1/showroom/recommend",
+            bearerToken = bearerToken,
+            jsonBody = body,
+        )
+    }
+
     private fun request(
         method: String,
         path: String,

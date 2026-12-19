@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import {
+  analyzeShowroomRoom,
+  convertShowroomToLeadAndOrder,
   createShowroomShareQr,
   fetchShowroomCatalog,
   recommendShowroomLayout,
@@ -9,6 +11,19 @@ import {
   type ShowroomCatalogResponse,
   type ShowroomRecommendationResponse,
 } from "../lib/api-client";
+
+const SHOWROOM_IDLE_MS = 15 * 60 * 1000;
+const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+const DEFAULT_PALETTES = [
+  { index: 0, name: "Neutros cálidos", colors: ["#F7F4EE", "#EAE2D5", "#D6C5B0", "#A68A6E", "#5C4736"] },
+  { index: 1, name: "Neutros claros", colors: ["#FAF8F5", "#EFECE6", "#DDD6CA", "#C9B99F", "#A99272"] },
+  { index: 2, name: "Tonos tierra", colors: ["#F4EFE6", "#D9C7B0", "#B97355", "#7B5B45", "#4D392C"] },
+  { index: 3, name: "Verde natural", colors: ["#F7F4EE", "#D8C8B4", "#6B7B5A", "#9E8266", "#584434"] },
+  { index: 4, name: "Contrastes modernos", colors: ["#F7F4EE", "#DDD5C8", "#A39D94", "#55524E", "#292725"] },
+  { index: 5, name: "Monocromático", colors: ["#FAF8F5", "#EFEBE4", "#DFD8CE", "#C8BEB1", "#8F8478"] },
+];
 
 export interface DesignShowroomStudioProps {
   apiBaseUrl: string;
@@ -22,6 +37,7 @@ export function DesignShowroomStudio({
   bearerToken,
 }: DesignShowroomStudioProps) {
   const [brandPreset, setBrandPreset] = useState<"atome_design" | "only_home_demo">("atome_design");
+  const [kioskMode, setKioskMode] = useState(false);
   const [roomCategory, setRoomCategory] = useState("Sala");
   const [style, setStyle] = useState("Orgánico moderno");
   const [conceptTier, setConceptTier] = useState<"Esencial" | "Equilibrio" | "Signature">("Equilibrio");
@@ -29,13 +45,52 @@ export function DesignShowroomStudio({
   const [budgetAmount, setBudgetAmount] = useState(4000);
   const [strictBudget, setStrictBudget] = useState(true);
   const [styleNotes, setStyleNotes] = useState("");
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [photoRotation, setPhotoRotation] = useState(0);
+  const [roomAnalysisNote, setRoomAnalysisNote] = useState<string | null>(null);
   const [catalogData, setCatalogData] = useState<ShowroomCatalogResponse | null>(null);
   const [recommendation, setRecommendation] = useState<ShowroomRecommendationResponse["recommendation"] | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [shareMeta, setShareMeta] = useState<{ shareId: string; expiresAt: string } | null>(null);
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [consentGranted, setConsentGranted] = useState(false);
   const [statusMessage, setStatusMessage] = useState("Select a brand preset and click Generate 2D Proposal.");
   const [busy, setBusy] = useState(false);
+
+  const resetShowroomPrivacy = useCallback(() => {
+    setStyleNotes("");
+    setPhotoPreviewUrl(null);
+    setPhotoRotation(0);
+    setRoomAnalysisNote(null);
+    setRecommendation(null);
+    setSessionId(null);
+    setQrDataUrl(null);
+    setShareMeta(null);
+    setCustomerName("");
+    setCustomerEmail("");
+    setCustomerPhone("");
+    setConsentGranted(false);
+    setStatusMessage("Showroom session reset cleanly (privacy wipe completed).");
+  }, []);
+
+  useEffect(() => {
+    if (!kioskMode) return;
+    let timer = setTimeout(resetShowroomPrivacy, SHOWROOM_IDLE_MS);
+    const bump = () => {
+      clearTimeout(timer);
+      timer = setTimeout(resetShowroomPrivacy, SHOWROOM_IDLE_MS);
+    };
+    window.addEventListener("pointerdown", bump);
+    window.addEventListener("keydown", bump);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", bump);
+      window.removeEventListener("keydown", bump);
+    };
+  }, [kioskMode, resetShowroomPrivacy]);
 
   const handlePresetChange = (nextPreset: "atome_design" | "only_home_demo") => {
     setBrandPreset(nextPreset);
@@ -45,6 +100,51 @@ export function DesignShowroomStudio({
     setQrDataUrl(null);
     setShareMeta(null);
   };
+
+  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!ALLOWED_PHOTO_TYPES.has(file.type) || file.size > MAX_PHOTO_BYTES) {
+      setStatusMessage("Invalid photo: only JPEG/PNG/WebP up to 10 MB are accepted.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPhotoPreviewUrl(typeof reader.result === "string" ? reader.result : null);
+      setPhotoRotation(0);
+      setStatusMessage("Room photo staged locally. Click Analyze Room to detect style & palette.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAnalyzeRoom = useCallback(async () => {
+    if (!workspaceId || !bearerToken) {
+      setStatusMessage("Workspace ID and authenticated session token are required.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await analyzeShowroomRoom(
+        apiBaseUrl,
+        {
+          workspaceId,
+          currentRoom: roomCategory,
+          notes: styleNotes,
+          hasPhoto: Boolean(photoPreviewUrl),
+        },
+        bearerToken,
+      );
+      setRoomCategory(res.analysis.detectedRoom);
+      setStyle(res.analysis.detectedStyle);
+      setPaletteIndex(res.analysis.suggestedPaletteIndex);
+      setRoomAnalysisNote(`${res.analysis.lighting} · ${res.analysis.materials.join(", ")} (${res.analysis.confidence})`);
+      setStatusMessage(res.analysis.reason);
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : "Room analysis failed.");
+    } finally {
+      setBusy(false);
+    }
+  }, [apiBaseUrl, workspaceId, bearerToken, roomCategory, styleNotes, photoPreviewUrl]);
 
   const handleLoadAndRecommend = useCallback(async () => {
     if (!workspaceId || !bearerToken) {
@@ -124,6 +224,33 @@ export function DesignShowroomStudio({
     }
   }, [apiBaseUrl, workspaceId, bearerToken, brandPreset, style, paletteIndex, budgetAmount, strictBudget, conceptTier, roomCategory, recommendation, styleNotes]);
 
+  const handleConvertLead = useCallback(async () => {
+    if (!sessionId) {
+      setStatusMessage("Save the showroom proposal first before capturing a Customer 360 lead.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await convertShowroomToLeadAndOrder(
+        apiBaseUrl,
+        {
+          workspaceId,
+          sessionId,
+          customerName,
+          customerEmail,
+          ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
+          consentGranted,
+        },
+        bearerToken,
+      );
+      setStatusMessage(`Customer 360 lead captured (${res.conversion.customerId}) · status: ${res.conversion.status}`);
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : "Lead conversion failed.");
+    } finally {
+      setBusy(false);
+    }
+  }, [apiBaseUrl, workspaceId, bearerToken, sessionId, customerName, customerEmail, customerPhone, consentGranted]);
+
   const handleDownloadPdf = useCallback(async () => {
     if (!recommendation) return;
     const { jsPDF } = await import("jspdf");
@@ -151,6 +278,8 @@ export function DesignShowroomStudio({
     doc.save(`${brandPreset}-${conceptTier.toLowerCase()}-proposal.pdf`);
   }, [recommendation, brandPreset, conceptTier, style, roomCategory]);
 
+  const palettes = catalogData?.palettes ?? DEFAULT_PALETTES;
+
   return (
     <section
       style={{
@@ -166,10 +295,10 @@ export function DesignShowroomStudio({
         <div>
           <h2 style={{ margin: 0, fontSize: 20 }}>White-Label AI Design Showroom</h2>
           <p style={{ margin: "4px 0 0", color: "#9aa3b2", fontSize: 13 }}>
-            Workspace-isolated configurator · Strict budget guard · 2D spatial layout · Immutable QR &amp; PDF export
+            Workspace-isolated configurator · Room vision · 2D layout · Immutable QR · PDF &amp; Customer 360 bridge
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={() => handlePresetChange("atome_design")}
@@ -198,10 +327,102 @@ export function DesignShowroomStudio({
           >
             Only Home Demo (COP)
           </button>
+          <button
+            type="button"
+            onClick={() => setKioskMode((v) => !v)}
+            style={{
+              padding: "8px 12px",
+              borderRadius: 8,
+              border: "1px solid #334155",
+              background: kioskMode ? "#b45309" : "#1e2430",
+              color: "#fff",
+              cursor: "pointer",
+              fontSize: 12,
+            }}
+          >
+            {kioskMode ? "Kiosk Privacy: ON (15m)" : "Kiosk Privacy: OFF"}
+          </button>
+          <button
+            type="button"
+            onClick={resetShowroomPrivacy}
+            style={{
+              padding: "8px 12px",
+              borderRadius: 8,
+              border: "1px solid #475569",
+              background: "#1e2430",
+              color: "#f87171",
+              cursor: "pointer",
+              fontSize: 12,
+            }}
+          >
+            Reset Showroom
+          </button>
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
+      {/* Room Photo Prep & Vision Analysis */}
+      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 14, padding: 12, background: "#171b24", borderRadius: 10, border: "1px solid #262e3d" }}>
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} style={{ fontSize: 12 }} />
+        {photoPreviewUrl && (
+          <>
+            <img
+              src={photoPreviewUrl}
+              alt="Room preview"
+              width={64}
+              height={48}
+              style={{ objectFit: "cover", borderRadius: 6, transform: `rotate(${photoRotation}deg)` }}
+            />
+            <button
+              type="button"
+              onClick={() => setPhotoRotation((r) => (r + 90) % 360)}
+              style={{ padding: "6px 10px", borderRadius: 6, background: "#334155", color: "#fff", border: "none", fontSize: 12, cursor: "pointer" }}
+            >
+              Rotate 90° ({photoRotation}°)
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleAnalyzeRoom()}
+          style={{ padding: "7px 12px", borderRadius: 6, background: "#6366f1", color: "#fff", border: "none", fontSize: 12, cursor: "pointer" }}
+        >
+          Analyze Room &amp; Auto-Fill
+        </button>
+        {roomAnalysisNote && <span style={{ fontSize: 12, color: "#a5b4fc" }}>{roomAnalysisNote}</span>}
+      </div>
+
+      {/* Palette Swatches */}
+      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+        {palettes.map((p) => (
+          <button
+            key={p.index}
+            type="button"
+            onClick={() => setPaletteIndex(p.index)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "6px 10px",
+              borderRadius: 8,
+              border: paletteIndex === p.index ? "2px solid #10b981" : "1px solid #303848",
+              background: "#171b24",
+              color: "#e2e8f0",
+              fontSize: 12,
+              cursor: "pointer",
+            }}
+          >
+            <span style={{ display: "inline-flex", gap: 2 }}>
+              {p.colors.slice(0, 4).map((hex) => (
+                <span key={hex} style={{ width: 10, height: 10, borderRadius: 99, background: hex, display: "inline-block" }} />
+              ))}
+            </span>
+            {p.name}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginTop: 14 }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
           Room
           <select value={roomCategory} onChange={(e) => setRoomCategory(e.target.value)} style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}>
@@ -234,17 +455,6 @@ export function DesignShowroomStudio({
             style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}
           />
         </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
-          Palette Index (0–5)
-          <input
-            type="number"
-            min={0}
-            max={5}
-            value={paletteIndex}
-            onChange={(e) => setPaletteIndex(Math.min(5, Math.max(0, Number(e.target.value) || 0)))}
-            style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}
-          />
-        </label>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12, flexWrap: "wrap" }}>
@@ -272,10 +482,10 @@ export function DesignShowroomStudio({
       <p style={{ marginTop: 12, fontSize: 13, color: "#cbd5e1" }}>{statusMessage}</p>
 
       {recommendation && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginTop: 16 }}>
           <div style={{ background: "#171b24", padding: 14, borderRadius: 10, border: "1px solid #2a3140" }}>
             <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>
-              Selected Verified Catalog Items ({recommendation.totalPrice.toLocaleString("en-US")} {recommendation.currency})
+              Verified Catalog Selection ({recommendation.totalPrice.toLocaleString("en-US")} {recommendation.currency})
             </h3>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
               {recommendation.recommendedItems.map((item) => (
@@ -311,11 +521,31 @@ export function DesignShowroomStudio({
                 </div>
               </div>
             )}
+            {sessionId && (
+              <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid #262e3d", display: "flex", flexDirection: "column", gap: 8 }}>
+                <strong style={{ fontSize: 13 }}>Convert to Customer 360 Lead (Consent-Gated)</strong>
+                <input type="text" placeholder="Customer full name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} />
+                <input type="email" placeholder="Customer email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} />
+                <input type="text" placeholder="WhatsApp / Phone (optional)" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} />
+                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                  <input type="checkbox" checked={consentGranted} onChange={(e) => setConsentGranted(e.target.checked)} />
+                  Customer granted explicit contact &amp; proposal consent
+                </label>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleConvertLead()}
+                  style={{ padding: "8px 12px", borderRadius: 8, background: "#059669", color: "#fff", border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600 }}
+                >
+                  Capture Lead in Customer 360
+                </button>
+              </div>
+            )}
           </div>
 
           <div style={{ background: "#171b24", padding: 14, borderRadius: 10, border: "1px solid #2a3140" }}>
             <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>{recommendation.layoutTitle}</h3>
-            <div style={{ position: "relative", width: "100%", height: 220, background: "#0d1016", borderRadius: 8, border: "1px dashed #334155", overflow: "hidden" }}>
+            <div style={{ position: "relative", width: "100%", height: 240, background: "#0d1016", borderRadius: 8, border: "1px dashed #334155", overflow: "hidden" }}>
               {recommendation.layoutZones.map((z, idx) => (
                 <div
                   key={`${z.label}-${idx}`}

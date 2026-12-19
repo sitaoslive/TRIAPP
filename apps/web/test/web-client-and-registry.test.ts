@@ -8,8 +8,11 @@ import { SqliteDatabaseClient } from "../../api/src/db/sqlite.js";
 import { createLogger } from "../../api/src/logging/logger.js";
 import { FRONTEND_ACTION_REGISTRY } from "../src/lib/action-registry.js";
 import {
+  analyzeShowroomRoom,
   analyzeSkillDependencyImpact,
   autoBuildSkillFromRequest,
+  convertShowroomToLeadAndOrder,
+  createShowroomShareQr,
   createYouTubeProductionPlan,
   emergencyPauseWorkspaceSkills,
   explainWorkspaceKnowledge,
@@ -30,6 +33,7 @@ import {
   fetchRevenueOffers,
   fetchRoutingDashboard,
   fetchSecurityPosture,
+  fetchShowroomCatalog,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
   fetchTraceIntelligenceAnalysis,
@@ -37,10 +41,12 @@ import {
   fetchWorkflowCatalog,
   fetchWorkspaces,
   probeBackendHealth,
+  recommendShowroomLayout,
   runDueSkillSchedules,
   runGlobalSearch,
   runGovernedProtocolCheck,
   runSkillTestLabFixtures,
+  saveShowroomSession,
   sendJarvisCommand,
   triggerSyntheticProbes,
   upsertProspectBusiness,
@@ -259,5 +265,74 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
 
     const securityPosture = await fetchSecurityPosture(baseUrl, workspaceId, token);
     expect(securityPosture.posture.constitutionalGuards.prepaidOnlyDailyCeilingCents).toBe(500);
+
+    // 14. Milestone 54 White-Label AI Design Showroom Web Client E2E Wiring
+    const showroomCatalog = await fetchShowroomCatalog(baseUrl, workspaceId, "atome_design", token);
+    expect(showroomCatalog.catalog.length).toBeGreaterThan(0);
+
+    const roomAnalysis = await analyzeShowroomRoom(
+      baseUrl,
+      { workspaceId, currentRoom: "Sala", notes: "Minimalista con luz clara", hasPhoto: true },
+      token,
+    );
+    expect(roomAnalysis.analysis.detectedStyle).toBe("Minimalista");
+
+    const showroomRec = await recommendShowroomLayout(
+      baseUrl,
+      {
+        workspaceId,
+        brandPreset: "atome_design",
+        roomCategory: "Sala",
+        style: "Orgánico moderno",
+        conceptTier: "Equilibrio",
+        budgetAmount: 4200,
+        strictBudget: true,
+      },
+      token,
+    );
+    expect(showroomRec.recommendation.withinBudget).toBe(true);
+    expect(showroomRec.recommendation.recommendedItems.length).toBeGreaterThanOrEqual(1);
+
+    const savedShowroom = await saveShowroomSession(
+      baseUrl,
+      {
+        workspaceId,
+        brandPreset: "atome_design",
+        style: "Orgánico moderno",
+        paletteIndex: 0,
+        budgetAmount: 4200,
+        strictBudget: true,
+        conceptTier: "Equilibrio",
+        rooms: [{ id: "main-room", category: "Sala" }],
+        items: showroomRec.recommendation.recommendedItems.map((it) => ({
+          id: it.id,
+          roomId: "main-room",
+          quantity: 1,
+          selected: true,
+        })),
+      },
+      token,
+    );
+    expect(savedShowroom.session.revision).toBe(1);
+
+    const showroomShare = await createShowroomShareQr(
+      baseUrl,
+      { workspaceId, sessionId: savedShowroom.session.id, ttlHours: 72 },
+      token,
+    );
+    expect(showroomShare.share.readOnly).toBe(true);
+
+    const showroomLead = await convertShowroomToLeadAndOrder(
+      baseUrl,
+      {
+        workspaceId,
+        sessionId: savedShowroom.session.id,
+        customerName: "Valeria Gómez",
+        customerEmail: "valeria@example.com",
+        consentGranted: true,
+      },
+      token,
+    );
+    expect(showroomLead.conversion.status).toBe("lead_captured");
   });
 });

@@ -1520,3 +1520,81 @@ export async function createShowroomShareQr(
     share: { shareId: string; shareToken: string; expiresAt: string; readOnly: true };
   };
 }
+
+export async function analyzeShowroomRoom(
+  apiBaseUrl: string,
+  input: { workspaceId: string; currentRoom: string; notes?: string; hasPhoto?: boolean },
+  bearerToken: string,
+): Promise<{
+  analysis: {
+    detectedRoom: string;
+    detectedStyle: string;
+    suggestedPaletteIndex: number;
+    lighting: string;
+    materials: string[];
+    reason: string;
+    confidence: "media" | "referencia";
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/showroom/analyze-room`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Analyze showroom room failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    analysis: {
+      detectedRoom: string;
+      detectedStyle: string;
+      suggestedPaletteIndex: number;
+      lighting: string;
+      materials: string[];
+      reason: string;
+      confidence: "media" | "referencia";
+    };
+  };
+}
+
+export async function convertShowroomToLeadAndOrder(
+  apiBaseUrl: string,
+  input: {
+    workspaceId: string;
+    sessionId: string;
+    customerName: string;
+    customerEmail: string;
+    customerPhone?: string;
+    consentGranted: boolean;
+    productIdForCheckout?: string;
+  },
+  bearerToken: string,
+): Promise<{
+  conversion: {
+    customerId: string;
+    sessionId: string;
+    orderId: string | null;
+    status: "lead_captured" | "lead_and_order_created";
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/showroom/convert-to-order`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Showroom lead/order conversion failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    conversion: {
+      customerId: string;
+      sessionId: string;
+      orderId: string | null;
+      status: "lead_captured" | "lead_and_order_created";
+    };
+  };
+}

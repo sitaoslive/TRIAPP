@@ -811,3 +811,13 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Supports workspace-isolated white-label presets (**Atomé Design USD** & **Only Home Colombia Demo COP**), 6 curated color palettes, room vision analysis, 2D spatial floorplan layout with 80 cm circulation corridors, zero-hallucinated-SKU validation, strict budget locks (`403`), immutable SHA-256 QR share links with expiry & instant revocation, and consent-gated conversion to Customer 360 + Commerce Ledger orders.
 - **Interactive Web Showroom UI (`apps/web/src/components/DesignShowroomStudio.tsx`, `apps/web/src/app/showroom/page.tsx`):**
   - Built interactive `/showroom` studio with live 2D floorplan visualizer, client-side QR code generation (`qrcode`), one-click branded quotation PDF export (`jspdf`), and 4 new registered Web HQ actions (`0` disconnected UI actions).
+
+## Milestone 54 — Full Showroom Studio Parity (Kiosk Privacy Mode, Photo Vision Prep, Customer 360 Bridge) & Android TRI Wiring
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`86/86` 3-way table parity, **`233` HTTP routes**, **`68` Web HQ actions**, **`34` Android TRI endpoints**, **`165/165` automated tests passing**: `51/51` Vitest files / `142/142` tests + `23/23` Python Pytest tests).
+- **Web Showroom Studio Enhancements (`apps/web/src/components/DesignShowroomStudio.tsx`, `api-client.ts`, `action-registry.ts`):**
+  - Added 15-minute Showroom Kiosk Privacy auto-reset + manual wipe button, room photo upload/rotation (`0°–270°`, JPEG/PNG/WebP `<= 10 MB`) with live `POST /v1/showroom/analyze-room` auto-fill, visual 6-palette color swatches, and consent-gated Customer 360 lead conversion drawer (`POST /v1/showroom/convert-to-order`).
+- **Native Android TRI Wiring (`apps/android/app/src/main/java/studio/trinityai/tri/network/TriApiClient.kt`):**
+  - Added `fetchShowroomCatalog()` and `recommendShowroomLayout()` (`34` Android TRI endpoints).
+- **Full-Stack Web E2E Verification (`apps/web/test/web-client-and-registry.test.ts`):**
+  - Verified all 6 Showroom web client functions end-to-end against a live `@triapp/api` server.
