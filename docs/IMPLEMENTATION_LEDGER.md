@@ -829,3 +829,7 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Embedded `DesignShowroomStudio` directly inside the main Trinity HQ `STUDIO` tab sharing the live authenticated `workspaceId` and `bearerToken`, in addition to the standalone `/showroom` route.
 - **Exhaustive Function & Branch Coverage (`design-showroom.test.ts`, `external-integrations-adapters.test.ts`, `part2-unified-commercial-journeys.test.ts`):**
   - Covered all 8 Showroom room categories × 3 concept tiers across USD & COP presets, revision updates (`v1 -> v2`), duplicate/unknown room validation, empty-selection share blocking, share TTL expiry (`403`), non-existent session `404`, Render unconfigured + broken backup failover (`502`), and 3-node circular GHL workflow loops.
+
+
+## Neokens V2 optimizer — 2026-12-19
+Implemented candidate: authenticated catalogue, reviewed tariff gates, deterministic tier selection, budget-aware output limits, scoped exact cache, owner-only API, reservation/replay controls and synthetic regression tests. Status PARTIAL: CI, backup verification, authenticated wallet/receipt contract, agent/UI integration and production commissioning are not verified.

@@ -24,7 +24,11 @@ envVarGroups:
       - key: OMNIROUTE_API_KEY
         sync: false
       - key: NEOKENS_BASE_URL
-        sync: false
+        value: https://api.v2.neokens.com/v1
+      - key: NEOKENS_PROTOCOL
+        value: openai_compatible
+      - key: NEOKENS_MODEL_POLICY_JSON
+        value: "[]"
       - key: NEOKENS_API_KEY
         sync: false
       - key: OPENAI_API_KEY

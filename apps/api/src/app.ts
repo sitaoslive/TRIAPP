@@ -1,6 +1,8 @@
 import type { Server } from "node:http";
 import type { AppConfig } from "./config/env.js";
 import type { DatabaseClient } from "./db/types.js";
+import { createOptimizerRoutes } from "./http/optimizer-routes.js";
+import { parseNeokensPolicy } from "./modules/providers/neokens-catalogue.js";
 import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
@@ -135,8 +137,8 @@ export function buildApiApplication(deps: {
   const financial = new FinancialGovernor(
     deps.db,
     deps.config.TRINITY_PREPAID_ONLY,
-    undefined,
-    deps.config.NODE_ENV === "production",
+    deps.config.TRINITY_MAX_DAILY_BUDGET_CENTS,
+    deps.config.NODE_ENV === "production" || deps.config.NODE_ENV === "staging",
   );
   const outbox = new EventOutboxService(deps.db);
   const nexus = new NexusOrchestrator(deps.db, financial, outbox);
@@ -169,7 +171,17 @@ export function buildApiApplication(deps: {
     ...(deps.config.OMNIROUTE_API_KEY ? { apiKey: deps.config.OMNIROUTE_API_KEY } : {}),
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
   });
+  const neokensPolicies = parseNeokensPolicy(deps.config.NEOKENS_MODEL_POLICY_JSON);
+  const balance = deps.config.NEOKENS_VERIFIED_BALANCE_CENTS;
+  const verifiedAt = deps.config.NEOKENS_BALANCE_VERIFIED_AT;
+  if (balance !== undefined && verifiedAt) {
+    const timestamp = new Date(verifiedAt);
+    if (Number.isFinite(timestamp.getTime()) && timestamp.getTime() <= Date.now() && Date.now() - timestamp.getTime() < 900000) {
+      financial.registerVerifiedPrepaidWallet("neokens", balance, 900, timestamp);
+    }
+  }
   const neokensAdapter = new NeokensHttpAdapter({
+    reviewedPolicies: neokensPolicies,
     ...(deps.config.NEOKENS_BASE_URL ? { baseUrl: deps.config.NEOKENS_BASE_URL } : {}),
     ...(deps.config.NEOKENS_API_KEY ? { apiKey: deps.config.NEOKENS_API_KEY } : {}),
     protocol: deps.config.NEOKENS_PROTOCOL,
@@ -379,7 +391,7 @@ export function buildApiApplication(deps: {
     config: deps.config,
     db: deps.db,
     logger: deps.logger,
-    routes,
+    routes: [...routes, ...createOptimizerRoutes({ auth, workspaces, modelGateway, neokensAdapter, cache: agentManager.cache })],
   });
 
   return {

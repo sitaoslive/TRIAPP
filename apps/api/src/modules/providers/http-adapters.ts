@@ -5,6 +5,7 @@ import {
   PolicyBlockedError,
   ValidationError,
 } from "../../errors/app-error.js";
+import { NeokensCatalogue, type CatalogueSnapshot, type NeokensModelPolicy } from "./neokens-catalogue.js";
 import type { ModelProviderAdapter, VerifiedModelDescriptor } from "./model-gateway.js";
 
 export interface ProviderUsageMetrics {
@@ -30,6 +31,7 @@ export interface OmniRouteAdapterConfig {
 }
 
 export interface NeokensAdapterConfig {
+  reviewedPolicies?: readonly NeokensModelPolicy[];
   baseUrl?: string;
   apiKey?: string;
   protocol?: "anthropic" | "openai_compatible";
@@ -44,6 +46,17 @@ function normalizeBaseUrl(raw: string): string {
     throw new ValidationError("Provider baseUrl must start with http:// or https://");
   }
   return trimmed;
+}
+
+// Estimated ceilings are not evidence of actual provider charges. Missing or
+// invalid cost data must leave the financial reservation held for reconciliation.
+function requireActualCost(response: Response, header: string): number {
+  const raw = response.headers.get(header)?.trim();
+  const cents = raw && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(cents) || cents < 0) {
+    throw new BudgetPolicyError("Provider actual cost unavailable; reconciliation required", "UNKNOWN_COST_BLOCKED");
+  }
+  return cents;
 }
 
 function classifyHttpFailure(
@@ -206,11 +219,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
       });
     }
 
-    const costHeader = response.headers.get("x-omniroute-cost-cents");
-    const descriptor = this.models.find((m) => m.modelId === request.modelId);
-    const parsedHeaderCost =
-      costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
-    const actualCostCents = parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0;
+    const actualCostCents = requireActualCost(response, "x-omniroute-cost-cents");
 
     return {
       text,
@@ -277,6 +286,7 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
   private readonly timeoutMs: number;
   private readonly models: readonly VerifiedModelDescriptor[];
   private readonly fetchImpl: typeof fetch;
+  private readonly catalogue: NeokensCatalogue | undefined;
 
   public constructor(config: NeokensAdapterConfig) {
     this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl) : undefined;
@@ -285,6 +295,7 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
     this.timeoutMs = config.timeoutMs ?? 45_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.models = config.verifiedModels ?? [];
+    if (config.reviewedPolicies) this.catalogue = new NeokensCatalogue(() => this.fetchCatalogue(), config.reviewedPolicies);
   }
 
   public isConfigured(): boolean {
@@ -292,7 +303,23 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
   }
 
   public listVerifiedModels(): readonly VerifiedModelDescriptor[] {
-    return this.models;
+    return this.catalogue ? this.catalogue.verifiedModels() : this.models;
+  }
+
+  public async refreshModels(): Promise<CatalogueSnapshot | undefined> {
+    return this.catalogue?.refresh();
+  }
+
+  private async fetchCatalogue(): Promise<unknown> {
+    if (!this.baseUrl || !this.apiKey) throw new ValidationError("Neokens not configured");
+    const response = await this.fetchImpl(`${this.baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${this.apiKey}` },
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new ValidationError("Neokens catalogue request failed");
+    const body = await response.text();
+    if (Buffer.byteLength(body) > 2000000) throw new ValidationError("Neokens catalogue too large");
+    return JSON.parse(body) as unknown;
   }
 
   public async healthCheck(): Promise<{ healthy: boolean; reason?: string }> {
@@ -306,7 +333,7 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
           this.protocol === "anthropic"
             ? { "x-api-key": this.apiKey, "anthropic-version": "2023-06-01" }
             : { Authorization: `Bearer ${this.apiKey}` },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
         return { healthy: false, reason: `HTTP ${response.status}` };
@@ -336,8 +363,9 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
       );
     }
 
-    const descriptor = this.models.find((m) => m.modelId === request.modelId);
-
+    if (this.catalogue && !this.catalogue.verifiedModels().some(m => m.modelId === request.modelId)) {
+      throw new PolicyBlockedError("Neokens model is not currently reviewed and available", "TRANSPORT_UNCONFIGURED", 503);
+    }
     if (this.protocol === "anthropic") {
       const systemBlock = request.systemPrompt
         ? [
@@ -363,12 +391,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
           ...(systemBlock ? { system: systemBlock } : {}),
           messages: [{ role: "user", content: request.prompt }],
         }),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
       });
 
       if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw classifyHttpFailure("neokens", response.status, detail.slice(0, 240));
+        throw classifyHttpFailure("neokens", response.status, "Provider request failed");
       }
 
       const payload = (await response.json()) as {
@@ -395,13 +422,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
         });
       }
 
-      const costHeader = response.headers.get("x-neokens-cost-cents");
-      const parsedHeaderCost =
-        costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
+      const actualCostCents = requireActualCost(response, "x-neokens-cost-cents");
 
       return {
         text,
-        actualCostCents: parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0,
+        actualCostCents,
         usage: {
           promptTokens: Number(payload.usage?.input_tokens ?? 0),
           completionTokens: Number(payload.usage?.output_tokens ?? 0),
@@ -427,12 +452,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
           { role: "user", content: request.prompt },
         ],
       }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
     });
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw classifyHttpFailure("neokens", response.status, detail.slice(0, 240));
+      throw classifyHttpFailure("neokens", response.status, "Provider request failed");
     }
 
     const payload = (await response.json()) as {
@@ -449,13 +473,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
       });
     }
 
-    const costHeader = response.headers.get("x-neokens-cost-cents");
-    const parsedHeaderCost =
-      costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
+    const actualCostCents = requireActualCost(response, "x-neokens-cost-cents");
 
     return {
       text,
-      actualCostCents: parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0,
+      actualCostCents,
       usage: {
         promptTokens: Number(payload.usage?.prompt_tokens ?? 0),
         completionTokens: Number(payload.usage?.completion_tokens ?? 0),

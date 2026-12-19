@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
-import { PolicyBlockedError } from "../src/errors/app-error.js";
+import { ConflictError, PolicyBlockedError } from "../src/errors/app-error.js";
 import { EmergencyControlsService } from "../src/modules/control/emergency-controls.js";
 import { FinancialGovernor } from "../src/modules/financial/financial-governor.js";
 import {
@@ -60,6 +60,7 @@ describe("WP-4C: CanonicalModelGateway (Sections 22 & 32)", () => {
     ).rejects.toThrow(PolicyBlockedError);
 
     // Register test-double adapter with one unverified and two verified models
+    let dispatches = 0;
     const testAdapter: ModelProviderAdapter = {
       provider: "neokens",
       async healthCheck() {
@@ -97,6 +98,7 @@ describe("WP-4C: CanonicalModelGateway (Sections 22 & 32)", () => {
         ];
       },
       async invoke(req) {
+        dispatches++;
         return { text: `ok:${req.modelId}`, actualCostCents: 2 };
       },
     };
@@ -115,6 +117,8 @@ describe("WP-4C: CanonicalModelGateway (Sections 22 & 32)", () => {
     });
     expect(res.modelId).toBe("verified-tools");
     expect(res.actualCostCents).toBe(2);
+    await expect(gateway.execute({ workspaceId: workspace.id, idempotencyKey: "m-1", tier: "routine", requireTools: true, maxCostCents: 10, maxOutputTokens: 128, prompt: "Check status", prepaidWalletVerified: true })).rejects.toThrow(ConflictError);
+    expect(dispatches).toBe(1);
 
     // Provider emergency halt blocks execution deterministically
     await emergency.setControl({

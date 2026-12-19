@@ -8,6 +8,13 @@ import type {
   SqlParam,
 } from "./types.js";
 
+// The public database contract uses ISO timestamps, matching the SQLite adapter.
+function normalizeRows<T extends Record<string, unknown>>(rows: T[]): T[] {
+  return rows.map((row) => Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key, value instanceof Date ? value.toISOString() : value]),
+  ) as T);
+}
+
 export interface PostgresClientOptions {
   connectionString: string;
   schema?: string;
@@ -42,7 +49,7 @@ export class PostgresDatabaseClient implements DatabaseClient {
     try {
       const result = await this.pool.query<TRow>(sql, [...params]);
       return {
-        rows: result.rows,
+        rows: normalizeRows(result.rows),
         rowCount: result.rowCount ?? result.rows.length,
       };
     } catch (error) {
@@ -73,7 +80,7 @@ export class PostgresDatabaseClient implements DatabaseClient {
       ): Promise<QueryResult<TRow>> => {
         const result = await client.query<TRow>(sql, [...params]);
         return {
-          rows: result.rows,
+          rows: normalizeRows(result.rows),
           rowCount: result.rowCount ?? result.rows.length,
         };
       },

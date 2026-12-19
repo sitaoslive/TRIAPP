@@ -59,8 +59,11 @@ export const EnvSchema = z
     OMNIROUTE_BASE_URL: OptionalNonEmptyStringSchema,
     OMNIROUTE_API_KEY: OptionalNonEmptyStringSchema,
     NEOKENS_BASE_URL: OptionalNonEmptyStringSchema,
+    NEOKENS_MODEL_POLICY_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_VERIFIED_BALANCE_CENTS: z.coerce.number().int().min(0).optional(),
+    NEOKENS_BALANCE_VERIFIED_AT: OptionalNonEmptyStringSchema,
     NEOKENS_API_KEY: OptionalNonEmptyStringSchema,
-    NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("anthropic"),
+    NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("openai_compatible"),
     OPENAI_API_KEY: OptionalNonEmptyStringSchema,
     LTX_API_KEY: OptionalNonEmptyStringSchema,
     PROVIDER_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
@@ -83,6 +86,7 @@ export const EnvSchema = z
     N8N_BACKUP_SIGNING_SECRET: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
+    if (!env.TRINITY_PREPAID_ONLY) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["TRINITY_PREPAID_ONLY"], message: "Prepaid-only mode cannot be disabled" });
     if (env.DATABASE_URL !== undefined) {
       const lower = env.DATABASE_URL.toLowerCase();
       if (!lower.startsWith("postgres://") && !lower.startsWith("postgresql://")) {
