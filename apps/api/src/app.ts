@@ -4,6 +4,7 @@ import type { DatabaseClient } from "./db/types.js";
 import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
+import { UniversalAgentManager } from "./modules/agent-manager/agent-manager.js";
 import { AgentManifestRegistry } from "./modules/agents/agent-registry.js";
 import {
   AgentEvaluationRunner,
@@ -64,6 +65,7 @@ export interface BuiltApiApplication {
     delegations: SpecialistDelegationService;
     evaluator: AgentEvaluationRunner;
     cinema: CinemaService;
+    agentManager: UniversalAgentManager;
   };
 }
 
@@ -119,6 +121,12 @@ export function buildApiApplication(deps: {
     emergency,
     outbox,
   });
+  const agentManager = new UniversalAgentManager({
+    db: deps.db,
+    workspaces,
+    financial,
+    emergency,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -145,6 +153,7 @@ export function buildApiApplication(deps: {
     capabilities,
     delegations,
     cinema,
+    agentManager,
   });
 
   const server = createApiServer({
@@ -184,6 +193,7 @@ export function buildApiApplication(deps: {
       delegations,
       evaluator,
       cinema,
+      agentManager,
     },
   };
 }

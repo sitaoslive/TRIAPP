@@ -1,0 +1,35 @@
+# TRINITY REBIRTH — Hardened OmniRoute Cloud VPS Deployment Blueprint (Part 05 Sections 6–10)
+# Never deploy unpinned :latest tags; bind strictly to localhost and expose only through Cloudflare Tunnel / TLS proxy.
+
+services:
+  omniroute:
+    image: ghcr.io/cheaper-inference/omniroute:v1.0.0
+    container_name: triapp-omniroute
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      OMNIROUTE_ENV: production
+      OMNIROUTE_API_KEY: ${OMNIROUTE_API_KEY:?OMNIROUTE_API_KEY must be set}
+      NEOKENS_API_KEY: ${NEOKENS_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - omniroute_data:/var/lib/omniroute
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 2G
+    networks:
+      - triapp_internal
+
+volumes:
+  omniroute_data:
+
+networks:
+  triapp_internal:
+    internal: true

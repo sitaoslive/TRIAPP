@@ -8,6 +8,7 @@ import {
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
 import { ValidationError } from "../errors/app-error.js";
+import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { AgentManifestRegistry } from "../modules/agents/agent-registry.js";
 import {
   SPECIALIST_TEAMS,
@@ -531,6 +532,84 @@ const CinemaConfirmPublishedBodySchema = z
   })
   .strict();
 
+const RegisterModelBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    canonicalModelId: z.string().min(1),
+    provider: z.string().min(1),
+    providerModelId: z.string().min(1),
+    routeCombo: z.string().min(1),
+    billingCategory: z.enum([
+      "deterministic",
+      "cached",
+      "local",
+      "free_quota",
+      "subscription_allowance",
+      "promo_credits",
+      "prepaid_credits",
+      "metered_paid",
+      "unknown",
+    ]),
+    contextWindow: z.number().int().positive(),
+    supportsTools: z.boolean().default(false),
+    supportsStructuredOutput: z.boolean().default(false),
+    supportsVision: z.boolean().default(false),
+    maxPrivacyTier: z.enum(["public", "internal", "confidential", "highly_restricted"]),
+    commercialEligible: z.boolean().default(false),
+    estimatedCostCentsPerCall: z.number().int().min(0).default(0),
+    healthStatus: z
+      .enum(["healthy", "degraded", "rate_limited", "quota_exhausted", "unavailable", "disabled"])
+      .default("healthy"),
+  })
+  .strict();
+
+const SelectRouteBodySchema = z
+  .object({
+    requestId: z.string().min(1),
+    workspaceId: z.string().min(1),
+    agentId: z.string().min(1),
+    operatingMode: z.enum([
+      "FREE_ONLY",
+      "ECONOMY",
+      "BALANCED",
+      "PREMIUM",
+      "SUBSCRIPTION_PREFERRED",
+      "EMERGENCY",
+    ]),
+    requestedCapability: z.string().min(1),
+    routeCombo: z.string().min(1).optional(),
+    privacyTier: z.enum(["public", "internal", "confidential", "highly_restricted"]),
+    requireTools: z.boolean().default(false),
+    requireStructuredOutput: z.boolean().default(false),
+    requireCommercialEligibility: z.boolean().default(false),
+    maxCostCents: z.number().int().min(0).max(500),
+    normalizedInput: z.string().optional(),
+    promptVersion: z.string().optional(),
+    dependencyVersion: z.string().optional(),
+    prepaidWalletVerified: z.boolean().default(false),
+  })
+  .strict();
+
+const OwnerAssistedImageBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    prompt: z.string().min(1),
+    dimensions: z.string().min(1),
+    brandRules: z.array(z.string()).default([]),
+  })
+  .strict();
+
+const RegisterSubscriptionBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    provider: z.string().min(1),
+    planName: z.string().min(1),
+    integrationMode: z.enum(["official_oauth", "owner_assisted", "api_credits"]),
+    eligibleCapabilities: z.array(z.string().min(1)).min(1),
+    status: z.enum(["active", "unverified", "exhausted", "revoked"]),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -574,6 +653,7 @@ export interface CoreRouteServices {
   capabilities: CapabilityStoreService;
   delegations: SpecialistDelegationService;
   cinema: CinemaService;
+  agentManager: UniversalAgentManager;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -1458,6 +1538,94 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           externalPostId: body.externalPostId,
         });
         sendJson(ctx.res, 200, { status: "published", scheduleId: body.scheduleId });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/models",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterModelBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        const model = await services.agentManager.registerModel(body);
+        sendJson(ctx.res, 201, { model });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agent-manager/models",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const models = await services.agentManager.listModels();
+        sendJson(ctx.res, 200, { models });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/route",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(SelectRouteBodySchema, await readJsonBody(ctx.req));
+        const decision = await services.agentManager.selectRoute({
+          requestId: body.requestId,
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          agentId: body.agentId,
+          operatingMode: body.operatingMode,
+          requestedCapability: body.requestedCapability,
+          ...(body.routeCombo !== undefined ? { routeCombo: body.routeCombo } : {}),
+          privacyTier: body.privacyTier,
+          requireTools: body.requireTools,
+          requireStructuredOutput: body.requireStructuredOutput,
+          requireCommercialEligibility: body.requireCommercialEligibility,
+          maxCostCents: body.maxCostCents,
+          ...(body.normalizedInput !== undefined ? { normalizedInput: body.normalizedInput } : {}),
+          ...(body.promptVersion !== undefined ? { promptVersion: body.promptVersion } : {}),
+          ...(body.dependencyVersion !== undefined
+            ? { dependencyVersion: body.dependencyVersion }
+            : {}),
+          prepaidWalletVerified: body.prepaidWalletVerified,
+        });
+        sendJson(ctx.res, 200, { decision });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agent-manager/dashboard",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const dashboard = await services.agentManager.getRoutingDashboard(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { dashboard });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/subscriptions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterSubscriptionBodySchema, await readJsonBody(ctx.req));
+        const subscription = await services.agentManager.registerSubscription({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { subscription });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/images/owner-assisted",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(OwnerAssistedImageBodySchema, await readJsonBody(ctx.req));
+        const brief = await services.agentManager.prepareOwnerAssistedImageBrief({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { brief });
       },
     },
   ];

@@ -237,3 +237,24 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run test` (Vitest): PASS (22 test files, 62/62 tests passed — all 5 Part 04 vertical slices certified)
   - `pytest -q services/python-worker/tests`: PASS (12/12 tests passed)
   - `npm run backup:verify`: Executed and verified after commit.
+
+
+---
+
+## Entry 012 — Part 05: Universal AI Agent Manager, OmniRoute Blueprint, Caching, Circuit Breaker & 100x Concurrency Proof
+
+- **Date:** 2026-12-18
+- **Status:** `LIVE_VERIFIED` (Supabase 43-table `triapp` schema) & `VERIFIED` (API + Worker + Web)
+- **Live Supabase Expansion (`20261218000008_triapp_ai_agent_manager.sql`):**
+  - Added 6 Agent Manager tables (`model_registry`, `prompt_registry`, `knowledge_packs`, `inference_cache`, `routing_decisions`, `subscription_entitlements`) — bringing `triapp` to **43/43 tables** and **43/43 RLS policies** with **0 Security Advisor findings**.
+- **Modules, Deploy Blueprint & Routes Added:**
+  - `apps/api/src/modules/agent-manager/cache-engine.ts`: Workspace-isolated exact cache, 5-way in-flight request coalescing, confidential cache bypass, fixed-precision break-even analyzer.
+  - `apps/api/src/modules/agent-manager/circuit-breaker.ts`: Provider/model health state machine & calibrated circuit breaker.
+  - `apps/api/src/modules/agent-manager/agent-manager.ts`: 6 operating modes (`FREE_ONLY`, `ECONOMY`, `BALANCED`, `PREMIUM`, `SUBSCRIPTION_PREFERRED`, `EMERGENCY`), privacy/billing hard gates, Claude strategic plan validator, owner-assisted ChatGPT image workflow (`waiting_for_owner`), prompt registry, knowledge packs, subscriptions & routing telemetry dashboard.
+  - Wired `/v1/agent-manager/*` routes + `deploy/omniroute/docker-compose.yml` + `docs/architecture/AGENT_MANAGER_ARCHITECTURE.md`.
+- **Verification Results:**
+  - `npm run lint:guards`: PASS (0 violations across TS & Python)
+  - `npm run build` & `npm run typecheck`: PASS (0 errors)
+  - `npm run test` (Vitest): PASS (24 test files, 67/67 tests passed — including 100-concurrent USD $5/day budget proof, cache isolation & coalescing, circuit breaker & Journeys)
+  - `pytest -q services/python-worker/tests`: PASS (13/13 tests passed)
+  - `npm run backup:verify`: Executed and verified after commit.
