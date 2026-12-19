@@ -15,6 +15,8 @@ sealed interface TriSessionState {
         val userId: String,
         val activeWorkspaceId: String,
         val activeWorkspaceName: String,
+        val bearerToken: String = "",
+        val apiBaseUrl: String = "https://trinityai.studio",
     ) : TriSessionState
 }
 

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NotFoundError } from "../../errors/app-error.js";
 import type { JarvisCommandResult, JarvisCommandRouter } from "../jarvis/command-router.js";
+import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type VoiceAudioState = "idle" | "speaking" | "interrupted";
@@ -29,10 +30,16 @@ export class VoiceSessionService {
   private readonly sessions = new Map<string, VoiceSession>();
   private readonly workspaces: WorkspaceService;
   private readonly jarvis: JarvisCommandRouter;
+  private readonly nexus: NexusOrchestrator | undefined;
 
-  public constructor(workspaces: WorkspaceService, jarvis: JarvisCommandRouter) {
+  public constructor(
+    workspaces: WorkspaceService,
+    jarvis: JarvisCommandRouter,
+    nexus?: NexusOrchestrator,
+  ) {
     this.workspaces = workspaces;
     this.jarvis = jarvis;
+    this.nexus = nexus;
   }
 
   public async startSession(params: {
@@ -104,14 +111,24 @@ export class VoiceSessionService {
   }
 
   /**
-   * Explicitly cancels the active operation separately from audio playback interruption.
+   * Explicitly cancels the active operation separately from audio playback interruption
+   * and propagates cancellation to the authoritative NEXUS execution job (Section 23).
    */
-  public cancelOperation(params: {
+  public async cancelOperation(params: {
     sessionId: string;
     actorUserId: string;
     now?: Date;
-  }): VoiceSession {
+  }): Promise<VoiceSession> {
     const session = this.requireOwnedSession(params.sessionId, params.actorUserId);
+    const activeJobId = session.activeOperationId;
+    if (activeJobId && this.nexus) {
+      await this.nexus.cancelJob({
+        workspaceId: session.workspaceId,
+        jobId: activeJobId,
+        reason: "Cancelled via TRI voice session",
+        ...(params.now ? { now: params.now } : {}),
+      });
+    }
     session.operationState = "cancelled";
     session.activeOperationId = null;
     session.updatedAt = (params.now ?? new Date()).toISOString();

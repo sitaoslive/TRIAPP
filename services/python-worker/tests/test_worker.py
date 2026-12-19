@@ -744,3 +744,59 @@ def test_python_worker_executes_autonomous_autopilot_job_types() -> None:
         assert idle.json()["outcome"] == "idle"
     finally:
         db.close()
+
+
+def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute(
+            """
+            INSERT INTO memory_records (
+              id, workspace_id, category, epistemic_type, provenance, confidence, sensitivity, content, archived, created_at
+            ) VALUES ($1, $2, 'business', 'verified_fact', 'src-1', 0.95, 'internal', $3, 0, $4)
+            """,
+            ("mem-pub-1", "ws-1", "Approved WOW Reel offer priced at $497", now),
+        )
+        db.execute(
+            """
+            INSERT INTO memory_records (
+              id, workspace_id, category, epistemic_type, provenance, confidence, sensitivity, content, archived, created_at
+            ) VALUES ($1, $2, 'personal', 'verified_fact', 'src-2', 0.99, 'owner_private', $3, 0, $4)
+            """,
+            ("mem-priv-1", "ws-1", "Private owner personal secret", now),
+        )
+
+        client = TestClient(
+            create_app(
+                config=WorkerConfig(worker_id="hermes-worker", hermes_upstream_enabled=True),
+                db=db,
+            )
+        )
+        res = client.post(
+            "/v1/hermes/execute",
+            json={
+                "workspace_id": "ws-1",
+                "mission_id": "mis-governed-1",
+                "idempotency_key": "hermes-exec-1",
+                "autonomy_level": 2,
+                "max_turns": 4,
+                "estimated_cost_cents": 0,
+                "prompt": "Prepare commercial launch plan using approved offers",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "completed"
+        assert body["retrieved_memory_count"] == 1
+        assert len(body["evidence_hash"]) == 64
+
+        trace = db.fetchone(
+            "SELECT capability_id, status FROM execution_traces WHERE id = $1",
+            (body["execution_id"],),
+        )
+        assert trace is not None
+        assert trace["capability_id"] == "hermes.governed_execute"
+        assert trace["status"] == "completed"
+    finally:
+        db.close()

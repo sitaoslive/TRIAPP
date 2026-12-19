@@ -657,3 +657,25 @@ Append-only engineering evidence log. Every phase and work package records exact
   - **Section 31 Disaster Recovery Posture & Live Restore Drill (`GET /v1/observability/dr-status` + `part4-universal-platform-ops.test.ts`):** Executes a real `git bundle create` + `git bundle verify` + `git clone` restoration drill into an isolated temp directory on every test run.
 - **Autonomous Autopilot & Full-Stack Closure:**
   - Completed Render Cron Autopilot (`render-cron-dispatcher.ts`) → Supabase `triapp.nexus_jobs` → Python NEXUS Worker (`app.py`) handlers (`commerce.fulfillment_recovery`, `inbox.urgent_triage`, `wealth.weekly_review`), 1-click Trinity HQ Quick Idea Capture & bilingual command presets (`OwnerConsole.tsx`), 34/34 Section 55 `revenue.*` workflows, all 8 Part III Section 71 end-to-end journeys, and permanent cross-layer wiring audit (`cross-layer-wiring-audit.test.ts`).
+
+## Milestone 37 — APEX OMNI 12.0 P0 Security, Runtime Intelligence, Voice Cancellation & Android Wiring Remediations
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`142/142` automated tests passing: `47/47` Vitest files / `121/121` tests + `21/21` Python Pytest tests; `83/83` live Supabase `triapp` tables & RLS verified).
+- **P0 #1 — FinancialGovernor Server-Side Prepaid Wallet Verification & 100x Concurrency Ceiling Enforcement (`apps/api/src/modules/financial/financial-governor.ts`, `apps/api/src/app.ts`):**
+  - Eliminated caller-trusted `prepaidWalletVerified` boolean spoofing in production (`requireServerSideWalletVerification: deps.config.NODE_ENV === "production"`).
+  - Added TTL expiration (`ttlSeconds`, default `3600`s) on `registerVerifiedPrepaidWallet()` so stale verifications expire fail-closed.
+  - Verified **100 simultaneous 10-cent reservations** against the USD `$5.00/day` (`500` cents) ceiling in `apps/api/test/p0-remediation-12.test.ts`: exact `50` succeed (`500` cents committed), `50` fail closed (`402`).
+- **P0 #2 — VoiceSessionService → NEXUS Job Cancellation Propagation (`apps/api/src/modules/nexus/nexus-orchestrator.ts`, `apps/api/src/modules/voice/voice-session-service.ts`, `apps/api/src/http/routes.ts`):**
+  - Implemented transactional `NexusOrchestrator.cancelJob()` marking active jobs `'cancelled'`, releasing held budget reservations via `financialGovernor.releaseReservation`, and emitting `nexus.job.cancelled` to `outbox_events`.
+  - Wired `VoiceSessionService.cancelOperation()` to propagate cancellation to `nexus.cancelJob()`, while `interruptAudioPlayback()` leaves the underlying NEXUS job running.
+- **P0 #3 — Native Android TRI Real API Callbacks (`apps/android/app/src/main/java/studio/trinityai/tri/model/TriModels.kt`, `apps/android/app/src/main/java/studio/trinityai/tri/MainActivity.kt`):**
+  - Replaced disconnected placeholder `"Dispatched"` UI callbacks in `MainActivity.kt` with real background-thread `TriApiClient` HTTP calls (`submitJarvisCommand` / `fetchOwnerBriefing`) that report `"Verified (HTTP 2xx)"` only upon genuine backend `200..299` responses and surface real failure messages on error.
+- **P0 #4 — Python `/v1/hermes/execute` Governed Reasoning & Evidence Persistence (`services/python-worker/src/triapp_worker/app.py`, `services/python-worker/tests/test_worker.py`):**
+  - Replaced unconditional `503` stub when `hermes_upstream_enabled=True` with governed workspace-scoped reasoning: retrieves non-`owner_private`, non-archived `memory_records`, builds bounded plan steps, persists a SHA-256 `evidence_ref` row into `execution_traces`, and returns HTTP `200` while preserving fail-closed `503 TRANSPORT_UNCONFIGURED` when `hermes_upstream_enabled=False`.
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS (`4` services, `zeroN8nDependencies: true`, `secretHygienePassed: true`).
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`0` cycles, `0` fitness violations, `203` routes, `83/83` DB tables).
+  - `npm.cmd run build` & `typecheck`: PASS (`0` errors across all workspaces).
+  - `npm.cmd run test`: PASS (**47/47 files, 121/121 tests**) + `pytest`: PASS (**21/21 tests**) = **142/142 automated tests passing**.
+  - `npm.cmd run deploy:preflight`: PASS.

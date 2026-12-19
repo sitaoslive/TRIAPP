@@ -377,6 +377,64 @@ export class NexusOrchestrator {
     });
   }
 
+  public async cancelJob(params: {
+    workspaceId: string;
+    jobId: string;
+    reason?: string;
+    now?: Date;
+  }): Promise<NexusJob | null> {
+    const now = params.now ?? new Date();
+    const nowIso = now.toISOString();
+
+    return this.db.withTransaction(async (tx) => {
+      const res = await tx.query<NexusJobRow>(
+        `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+                reservation_id, leased_by, lease_expires_at, payload_json, result_json,
+                last_error, created_at, updated_at
+         FROM nexus_jobs WHERE id = $1 AND workspace_id = $2`,
+        [params.jobId, params.workspaceId],
+      );
+      const row = res.rows[0];
+      if (!row) {
+        return null;
+      }
+      if (row.status === "completed" || row.status === "failed" || row.status === "cancelled") {
+        return this.mapJobRow(row);
+      }
+
+      if (row.reservation_id) {
+        await this.financialGovernor.releaseReservation(params.workspaceId, row.reservation_id);
+      }
+
+      const reason = (params.reason ?? "Cancelled by owner").slice(0, 500);
+      await tx.query(
+        `UPDATE nexus_jobs
+         SET status = 'cancelled', leased_by = NULL, lease_expires_at = NULL, last_error = $1, updated_at = $2
+         WHERE id = $3 AND workspace_id = $4`,
+        [reason, nowIso, params.jobId, params.workspaceId],
+      );
+      await this.outbox.enqueue(
+        {
+          eventId: `nexus.job.cancelled:${params.jobId}`,
+          workspaceId: params.workspaceId,
+          eventType: "nexus.job.cancelled",
+          payload: { jobId: params.jobId, reason },
+          now,
+        },
+        tx,
+      );
+
+      const updated = await tx.query<NexusJobRow>(
+        `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+                reservation_id, leased_by, lease_expires_at, payload_json, result_json,
+                last_error, created_at, updated_at
+         FROM nexus_jobs WHERE id = $1 AND workspace_id = $2`,
+        [params.jobId, params.workspaceId],
+      );
+      return this.mapJobRow(updated.rows[0]!);
+    });
+  }
+
   public async getJob(workspaceId: string, jobId: string): Promise<NexusJob> {
     const res = await this.db.query<NexusJobRow>(
       `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,

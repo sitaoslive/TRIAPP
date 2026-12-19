@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T12:11:04.745Z",
-  "headSha": "c456980",
-  "eventCount": 27,
+  "generatedAt": "2026-12-19T12:17:50.729Z",
+  "headSha": "12f0aeb",
+  "eventCount": 28,
   "events": [
     {
       "eventType": "approval.requested",
@@ -80,6 +80,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/missions/mission-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "nexus.job.cancelled",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/nexus/nexus-orchestrator.ts"
       ],
       "transport": "transactional_outbox"
     },

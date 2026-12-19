@@ -1826,7 +1826,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(VoiceSessionActionBodySchema, await readJsonBody(ctx.req));
-        const session = services.voice.cancelOperation({
+        const session = await services.voice.cancelOperation({
           sessionId: body.sessionId,
           actorUserId: principal.userId,
         });

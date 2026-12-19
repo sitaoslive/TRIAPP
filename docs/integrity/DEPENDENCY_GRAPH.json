@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T12:11:04.745Z",
-  "headSha": "c456980",
+  "generatedAt": "2026-12-19T12:17:50.729Z",
+  "headSha": "12f0aeb",
   "nodeCount": 84,
-  "edgeCount": 302,
+  "edgeCount": 303,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1480,6 +1480,11 @@
     {
       "from": "apps/api/src/modules/voice/voice-session-service.ts",
       "to": "apps/api/src/modules/jarvis/command-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/voice/voice-session-service.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
       "relation": "imports"
     },
     {

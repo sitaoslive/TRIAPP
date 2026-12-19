@@ -130,7 +130,12 @@ export function buildApiApplication(deps: {
     audience: deps.config.TRINITY_AUTH_AUDIENCE,
   });
   const workspaces = new WorkspaceService(deps.db);
-  const financial = new FinancialGovernor(deps.db, deps.config.TRINITY_PREPAID_ONLY);
+  const financial = new FinancialGovernor(
+    deps.db,
+    deps.config.TRINITY_PREPAID_ONLY,
+    undefined,
+    deps.config.NODE_ENV === "production",
+  );
   const outbox = new EventOutboxService(deps.db);
   const nexus = new NexusOrchestrator(deps.db, financial, outbox);
   const hermes = new HermesRouter(
@@ -280,7 +285,7 @@ export function buildApiApplication(deps: {
     acquisition,
     wealthExpansion,
   });
-  const voice = new VoiceSessionService(workspaces, jarvis);
+  const voice = new VoiceSessionService(workspaces, jarvis, nexus);
   const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
   const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
   const delegations = new SpecialistDelegationService(workspaces, emergency);

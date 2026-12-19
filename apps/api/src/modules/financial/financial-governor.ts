@@ -36,27 +36,53 @@ export class FinancialGovernor {
   private readonly db: DatabaseClient;
   private readonly globalPrepaidOnly: boolean;
   private readonly globalDailyCapCents: number;
-  private readonly verifiedPrepaidWallets = new Map<string, number>();
+  private readonly requireServerSideWalletVerification: boolean;
+  private readonly verifiedPrepaidWallets = new Map<
+    string,
+    { balanceCents: number; verifiedAtMs: number; expiresAtMs: number }
+  >();
 
   public constructor(
     db: DatabaseClient,
     globalPrepaidOnly = true,
     globalDailyCapCents = DEFAULT_GLOBAL_DAILY_CAP_CENTS,
+    requireServerSideWalletVerification = false,
   ) {
     this.db = db;
     this.globalPrepaidOnly = globalPrepaidOnly;
     this.globalDailyCapCents = globalDailyCapCents;
+    this.requireServerSideWalletVerification = requireServerSideWalletVerification;
   }
 
-  public registerVerifiedPrepaidWallet(provider: string, balanceCents: number): void {
+  public registerVerifiedPrepaidWallet(
+    provider: string,
+    balanceCents: number,
+    ttlSeconds = 3600,
+    now: Date = new Date(),
+  ): void {
     if (!provider.trim() || !Number.isInteger(balanceCents) || balanceCents < 0) {
       throw new ValidationError("provider and non-negative integer balanceCents are required");
     }
-    this.verifiedPrepaidWallets.set(provider.trim().toLowerCase(), balanceCents);
+    if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0) {
+      throw new ValidationError("ttlSeconds must be a positive integer");
+    }
+    const nowMs = now.getTime();
+    this.verifiedPrepaidWallets.set(provider.trim().toLowerCase(), {
+      balanceCents,
+      verifiedAtMs: nowMs,
+      expiresAtMs: nowMs + ttlSeconds * 1000,
+    });
   }
 
-  public getVerifiedPrepaidWalletBalance(provider: string): number | null {
-    return this.verifiedPrepaidWallets.get(provider.trim().toLowerCase()) ?? null;
+  public getVerifiedPrepaidWalletBalance(provider: string, now: Date = new Date()): number | null {
+    const entry = this.verifiedPrepaidWallets.get(provider.trim().toLowerCase());
+    if (!entry) {
+      return null;
+    }
+    if (now.getTime() > entry.expiresAtMs) {
+      return null;
+    }
+    return entry.balanceCents;
   }
 
   public async setPolicy(input: SetBudgetPolicyInput): Promise<BudgetPolicy> {
@@ -223,11 +249,14 @@ export class FinancialGovernor {
       }
 
       const mustBePrepaid = this.globalPrepaidOnly || Boolean(policyRow.prepaid_only);
-      const registeredWalletBalance = this.verifiedPrepaidWallets.get(input.provider.trim().toLowerCase());
-      const walletVerified =
-        registeredWalletBalance !== undefined
-          ? registeredWalletBalance >= estimatedCostCents
-          : input.prepaidWalletVerified;
+      const walletEntry = this.verifiedPrepaidWallets.get(input.provider.trim().toLowerCase());
+      const walletExpired = walletEntry !== undefined && now.getTime() > walletEntry.expiresAtMs;
+      let walletVerified = false;
+      if (walletEntry !== undefined) {
+        walletVerified = !walletExpired && walletEntry.balanceCents >= estimatedCostCents;
+      } else if (!this.requireServerSideWalletVerification) {
+        walletVerified = input.prepaidWalletVerified;
+      }
       if (mustBePrepaid && !walletVerified) {
         throw new BudgetPolicyError(
           "Paid action blocked: verified prepaid provider wallet with sufficient balance is required",
