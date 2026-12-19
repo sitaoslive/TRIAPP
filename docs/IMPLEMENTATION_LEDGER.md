@@ -519,3 +519,15 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Boots the real compiled `apps/api/dist/index.js`, verifies `GET /health/live` (`200`), security headers (`nosniff`, `DENY`), fail-closed `401` on `/v1/workspaces`, fail-closed `503` on `/health/ready` without DB, and clean `SIGTERM` shutdown.
 - **Deployment & Rollback Runbook (`docs/operations/DEPLOYMENT_RUNBOOK.md`):**
   - End-to-end Render Blueprint, `trinity-core-secrets`, Stripe Sandbox first commercial journey (`Trinity To Start`), and emergency rollback / offline Git bundle disaster recovery instructions.
+
+## Milestone 27 — Universal Business Intelligence, Knowledge & Autonomous Operations OS
+
+- **Status:** Implemented, Integrated, Tested (`142` HTTP routes, `64/64` live Supabase `triapp` tables & RLS policies, `0` n8n runtime dependencies).
+- **Formal Source of Truth Registry & GHL Ed25519 Verification (`apps/api/src/modules/intelligence/source-of-truth-registry.ts`):**
+  - Field-level ownership enforcement (`assertFieldOwnershipWrite` blocking stale local overwrites of Stripe/GHL authoritative fields), `GET /v1/intelligence/source-of-truth`, and native Node `crypto.verify` Ed25519 raw-body webhook verifier (`verifyGhlEd25519WebhookSignature`).
+- **Temporal Knowledge, Trust Hierarchy & Agent Context Compiler (`apps/api/src/modules/intelligence/context-compiler.ts`):**
+  - 8-tier Trust Hierarchy precedence, temporal validity windowing (`effectiveFrom`/`effectiveUntil`/`supersededAt`), relational knowledge graph linking, and token-budgeted workspace/confidentiality-isolated `POST /v1/intelligence/context/compile`.
+- **Persistent Goal Engine, Executive Attention Manager & 5-Level Autonomy Governance (`apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts`):**
+  - Cross-session persistent goals (`POST/GET /v1/intelligence/goals`), quiet-hour executive briefing bundling, and `L0`–`L4` action authorization (`POST /v1/intelligence/autonomy/authorize`).
+- **Business Digital Twin & Financial Sensitivity Simulator (`apps/api/src/modules/intelligence/business-digital-twin.ts`):**
+  - Deterministic pessimistic/base/optimistic unit-economics simulator (`POST /v1/intelligence/simulation/digital-twin`), explicitly tagged `simulationOnly: true, verifiedRevenueCents: 0`.

@@ -36,6 +36,10 @@ import type {
   StripeHttpAdapter,
 } from "../modules/integrations/external-adapters.js";
 import type { GhlSyncRegistryService } from "../modules/integrations/ghl-sync-registry.js";
+import { runBusinessDigitalTwinSimulation } from "../modules/intelligence/business-digital-twin.js";
+import type { KnowledgeContextCompiler } from "../modules/intelligence/context-compiler.js";
+import type { GoalAndAutonomyEngine } from "../modules/intelligence/goal-and-autonomy-engine.js";
+import { SOURCE_OF_TRUTH_REGISTRY } from "../modules/intelligence/source-of-truth-registry.js";
 import type { YouTubeBusinessEngine } from "../modules/youtube/youtube-business-engine.js";
 import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-scheduler.js";
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
@@ -1114,6 +1118,8 @@ export interface CoreRouteServices {
   acquisition: ClientAcquisitionFactory;
   ghlSync: GhlSyncRegistryService;
   youtube: YouTubeBusinessEngine;
+  contextCompiler: KnowledgeContextCompiler;
+  goalAutonomy: GoalAndAutonomyEngine;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -3574,6 +3580,175 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           totalSchedules: CANONICAL_AUTONOMOUS_SCHEDULES.length,
           schedules: CANONICAL_AUTONOMOUS_SCHEDULES,
         });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/intelligence/source-of-truth",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, { registry: SOURCE_OF_TRUTH_REGISTRY });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/intelligence/context/compile",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              agentRole: z.string().min(1),
+              missionObjective: z.string().min(1),
+              allowConfidential: z.boolean().default(false),
+              remainingBudgetCents: z.number().int().nonnegative(),
+              tokenBudget: z.number().int().positive(),
+              asOf: z.string().optional(),
+              candidateFacts: z.array(
+                z.object({
+                  id: z.string().min(1),
+                  workspaceId: z.string().min(1),
+                  topic: z.string().min(1),
+                  content: z.string().min(1),
+                  trustTier: z.enum([
+                    "constitutional_policy",
+                    "authoritative_provider_record",
+                    "approved_internal_record",
+                    "official_documentation",
+                    "verified_primary_research",
+                    "reputable_secondary_source",
+                    "unverified_public_statement",
+                    "ai_generated_hypothesis",
+                  ]),
+                  effectiveFrom: z.string().min(1),
+                  effectiveUntil: z.string().nullable().optional(),
+                  supersededAt: z.string().nullable().optional(),
+                  verifiedAt: z.string().min(1),
+                  sensitivity: z.enum(["public", "internal", "confidential", "owner_private"]),
+                }),
+              ),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
+        const compiled = services.contextCompiler.compileAgentContext({
+          workspaceId: body.workspaceId,
+          agentRole: body.agentRole,
+          missionObjective: body.missionObjective,
+          allowConfidential: body.allowConfidential,
+          remainingBudgetCents: body.remainingBudgetCents,
+          tokenBudget: body.tokenBudget,
+          candidateFacts: body.candidateFacts.map((f) => ({
+            ...f,
+            ...(f.effectiveUntil !== undefined ? { effectiveUntil: f.effectiveUntil } : {}),
+            ...(f.supersededAt !== undefined ? { supersededAt: f.supersededAt } : {}),
+          })),
+          ...(body.asOf !== undefined ? { asOf: new Date(body.asOf) } : {}),
+        });
+        sendJson(ctx.res, 200, { compiled });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/intelligence/goals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              businessObjective: z.string().min(1),
+              targetOutcome: z.string().min(1),
+              currentBaseline: z.string().min(1),
+              successMetric: z.string().min(1),
+              priority: z.enum(["low", "medium", "high", "critical"]),
+              autonomyLevel: z.enum([
+                "L0_OBSERVE",
+                "L1_PREPARE",
+                "L2_EXECUTE_INTERNAL",
+                "L3_DELEGATED_EXTERNAL",
+                "L4_CONTINUOUS_MANAGED",
+              ]),
+              dependencies: z.array(z.string()).default([]),
+              nextAction: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        const goal = services.goalAutonomy.createGoal(body);
+        sendJson(ctx.res, 201, { goal });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/intelligence/goals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { goals: services.goalAutonomy.listWorkspaceGoals(workspaceId) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/intelligence/autonomy/authorize",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              workspaceAutonomyLevel: z.enum([
+                "L0_OBSERVE",
+                "L1_PREPARE",
+                "L2_EXECUTE_INTERNAL",
+                "L3_DELEGATED_EXTERNAL",
+                "L4_CONTINUOUS_MANAGED",
+              ]),
+              actionCategory: z.enum([
+                "autonomous_internal",
+                "delegated_external",
+                "approval_required",
+                "prohibited",
+              ]),
+              hasValidStandingDelegation: z.boolean().default(false),
+              hasExplicitOwnerApproval: z.boolean().default(false),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const decision = services.goalAutonomy.authorizeAction(body);
+        sendJson(ctx.res, 200, { decision });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/intelligence/simulation/digital-twin",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              offerName: z.string().min(1),
+              observedPriceCents: z.number().int().positive(),
+              observedFulfillmentCostCents: z.number().int().nonnegative(),
+              observedPaymentFeeBps: z.number().int().nonnegative(),
+              monthlyFixedOverheadCents: z.number().int().nonnegative(),
+              assumedConversionRate: z.number().positive().max(1),
+              assumedTrafficPerMonth: z.number().int().positive(),
+              targetMonthlyNetProfitCents: z.number().int().nonnegative(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
+        const report = runBusinessDigitalTwinSimulation(body);
+        sendJson(ctx.res, 200, { report });
       },
     },
   ];

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T06:37:08.597Z",
-  "headSha": "4bdcac7",
-  "nodeCount": 76,
-  "edgeCount": 264,
+  "generatedAt": "2026-12-19T06:40:03.672Z",
+  "headSha": "3627718",
+  "nodeCount": 80,
+  "edgeCount": 274,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -41,6 +41,10 @@
     "apps/api/src/modules/integrations/external-adapters.ts",
     "apps/api/src/modules/integrations/ghl-sync-registry.ts",
     "apps/api/src/modules/integrity/integrity-engine.ts",
+    "apps/api/src/modules/intelligence/business-digital-twin.ts",
+    "apps/api/src/modules/intelligence/context-compiler.ts",
+    "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
+    "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
     "apps/api/src/modules/jarvis/command-router.ts",
     "apps/api/src/modules/knowledge/document-ingestion.ts",
     "apps/api/src/modules/learning/learning-engine.ts",
@@ -207,6 +211,16 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/intelligence/context-compiler.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
       "relation": "imports"
     },
     {
@@ -442,6 +456,26 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/intelligence/business-digital-twin.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/intelligence/context-compiler.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
       "relation": "imports"
     },
     {
@@ -947,6 +981,26 @@
     {
       "from": "apps/api/src/modules/integrity/integrity-engine.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/business-digital-twin.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/context-compiler.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
+      "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
     {

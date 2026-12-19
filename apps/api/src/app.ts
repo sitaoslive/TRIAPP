@@ -32,6 +32,8 @@ import {
   StripeHttpAdapter,
 } from "./modules/integrations/external-adapters.js";
 import { GhlSyncRegistryService } from "./modules/integrations/ghl-sync-registry.js";
+import { KnowledgeContextCompiler } from "./modules/intelligence/context-compiler.js";
+import { GoalAndAutonomyEngine } from "./modules/intelligence/goal-and-autonomy-engine.js";
 import { YouTubeBusinessEngine } from "./modules/youtube/youtube-business-engine.js";
 import { SystemIntegrityEngine } from "./modules/integrity/integrity-engine.js";
 import { JarvisCommandRouter } from "./modules/jarvis/command-router.js";
@@ -98,6 +100,8 @@ export interface BuiltApiApplication {
     acquisition: ClientAcquisitionFactory;
     ghlSync: GhlSyncRegistryService;
     youtube: YouTubeBusinessEngine;
+    contextCompiler: KnowledgeContextCompiler;
+    goalAutonomy: GoalAndAutonomyEngine;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -278,6 +282,8 @@ export function buildApiApplication(deps: {
   });
   const ghlSync = new GhlSyncRegistryService();
   const youtube = new YouTubeBusinessEngine();
+  const contextCompiler = new KnowledgeContextCompiler();
+  const goalAutonomy = new GoalAndAutonomyEngine();
 
   const routes = createCoreRoutes({
     auth,
@@ -318,6 +324,8 @@ export function buildApiApplication(deps: {
     acquisition,
     ghlSync,
     youtube,
+    contextCompiler,
+    goalAutonomy,
     integrations,
   });
 
@@ -372,6 +380,8 @@ export function buildApiApplication(deps: {
       acquisition,
       ghlSync,
       youtube,
+      contextCompiler,
+      goalAutonomy,
       integrations,
     },
   };

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T06:37:08.597Z",
-  "headSha": "4bdcac7",
+  "generatedAt": "2026-12-19T06:40:03.672Z",
+  "headSha": "3627718",
   "totals": {
-    "exportedSymbols": 112,
-    "httpRoutes": 136,
+    "exportedSymbols": 117,
+    "httpRoutes": 142,
     "duplicateRoutes": 0,
     "databaseTables": 64,
     "registeredUiActions": 30
@@ -552,6 +552,30 @@
     {
       "method": "GET",
       "path": "/v1/schedules/catalog"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/intelligence/source-of-truth"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/intelligence/context/compile"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/intelligence/goals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/intelligence/goals"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/intelligence/autonomy/authorize"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/intelligence/simulation/digital-twin"
     }
   ],
   "databaseTables": [
@@ -1057,6 +1081,41 @@
       "file": "apps/api/src/modules/integrity/integrity-engine.ts",
       "kind": "class",
       "symbol": "SystemIntegrityEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/business-digital-twin.ts",
+      "kind": "function",
+      "symbol": "runBusinessDigitalTwinSimulation",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/context-compiler.ts",
+      "kind": "class",
+      "symbol": "KnowledgeContextCompiler",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
+      "kind": "class",
+      "symbol": "GoalAndAutonomyEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
+      "kind": "function",
+      "symbol": "assertFieldOwnershipWrite",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
+      "kind": "function",
+      "symbol": "verifyGhlEd25519WebhookSignature",
       "classification": "verified"
     },
     {
