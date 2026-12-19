@@ -747,5 +747,47 @@ describe("Universal Skill Factory — Journeys A, B, C, D, ROI, DAG Validation &
     const run2Json = (await run2.json()) as { run: { dueFound: number; executed: number } };
     expect(run2Json.run.dueFound).toBe(0);
     expect(run2Json.run.executed).toBe(0);
+
+    // 4. Controlled Portable Skill Export, Test Lab Dry-Run ($0, zero external side effects) & Dependency Impact
+    const expRes = await fetch(
+      `${baseUrl}/v1/skill-factory/packages/export?workspaceId=${workspaceId}&skillKey=${encodeURIComponent(b1Json.built.skillId)}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    expect(expRes.status).toBe(200);
+    const expJson = (await expRes.json()) as { package: { skillMarkdown: string } };
+    expect(expJson.package.skillMarkdown).toContain("---");
+
+    const labRes = await fetch(`${baseUrl}/v1/skill-factory/test-lab/run`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        skillKey: b1Json.built.skillId,
+        fixtures: [
+          {
+            name: "valid-dry-run",
+            input: { clientName: "Atelier Lumiere" },
+            expectedKeys: ["skillKey", "dryRun", "clientName"],
+          },
+        ],
+      }),
+    });
+    expect(labRes.status).toBe(200);
+    const labJson = (await labRes.json()) as {
+      report: { externalSideEffectsBlocked: boolean; actualCostCents: number; passedCases: number };
+    };
+    expect(labJson.report.externalSideEffectsBlocked).toBe(true);
+    expect(labJson.report.actualCostCents).toBe(0);
+    expect(labJson.report.passedCases).toBe(1);
+
+    const impRes = await fetch(
+      `${baseUrl}/v1/skill-factory/dependencies/impact?workspaceId=${workspaceId}&capabilityId=knowledge.search`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    expect(impRes.status).toBe(200);
+    const impJson = (await impRes.json()) as {
+      impact: { changedCapabilityId: string; impactedSkills: unknown[] };
+    };
+    expect(impJson.impact.changedCapabilityId).toBe("knowledge.search");
   });
 });

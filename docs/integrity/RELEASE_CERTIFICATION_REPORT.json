@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T06:47:16.451Z",
-  "headSha": "dbf794a",
+  "generatedAt": "2026-12-19T06:50:19.345Z",
+  "headSha": "54c41ea",
   "scopeDisclaimer": "Static & sandbox verification passed; live external provider & physical Android device verification remain externally blocked until credentials/hardware are supplied.",
   "staticIntegrity": {
     "passed": true,
@@ -8,7 +8,7 @@
     "fitnessViolations": 0,
     "duplicateRoutes": 0,
     "databaseTables": 68,
-    "httpRoutes": 144,
+    "httpRoutes": 148,
     "exportedSymbols": 119
   },
   "externalBlockers": [

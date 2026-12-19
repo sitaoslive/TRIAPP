@@ -3880,5 +3880,95 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         });
       },
     },
+    {
+      method: "GET",
+      path: "/v1/skill-factory/packages/export",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const skillKey = requireQueryParam(ctx.url, "skillKey");
+        const version = ctx.url.searchParams.get("version") ?? undefined;
+        const pkg = await services.skillFactory.exportPortableSkillPackage({
+          workspaceId,
+          actorUserId: principal.userId,
+          skillKey,
+          ...(version !== undefined ? { version } : {}),
+        });
+        sendJson(ctx.res, 200, { package: pkg });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/compare",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              skillKey: z.string().min(1),
+              versionA: z.string().min(1),
+              versionB: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const diff = await services.skillFactory.compareSkillVersions({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          skillKey: body.skillKey,
+          versionA: body.versionA,
+          versionB: body.versionB,
+        });
+        sendJson(ctx.res, 200, { diff });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/test-lab/run",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              skillKey: z.string().min(1),
+              version: z.string().min(1).optional(),
+              fixtures: z.array(
+                z.object({
+                  name: z.string().min(1),
+                  input: z.record(z.unknown()),
+                  expectedKeys: z.array(z.string()),
+                }),
+              ),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const report = await services.skillFactory.runSkillTestLab({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          skillKey: body.skillKey,
+          ...(body.version !== undefined ? { version: body.version } : {}),
+          fixtures: body.fixtures,
+        });
+        sendJson(ctx.res, 200, { report });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/skill-factory/dependencies/impact",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const changedCapabilityId = requireQueryParam(ctx.url, "capabilityId");
+        const impact = await services.skillFactory.analyzeSkillDependencies({
+          workspaceId,
+          actorUserId: principal.userId,
+          changedCapabilityId,
+        });
+        sendJson(ctx.res, 200, { impact });
+      },
+    },
   ];
 }

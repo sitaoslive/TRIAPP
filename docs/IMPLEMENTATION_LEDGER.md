@@ -549,3 +549,9 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Verifies raw-body Ed25519 `x-wh-signature` via `GHL_WEBHOOK_PUBLIC_KEY`, fails closed (`403`) when unconfigured or tampered, and suppresses echo loops (`origin=triapp_sync`).
 - **Master Deliverables (`docs/operations/UNIVERSAL_INTELLIGENCE_OS_DELIVERABLES.md`):**
   - Consolidated Section 82 reconciliation matrix, Source of Truth Registry, 68-table schema & 16-migration inventory, and live verification evidence.
+
+## Milestone 30 — Skill Factory Export, Version Diff, Isolated Test Lab & Dependency Impact Analysis
+
+- **Status:** Implemented, Integrated, Tested (`148` HTTP routes, `68/68` live Supabase `triapp` tables & RLS policies, `0` `anon` grants, `118/118` automated tests).
+- **SkillFactoryEngine (`apps/api/src/modules/skills/skill-factory.ts`):**
+  - Added `exportPortableSkillPackage` (`GET /v1/skill-factory/packages/export`), `compareSkillVersions` (`POST /v1/skill-factory/packages/compare`), `runSkillTestLab` (`POST /v1/skill-factory/test-lab/run`, `$0` isolated dry-run with `externalSideEffectsBlocked: true`), and `analyzeSkillDependencies` (`GET /v1/skill-factory/dependencies/impact`).

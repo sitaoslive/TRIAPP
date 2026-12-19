@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T06:47:16.451Z",
-  "headSha": "dbf794a",
+  "generatedAt": "2026-12-19T06:50:19.345Z",
+  "headSha": "54c41ea",
   "totals": {
     "exportedSymbols": 119,
-    "httpRoutes": 144,
+    "httpRoutes": 148,
     "duplicateRoutes": 0,
     "databaseTables": 68,
     "registeredUiActions": 30
@@ -584,6 +584,22 @@
     {
       "method": "POST",
       "path": "/v1/webhooks/ghl"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/skill-factory/packages/export"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/compare"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/test-lab/run"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/skill-factory/dependencies/impact"
     }
   ],
   "databaseTables": [
