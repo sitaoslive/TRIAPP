@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T01:32:03.152Z",
-  "headSha": "d54128a",
+  "generatedAt": "2026-12-19T01:34:44.645Z",
+  "headSha": "272925e",
   "totals": {
-    "exportedSymbols": 94,
+    "exportedSymbols": 96,
     "httpRoutes": 112,
     "duplicateRoutes": 0,
     "databaseTables": 60,
-    "registeredUiActions": 18
+    "registeredUiActions": 20
   },
   "routes": [
     {
@@ -538,7 +538,9 @@
     "RUN_GOVERNED_PROTOCOL",
     "LOAD_SKILL_FACTORY",
     "LOAD_SKILL_TEMPLATES",
-    "PAUSE_WORKSPACE_SKILLS"
+    "PAUSE_WORKSPACE_SKILLS",
+    "AUTO_BUILD_SKILL",
+    "RUN_DUE_SCHEDULES"
   ],
   "symbols": [
     {
@@ -1176,6 +1178,20 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "emergencyPauseWorkspaceSkills",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "autoBuildSkillFromRequest",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "runDueSkillSchedules",
       "classification": "verified"
     },
     {

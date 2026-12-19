@@ -432,3 +432,58 @@ export async function emergencyPauseWorkspaceSkills(
   }
   return (await res.json()) as { paused: { pausedCount: number; scope: string; workspaceId: string } };
 }
+
+export interface AutoBuildSkillApiResponse {
+  built: {
+    reusedExistingSkillId: string | null;
+    procedureId: string | null;
+    skillId: string;
+    version: string;
+    lifecycleState: string;
+    requiresOwnerActivation: boolean;
+  };
+}
+
+export async function autoBuildSkillFromRequest(
+  apiBaseUrl: string,
+  workspaceId: string,
+  ownerRequest: string,
+  department: string,
+  bearerToken: string,
+): Promise<AutoBuildSkillApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/skill-factory/auto-build`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({ workspaceId, ownerRequest, department }),
+  });
+  if (!res.ok) {
+    throw new Error(`Auto-build skill failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as AutoBuildSkillApiResponse;
+}
+
+export async function runDueSkillSchedules(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{ run: { dueFound: number; executed: number } }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/skill-factory/schedules/run-due`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({ workspaceId }),
+  });
+  if (!res.ok) {
+    throw new Error(`Run due schedules failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as { run: { dueFound: number; executed: number } };
+}

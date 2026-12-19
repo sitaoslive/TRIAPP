@@ -29,14 +29,14 @@ CREATE POLICY triapp_skill_schedules_auth
   TO authenticated
   USING (
     EXISTS (
-      SELECT 1 FROM triapp.workspace_members wm
+      SELECT 1 FROM triapp.workspace_memberships wm
       WHERE wm.workspace_id = skill_schedules.workspace_id
         AND wm.user_id = (SELECT auth.uid())::text
     )
   )
   WITH CHECK (
     EXISTS (
-      SELECT 1 FROM triapp.workspace_members wm
+      SELECT 1 FROM triapp.workspace_memberships wm
       WHERE wm.workspace_id = skill_schedules.workspace_id
         AND wm.user_id = (SELECT auth.uid())::text
     )

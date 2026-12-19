@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  autoBuildSkillFromRequest,
   emergencyPauseWorkspaceSkills,
   fetchApexBriefing,
   fetchCapabilitySnapshot,
@@ -13,10 +14,12 @@ import {
   fetchSkillTemplates,
   fetchWorkspaces,
   probeBackendHealth,
+  runDueSkillSchedules,
   runGovernedProtocolCheck,
   sendJarvisCommand,
   triggerSyntheticProbes,
   type ApexBriefingApiResponse,
+  type AutoBuildSkillApiResponse,
   type AutomationTemplateApiResponse,
   type CapabilitySnapshotResponse,
   type IntegrationsHealthApiResponse,
@@ -81,6 +84,11 @@ export function OwnerConsole() {
     AutomationTemplateApiResponse["templates"]
   >([]);
   const [pauseStatus, setPauseStatus] = useState<string | null>(null);
+  const [autoBuildInput, setAutoBuildInput] = useState("");
+  const [autoBuildResult, setAutoBuildResult] = useState<AutoBuildSkillApiResponse["built"] | null>(
+    null,
+  );
+  const [scheduleRunStatus, setScheduleRunStatus] = useState<string | null>(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -129,6 +137,42 @@ export function OwnerConsole() {
       setPauseStatus(`Paused ${res.paused.pausedCount} active skills in workspace ${res.paused.workspaceId}`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Emergency pause failed");
+    }
+  };
+
+  const handleAutoBuildSkill = async () => {
+    setActionError(null);
+    setAutoBuildResult(null);
+    if (!bearerToken.trim() || !workspaceId.trim() || !autoBuildInput.trim()) {
+      setActionError("Owner bearer token, Workspace ID, and a process description are required.");
+      return;
+    }
+    try {
+      const res = await autoBuildSkillFromRequest(
+        API_BASE_URL,
+        workspaceId.trim(),
+        autoBuildInput.trim(),
+        "operations",
+        bearerToken.trim(),
+      );
+      setAutoBuildResult(res.built);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Auto-build skill failed");
+    }
+  };
+
+  const handleRunDueSchedules = async () => {
+    setActionError(null);
+    setScheduleRunStatus(null);
+    if (!bearerToken.trim() || !workspaceId.trim()) {
+      setActionError("Owner bearer token and Workspace ID are required to run due schedules.");
+      return;
+    }
+    try {
+      const res = await runDueSkillSchedules(API_BASE_URL, workspaceId.trim(), bearerToken.trim());
+      setScheduleRunStatus(`Due schedules found: ${res.run.dueFound}; executed: ${res.run.executed}`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to run due schedules");
     }
   };
 
@@ -416,6 +460,22 @@ export function OwnerConsole() {
               Governor.
             </p>
             <div className="status-row">
+              <input
+                type="text"
+                className="session-input"
+                placeholder="Teach APEX: describe a process to auto-build a certified skill..."
+                value={autoBuildInput}
+                onChange={(e) => setAutoBuildInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handleAutoBuildSkill()}
+              >
+                Auto-Build Certified Skill
+              </button>
+            </div>
+            <div className="status-row">
               <button
                 type="button"
                 className="action-btn"
@@ -426,11 +486,36 @@ export function OwnerConsole() {
               <button
                 type="button"
                 className="action-btn"
+                onClick={() => void handleRunDueSchedules()}
+              >
+                Run Due Schedules
+              </button>
+              <button
+                type="button"
+                className="action-btn"
                 onClick={() => void handlePauseWorkspaceSkills()}
               >
                 Emergency Pause Workspace Skills
               </button>
             </div>
+            {autoBuildResult && (
+              <div className="status-row">
+                <div className="status-chip">
+                  Built: {autoBuildResult.skillId}@{autoBuildResult.version} (
+                  {autoBuildResult.lifecycleState})
+                </div>
+                <div className="status-chip">
+                  {autoBuildResult.reusedExistingSkillId
+                    ? "Deduplicated existing skill"
+                    : "Awaiting explicit owner activation"}
+                </div>
+              </div>
+            )}
+            {scheduleRunStatus && (
+              <div className="status-row">
+                <div className="status-chip">{scheduleRunStatus}</div>
+              </div>
+            )}
             {pauseStatus && (
               <div className="status-row">
                 <div className="status-chip">{pauseStatus}</div>

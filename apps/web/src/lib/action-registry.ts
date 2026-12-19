@@ -157,4 +157,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Requires owner role and isolates blast radius strictly to active workspace",
     testReference: "apps/api/test/skill-factory-e2e.test.ts",
   },
+  {
+    actionId: "AUTO_BUILD_SKILL",
+    intent: "Convert a natural-language owner process request into a deduplicated, SENTINEL-certified skill package",
+    requiredPermission: "owner",
+    target: "POST /v1/skill-factory/auto-build",
+    errorBehavior: "Always holds at CERTIFIED awaiting explicit owner activation; never auto-activates",
+    testReference: "apps/api/test/skill-factory-e2e.test.ts",
+  },
+  {
+    actionId: "RUN_DUE_SCHEDULES",
+    intent: "Execute due NEXUS-owned workspace skill schedules with single-run missed-schedule protection",
+    requiredPermission: "owner",
+    target: "POST /v1/skill-factory/schedules/run-due",
+    errorBehavior: "Respects maxExecutions, workspace emergency pause, and deterministic idempotency keys",
+    testReference: "apps/api/test/skill-factory-e2e.test.ts",
+  },
 ] as const;
