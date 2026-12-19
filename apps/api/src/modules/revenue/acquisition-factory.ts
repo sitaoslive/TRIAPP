@@ -594,4 +594,94 @@ export class ClientAcquisitionFactory {
       unitEconomics,
     };
   }
+
+  /**
+   * Sections 35–36: Deterministic Offer Recommendation & Margin-Floor Pricing Controls.
+   * Never recommends the most expensive offer blindly; strictly blocks quotes below minimum margin floor.
+   */
+  public async recommendOfferAndPrice(params: {
+    workspaceId: string;
+    actorUserId: string;
+    needType: "single_video" | "product_launch" | "recurring_content" | "ai_automation" | "brand_relaunch";
+    basePriceCents: number;
+    requestedDiscountCents: number;
+    directAiCostCents: number;
+    allocatedLaborCents: number;
+    paymentFeeBps?: number;
+    minimumMarginBps?: number;
+  }): Promise<{
+    recommendedOfferCode: string;
+    netPriceCents: number;
+    paymentFeeCents: number;
+    contributionProfitCents: number;
+    contributionMarginBps: number;
+    approvedWithinFloor: true;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const needToOffer: Record<typeof params.needType, string> = {
+      single_video: "WOW_REEL",
+      product_launch: "CAMPAIGN_PACK",
+      recurring_content: "CONTENT_ENGINE",
+      ai_automation: "AI_AGENT",
+      brand_relaunch: "BRAND_LAUNCH",
+    };
+    const netPriceCents = params.basePriceCents - params.requestedDiscountCents;
+    if (netPriceCents <= 0) {
+      throw new ValidationError("Net price after discount must be positive");
+    }
+    const feeBps = params.paymentFeeBps ?? 290;
+    const minMarginBps = params.minimumMarginBps ?? 5000;
+    const paymentFeeCents = Math.round((netPriceCents * feeBps) / 10000);
+    const contributionProfitCents =
+      netPriceCents - paymentFeeCents - params.directAiCostCents - params.allocatedLaborCents;
+    const contributionMarginBps = Math.round((contributionProfitCents / netPriceCents) * 10000);
+
+    if (contributionMarginBps < minMarginBps) {
+      throw new PolicyBlockedError(
+        `Quote rejected: contribution margin (${contributionMarginBps} bps) falls below authorized financial floor (${minMarginBps} bps)`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    return {
+      recommendedOfferCode: needToOffer[params.needType],
+      netPriceCents,
+      paymentFeeCents,
+      contributionProfitCents,
+      contributionMarginBps,
+      approvedWithinFloor: true,
+    };
+  }
+
+  /**
+   * Section 41: Scoped Revision Intelligence (scene-level regeneration vs out-of-scope quote).
+   */
+  public evaluateRevisionRequest(params: {
+    contractedRevisionsIncluded: number;
+    revisionsAlreadyUsed: number;
+    affectedSceneIds: string[];
+    estimatedSceneCostCents: number;
+    quoteRatePerExtraSceneCents?: number;
+  }): {
+    decision: "in_scope_scene_regen" | "out_of_scope_quote_required";
+    regenerateFullVideo: false;
+    affectedSceneIds: string[];
+    estimatedDirectCostCents: number;
+    quotedAdditionalPriceCents: number;
+  } {
+    if (params.affectedSceneIds.length === 0) {
+      throw new ValidationError("At least one affectedSceneId is required");
+    }
+    const inScope = params.revisionsAlreadyUsed < params.contractedRevisionsIncluded;
+    const totalDirectCost = params.affectedSceneIds.length * params.estimatedSceneCostCents;
+    const quoteRate = params.quoteRatePerExtraSceneCents ?? 15000;
+    return {
+      decision: inScope ? "in_scope_scene_regen" : "out_of_scope_quote_required",
+      regenerateFullVideo: false,
+      affectedSceneIds: params.affectedSceneIds,
+      estimatedDirectCostCents: totalDirectCost,
+      quotedAdditionalPriceCents: inScope ? 0 : params.affectedSceneIds.length * quoteRate,
+    };
+  }
 }

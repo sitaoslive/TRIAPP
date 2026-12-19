@@ -311,5 +311,71 @@ describe("Autonomous Client Acquisition, Creative Sales & Recurring Revenue Fact
     expect(dashJson.dashboard.totalProspects).toBe(2);
     expect(dashJson.dashboard.suppressedProspects).toBe(1);
     expect(dashJson.dashboard.certifiedPreviews).toBe(1);
+
+    // 8. Sections 35–36: Offer recommendation + margin-floor enforcement
+    const recOk = await fetch(`${baseUrl}/v1/acquisition/offers/recommend`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        needType: "single_video",
+        basePriceCents: 49700,
+        requestedDiscountCents: 0,
+        directAiCostCents: 300,
+        allocatedLaborCents: 5000,
+      }),
+    });
+    expect(recOk.status).toBe(200);
+    expect(((await recOk.json()) as { recommendation: { recommendedOfferCode: string } }).recommendation.recommendedOfferCode).toBe(
+      "WOW_REEL",
+    );
+
+    const recBelowFloor = await fetch(`${baseUrl}/v1/acquisition/offers/recommend`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        needType: "single_video",
+        basePriceCents: 49700,
+        requestedDiscountCents: 42000,
+        directAiCostCents: 300,
+        allocatedLaborCents: 5000,
+        minimumMarginBps: 6000,
+      }),
+    });
+    expect(recBelowFloor.status).toBe(403);
+
+    // 9. Section 41: Scoped scene-level revision vs out-of-scope quote
+    const revInScope = await fetch(`${baseUrl}/v1/acquisition/revisions/evaluate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        contractedRevisionsIncluded: 2,
+        revisionsAlreadyUsed: 1,
+        affectedSceneIds: ["scene-002"],
+        estimatedSceneCostCents: 40,
+      }),
+    });
+    expect(revInScope.status).toBe(200);
+    expect(((await revInScope.json()) as { revision: { decision: string; regenerateFullVideo: boolean } }).revision).toMatchObject({
+      decision: "in_scope_scene_regen",
+      regenerateFullVideo: false,
+    });
+
+    const revOutOfScope = await fetch(`${baseUrl}/v1/acquisition/revisions/evaluate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        contractedRevisionsIncluded: 2,
+        revisionsAlreadyUsed: 2,
+        affectedSceneIds: ["scene-002", "scene-003"],
+        estimatedSceneCostCents: 40,
+      }),
+    });
+    expect(revOutOfScope.status).toBe(200);
+    expect(((await revOutOfScope.json()) as { revision: { decision: string; quotedAdditionalPriceCents: number } }).revision).toMatchObject({
+      decision: "out_of_scope_quote_required",
+      quotedAdditionalPriceCents: 30000,
+    });
   });
 });

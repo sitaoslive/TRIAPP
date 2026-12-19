@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T02:01:56.505Z",
-  "headSha": "cd7ced0",
+  "generatedAt": "2026-12-19T02:03:16.237Z",
+  "headSha": "f27a674",
   "totals": {
     "exportedSymbols": 102,
-    "httpRoutes": 122,
+    "httpRoutes": 124,
     "duplicateRoutes": 0,
     "databaseTables": 64,
     "registeredUiActions": 23
@@ -496,6 +496,14 @@
     {
       "method": "GET",
       "path": "/v1/acquisition/dashboard"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/offers/recommend"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/revisions/evaluate"
     }
   ],
   "databaseTables": [

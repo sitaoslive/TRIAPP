@@ -3255,5 +3255,74 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { dashboard });
       },
     },
+    {
+      method: "POST",
+      path: "/v1/acquisition/offers/recommend",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              needType: z.enum([
+                "single_video",
+                "product_launch",
+                "recurring_content",
+                "ai_automation",
+                "brand_relaunch",
+              ]),
+              basePriceCents: z.number().int().positive(),
+              requestedDiscountCents: z.number().int().min(0).default(0),
+              directAiCostCents: z.number().int().min(0).default(0),
+              allocatedLaborCents: z.number().int().min(0).default(0),
+              paymentFeeBps: z.number().int().min(0).max(2000).optional(),
+              minimumMarginBps: z.number().int().min(0).max(9500).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const recommendation = await services.acquisition.recommendOfferAndPrice({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          needType: body.needType,
+          basePriceCents: body.basePriceCents,
+          requestedDiscountCents: body.requestedDiscountCents,
+          directAiCostCents: body.directAiCostCents,
+          allocatedLaborCents: body.allocatedLaborCents,
+          ...(body.paymentFeeBps !== undefined ? { paymentFeeBps: body.paymentFeeBps } : {}),
+          ...(body.minimumMarginBps !== undefined ? { minimumMarginBps: body.minimumMarginBps } : {}),
+        });
+        sendJson(ctx.res, 200, { recommendation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/revisions/evaluate",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              contractedRevisionsIncluded: z.number().int().min(0),
+              revisionsAlreadyUsed: z.number().int().min(0),
+              affectedSceneIds: z.array(z.string().min(1)).min(1),
+              estimatedSceneCostCents: z.number().int().min(0),
+              quoteRatePerExtraSceneCents: z.number().int().min(0).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const revision = services.acquisition.evaluateRevisionRequest({
+          contractedRevisionsIncluded: body.contractedRevisionsIncluded,
+          revisionsAlreadyUsed: body.revisionsAlreadyUsed,
+          affectedSceneIds: body.affectedSceneIds,
+          estimatedSceneCostCents: body.estimatedSceneCostCents,
+          ...(body.quoteRatePerExtraSceneCents !== undefined
+            ? { quoteRatePerExtraSceneCents: body.quoteRatePerExtraSceneCents }
+            : {}),
+        });
+        sendJson(ctx.res, 200, { revision });
+      },
+    },
   ];
 }
