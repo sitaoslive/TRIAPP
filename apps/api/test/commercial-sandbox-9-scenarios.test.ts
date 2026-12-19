@@ -623,5 +623,46 @@ describe("Section 68 — Fully Integrated 9-Scenario Commercial Sandbox (HTTP + 
       now: tRestart,
     });
     expect(finished.status).toBe("completed");
+
+    // Section 05: All 15 Autonomous Commercial Department specialist roles exposed
+    const rolesRes = await fetch(`${baseUrl}/v1/acquisition/roles`, { headers });
+    expect(rolesRes.status).toBe(200);
+    const rolesBody = (await rolesRes.json()) as { count: number };
+    expect(rolesBody.count).toBe(15);
+
+    // Section 10: Approved Apify Actor allowlist exposed & arbitrary actor blocked
+    const actorsRes = await fetch(`${baseUrl}/v1/acquisition/apify/actors`, { headers });
+    expect(actorsRes.status).toBe(200);
+    const actorsBody = (await actorsRes.json()) as { actors: Array<{ actorId: string }> };
+    expect(actorsBody.actors.length).toBeGreaterThanOrEqual(3);
+    expect(app.services.integrations.apify.isActorApproved("unapproved/arbitrary-scraper")).toBe(false);
+
+    // Section 63: Automated Financial Stop Rules halt on margin breach + complaint spike
+    const stopRes = await fetch(`${baseUrl}/v1/acquisition/stop-rules/evaluate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        remainingDailyBudgetCents: 100,
+        projectedCostCents: 200,
+        actualMarginBps: 3500,
+        minimumMarginFloorBps: 5000,
+        externalStatusUncertain: false,
+        paymentConditionsSatisfied: true,
+        revisionsCount: 4,
+        maxEconomicalRevisions: 2,
+        consecutiveProviderFailures: 0,
+        permissionsRevoked: false,
+        channelComplaintRateBps: 75,
+      }),
+    });
+    expect(stopRes.status).toBe(200);
+    const { evaluation: stopEval } = (await stopRes.json()) as {
+      evaluation: { haltRequired: boolean; triggeredRules: string[]; recommendedPauseScope: string };
+    };
+    expect(stopEval.haltRequired).toBe(true);
+    expect(stopEval.triggeredRules).toContain("BUDGET_EXHAUSTED_OR_CEILING_EXCEEDED");
+    expect(stopEval.triggeredRules).toContain("MARGIN_BELOW_AUTHORIZED_FLOOR");
+    expect(stopEval.triggeredRules).toContain("COMMERCIAL_CHANNEL_COMPLAINT_SPIKE");
+    expect(stopEval.recommendedPauseScope).toBe("global_external_comms");
   });
 });

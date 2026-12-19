@@ -1658,4 +1658,71 @@ export class ClientAcquisitionFactory {
       reportedAtUtc: new Date().toISOString(),
     };
   }
+
+  /**
+   * Section 63: Automated Commercial & Financial Stop Rules Evaluator.
+   * Machine-enforces pause triggers without ever auto-increasing spending.
+   */
+  public evaluateFinancialStopRules(params: {
+    remainingDailyBudgetCents: number;
+    projectedCostCents: number;
+    actualMarginBps: number;
+    minimumMarginFloorBps: number;
+    externalStatusUncertain: boolean;
+    paymentConditionsSatisfied: boolean;
+    revisionsCount: number;
+    maxEconomicalRevisions: number;
+    consecutiveProviderFailures: number;
+    permissionsRevoked: boolean;
+    channelComplaintRateBps: number;
+  }): {
+    haltRequired: boolean;
+    triggeredRules: string[];
+    recommendedPauseScope: "none" | "workflow" | "global_paid_execution" | "global_external_comms";
+    apexAlertSummary: string;
+  } {
+    const triggeredRules: string[] = [];
+    if (params.remainingDailyBudgetCents <= 0 || params.projectedCostCents > params.remainingDailyBudgetCents) {
+      triggeredRules.push("BUDGET_EXHAUSTED_OR_CEILING_EXCEEDED");
+    }
+    if (params.actualMarginBps < params.minimumMarginFloorBps) {
+      triggeredRules.push("MARGIN_BELOW_AUTHORIZED_FLOOR");
+    }
+    if (params.externalStatusUncertain) {
+      triggeredRules.push("EXTERNAL_OPERATION_STATUS_UNCERTAIN");
+    }
+    if (!params.paymentConditionsSatisfied) {
+      triggeredRules.push("PAYMENT_CONDITIONS_UNSATISFIED");
+    }
+    if (params.revisionsCount > params.maxEconomicalRevisions) {
+      triggeredRules.push("EXCESSIVE_UNECONOMICAL_REVISIONS");
+    }
+    if (params.consecutiveProviderFailures >= 3) {
+      triggeredRules.push("REPEATED_PROVIDER_FAILURES");
+    }
+    if (params.permissionsRevoked) {
+      triggeredRules.push("REQUIRED_PERMISSIONS_REVOKED");
+    }
+    if (params.channelComplaintRateBps >= 50) {
+      triggeredRules.push("COMMERCIAL_CHANNEL_COMPLAINT_SPIKE");
+    }
+
+    const haltRequired = triggeredRules.length > 0;
+    const recommendedPauseScope = triggeredRules.includes("COMMERCIAL_CHANNEL_COMPLAINT_SPIKE")
+      ? "global_external_comms"
+      : triggeredRules.includes("BUDGET_EXHAUSTED_OR_CEILING_EXCEEDED")
+        ? "global_paid_execution"
+        : haltRequired
+          ? "workflow"
+          : "none";
+
+    return {
+      haltRequired,
+      triggeredRules,
+      recommendedPauseScope,
+      apexAlertSummary: haltRequired
+        ? `STOP RULE TRIGGERED (${triggeredRules.join(", ")}): pause scope "${recommendedPauseScope}"; automatic budget increase forbidden.`
+        : "All Section 63 financial and commercial stop rules clear.",
+    };
+  }
 }

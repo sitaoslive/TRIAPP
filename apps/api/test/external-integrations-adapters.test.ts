@@ -96,7 +96,7 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
           res.end(Buffer.from("FAKE_MP3_BYTES_FOR_TRANSPORT_TEST"));
           return;
         }
-        if (req.method === "POST" && req.url?.startsWith("/acts/apify~ig-scraper/runs")) {
+        if (req.method === "POST" && req.url?.startsWith("/acts/apify~google-search-scraper/runs")) {
           res.writeHead(201, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ data: { id: "run_001", defaultDatasetId: "ds_001" } }));
           return;
@@ -171,8 +171,14 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     expect(audio.contentType).toBe("audio/mpeg");
 
     const apify = new ApifyHttpAdapter({ baseUrl, token: "apify-tok" });
+    await expect(
+      apify.runActorAndFetchDataset({
+        actorId: "apify~ig-scraper",
+        actorInput: { query: "luxury" },
+      }),
+    ).rejects.toThrow(/allowlist/i);
     const ds = await apify.runActorAndFetchDataset({
-      actorId: "apify~ig-scraper",
+      actorId: "apify~google-search-scraper",
       actorInput: { query: "luxury" },
     });
     expect(ds.runId).toBe("run_001");

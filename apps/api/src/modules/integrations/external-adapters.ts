@@ -365,22 +365,75 @@ export class ElevenLabsHttpAdapter {
 /**
  * Master Directive Part VI & Part 04 (Section 13): Apify Authorized Actor Research Adapter.
  */
+export interface ApprovedApifyActorPolicy {
+  readonly actorId: string;
+  readonly purpose: string;
+  readonly permittedSources: readonly string[];
+  readonly maxItemsAllowed: number;
+  readonly maxCostCentsPerRun: number;
+  readonly retentionDays: number;
+}
+
+/**
+ * Section 10: Explicitly allowlisted Apify Actors.
+ * Arbitrary marketplace actors fail closed before any outbound API call.
+ */
+export const APPROVED_APIFY_ACTORS: readonly ApprovedApifyActorPolicy[] = [
+  {
+    actorId: "apify~google-search-scraper",
+    purpose: "Authorized public business discovery via search results",
+    permittedSources: ["public_search_index"],
+    maxItemsAllowed: 50,
+    maxCostCentsPerRun: 50,
+    retentionDays: 90,
+  },
+  {
+    actorId: "apify~website-content-crawler",
+    purpose: "Public company website brand & product catalog extraction (respecting robots.txt)",
+    permittedSources: ["public_company_website"],
+    maxItemsAllowed: 25,
+    maxCostCentsPerRun: 40,
+    retentionDays: 90,
+  },
+  {
+    actorId: "compass~crawler-google-places",
+    purpose: "Authorized public local business directory discovery",
+    permittedSources: ["public_business_directory"],
+    maxItemsAllowed: 50,
+    maxCostCentsPerRun: 50,
+    retentionDays: 90,
+  },
+];
+
 export class ApifyHttpAdapter {
   private readonly baseUrl: string;
   private readonly token: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  private readonly approvedActorIds: Set<string>;
 
   public constructor(config: {
     baseUrl?: string;
     token?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
+    approvedActorIds?: readonly string[];
   }) {
     this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.apify.com/v2");
     this.token = config.token?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 30_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
+    this.approvedActorIds = new Set(
+      config.approvedActorIds ?? APPROVED_APIFY_ACTORS.map((a) => a.actorId),
+    );
+  }
+
+  public isActorApproved(actorId: string): boolean {
+    return this.approvedActorIds.has(actorId.trim());
+  }
+
+  public listApprovedActors(): readonly ApprovedApifyActorPolicy[] {
+    return APPROVED_APIFY_ACTORS;
   }
 
   public isConfigured(): boolean {
@@ -408,6 +461,13 @@ export class ApifyHttpAdapter {
         "Apify adapter is not configured (APIFY_API_TOKEN missing)",
         "TRANSPORT_UNCONFIGURED",
         503,
+      );
+    }
+    if (!this.isActorApproved(input.actorId)) {
+      throw new PolicyBlockedError(
+        `Apify actor "${input.actorId}" is not in the authorized actor allowlist (Section 10)`,
+        "APPROVAL_REQUIRED",
+        403,
       );
     }
     const runRes = await this.fetchImpl(

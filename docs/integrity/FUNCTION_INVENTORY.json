@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T07:15:40.280Z",
-  "headSha": "15b860b",
+  "generatedAt": "2026-12-19T07:18:35.184Z",
+  "headSha": "cff458f",
   "totals": {
     "exportedSymbols": 124,
-    "httpRoutes": 162,
+    "httpRoutes": 165,
     "duplicateRoutes": 0,
     "databaseTables": 72,
     "registeredUiActions": 37
@@ -576,6 +576,18 @@
     {
       "method": "GET",
       "path": "/v1/acquisition/portfolio"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/roles"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/apify/actors"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/stop-rules/evaluate"
     },
     {
       "method": "GET",

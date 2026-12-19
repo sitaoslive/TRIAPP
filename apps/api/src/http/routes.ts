@@ -10,7 +10,11 @@ import {
 import { AuthorizationError, ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
-import type { AgentManifestRegistry } from "../modules/agents/agent-registry.js";
+import {
+  COMMERCIAL_DEPARTMENT_MANIFESTS,
+  type AgentManifestRegistry,
+} from "../modules/agents/agent-registry.js";
+import { APPROVED_APIFY_ACTORS } from "../modules/integrations/external-adapters.js";
 import {
   SPECIALIST_TEAMS,
   type SpecialistDelegationService,
@@ -3792,6 +3796,52 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         }
         const items = await services.acquisition.listPortfolioItems(workspaceId, principal.userId);
         sendJson(ctx.res, 200, { items });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/roles",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, {
+          roles: COMMERCIAL_DEPARTMENT_MANIFESTS,
+          count: COMMERCIAL_DEPARTMENT_MANIFESTS.length,
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/apify/actors",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, { actors: APPROVED_APIFY_ACTORS });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/stop-rules/evaluate",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              remainingDailyBudgetCents: z.number().int(),
+              projectedCostCents: z.number().int().min(0),
+              actualMarginBps: z.number().int(),
+              minimumMarginFloorBps: z.number().int().min(0),
+              externalStatusUncertain: z.boolean(),
+              paymentConditionsSatisfied: z.boolean(),
+              revisionsCount: z.number().int().min(0),
+              maxEconomicalRevisions: z.number().int().min(0),
+              consecutiveProviderFailures: z.number().int().min(0),
+              permissionsRevoked: z.boolean(),
+              channelComplaintRateBps: z.number().int().min(0),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const evaluation = services.acquisition.evaluateFinancialStopRules(body);
+        sendJson(ctx.res, 200, { evaluation });
       },
     },
     {

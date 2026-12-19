@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T07:15:40.280Z",
-  "headSha": "15b860b",
+  "generatedAt": "2026-12-19T07:18:35.184Z",
+  "headSha": "cff458f",
   "nodeCount": 81,
-  "edgeCount": 281,
+  "edgeCount": 282,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -377,6 +377,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/integrations/external-adapters.ts",
       "relation": "imports"
     },
     {
