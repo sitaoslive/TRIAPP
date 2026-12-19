@@ -253,7 +253,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
   it("verifies commission-verify.mjs readiness reporting and USD $5/day prepaid ceiling enforcement", () => {
     const scriptPath = resolve(repoRoot, "scripts", "commission-verify.mjs");
 
-    // 1. All 16 secrets present + $5/day cap -> ready_to_commission
+    // 1. All 18 secrets present + $5/day cap -> ready_to_commission (n8n backup disabled by default)
     const fullEnv: Record<string, string> = {
       DATABASE_URL: "postgres://user:pass@localhost:5432/triapp",
       SUPABASE_URL: "https://example.supabase.co",
@@ -271,15 +271,24 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
       LTX_API_KEY: "ltx-key",
       ELEVENLABS_API_KEY: "el-key",
       TELEGRAM_BOT_TOKEN: "tg-token",
+      RENDER_API_KEY: "rnd_key_example",
+      RENDER_WORKFLOW_SERVICE_ID: "srv_trinity_primary",
       TRINITY_PREPAID_ONLY: "true",
       TRINITY_MAX_DAILY_BUDGET_CENTS: "500",
     };
     const readyOut = JSON.parse(
       execFileSync(process.execPath, [scriptPath], { env: fullEnv, encoding: "utf8" }),
-    ) as { status: string; configuredSecrets: number; financialCeilingCompliant: boolean };
+    ) as {
+      status: string;
+      configuredSecrets: number;
+      financialCeilingCompliant: boolean;
+      renderFailoverBackup: { enabled: boolean; mode: string };
+    };
     expect(readyOut.status).toBe("ready_to_commission");
-    expect(readyOut.configuredSecrets).toBe(16);
+    expect(readyOut.configuredSecrets).toBe(18);
     expect(readyOut.financialCeilingCompliant).toBe(true);
+    expect(readyOut.renderFailoverBackup.enabled).toBe(false);
+    expect(readyOut.renderFailoverBackup.mode).toBe("disabled_render_only");
 
     // 2. Exceeding $5/day cap (9999 cents) MUST fail financialCeilingCompliant!
     const overCapOut = JSON.parse(

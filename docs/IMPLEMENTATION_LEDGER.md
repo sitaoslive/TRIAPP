@@ -784,3 +784,12 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Added `GhlSyncRegistryService.analyzeWorkflowGraph()` detecting duplicate event triggers (including cross-system GHL + Trinity native conflicts), competing outbound messaging channel collisions, and circular workflow dependency loops via DFS cycle detection prior to activation.
 - **E2E Verification (`apps/api/test/part2-unified-commercial-journeys.test.ts`):**
   - Verified both new Part II capabilities end-to-end over live HTTP alongside Customer 360, 17-state journey gating, Universal Inbox ownership locking, Funnel publish gating, zero-double-count Content Attribution, and cross-workspace Global Search isolation.
+
+## Milestone 51 — Complete `.env` Manifest (67 Keys, Zero FAL), Render-Primary + Emergency n8n Backup Failover & Auto-Loading Commissioning Verifier
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB + Sandbox Verified** (`84/84` live Supabase tables & RLS, `225` HTTP routes, `62` Web HQ actions, `32` Android TRI endpoints, **`163/163` automated tests passing**: `50/50` Vitest files / `140/140` tests + `23/23` Python Pytest tests).
+- **Render-Primary + Strictly Opt-In Emergency n8n Backup (`apps/api/src/config/env.ts`, `apps/api/src/modules/integrations/external-adapters.ts`, `apps/api/src/app.ts`):**
+  - Enforced `TRINITY_MAX_DAILY_BUDGET_CENTS <= 500` at startup config validation and defaulted `N8N_BACKUP_ENABLED=false`.
+  - Enhanced `RenderWorkflowsAdapter` so Render is ALWAYS primary; only when Render fails (`5xx`/network/unconfigured) AND `N8N_BACKUP_ENABLED=true` + `N8N_BACKUP_WEBHOOK_URL` is configured does it dispatch a signed failover webhook (`X-Trinity-Backup-Origin: render_failover`, HMAC `X-Trinity-Signature`, `Idempotency-Key`).
+- **Complete Environment Manifest (`.env.example` & gitignored local `.env`):**
+  - Synchronized all `67` required & optional keys across all 10 platform sections, removed forbidden `FAL_API_KEY` and legacy primary `N8N_BASE_URL`/`N8N_API_KEY`, and enhanced `scripts/commission-verify.mjs` to auto-load `.env` safely without exposing secret values.

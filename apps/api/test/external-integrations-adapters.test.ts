@@ -229,4 +229,80 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
       true,
     );
   });
+
+  it("RenderWorkflowsAdapter uses Render primary first and invokes n8n ONLY as an explicitly armed emergency backup on Render 5xx outage", async () => {
+    let backupCalled = 0;
+    let backupOriginHeader = "";
+    let backupSignatureHeader = "";
+
+    const failoverServer = createServer((req, res) => {
+      if (req.url === "/workflows/srv_down/runs") {
+        res.statusCode = 503;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ error: "render_service_unavailable" }));
+        return;
+      }
+      if (req.url === "/n8n-backup-hook") {
+        backupCalled += 1;
+        backupOriginHeader = String(req.headers["x-trinity-backup-origin"] ?? "");
+        backupSignatureHeader = String(req.headers["x-trinity-signature"] ?? "");
+        res.statusCode = 200;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ executionId: "bkp_exec_77", status: "queued_via_emergency_backup" }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end();
+    });
+
+    await new Promise<void>((resolve) => failoverServer.listen(0, "127.0.0.1", () => resolve()));
+    openServers.push(failoverServer);
+    const { port } = failoverServer.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    // 1. Default (backupEnabled=false): Render 503 fails closed and NEVER calls n8n
+    const renderOnly = new RenderWorkflowsAdapter({
+      baseUrl,
+      apiKey: "rnd-secret-key",
+      serviceId: "srv_down",
+      backupEnabled: false,
+      backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
+    });
+    expect(renderOnly.isBackupConfigured()).toBe(false);
+    await expect(
+      renderOnly.dispatchTask({
+        missionId: "m-fail",
+        taskId: "t-fail-1",
+        workspaceId: "ws-1",
+        idempotencyKey: "idem-fail-1",
+        taskName: "batch.research",
+        artifactRefs: [],
+      }),
+    ).rejects.toThrow(/503/);
+    expect(backupCalled).toBe(0);
+
+    // 2. Armed emergency backup (backupEnabled=true): Render 503 fails over cleanly to signed backup webhook
+    const renderWithBackup = new RenderWorkflowsAdapter({
+      baseUrl,
+      apiKey: "rnd-secret-key",
+      serviceId: "srv_down",
+      backupEnabled: true,
+      backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
+      backupSigningSecret: "backup-hmac-secret",
+    });
+    expect(renderWithBackup.isBackupConfigured()).toBe(true);
+    const failoverResult = await renderWithBackup.dispatchTask({
+      missionId: "m-fail",
+      taskId: "t-fail-2",
+      workspaceId: "ws-1",
+      idempotencyKey: "idem-fail-2",
+      taskName: "batch.research",
+      artifactRefs: ["doc-1"],
+    });
+    expect(backupCalled).toBe(1);
+    expect(backupOriginHeader).toBe("render_failover");
+    expect(backupSignatureHeader).toMatch(/^[0-9a-f]{64}$/);
+    expect(failoverResult.executionBackend).toBe("n8n_emergency_backup");
+    expect(failoverResult.renderRunId).toBe("bkp_exec_77");
+  });
 });

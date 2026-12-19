@@ -1,10 +1,44 @@
 #!/usr/bin/env node
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 /**
  * TRINITY REBIRTH — Live Commissioning Readiness Verifier (`npm run commission:verify`)
- * Checks presence of required production environment variables WITHOUT ever printing secret values,
- * validates financial ceiling hygiene (TRINITY_PREPAID_ONLY & <= 500 cents/day), and reports
- * exact remaining commissioning blockers per subsystem.
+ * Loads local `.env` (if present, without overriding shell env vars), checks presence of
+ * required production environment variables WITHOUT ever printing secret values, validates
+ * financial ceiling hygiene (TRINITY_PREPAID_ONLY & <= 500 cents/day), and reports exact
+ * remaining commissioning blockers per subsystem.
  */
+
+function loadDotEnvIfPresent() {
+  const dotEnvPath = resolve(process.cwd(), ".env");
+  const loaded = {};
+  if (!existsSync(dotEnvPath)) {
+    return loaded;
+  }
+  const raw = readFileSync(dotEnvPath, "utf8");
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (key) {
+      loaded[key] = val;
+    }
+  }
+  return loaded;
+}
+
+const dotEnv = loadDotEnvIfPresent();
+const env = { ...dotEnv, ...process.env };
 
 const GROUPS = {
   core_platform: [
@@ -24,9 +58,9 @@ const GROUPS = {
     "ELEVENLABS_API_KEY",
   ],
   fulfillment_telegram: ["TELEGRAM_BOT_TOKEN"],
+  render_primary_cloud: ["RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID"],
 };
 
-const env = process.env;
 const report = {};
 let totalRequired = 0;
 let totalConfigured = 0;
@@ -52,9 +86,11 @@ for (const [groupName, keys] of Object.entries(GROUPS)) {
   };
 }
 
-const maxDailyCents = Number(env.TRINITY_MAX_DAILY_BUDGET_CENTS ?? "500");
+const maxDailyCents = Number(env.TRINITY_MAX_DAILY_BUDGET_CENTS ?? env.TRINITY_DAILY_CEILING_CENTS ?? "500");
 const prepaidOnly = (env.TRINITY_PREPAID_ONLY ?? "true").toLowerCase() === "true";
 const ceilingCompliant = prepaidOnly && Number.isFinite(maxDailyCents) && maxDailyCents > 0 && maxDailyCents <= 500;
+const n8nBackupEnabled = (env.N8N_BACKUP_ENABLED ?? "false").toLowerCase() === "true";
+const n8nBackupUrlConfigured = Boolean(env.N8N_BACKUP_WEBHOOK_URL?.trim());
 
 const output = {
   status: totalConfigured === totalRequired && ceilingCompliant ? "ready_to_commission" : "owner_secrets_required",
@@ -63,6 +99,11 @@ const output = {
   financialCeilingCompliant: ceilingCompliant,
   prepaidOnly,
   maxDailyBudgetCents: maxDailyCents,
+  renderFailoverBackup: {
+    enabled: n8nBackupEnabled,
+    webhookConfigured: n8nBackupUrlConfigured,
+    mode: n8nBackupEnabled && n8nBackupUrlConfigured ? "armed_emergency_backup_only" : "disabled_render_only",
+  },
   subsystems: report,
   checkedAt: new Date().toISOString(),
 };

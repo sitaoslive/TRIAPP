@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T15:01:50.410Z",
-  "headSha": "73d0ec0",
-  "variableCount": 60,
+  "generatedAt": "2026-12-19T15:43:30.311Z",
+  "headSha": "9530104",
+  "variableCount": 67,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -116,6 +116,13 @@
       "layer": "backend_api"
     },
     {
+      "name": "TRINITY_MAX_DAILY_BUDGET_CENTS",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
       "name": "TRINITY_DAILY_CEILING_CENTS",
       "hasDefault": true,
       "secret": false,
@@ -124,6 +131,13 @@
     },
     {
       "name": "TRINITY_AUTH_TOKEN_SECRET",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "INTERNAL_WORKER_SECRET",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
@@ -193,17 +207,17 @@
       "layer": "backend_api"
     },
     {
-      "name": "NEOKENS_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
       "name": "NEOKENS_BASE_URL",
       "hasDefault": false,
       "secret": false,
       "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
       "layer": "backend_api"
     },
     {
@@ -326,7 +340,28 @@
       "layer": "backend_api"
     },
     {
+      "name": "GHL_WEBHOOK_PUBLIC_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
       "name": "GHL_WEBHOOK_SECRET",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "APIFY_API_TOKEN",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "FIRECRAWL_API_KEY",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
@@ -340,6 +375,13 @@
       "layer": "backend_api"
     },
     {
+      "name": "RENDER_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
       "name": "RENDER_WORKFLOW_SERVICE_ID",
       "hasDefault": false,
       "secret": false,
@@ -347,14 +389,21 @@
       "layer": "backend_api"
     },
     {
-      "name": "APIFY_API_TOKEN",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
+      "name": "N8N_BACKUP_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {
-      "name": "FIRECRAWL_API_KEY",
+      "name": "N8N_BACKUP_WEBHOOK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "N8N_BACKUP_SIGNING_SECRET",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
@@ -389,6 +438,13 @@
       "layer": "backend_api"
     },
     {
+      "name": "TELEGRAM_ACADEMY_CHANNEL_ID",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
       "name": "GOOGLE_WORKSPACE_CLIENT_ID",
       "hasDefault": false,
       "secret": false,
@@ -411,13 +467,6 @@
     },
     {
       "name": "VERCEL_TOKEN",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "RENDER_API_KEY",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,

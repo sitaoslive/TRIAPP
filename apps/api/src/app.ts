@@ -256,6 +256,13 @@ export function buildApiApplication(deps: {
       ...(deps.config.RENDER_WORKFLOW_SERVICE_ID
         ? { serviceId: deps.config.RENDER_WORKFLOW_SERVICE_ID }
         : {}),
+      backupEnabled: deps.config.N8N_BACKUP_ENABLED,
+      ...(deps.config.N8N_BACKUP_WEBHOOK_URL
+        ? { backupWebhookUrl: deps.config.N8N_BACKUP_WEBHOOK_URL }
+        : {}),
+      ...(deps.config.N8N_BACKUP_SIGNING_SECRET
+        ? { backupSigningSecret: deps.config.N8N_BACKUP_SIGNING_SECRET }
+        : {}),
       timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
     }),
   };

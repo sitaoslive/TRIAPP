@@ -524,14 +524,18 @@ export class ApifyHttpAdapter {
 }
 
 /**
- * Render Native Cloud OS (Section 11): Optional Render Workflows Execution Adapter.
- * Replaces all legacy external workflow bridges. Fails closed when RENDER_API_KEY
- * is unconfigured so NEXUS cleanly executes via its persistent native worker.
+ * Render Native Cloud OS (Section 11): Primary Render Workflows Execution Adapter
+ * with strictly opt-in emergency n8n webhook failover backup (disabled by default).
+ * Render is ALWAYS attempted first; backup failover executes ONLY when Render fails
+ * or is unconfigured AND N8N_BACKUP_ENABLED=true with N8N_BACKUP_WEBHOOK_URL configured.
  */
 export class RenderWorkflowsAdapter {
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly serviceId: string | undefined;
+  private readonly backupEnabled: boolean;
+  private readonly backupWebhookUrl: string | undefined;
+  private readonly backupSigningSecret: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
@@ -539,12 +543,18 @@ export class RenderWorkflowsAdapter {
     baseUrl?: string;
     apiKey?: string;
     serviceId?: string;
+    backupEnabled?: boolean;
+    backupWebhookUrl?: string;
+    backupSigningSecret?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
   }) {
     this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.render.com/v1");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.serviceId = config.serviceId?.trim() || undefined;
+    this.backupEnabled = config.backupEnabled ?? false;
+    this.backupWebhookUrl = config.backupWebhookUrl?.trim() || undefined;
+    this.backupSigningSecret = config.backupSigningSecret?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
@@ -553,14 +563,83 @@ export class RenderWorkflowsAdapter {
     return Boolean(this.apiKey && this.serviceId);
   }
 
+  public isBackupConfigured(): boolean {
+    return Boolean(this.backupEnabled && this.backupWebhookUrl);
+  }
+
   public getHealth(): IntegrationHealthSnapshot {
+    const backupNote = this.isBackupConfigured()
+      ? " (emergency n8n failover backup armed)"
+      : " (n8n backup disabled)";
     return {
       id: "render_workflows",
       configured: this.isConfigured(),
       healthState: this.isConfigured() ? "unverified" : "authentication_required",
       detail: this.isConfigured()
-        ? "Render Workflows API key and service ID configured; ready for authorized distributed jobs"
-        : "RENDER_API_KEY or RENDER_WORKFLOW_SERVICE_ID missing (falls back cleanly to persistent NEXUS worker)",
+        ? `Render Workflows API key and service ID configured; Render is primary${backupNote}`
+        : `RENDER_API_KEY or RENDER_WORKFLOW_SERVICE_ID missing (falls back cleanly to persistent NEXUS worker)${backupNote}`,
+    };
+  }
+
+  private async dispatchEmergencyBackup(
+    input: {
+      missionId: string;
+      taskId: string;
+      workspaceId: string;
+      idempotencyKey: string;
+      taskName: string;
+      artifactRefs: string[];
+    },
+    primaryFailureReason: string,
+  ): Promise<{ renderRunId: string; status: string; executionBackend: "n8n_emergency_backup" }> {
+    if (!this.backupEnabled || !this.backupWebhookUrl) {
+      throw new PolicyBlockedError(
+        "Emergency backup webhook is disabled; Render/NEXUS remains primary",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    const body = JSON.stringify({
+      failoverReason: primaryFailureReason,
+      missionId: input.missionId,
+      taskId: input.taskId,
+      workspaceId: input.workspaceId,
+      taskName: input.taskName,
+      artifactRefs: input.artifactRefs,
+    });
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "X-Trinity-Backup-Origin": "render_failover",
+      "Idempotency-Key": input.idempotencyKey,
+    };
+    if (this.backupSigningSecret) {
+      headers["X-Trinity-Signature"] = createHmac("sha256", this.backupSigningSecret)
+        .update(body)
+        .digest("hex");
+    }
+    const res = await this.fetchImpl(this.backupWebhookUrl, {
+      method: "POST",
+      headers,
+      body,
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!res.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: `Emergency failover backup dispatch also failed (HTTP ${res.status})`,
+      });
+    }
+    let payload: { id?: string; executionId?: string; status?: string } = {};
+    try {
+      payload = (await res.json()) as { id?: string; executionId?: string; status?: string };
+    } catch {
+      payload = {};
+    }
+    return {
+      renderRunId: payload.executionId ?? payload.id ?? `bkp-${input.taskId}`,
+      status: payload.status ?? "queued_via_emergency_backup",
+      executionBackend: "n8n_emergency_backup",
     };
   }
 
@@ -571,8 +650,11 @@ export class RenderWorkflowsAdapter {
     idempotencyKey: string;
     taskName: string;
     artifactRefs: string[];
-  }): Promise<{ renderRunId: string; status: string }> {
+  }): Promise<{ renderRunId: string; status: string; executionBackend?: "render_primary" | "n8n_emergency_backup" }> {
     if (!this.apiKey || !this.serviceId) {
+      if (this.isBackupConfigured()) {
+        return this.dispatchEmergencyBackup(input, "render_unconfigured");
+      }
       throw new PolicyBlockedError(
         "Render Workflows adapter is not configured (RENDER_API_KEY / RENDER_WORKFLOW_SERVICE_ID missing); use persistent NEXUS worker fallback",
         "TRANSPORT_UNCONFIGURED",
@@ -589,18 +671,33 @@ export class RenderWorkflowsAdapter {
     });
     const signature = createHmac("sha256", this.apiKey).update(body).digest("hex");
 
-    const res = await this.fetchImpl(`${this.baseUrl}/workflows/${encodeURIComponent(this.serviceId)}/runs`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-        "X-Trinity-Signature": signature,
-        "Idempotency-Key": input.idempotencyKey,
-      },
-      body,
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`${this.baseUrl}/workflows/${encodeURIComponent(this.serviceId)}/runs`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
+          "X-Trinity-Signature": signature,
+          "Idempotency-Key": input.idempotencyKey,
+        },
+        body,
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (err) {
+      if (this.isBackupConfigured()) {
+        return this.dispatchEmergencyBackup(
+          input,
+          err instanceof Error ? err.message : "render_network_error",
+        );
+      }
+      throw err;
+    }
+
     if (!res.ok) {
+      if (res.status >= 500 && this.isBackupConfigured()) {
+        return this.dispatchEmergencyBackup(input, `render_http_${res.status}`);
+      }
       throw new AppError({
         code: "INTERNAL_ERROR",
         statusCode: res.status === 429 ? 429 : 502,
@@ -611,6 +708,7 @@ export class RenderWorkflowsAdapter {
     return {
       renderRunId: payload.id ?? `rnd-${input.taskId}`,
       status: payload.status ?? "queued",
+      executionBackend: "render_primary",
     };
   }
 }

@@ -49,7 +49,9 @@ export const EnvSchema = z
     SUPABASE_URL: OptionalNonEmptyStringSchema,
     SUPABASE_ANON_KEY: OptionalNonEmptyStringSchema,
     TRINITY_PREPAID_ONLY: BooleanEnvSchema.default(true),
+    TRINITY_MAX_DAILY_BUDGET_CENTS: z.coerce.number().int().min(1).max(500).default(500),
     TRINITY_AUTH_TOKEN_SECRET: OptionalNonEmptyStringSchema,
+    INTERNAL_WORKER_SECRET: OptionalNonEmptyStringSchema,
     TRINITY_AUTH_ISSUER: z.string().trim().min(1).default("trinity-rebirth"),
     TRINITY_AUTH_AUDIENCE: z.string().trim().min(1).default("trinity-api"),
     OMNIROUTE_BASE_URL: OptionalNonEmptyStringSchema,
@@ -65,12 +67,18 @@ export const EnvSchema = z
     GHL_WEBHOOK_PUBLIC_KEY: OptionalNonEmptyStringSchema,
     STRIPE_SECRET_KEY: OptionalNonEmptyStringSchema,
     STRIPE_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,
+    TELEGRAM_BOT_TOKEN: OptionalNonEmptyStringSchema,
+    TELEGRAM_ACADEMY_CHANNEL_ID: OptionalNonEmptyStringSchema,
     ELEVENLABS_API_KEY: OptionalNonEmptyStringSchema,
     ELEVENLABS_VOICE_ID: OptionalNonEmptyStringSchema,
     APIFY_API_TOKEN: OptionalNonEmptyStringSchema,
     RENDER_API_BASE_URL: OptionalNonEmptyStringSchema,
     RENDER_API_KEY: OptionalNonEmptyStringSchema,
     RENDER_WORKFLOW_SERVICE_ID: OptionalNonEmptyStringSchema,
+    // Strictly opt-in emergency failover backup to Render (disabled by default; Render is always primary)
+    N8N_BACKUP_ENABLED: BooleanEnvSchema.default(false),
+    N8N_BACKUP_WEBHOOK_URL: OptionalNonEmptyStringSchema,
+    N8N_BACKUP_SIGNING_SECRET: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
     if (env.DATABASE_URL !== undefined) {

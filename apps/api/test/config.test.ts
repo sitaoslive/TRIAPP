@@ -46,4 +46,16 @@ describe("loadConfig", () => {
       }),
     ).toThrow(ValidationError);
   });
+
+  it("enforces USD $5/day ceiling (<= 500 cents) and defaults N8N_BACKUP_ENABLED to false", () => {
+    const defaults = loadConfig({});
+    expect(defaults.TRINITY_MAX_DAILY_BUDGET_CENTS).toBe(500);
+    expect(defaults.N8N_BACKUP_ENABLED).toBe(false);
+
+    expect(() =>
+      loadConfig({
+        TRINITY_MAX_DAILY_BUDGET_CENTS: "501",
+      }),
+    ).toThrow(ValidationError);
+  });
 });
