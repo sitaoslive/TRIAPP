@@ -685,4 +685,21 @@ CREATE TABLE IF NOT EXISTS subscription_entitlements (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS semantic_cache_entries (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  route_id TEXT NOT NULL,
+  prompt_version TEXT NOT NULL,
+  dependency_version TEXT NOT NULL,
+  privacy_tier TEXT NOT NULL CHECK (privacy_tier IN ('public', 'internal')),
+  normalized_input TEXT NOT NULL,
+  embedding_json TEXT NOT NULL,
+  embedding_dimensions INTEGER NOT NULL CHECK (embedding_dimensions > 0),
+  response_json TEXT NOT NULL,
+  tokens_saved INTEGER NOT NULL DEFAULT 0 CHECK (tokens_saved >= 0),
+  hit_count INTEGER NOT NULL DEFAULT 0 CHECK (hit_count >= 0),
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 """

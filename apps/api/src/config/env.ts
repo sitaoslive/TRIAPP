@@ -50,6 +50,12 @@ export const EnvSchema = z
     TRINITY_AUTH_TOKEN_SECRET: OptionalNonEmptyStringSchema,
     TRINITY_AUTH_ISSUER: z.string().trim().min(1).default("trinity-rebirth"),
     TRINITY_AUTH_AUDIENCE: z.string().trim().min(1).default("trinity-api"),
+    OMNIROUTE_BASE_URL: OptionalNonEmptyStringSchema,
+    OMNIROUTE_API_KEY: OptionalNonEmptyStringSchema,
+    NEOKENS_BASE_URL: OptionalNonEmptyStringSchema,
+    NEOKENS_API_KEY: OptionalNonEmptyStringSchema,
+    NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("anthropic"),
+    PROVIDER_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   })
   .superRefine((env, ctx) => {
     if (env.DATABASE_URL !== undefined) {

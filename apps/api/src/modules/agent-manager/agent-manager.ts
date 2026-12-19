@@ -6,6 +6,7 @@ import type { FinancialGovernor } from "../financial/financial-governor.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 import { InferenceCacheEngine, type PrivacyTier } from "./cache-engine.js";
 import { ProviderCircuitBreaker, type ProviderHealthState } from "./circuit-breaker.js";
+import { SemanticCacheEngine } from "./semantic-cache.js";
 
 export type BillingCategory =
   | "deterministic"
@@ -56,6 +57,9 @@ export interface RouteSelectionRequest {
   requireCommercialEligibility?: boolean;
   maxCostCents: number;
   normalizedInput?: string;
+  embedding?: readonly number[];
+  enableSemanticCache?: boolean;
+  semanticMinSimilarity?: number;
   promptVersion?: string;
   dependencyVersion?: string;
   prepaidWalletVerified?: boolean;
@@ -108,6 +112,7 @@ export class UniversalAgentManager {
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
   public readonly cache: InferenceCacheEngine;
+  public readonly semanticCache: SemanticCacheEngine;
   public readonly circuitBreaker: ProviderCircuitBreaker;
 
   public constructor(deps: {
@@ -121,6 +126,7 @@ export class UniversalAgentManager {
     this.financial = deps.financial;
     this.emergency = deps.emergency;
     this.cache = new InferenceCacheEngine(deps.db);
+    this.semanticCache = new SemanticCacheEngine(deps.db);
     this.circuitBreaker = new ProviderCircuitBreaker();
   }
 
@@ -255,6 +261,54 @@ export class UniversalAgentManager {
           estimatedCostCents: 0,
           routingReason: "Level 3 exact workspace-isolated cache hit (0¢)",
         };
+      }
+
+      if (req.enableSemanticCache || (req.embedding && req.embedding.length > 0)) {
+        const semanticHit = await this.semanticCache.lookup({
+          workspaceId: req.workspaceId,
+          routeId: req.routeCombo ?? req.requestedCapability,
+          promptVersion: req.promptVersion ?? "v1",
+          dependencyVersion: req.dependencyVersion ?? "v1",
+          privacyTier: req.privacyTier,
+          normalizedInput: req.normalizedInput,
+          ...(req.embedding ? { embedding: req.embedding } : {}),
+          ...(req.semanticMinSimilarity !== undefined
+            ? { minSimilarity: req.semanticMinSimilarity }
+            : {}),
+          now,
+        });
+        if (semanticHit) {
+          const decisionId = randomUUID();
+          const reason = `Level 3b calibrated L2 semantic cache hit (similarity=${semanticHit.similarity}, 0¢)`;
+          await this.recordDecision({
+            id: decisionId,
+            requestId: req.requestId,
+            workspaceId: req.workspaceId,
+            agentId: req.agentId,
+            operatingMode: req.operatingMode,
+            requestedCapability: req.requestedCapability,
+            selectedModelId: "cache:semantic",
+            selectedProvider: "trinity_semantic_cache",
+            billingCategory: "cached",
+            cacheHit: true,
+            estimatedCostCents: 0,
+            actualCostCents: 0,
+            routingReason: reason,
+            outcome: "succeeded",
+            nowIso,
+          });
+          return {
+            decisionId,
+            selectedModelId: "cache:semantic",
+            selectedProvider: "trinity_semantic_cache",
+            billingCategory: "cached",
+            cacheHit: true,
+            cachedResponse: semanticHit.response,
+            reservationId: null,
+            estimatedCostCents: 0,
+            routingReason: reason,
+          };
+        }
       }
     }
 
@@ -491,8 +545,9 @@ export class UniversalAgentManager {
         nowIso,
       ],
     );
-    // Invalidate workspace cache on knowledge pack update (Section 36)
+    // Invalidate workspace L1 exact + L2 semantic caches on knowledge pack update (Section 36)
     await this.cache.invalidateWorkspace(params.workspaceId);
+    await this.semanticCache.invalidateWorkspace(params.workspaceId);
     return { packId: params.packId.trim(), version: params.version.trim(), contentSha256 };
   }
 

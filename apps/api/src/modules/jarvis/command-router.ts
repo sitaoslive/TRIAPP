@@ -1,3 +1,4 @@
+import type { SlashCommandEngine } from "../agent-manager/slash-commands.js";
 import type { AgentManifestRegistry } from "../agents/agent-registry.js";
 import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
@@ -9,6 +10,7 @@ export type JarvisIntent =
   | "QUERY_PROFIT_LOSS"
   | "QUERY_ACTIVE_AGENTS"
   | "QUERY_PERSONAL_PRIORITIES"
+  | "SLASH_COMMAND"
   | "REQUIRES_LLM_PLANNING";
 
 export interface JarvisCommandResult {
@@ -31,6 +33,7 @@ export class JarvisCommandRouter {
   private readonly commerce: CommerceAndFinancialLedger;
   private readonly agents: AgentManifestRegistry;
   private readonly memory: ScopedMemoryService;
+  private readonly slashCommands: SlashCommandEngine | undefined;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
@@ -38,12 +41,14 @@ export class JarvisCommandRouter {
     commerce: CommerceAndFinancialLedger;
     agents: AgentManifestRegistry;
     memory: ScopedMemoryService;
+    slashCommands?: SlashCommandEngine;
   }) {
     this.workspaces = deps.workspaces;
     this.emergency = deps.emergency;
     this.commerce = deps.commerce;
     this.agents = deps.agents;
     this.memory = deps.memory;
+    this.slashCommands = deps.slashCommands;
   }
 
   public async execute(params: {
@@ -56,6 +61,27 @@ export class JarvisCommandRouter {
     const isSpanish =
       /\b(pausa|cuanto|ganancia|agentes|prioridades|gastado|deten|todas|mis)\b/.test(normalized);
     const language: "es" | "en" = isSpanish ? "es" : "en";
+
+    if (this.slashCommands && this.slashCommands.isSlashCommand(params.command)) {
+      const result = await this.slashCommands.execute({
+        workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId,
+        rawCommand: params.command,
+      });
+      return {
+        intent: "SLASH_COMMAND",
+        language,
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary: result.summary,
+        data: {
+          command: result.command,
+          argument: result.argument,
+          marginalCostCents: result.marginalCostCents,
+          ...result.data,
+        },
+      };
+    }
 
     if (
       normalized.includes("pause all paid") ||

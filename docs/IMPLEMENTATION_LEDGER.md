@@ -258,3 +258,20 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm run test` (Vitest): PASS (24 test files, 67/67 tests passed — including 100-concurrent USD $5/day budget proof, cache isolation & coalescing, circuit breaker & Journeys)
   - `pytest -q services/python-worker/tests`: PASS (13/13 tests passed)
   - `npm run backup:verify`: Executed and verified after commit.
+
+## Milestone 11 — Part 05 Advanced Modules (Live HTTP Adapters, L2 Semantic Cache & Deterministic Slash Commands)
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`triapp` schema: **44/44 tables**, **44/44 RLS policies**).
+- **Live HTTP Provider Adapters (`apps/api/src/modules/providers/http-adapters.ts`):**
+  - `OmniRouteHttpAdapter`: Real OpenAI-compatible `/v1/chat/completions`, `/v1/models`, and `/v1/embeddings` transport with `Idempotency-Key`, `AbortSignal.timeout`, usage/cached-token parsing, and fail-closed `TRANSPORT_UNCONFIGURED` (`503`) when keys are absent.
+  - `NeokensHttpAdapter`: Real Anthropic Messages API (`/v1/messages` with `cache_control: { type: "ephemeral" }` prompt caching) and OpenAI-compatible transport with exact token/cost reconciliation.
+- **Calibrated L2 Semantic Cache (`apps/api/src/modules/agent-manager/semantic-cache.ts` + Migration `000009`):**
+  - Applied live to Supabase `triapp.semantic_cache_entries` with RLS (`TO authenticated`) and SQLite parity in TypeScript and Python.
+  - Enforces workspace/route/prompt-version/dependency-version isolation, `confidential`/`highly_restricted` cache bypass, configurable cosine-similarity threshold (`>= 0.92` default), deterministic zero-cost feature embeddings + external vector support, and automatic invalidation on knowledge-pack updates.
+- **Deterministic Part 05 Section 73 Slash Commands (`apps/api/src/modules/agent-manager/slash-commands.ts`):**
+  - Wired 8 zero-marginal-cost commands (`/content-research`, `/content-strategy`, `/carousel-create`, `/video-plan`, `/ad-copy`, `/product-brief`, `/cost-audit`, `/provider-health`) into both `JarvisCommandRouter` (`/v1/jarvis/command`) and `/v1/agent-manager/slash-commands*`.
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**25/25 files, 70/70 tests**, including `part05-advanced-modules.test.ts` with real local HTTP server transport tests).
+  - `pytest`: PASS (**14/14 tests**). Total: **84/84 automated tests passing**.

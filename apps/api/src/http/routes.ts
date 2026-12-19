@@ -9,6 +9,7 @@ import {
 } from "@triapp/contracts";
 import { ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
+import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
 import type { AgentManifestRegistry } from "../modules/agents/agent-registry.js";
 import {
   SPECIALIST_TEAMS,
@@ -32,6 +33,7 @@ import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-evaluator.js";
+import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
 import type { VoiceSessionService } from "../modules/voice/voice-session-service.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
@@ -680,6 +682,41 @@ const CloseHermesSessionBodySchema = z
   })
   .strict();
 
+const ExecuteSlashCommandBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    command: z.string().min(1),
+  })
+  .strict();
+
+const SemanticCachePutBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    routeId: z.string().min(1),
+    promptVersion: z.string().min(1).default("v1"),
+    dependencyVersion: z.string().min(1).default("v1"),
+    privacyTier: z.enum(["public", "internal", "confidential", "highly_restricted"]),
+    normalizedInput: z.string().min(1),
+    embedding: z.array(z.number().finite()).min(16).max(2048).optional(),
+    response: z.record(z.string(), z.unknown()),
+    tokensSaved: z.number().int().min(0).default(0),
+    ttlSeconds: z.number().int().min(60).max(86400).default(3600),
+  })
+  .strict();
+
+const SemanticCacheLookupBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    routeId: z.string().min(1),
+    promptVersion: z.string().min(1).default("v1"),
+    dependencyVersion: z.string().min(1).default("v1"),
+    privacyTier: z.enum(["public", "internal", "confidential", "highly_restricted"]),
+    normalizedInput: z.string().min(1),
+    embedding: z.array(z.number().finite()).min(16).max(2048).optional(),
+    minSimilarity: z.number().min(0.75).max(1.0).default(0.92),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -724,6 +761,9 @@ export interface CoreRouteServices {
   delegations: SpecialistDelegationService;
   cinema: CinemaService;
   agentManager: UniversalAgentManager;
+  slashCommands: SlashCommandEngine;
+  omnirouteAdapter: OmniRouteHttpAdapter;
+  neokensAdapter: NeokensHttpAdapter;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -1742,11 +1782,19 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(InvalidateCacheBodySchema, await readJsonBody(ctx.req));
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
-        const removed = await services.agentManager.cache.invalidateWorkspace(
+        const removedExact = await services.agentManager.cache.invalidateWorkspace(
           body.workspaceId,
           body.dependencyVersion,
         );
-        sendJson(ctx.res, 200, { invalidatedEntries: removed });
+        const removedSemantic = await services.agentManager.semanticCache.invalidateWorkspace(
+          body.workspaceId,
+          body.dependencyVersion,
+        );
+        sendJson(ctx.res, 200, {
+          invalidatedEntries: removedExact + removedSemantic,
+          exactEntries: removedExact,
+          semanticEntries: removedSemantic,
+        });
       },
     },
     {
@@ -1792,6 +1840,93 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 200, { session: closed });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agent-manager/slash-commands",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, { commands: services.slashCommands.listCommands() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/slash-commands/execute",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ExecuteSlashCommandBodySchema, await readJsonBody(ctx.req));
+        const result = await services.slashCommands.execute({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          rawCommand: body.command,
+        });
+        sendJson(ctx.res, 200, { result });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/semantic-cache/put",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(SemanticCachePutBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
+        const entryId = await services.agentManager.semanticCache.put({
+          workspaceId: body.workspaceId,
+          routeId: body.routeId,
+          promptVersion: body.promptVersion,
+          dependencyVersion: body.dependencyVersion,
+          privacyTier: body.privacyTier,
+          normalizedInput: body.normalizedInput,
+          ...(body.embedding ? { embedding: body.embedding } : {}),
+          response: body.response,
+          tokensSaved: body.tokensSaved,
+          ttlSeconds: body.ttlSeconds,
+        });
+        sendJson(ctx.res, entryId ? 201 : 200, { cached: entryId !== null, entryId });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/semantic-cache/lookup",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(SemanticCacheLookupBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
+        const hit = await services.agentManager.semanticCache.lookup({
+          workspaceId: body.workspaceId,
+          routeId: body.routeId,
+          promptVersion: body.promptVersion,
+          dependencyVersion: body.dependencyVersion,
+          privacyTier: body.privacyTier,
+          normalizedInput: body.normalizedInput,
+          ...(body.embedding ? { embedding: body.embedding } : {}),
+          minSimilarity: body.minSimilarity,
+        });
+        sendJson(ctx.res, 200, { hit: hit !== null, result: hit });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agent-manager/providers/health",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const [omniroute, neokens] = await Promise.all([
+          services.omnirouteAdapter.healthCheck(),
+          services.neokensAdapter.healthCheck(),
+        ]);
+        sendJson(ctx.res, 200, {
+          providers: {
+            omniroute: {
+              configured: services.omnirouteAdapter.isConfigured(),
+              ...omniroute,
+            },
+            neokens: {
+              configured: services.neokensAdapter.isConfigured(),
+              ...neokens,
+            },
+          },
+        });
       },
     },
   ];

@@ -5,6 +5,7 @@ import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
 import { UniversalAgentManager } from "./modules/agent-manager/agent-manager.js";
+import { SlashCommandEngine } from "./modules/agent-manager/slash-commands.js";
 import { AgentManifestRegistry } from "./modules/agents/agent-registry.js";
 import {
   AgentEvaluationRunner,
@@ -29,6 +30,8 @@ import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
 import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluator.js";
+import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
+import { CanonicalModelGateway } from "./modules/providers/model-gateway.js";
 import { SkillRegistryService } from "./modules/skills/skill-registry.js";
 import { ToolGateway } from "./modules/tools/tool-gateway.js";
 import { VoiceSessionService } from "./modules/voice/voice-session-service.js";
@@ -66,6 +69,10 @@ export interface BuiltApiApplication {
     evaluator: AgentEvaluationRunner;
     cinema: CinemaService;
     agentManager: UniversalAgentManager;
+    slashCommands: SlashCommandEngine;
+    modelGateway: CanonicalModelGateway;
+    omnirouteAdapter: OmniRouteHttpAdapter;
+    neokensAdapter: NeokensHttpAdapter;
   };
 }
 
@@ -102,12 +109,44 @@ export function buildApiApplication(deps: {
   const skills = new SkillRegistryService(deps.db, workspaces, agents);
   const mcpServers = new McpServerRegistry(deps.db);
   const documents = new DocumentIngestionService(deps.db, workspaces);
+  const agentManager = new UniversalAgentManager({
+    db: deps.db,
+    workspaces,
+    financial,
+    emergency,
+  });
+  const omnirouteAdapter = new OmniRouteHttpAdapter({
+    ...(deps.config.OMNIROUTE_BASE_URL ? { baseUrl: deps.config.OMNIROUTE_BASE_URL } : {}),
+    ...(deps.config.OMNIROUTE_API_KEY ? { apiKey: deps.config.OMNIROUTE_API_KEY } : {}),
+    timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+  });
+  const neokensAdapter = new NeokensHttpAdapter({
+    ...(deps.config.NEOKENS_BASE_URL ? { baseUrl: deps.config.NEOKENS_BASE_URL } : {}),
+    ...(deps.config.NEOKENS_API_KEY ? { apiKey: deps.config.NEOKENS_API_KEY } : {}),
+    protocol: deps.config.NEOKENS_PROTOCOL,
+    timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+  });
+  const modelGateway = new CanonicalModelGateway({ financial, emergency });
+  if (omnirouteAdapter.isConfigured()) {
+    modelGateway.registerAdapter(omnirouteAdapter);
+  }
+  if (neokensAdapter.isConfigured()) {
+    modelGateway.registerAdapter(neokensAdapter);
+  }
+  const slashCommands = new SlashCommandEngine({
+    workspaces,
+    agentManager,
+    commerce,
+    omniroute: omnirouteAdapter,
+    neokens: neokensAdapter,
+  });
   const jarvis = new JarvisCommandRouter({
     workspaces,
     emergency,
     commerce,
     agents,
     memory,
+    slashCommands,
   });
   const voice = new VoiceSessionService(workspaces, jarvis);
   const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
@@ -120,12 +159,6 @@ export function buildApiApplication(deps: {
     financial,
     emergency,
     outbox,
-  });
-  const agentManager = new UniversalAgentManager({
-    db: deps.db,
-    workspaces,
-    financial,
-    emergency,
   });
 
   const routes = createCoreRoutes({
@@ -154,6 +187,9 @@ export function buildApiApplication(deps: {
     delegations,
     cinema,
     agentManager,
+    slashCommands,
+    omnirouteAdapter,
+    neokensAdapter,
   });
 
   const server = createApiServer({
@@ -194,6 +230,10 @@ export function buildApiApplication(deps: {
       evaluator,
       cinema,
       agentManager,
+      slashCommands,
+      modelGateway,
+      omnirouteAdapter,
+      neokensAdapter,
     },
   };
 }
