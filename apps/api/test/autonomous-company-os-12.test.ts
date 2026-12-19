@@ -5,6 +5,7 @@ import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
+import { runCentralScheduleDispatcher } from "../src/workers/render-cron-dispatcher.js";
 
 const TEST_SECRET = "autonomous-company-os-12-test-secret-32-chars";
 const closers: Array<() => Promise<void>> = [];
@@ -42,7 +43,7 @@ async function bootServer() {
     kind: "business",
     ownerUserId: "daniela-owner",
   });
-  return { app, baseUrl, headers, workspaceId: workspace.id };
+  return { app, db, baseUrl, headers, workspaceId: workspace.id };
 }
 
 describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () => {
@@ -694,5 +695,66 @@ describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () 
       body: JSON.stringify({ workspaceId, memoryId: privMem.id }),
     });
     expect(memberForget.status).toBe(403);
+  });
+
+  it("executes closed-loop Render Cron Autopilot self-healing incident escalation & Skill Foundry discovery idempotently", async () => {
+    const { app, db, workspaceId } = await bootServer();
+
+    // Seed 2 recurring failures (triggers Software Factory escalation + SENTINEL audit)
+    for (let i = 0; i < 2; i += 1) {
+      await app.services.platformOps.recordExecutionTrace({
+        workspaceId,
+        actorUserId: "daniela-owner",
+        agentId: "ghl-sync",
+        capabilityId: "ghl.opportunity_sync",
+        status: "failed",
+        costCents: 0,
+        durationMs: 310,
+        errorClassification: "upstream_502",
+        evidenceRef: `autopilot-err-${i}`,
+      });
+    }
+    // Seed 3 repeated successful runs (triggers Skill Foundry discovery event)
+    for (let i = 0; i < 3; i += 1) {
+      await app.services.platformOps.recordExecutionTrace({
+        workspaceId,
+        actorUserId: "daniela-owner",
+        agentId: "hermes",
+        capabilityId: "commercial.follow_up_brief",
+        status: "completed",
+        costCents: 0,
+        durationMs: 180,
+        evidenceRef: `autopilot-ok-${i}`,
+      });
+    }
+
+    const tick1 = await runCentralScheduleDispatcher({
+      db,
+      skillFactory: app.services.skillFactory,
+      financial: app.services.financial,
+      nexus: app.services.nexus,
+      emergency: app.services.emergency,
+      wealthExpansion: app.services.wealthExpansion,
+      platformOps: app.services.platformOps,
+      outbox: app.services.outbox,
+      logger: createLogger("error"),
+    });
+    expect(tick1.autopilotHalted).toBe(false);
+    expect(tick1.autopilotIncidentsEscalated).toBe(1);
+    expect(tick1.autopilotSkillCandidatesDetected).toBeGreaterThanOrEqual(1);
+
+    // Second tick MUST be strictly idempotent (zero duplicate incident escalations!)
+    const tick2 = await runCentralScheduleDispatcher({
+      db,
+      skillFactory: app.services.skillFactory,
+      financial: app.services.financial,
+      nexus: app.services.nexus,
+      emergency: app.services.emergency,
+      wealthExpansion: app.services.wealthExpansion,
+      platformOps: app.services.platformOps,
+      outbox: app.services.outbox,
+      logger: createLogger("error"),
+    });
+    expect(tick2.autopilotIncidentsEscalated).toBe(0);
   });
 });

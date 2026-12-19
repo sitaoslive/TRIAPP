@@ -6,8 +6,10 @@ import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "../db/postgr
 import type { DatabaseClient } from "../db/types.js";
 import { createLogger, type Logger } from "../logging/logger.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
+import type { EventOutboxService } from "../modules/events/outbox-service.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
+import type { UniversalPlatformOpsService } from "../modules/platform/universal-platform-ops.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansion-service.js";
 
@@ -20,6 +22,8 @@ export interface CronDispatchSummary {
   recoveredStaleLeases: number;
   autopilotFulfillmentRecoveriesQueued: number;
   autopilotInboxTriagesQueued: number;
+  autopilotIncidentsEscalated: number;
+  autopilotSkillCandidatesDetected: number;
   autopilotHalted: boolean;
   wealthSnapshots: Array<{
     workspaceId: string;
@@ -47,6 +51,8 @@ export async function runCentralScheduleDispatcher(deps: {
   nexus?: NexusOrchestrator;
   emergency?: EmergencyControlsService;
   wealthExpansion?: WealthAndExpansionService;
+  platformOps?: UniversalPlatformOpsService;
+  outbox?: EventOutboxService;
   logger: Logger;
   now?: Date;
 }): Promise<CronDispatchSummary> {
@@ -73,6 +79,8 @@ export async function runCentralScheduleDispatcher(deps: {
   let totalExecuted = 0;
   let autopilotFulfillmentRecoveriesQueued = 0;
   let autopilotInboxTriagesQueued = 0;
+  let autopilotIncidentsEscalated = 0;
+  let autopilotSkillCandidatesDetected = 0;
   const wealthSnapshots: CronDispatchSummary["wealthSnapshots"] = [];
   const errors: Array<{ workspaceId: string; message: string }> = [];
 
@@ -145,6 +153,64 @@ export async function runCentralScheduleDispatcher(deps: {
         }
       }
 
+      if (deps.platformOps && deps.nexus && !autopilotHalted) {
+        // Closed-Loop Self-Healing: correlate recurring incidents -> Software Factory 2.0 + SENTINEL audit
+        const incReport = await deps.platformOps.correlateIncidents({
+          workspaceId: row.id,
+          actorUserId: row.owner_user_id,
+        });
+        for (const inc of incReport.confirmedIncidents) {
+          if (!inc.escalateToSoftwareFactory) continue;
+          const idempKey = `autopilot:incident:${inc.fingerprint}`;
+          const existingJob = await deps.db.query<{ id: string }>(
+            `SELECT id FROM nexus_jobs WHERE workspace_id = $1 AND idempotency_key = $2`,
+            [row.id, idempKey],
+          );
+          if (existingJob.rows.length === 0) {
+            await deps.platformOps.ingestUntrustedSoftwareSignal({
+              workspaceId: row.id,
+              actorUserId: row.owner_user_id,
+              source: "trace_anomaly",
+              affectedService: inc.capabilityId,
+              summary: inc.confirmedCause,
+              severity: inc.occurrences >= 5 ? "critical" : "high",
+            });
+            await deps.nexus.submitJob({
+              workspaceId: row.id,
+              jobType: "sentinel.integrity_audit",
+              idempotencyKey: idempKey,
+              payload: {
+                targetRef: `incident:${inc.fingerprint}:${inc.capabilityId}`,
+                occurrences: inc.occurrences,
+                source: "render_autopilot",
+              },
+              estimatedCostCents: 0,
+            });
+            autopilotIncidentsEscalated += 1;
+          }
+        }
+
+        // Closed-Loop Skill Discovery: surface repeated successful execution patterns (>= 3 runs)
+        const traceIntel = await deps.platformOps.analyzeExecutionTraces({
+          workspaceId: row.id,
+          actorUserId: row.owner_user_id,
+        });
+        for (const cand of traceIntel.skillFoundryCandidates) {
+          autopilotSkillCandidatesDetected += 1;
+          if (deps.outbox) {
+            await deps.outbox.enqueue({
+              workspaceId: row.id,
+              eventType: "skill.discovery.candidate_detected",
+              payload: {
+                capabilityId: cand.capabilityId,
+                completedCount: cand.completedCount,
+                recommendedAction: cand.recommendedAction,
+              },
+            });
+          }
+        }
+      }
+
       if (deps.wealthExpansion) {
         const review = await deps.wealthExpansion.generateWeeklyExecutiveReview({
           workspaceId: row.id,
@@ -176,6 +242,8 @@ export async function runCentralScheduleDispatcher(deps: {
     recoveredStaleLeases: recoveredLeases.recoveredCount,
     autopilotFulfillmentRecoveriesQueued,
     autopilotInboxTriagesQueued,
+    autopilotIncidentsEscalated,
+    autopilotSkillCandidatesDetected,
     autopilotHalted,
     wealthSnapshots,
     errors,
@@ -206,6 +274,8 @@ async function runCli(): Promise<void> {
       nexus: app.services.nexus,
       emergency: app.services.emergency,
       wealthExpansion: app.services.wealthExpansion,
+      platformOps: app.services.platformOps,
+      outbox: app.services.outbox,
       logger,
     });
     logger.info("Render central schedule dispatcher completed", { summary });

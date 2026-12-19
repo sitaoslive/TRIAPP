@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T13:49:33.592Z",
-  "headSha": "e77b6ed",
-  "eventCount": 28,
+  "generatedAt": "2026-12-19T14:08:11.195Z",
+  "headSha": "fcb41ab",
+  "eventCount": 29,
   "events": [
     {
       "eventType": "approval.requested",
@@ -200,6 +200,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/skills/skill-factory.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "skill.discovery.candidate_detected",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/workers/render-cron-dispatcher.ts"
       ],
       "transport": "transactional_outbox"
     },

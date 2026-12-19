@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T13:49:33.592Z",
-  "headSha": "e77b6ed",
+  "generatedAt": "2026-12-19T14:08:11.195Z",
+  "headSha": "fcb41ab",
   "nodeCount": 84,
-  "edgeCount": 304,
+  "edgeCount": 306,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1584,12 +1584,22 @@
     },
     {
       "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
       "relation": "imports"
     },
     {
       "from": "apps/api/src/workers/render-cron-dispatcher.ts",
       "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/platform/universal-platform-ops.ts",
       "relation": "imports"
     },
     {

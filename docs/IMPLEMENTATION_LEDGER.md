@@ -760,3 +760,10 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Blocks executable/script MIME types, embedded `<script>`, shell injection, and prompt-injection payloads (`400`), extracts structured metadata (`wordCount`, `lineCount`, `headings`), stores privately via canonical `PrivateAssetService`, and strictly enforces `autoIngestedToSharedMemory: false`.
 - **Section 11 — Creative Quality Intelligence (`apps/api/src/modules/cinema/cinema-service.ts`, `POST /v1/cinema/inspect-quality`):**
   - Independent deterministic media inspection (`SENTINEL_MEDIA_QUALITY_V1`) verifying SHA-256 integrity, HD resolution, platform aspect ratio (`16:9` / `9:16`), Shorts duration (`<= 60s`), audio clipping (`<= -0.5 dB`), caption sync, commercial claim safety, and bounded regeneration limit (`maxRegenerations: 3`).
+
+## Milestone 47 — Closed-Loop Autonomous Self-Healing & Skill Foundry Discovery in Render Cron Autopilot
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB + Sandbox Verified** (`84/84` live Supabase tables & RLS, `221` HTTP routes, `61` Web HQ actions, `32` Android TRI endpoints, **`157/157` automated tests passing**: `49/49` Vitest files / `134/134` tests + `23/23` Python Pytest tests).
+- **Render Cron Autopilot Self-Healing (`apps/api/src/workers/render-cron-dispatcher.ts`):**
+  - Wired `platformOps.correlateIncidents()` + `ingestUntrustedSoftwareSignal()` + idempotent `sentinel.integrity_audit` NEXUS job queuing (`autopilot:incident:<fingerprint>`) so recurring failures automatically escalate to Software Factory 2.0 (`repoWritePermitted: false`) every 5 minutes without duplicating jobs.
+  - Wired `platformOps.analyzeExecutionTraces()` into the autopilot loop to automatically emit `skill.discovery.candidate_detected` outbox events whenever a capability completes `>= 3` times, feeding APEX Skill Foundry recommendations automatically.
