@@ -1,6 +1,6 @@
 # TRINITY REBIRTH — Auto-Generated Architecture Map
 
-> Generated from live source code by `scripts/integrity-engine.mjs` at commit `efa178b`.
+> Generated from live source code by `scripts/integrity-engine.mjs` at commit `8f404eb`.
 
 - **Discovered Source Nodes:** 72
 - **Discovered Import Edges:** 245

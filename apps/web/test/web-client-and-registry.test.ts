@@ -1,0 +1,142 @@
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildApiApplication } from "../../api/src/app.js";
+import { loadConfig } from "../../api/src/config/env.js";
+import { applyCoreSchema } from "../../api/src/db/schema.js";
+import { SqliteDatabaseClient } from "../../api/src/db/sqlite.js";
+import { createLogger } from "../../api/src/logging/logger.js";
+import { FRONTEND_ACTION_REGISTRY } from "../src/lib/action-registry.js";
+import {
+  autoBuildSkillFromRequest,
+  emergencyPauseWorkspaceSkills,
+  fetchApexBriefing,
+  fetchCapabilitySnapshot,
+  fetchIntegrationsHealth,
+  fetchIntegrityDashboard,
+  fetchRenderReadiness,
+  fetchRevenueOffers,
+  fetchRoutingDashboard,
+  fetchSkillFactoryDashboard,
+  fetchSkillTemplates,
+  fetchWorkflowCatalog,
+  fetchWorkspaces,
+  probeBackendHealth,
+  runDueSkillSchedules,
+  runGovernedProtocolCheck,
+  sendJarvisCommand,
+  triggerSyntheticProbes,
+} from "../src/lib/api-client.js";
+
+const TEST_SECRET = "test-secret-for-trinity-web-client-e2e-verification-32chars";
+
+describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend Contract Wiring", () => {
+  const openServers: Server[] = [];
+  const openDbs: SqliteDatabaseClient[] = [];
+
+  afterEach(async () => {
+    for (const s of openServers.splice(0)) {
+      await new Promise<void>((resolve) => s.close(() => resolve()));
+    }
+    for (const db of openDbs.splice(0)) {
+      await db.close();
+    }
+  });
+
+  it("verifies FRONTEND_ACTION_REGISTRY has zero duplicate actionIds and complete metadata", () => {
+    const ids = FRONTEND_ACTION_REGISTRY.map((a) => a.actionId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(20);
+    for (const action of FRONTEND_ACTION_REGISTRY) {
+      expect(action.intent.trim().length).toBeGreaterThan(5);
+      expect(action.target.trim().length).toBeGreaterThan(3);
+      expect(action.errorBehavior.trim().length).toBeGreaterThan(5);
+      expect(action.testReference.trim().length).toBeGreaterThan(3);
+    }
+  });
+
+  it("executes all 18 typed web api-client functions end-to-end against a real live @triapp/api server", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    openDbs.push(db);
+    await applyCoreSchema(db);
+
+    const app = buildApiApplication({
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      db,
+      logger: createLogger("error"),
+    });
+    await new Promise<void>((resolve) => app.server.listen(0, "127.0.0.1", () => resolve()));
+    openServers.push(app.server);
+    const { port } = app.server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const token = app.services.auth.signToken("owner-daniela");
+
+    // Seed workspace directly via API
+    const wsCreate = await fetch(`${baseUrl}/v1/workspaces`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: "ws-web-e2e", name: "Trinity Web E2E" }),
+    });
+    const workspaceId = ((await wsCreate.json()) as { workspace: { id: string } }).workspace.id;
+
+    // 1. Health probes
+    const health = await probeBackendHealth(baseUrl);
+    expect(health.live?.status).toBe("ok");
+    expect(health.ready?.status).toBe("ready");
+    expect(health.error).toBeNull();
+
+    // 2. Workspaces & Capabilities
+    const wsList = await fetchWorkspaces(baseUrl, token);
+    expect(wsList.workspaces).toHaveLength(1);
+    const caps = await fetchCapabilitySnapshot(baseUrl, workspaceId, token);
+    expect(caps.capabilities.coreAgents.length).toBeGreaterThanOrEqual(5);
+
+    // 3. Routing, Integrity & Synthetic Probes
+    const routing = await fetchRoutingDashboard(baseUrl, workspaceId, token);
+    expect(routing.dashboard.totalDecisions).toBe(0);
+    await triggerSyntheticProbes(baseUrl, workspaceId, token);
+    const integrity = await fetchIntegrityDashboard(baseUrl, workspaceId, token);
+    expect(integrity.dashboard.journeySummary.total).toBeGreaterThanOrEqual(35);
+
+    // 4. APEX Briefing, Integrations Health & Revenue Offers
+    const briefing = await fetchApexBriefing(baseUrl, workspaceId, token, "es");
+    expect(briefing.briefing.language).toBe("es");
+    const intHealth = await fetchIntegrationsHealth(baseUrl, token);
+    expect(intHealth.integrations.length).toBeGreaterThanOrEqual(7);
+    const offers = await fetchRevenueOffers(baseUrl, workspaceId, token);
+    expect(Array.isArray(offers.offers)).toBe(true);
+
+    // 5. Governed 5-Authority Protocol & Jarvis Command
+    const proto = await runGovernedProtocolCheck(baseUrl, workspaceId, token);
+    expect(proto.envelope.status).toBe("completed");
+    expect(proto.envelope.sentinelVerified).toBe(true);
+    const jarvis = await sendJarvisCommand(baseUrl, workspaceId, "/reconcile-finance", token);
+    expect(jarvis.result.intent).toBe("SKILL_FACTORY_COMMAND");
+
+    // 6. Skill Factory: Dashboard, Templates, Auto-Build, Schedules & Emergency Pause
+    const sfDash = await fetchSkillFactoryDashboard(baseUrl, workspaceId, token);
+    expect(sfDash.dashboard.totalSkillPackages).toBe(0);
+    const templates = await fetchSkillTemplates(baseUrl, token);
+    expect(templates.templates.length).toBeGreaterThanOrEqual(10);
+    const built = await autoBuildSkillFromRequest(
+      baseUrl,
+      workspaceId,
+      "Generate weekly client margin review",
+      "finance",
+      token,
+    );
+    expect(built.built.lifecycleState).toBe("CERTIFIED");
+    const schedRun = await runDueSkillSchedules(baseUrl, workspaceId, token);
+    expect(schedRun.run.dueFound).toBe(0);
+    const paused = await emergencyPauseWorkspaceSkills(baseUrl, workspaceId, "Web E2E pause test", token);
+    expect(paused.paused.workspaceId).toBe(workspaceId);
+
+    // 7. Render Native Cloud Readiness & Workflow Catalog
+    const renderReady = await fetchRenderReadiness(baseUrl, token);
+    expect(renderReady.platform).toBe("render");
+    expect(renderReady.n8nRuntimeDependency).toBe(false);
+    const wfCatalog = await fetchWorkflowCatalog(baseUrl, token);
+    expect(wfCatalog.n8nDependencyRemoved).toBe(true);
+    expect(wfCatalog.totalWorkflows).toBeGreaterThanOrEqual(20);
+  });
+});
