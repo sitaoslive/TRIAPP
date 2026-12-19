@@ -445,4 +445,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Strictly blocks unlicensed datasets and prohibited private-person surveillance layers (403)",
     testReference: "apps/api/test/autonomous-company-os-12.test.ts",
   },
+  {
+    actionId: "CORRELATE_INCIDENTS",
+    intent: "Correlate verified failed/blocked execution traces and dead-letter outbox events into confirmed root causes",
+    requiredPermission: "authenticated",
+    target: "GET /v1/observability/incidents/correlate",
+    errorBehavior: "Separates confirmed causes from hypotheses and flags recurring incidents for Software Factory",
+    testReference: "apps/api/test/autonomous-company-os-12.test.ts",
+  },
+  {
+    actionId: "SIMULATE_DIGITAL_TWIN",
+    intent: "Run deterministic conservative/baseline/optimistic Business Digital Twin strategy simulation",
+    requiredPermission: "authenticated",
+    target: "POST /v1/wealth/digital-twin/simulate",
+    errorBehavior: "Explicitly discloses simulation-only nature and never fabricates actual historical sales",
+    testReference: "apps/api/test/autonomous-company-os-12.test.ts",
+  },
 ] as const;

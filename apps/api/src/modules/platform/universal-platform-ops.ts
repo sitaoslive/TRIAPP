@@ -773,4 +773,91 @@ export class UniversalPlatformOpsService {
       traceId: trace.id,
     };
   }
+
+  /**
+   * APEX OMNI 12.0 Section 26: Incident Intelligence Engine.
+   * Correlates verified failed/blocked execution traces and dead-letter outbox events,
+   * separates confirmed root causes from hypotheses, and links recurring incidents to Software Factory.
+   */
+  public async correlateIncidents(params: {
+    workspaceId: string;
+    actorUserId: string;
+  }): Promise<{
+    workspaceId: string;
+    confirmedIncidents: Array<{
+      fingerprint: string;
+      capabilityId: string;
+      errorClassification: string;
+      occurrences: number;
+      confirmedCause: string;
+      recommendedReversibleAction: string;
+      escalateToSoftwareFactory: boolean;
+    }>;
+    hypotheses: string[];
+    deadLetterOutboxCount: number;
+    checkedAt: string;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const [traces, dlqRes] = await Promise.all([
+      this.listExecutionTraces({
+        workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId,
+        limit: 200,
+      }),
+      this.db.query<{ cnt: number | string }>(
+        `SELECT COUNT(*) AS cnt FROM event_outbox WHERE workspace_id = $1 AND status = 'dead_letter'`,
+        [params.workspaceId],
+      ),
+    ]);
+
+    const grouped = new Map<string, { capabilityId: string; errorClassification: string; count: number }>();
+    for (const t of traces) {
+      if (t.status !== "failed" && t.status !== "blocked" && t.status !== "halted") continue;
+      const cls = t.errorClassification ?? t.status;
+      const key = `${t.capabilityId}::${cls}`;
+      const prev = grouped.get(key);
+      grouped.set(key, {
+        capabilityId: t.capabilityId,
+        errorClassification: cls,
+        count: (prev?.count ?? 0) + 1,
+      });
+    }
+
+    const deadLetterOutboxCount = Number(dlqRes.rows[0]?.cnt ?? 0);
+    const confirmedIncidents = [...grouped.values()]
+      .sort((a, b) => b.count - a.count)
+      .map((g) => ({
+        fingerprint: createHash("sha256")
+          .update(`${params.workspaceId}::${g.capabilityId}::${g.errorClassification}`)
+          .digest("hex")
+          .slice(0, 12),
+        capabilityId: g.capabilityId,
+        errorClassification: g.errorClassification,
+        occurrences: g.count,
+        confirmedCause: `Observed ${g.count} failed/blocked execution(s) on ${g.capabilityId} (${g.errorClassification}).`,
+        recommendedReversibleAction:
+          g.errorClassification.includes("rate_limit")
+            ? "Enable circuit breaker backoff and queue retry via NEXUS."
+            : "Inspect evidence_ref trace and create isolated Software Factory regression test.",
+        escalateToSoftwareFactory: g.count >= 2,
+      }));
+
+    const hypotheses: string[] = [];
+    if (deadLetterOutboxCount > 0) {
+      hypotheses.push(
+        `${deadLetterOutboxCount} dead-letter outbox event(s) detected; downstream webhook or external provider credentials may be degraded.`,
+      );
+    }
+    if (confirmedIncidents.length === 0 && deadLetterOutboxCount === 0) {
+      hypotheses.push("No confirmed operational incidents in current workspace trace window.");
+    }
+
+    return {
+      workspaceId: params.workspaceId,
+      confirmedIncidents,
+      hypotheses,
+      deadLetterOutboxCount,
+      checkedAt: new Date().toISOString(),
+    };
+  }
 }

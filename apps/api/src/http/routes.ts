@@ -5643,5 +5643,47 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { report });
       },
     },
+    {
+      method: "GET",
+      path: "/v1/observability/incidents/correlate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const incidents = await services.platformOps.correlateIncidents({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { incidents });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/digital-twin/simulate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              offerName: z.string().min(1),
+              unitPriceCents: z.number().int().positive(),
+              monthlyTraffic: z.number().int().nonnegative(),
+              baseConversionRatePct: z.number().min(0).max(100),
+              cacCents: z.number().int().nonnegative(),
+              refundRatePct: z.number().min(0).max(100),
+              paymentFeeRatePct: z.number().min(0).max(100),
+              directDeliveryCostCents: z.number().int().nonnegative(),
+              monthlyFixedOperatingCents: z.number().int().nonnegative(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const simulation = await services.wealthExpansion.simulateBusinessDigitalTwin({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { simulation });
+      },
+    },
   ];
 }

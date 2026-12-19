@@ -1655,4 +1655,84 @@ export class WealthAndExpansionService {
       rankedMarkets,
     };
   }
+
+  /**
+   * APEX OMNI 12.0 Section 28: Business Digital Twin & Strategy Simulator.
+   * Pure deterministic financial modeling comparing conservative, baseline, and optimistic
+   * scenarios. Explicitly exposes all assumptions and never fabricates historical sales.
+   */
+  public async simulateBusinessDigitalTwin(params: {
+    workspaceId: string;
+    actorUserId: string;
+    offerName: string;
+    unitPriceCents: number;
+    monthlyTraffic: number;
+    baseConversionRatePct: number;
+    cacCents: number;
+    refundRatePct: number;
+    paymentFeeRatePct: number;
+    directDeliveryCostCents: number;
+    monthlyFixedOperatingCents: number;
+  }): Promise<{
+    workspaceId: string;
+    offerName: string;
+    simulationOnlyDisclosure: string;
+    scenarios: Array<{
+      scenario: "conservative" | "baseline" | "optimistic";
+      conversionRatePct: number;
+      estimatedMonthlyOrders: number;
+      grossRevenueCents: number;
+      refundsCents: number;
+      paymentFeesCents: number;
+      directAndAcquisitionCostCents: number;
+      contributionMarginCents: number;
+      netMonthlyCashFlowCents: number;
+      profitable: boolean;
+    }>;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    if (params.unitPriceCents <= 0 || params.monthlyTraffic < 0) {
+      throw new ValidationError("unitPriceCents must be > 0 and monthlyTraffic must be >= 0");
+    }
+
+    const multipliers: Array<{ name: "conservative" | "baseline" | "optimistic"; factor: number }> = [
+      { name: "conservative", factor: 0.6 },
+      { name: "baseline", factor: 1.0 },
+      { name: "optimistic", factor: 1.35 },
+    ];
+
+    const scenarios = multipliers.map(({ name, factor }) => {
+      const conversionRatePct = Number((params.baseConversionRatePct * factor).toFixed(2));
+      const estimatedMonthlyOrders = Math.floor((params.monthlyTraffic * conversionRatePct) / 100);
+      const grossRevenueCents = estimatedMonthlyOrders * params.unitPriceCents;
+      const refundsCents = Math.round((grossRevenueCents * params.refundRatePct) / 100);
+      const paymentFeesCents = Math.round((grossRevenueCents * params.paymentFeeRatePct) / 100);
+      const directAndAcquisitionCostCents =
+        estimatedMonthlyOrders * (params.directDeliveryCostCents + params.cacCents);
+      const contributionMarginCents =
+        grossRevenueCents - refundsCents - paymentFeesCents - directAndAcquisitionCostCents;
+      const netMonthlyCashFlowCents = contributionMarginCents - params.monthlyFixedOperatingCents;
+
+      return {
+        scenario: name,
+        conversionRatePct,
+        estimatedMonthlyOrders,
+        grossRevenueCents,
+        refundsCents,
+        paymentFeesCents,
+        directAndAcquisitionCostCents,
+        contributionMarginCents,
+        netMonthlyCashFlowCents,
+        profitable: netMonthlyCashFlowCents > 0,
+      };
+    });
+
+    return {
+      workspaceId: params.workspaceId,
+      offerName: params.offerName.trim(),
+      simulationOnlyDisclosure:
+        "Deterministic scenario projection only; does not represent verified revenue, actual sales history, or guaranteed outcomes.",
+      scenarios,
+    };
+  }
 }

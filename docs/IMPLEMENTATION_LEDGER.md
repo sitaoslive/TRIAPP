@@ -715,3 +715,11 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Registered 6 new canonical Web HQ actions (`ANALYZE_EXECUTION_TRACES`, `INGEST_SOFTWARE_FACTORY_SIGNAL`, `AUTHORIZE_COMPUTER_CONTROL`, `LOAD_AGENTIC_COMMERCE_CATALOG`, `LOAD_CREATIVE_TASTE_PROFILE`, `ANALYZE_WORLD_INTELLIGENCE`) and verified typed Web HQ client calls (`fetchTraceIntelligenceAnalysis`, `fetchAgenticCommerceCatalog`, `fetchCreativeTasteProfile`) live against `@triapp/api`.
 - **Native Android TRI (`apps/android/app/src/main/java/studio/trinityai/tri/network/TriApiClient.kt`):**
   - Wired 4 new typed Kotlin endpoints (`fetchTraceIntelligenceAnalysis`, `fetchAgenticCommerceCatalog`, `fetchCreativeTasteProfile`, `ingestSoftwareFactorySignal`) with automatic cross-layer route verification via `cross-layer-wiring-audit.test.ts`.
+
+## Milestone 41 — Incident Intelligence Engine (Section 26) & Business Digital Twin Strategy Simulator (Section 28)
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`214` HTTP routes, `56` wired Web HQ actions, `30` wired Android TRI endpoints, `84/84` DB schema parity, **`151/151` automated tests passing**: `49/49` Vitest files / `129/129` tests + `22/22` Python Pytest tests).
+- **Section 26 — Incident Intelligence Engine (`apps/api/src/modules/platform/universal-platform-ops.ts`, `GET /v1/observability/incidents/correlate`):**
+  - Correlates verified failed/blocked `execution_traces` and `event_outbox` dead-letter rows, separates confirmed causes from hypotheses, recommends reversible recovery actions, and escalates recurring incidents (`>= 2` occurrences) to Software Factory 2.0.
+- **Section 28 — Business Digital Twin & Strategy Simulator (`apps/api/src/modules/wealth/wealth-expansion-service.ts`, `POST /v1/wealth/digital-twin/simulate`):**
+  - Pure deterministic financial scenario simulator (`conservative`, `baseline`, `optimistic`) modeling pricing, conversion, traffic, CAC, refunds, payment fees, direct delivery, and fixed operating costs with explicit simulation-only disclosure.

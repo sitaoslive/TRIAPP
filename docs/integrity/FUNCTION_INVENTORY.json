@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T12:35:34.100Z",
-  "headSha": "4be8fc1",
+  "generatedAt": "2026-12-19T12:37:27.654Z",
+  "headSha": "4e35921",
   "totals": {
     "exportedSymbols": 142,
-    "httpRoutes": 212,
+    "httpRoutes": 214,
     "duplicateRoutes": 0,
     "databaseTables": 84,
-    "registeredUiActions": 54
+    "registeredUiActions": 56
   },
   "routes": [
     {
@@ -856,6 +856,14 @@
     {
       "method": "POST",
       "path": "/v1/wealth/world-intelligence/analyze"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/observability/incidents/correlate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/digital-twin/simulate"
     }
   ],
   "databaseTables": [
@@ -998,7 +1006,9 @@
     "AUTHORIZE_COMPUTER_CONTROL",
     "LOAD_AGENTIC_COMMERCE_CATALOG",
     "LOAD_CREATIVE_TASTE_PROFILE",
-    "ANALYZE_WORLD_INTELLIGENCE"
+    "ANALYZE_WORLD_INTELLIGENCE",
+    "CORRELATE_INCIDENTS",
+    "SIMULATE_DIGITAL_TWIN"
   ],
   "symbols": [
     {

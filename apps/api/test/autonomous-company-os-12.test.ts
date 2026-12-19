@@ -324,4 +324,66 @@ describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () 
     expect(geoJson.report.advisoryOnly).toBe(true);
     expect(geoJson.report.rankedMarkets[0]?.region).toBe("Medellin, CO");
   });
+
+  it("correlates recurring incidents to Software Factory and runs deterministic Business Digital Twin simulations (Sections 26 & 28)", async () => {
+    const { app, baseUrl, headers, workspaceId } = await bootServer();
+
+    // Record 2 identical failures -> Incident Intelligence correlates confirmed incident & escalates to Software Factory
+    for (let i = 0; i < 2; i += 1) {
+      await app.services.platformOps.recordExecutionTrace({
+        workspaceId,
+        actorUserId: "daniela-owner",
+        agentId: "stripe-sync",
+        capabilityId: "stripe.checkout_create",
+        status: "failed",
+        costCents: 0,
+        durationMs: 420,
+        errorClassification: "rate_limit_429",
+        evidenceRef: `stripe-err-${i}`,
+      });
+    }
+
+    const incRes = await fetch(`${baseUrl}/v1/observability/incidents/correlate?workspaceId=${workspaceId}`, {
+      headers,
+    });
+    expect(incRes.status).toBe(200);
+    const incJson = (await incRes.json()) as {
+      incidents: {
+        confirmedIncidents: Array<{ capabilityId: string; occurrences: number; escalateToSoftwareFactory: boolean }>;
+      };
+    };
+    expect(incJson.incidents.confirmedIncidents[0]?.capabilityId).toBe("stripe.checkout_create");
+    expect(incJson.incidents.confirmedIncidents[0]?.occurrences).toBe(2);
+    expect(incJson.incidents.confirmedIncidents[0]?.escalateToSoftwareFactory).toBe(true);
+
+    // Business Digital Twin Simulator: conservative / baseline / optimistic with explicit simulation-only disclosure
+    const simRes = await fetch(`${baseUrl}/v1/wealth/digital-twin/simulate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        offerName: "WOW Reel Studio Package",
+        unitPriceCents: 49700,
+        monthlyTraffic: 2000,
+        baseConversionRatePct: 2.0,
+        cacCents: 3500,
+        refundRatePct: 3.0,
+        paymentFeeRatePct: 2.9,
+        directDeliveryCostCents: 4500,
+        monthlyFixedOperatingCents: 25000,
+      }),
+    });
+    expect(simRes.status).toBe(200);
+    const simJson = (await simRes.json()) as {
+      simulation: {
+        simulationOnlyDisclosure: string;
+        scenarios: Array<{ scenario: string; estimatedMonthlyOrders: number; netMonthlyCashFlowCents: number; profitable: boolean }>;
+      };
+    };
+    expect(simJson.simulation.simulationOnlyDisclosure).toContain("does not represent verified revenue");
+    expect(simJson.simulation.scenarios).toHaveLength(3);
+    const baseline = simJson.simulation.scenarios.find((s) => s.scenario === "baseline");
+    expect(baseline?.estimatedMonthlyOrders).toBe(40);
+    expect(baseline?.profitable).toBe(true);
+  });
 });
