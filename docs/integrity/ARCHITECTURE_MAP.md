@@ -1,14 +1,14 @@
 # TRINITY REBIRTH — Auto-Generated Architecture Map
 
-> Generated from live source code by `scripts/integrity-engine.mjs` at commit `4749bde`.
+> Generated from live source code by `scripts/integrity-engine.mjs` at commit `efa178b`.
 
 - **Discovered Source Nodes:** 72
-- **Discovered Import Edges:** 242
+- **Discovered Import Edges:** 245
 - **Circular Dependencies:** 0
 - **Architecture Fitness Violations:** 0
 - **HTTP Endpoints:** 114
 - **Database Tables (triapp):** 60
-- **Registered UI Actions:** 20
+- **Registered UI Actions:** 22
 
 ```mermaid
 flowchart TD

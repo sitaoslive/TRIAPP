@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T01:39:35.303Z",
-  "headSha": "4749bde",
+  "generatedAt": "2026-12-19T01:41:19.013Z",
+  "headSha": "efa178b",
   "variableCount": 60,
   "variables": [
     {
@@ -333,17 +333,17 @@
       "layer": "backend_api"
     },
     {
-      "name": "N8N_BASE_URL",
-      "hasDefault": false,
+      "name": "RENDER_API_BASE_URL",
+      "hasDefault": true,
       "secret": false,
       "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {
-      "name": "N8N_API_KEY",
+      "name": "RENDER_WORKFLOW_SERVICE_ID",
       "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {

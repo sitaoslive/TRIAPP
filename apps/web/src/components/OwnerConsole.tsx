@@ -8,10 +8,12 @@ import {
   fetchCapabilitySnapshot,
   fetchIntegrationsHealth,
   fetchIntegrityDashboard,
+  fetchRenderReadiness,
   fetchRevenueOffers,
   fetchRoutingDashboard,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
+  fetchWorkflowCatalog,
   fetchWorkspaces,
   probeBackendHealth,
   runDueSkillSchedules,
@@ -26,7 +28,9 @@ import {
   type IntegrityDashboardResponse,
   type JarvisCommandApiResponse,
   type LiveBackendProbe,
+  type NativeWorkflowCatalogApiResponse,
   type ProtocolExecutionApiResponse,
+  type RenderReadinessApiResponse,
   type RevenueOffersApiResponse,
   type RoutingDashboardResponse,
   type SkillFactoryDashboardApiResponse,
@@ -89,6 +93,10 @@ export function OwnerConsole() {
     null,
   );
   const [scheduleRunStatus, setScheduleRunStatus] = useState<string | null>(null);
+  const [renderReadiness, setRenderReadiness] = useState<RenderReadinessApiResponse | null>(null);
+  const [workflowCatalog, setWorkflowCatalog] = useState<NativeWorkflowCatalogApiResponse | null>(
+    null,
+  );
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -173,6 +181,24 @@ export function OwnerConsole() {
       setScheduleRunStatus(`Due schedules found: ${res.run.dueFound}; executed: ${res.run.executed}`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to run due schedules");
+    }
+  };
+
+  const handleLoadRenderReadiness = async () => {
+    setActionError(null);
+    if (!bearerToken.trim()) {
+      setActionError("Owner bearer token is required to inspect Render readiness.");
+      return;
+    }
+    try {
+      const [readiness, catalog] = await Promise.all([
+        fetchRenderReadiness(API_BASE_URL, bearerToken.trim()),
+        fetchWorkflowCatalog(API_BASE_URL, bearerToken.trim()),
+      ]);
+      setRenderReadiness(readiness);
+      setWorkflowCatalog(catalog);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to load Render readiness");
     }
   };
 
@@ -561,7 +587,32 @@ export function OwnerConsole() {
               >
                 Verify 5-Authority Protocol ($0)
               </button>
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handleLoadRenderReadiness()}
+              >
+                Inspect Render Cloud &amp; Workflows
+              </button>
             </div>
+            {renderReadiness && (
+              <div className="status-row">
+                <div className="status-chip">
+                  Platform: {renderReadiness.platform} ({renderReadiness.blueprintFile})
+                </div>
+                <div className="status-chip">
+                  Legacy External Bridge: {renderReadiness.n8nRuntimeDependency ? "PRESENT" : "REMOVED"}
+                </div>
+                <div className="status-chip">
+                  Render Services: {renderReadiness.services.map((s) => s.name).join(", ")}
+                </div>
+                {workflowCatalog && (
+                  <div className="status-chip">
+                    Native Workflows: {workflowCatalog.totalWorkflows}
+                  </div>
+                )}
+              </div>
+            )}
             {protocolEnvelope && (
               <div className="status-row">
                 <div className="status-chip">

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T01:39:35.303Z",
-  "headSha": "4749bde",
+  "generatedAt": "2026-12-19T01:41:19.013Z",
+  "headSha": "efa178b",
   "nodeCount": 72,
-  "edgeCount": 242,
+  "edgeCount": 245,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1263,6 +1263,21 @@
     {
       "from": "apps/api/src/modules/workspaces/workspace-service.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/app.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/config/env.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/db/postgres.ts",
       "relation": "imports"
     },
     {

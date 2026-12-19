@@ -487,3 +487,48 @@ export async function runDueSkillSchedules(
   }
   return (await res.json()) as { run: { dueFound: number; executed: number } };
 }
+
+export interface RenderReadinessApiResponse {
+  platform: string;
+  blueprintFile: string;
+  n8nRuntimeDependency: boolean;
+  services: Array<{ name: string; type: string; status: string }>;
+  integrations: Array<{ id: string; status: string; detail: string }>;
+}
+
+export async function fetchRenderReadiness(
+  apiBaseUrl: string,
+  bearerToken: string,
+): Promise<RenderReadinessApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/render/readiness`, {
+    cache: "no-store",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Render readiness request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as RenderReadinessApiResponse;
+}
+
+export interface NativeWorkflowCatalogApiResponse {
+  runtimePlatform: string;
+  n8nDependencyRemoved: boolean;
+  totalWorkflows: number;
+  workflows: Array<{ workflowId: string; family: string; owningEngine: string }>;
+}
+
+export async function fetchWorkflowCatalog(
+  apiBaseUrl: string,
+  bearerToken: string,
+): Promise<NativeWorkflowCatalogApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/workflows/catalog`, {
+    cache: "no-store",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Workflow catalog request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as NativeWorkflowCatalogApiResponse;
+}

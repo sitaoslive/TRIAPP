@@ -173,4 +173,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Respects maxExecutions, workspace emergency pause, and deterministic idempotency keys",
     testReference: "apps/api/test/skill-factory-e2e.test.ts",
   },
+  {
+    actionId: "LOAD_RENDER_READINESS",
+    intent: "Fetch live Render Native Cloud OS service topology and integration integrity status",
+    requiredPermission: "authenticated",
+    target: "GET /v1/render/readiness",
+    errorBehavior: "Displays NOT_CONFIGURED honestly for unconfigured external providers",
+    testReference: "apps/api/test/render-native-cloud-os.test.ts",
+  },
+  {
+    actionId: "LOAD_WORKFLOW_CATALOG",
+    intent: "Fetch canonical Render-Native workflow catalog (zero n8n runtime dependencies)",
+    requiredPermission: "authenticated",
+    target: "GET /v1/workflows/catalog",
+    errorBehavior: "Fails closed without displaying disconnected workflows",
+    testReference: "apps/api/test/render-native-cloud-os.test.ts",
+  },
 ] as const;

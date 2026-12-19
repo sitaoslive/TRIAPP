@@ -20,6 +20,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - run: npm run render:validate
       - run: npm run lint:guards
       - run: npm run integrity:audit
       - run: npm run build

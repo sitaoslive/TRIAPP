@@ -1,5 +1,10 @@
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildApiApplication } from "../app.js";
+import { loadConfig } from "../config/env.js";
+import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "../db/postgres.js";
 import type { DatabaseClient } from "../db/types.js";
-import type { Logger } from "../logging/logger.js";
+import { createLogger, type Logger } from "../logging/logger.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 
 export interface CronDispatchSummary {
@@ -60,4 +65,45 @@ export async function runCentralScheduleDispatcher(deps: {
     errors,
     dispatchedAtUtc: nowDate.toISOString(),
   };
+}
+
+async function runCli(): Promise<void> {
+  const config = loadConfig(process.env);
+  const logger = createLogger(config.LOG_LEVEL);
+  const db =
+    config.DATABASE_URL !== undefined
+      ? new PostgresDatabaseClient({
+          connectionString: config.DATABASE_URL,
+          schema: config.DATABASE_SCHEMA,
+          maxConnections: 2,
+          connectionTimeoutMs: config.DATABASE_CONNECT_TIMEOUT_MS,
+          healthTimeoutMs: config.DATABASE_HEALTH_TIMEOUT_MS,
+        })
+      : new UnconfiguredDatabaseClient();
+
+  try {
+    const app = buildApiApplication({ config, db, logger });
+    const summary = await runCentralScheduleDispatcher({
+      db,
+      skillFactory: app.services.skillFactory,
+      logger,
+    });
+    logger.info("Render central schedule dispatcher completed", { summary });
+  } finally {
+    await db.close();
+  }
+}
+
+const isDirectRun =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+
+if (isDirectRun) {
+  void runCli()
+    .then(() => process.exit(0))
+    .catch((error: unknown) => {
+      const logger = createLogger("error");
+      logger.error("Render central schedule dispatcher failed", { error });
+      process.exit(1);
+    });
 }
