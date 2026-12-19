@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T06:17:24.892Z",
-  "headSha": "15ebc1f",
+  "generatedAt": "2026-12-19T06:27:25.742Z",
+  "headSha": "0220c7f",
   "totals": {
-    "exportedSymbols": 104,
-    "httpRoutes": 125,
+    "exportedSymbols": 105,
+    "httpRoutes": 129,
     "duplicateRoutes": 0,
     "databaseTables": 64,
     "registeredUiActions": 25
@@ -80,6 +80,18 @@
     {
       "method": "POST",
       "path": "/v1/commerce/orders/verify-payment"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/webhooks/stripe"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/budgets/recover-expired"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/protocol/capabilities"
     },
     {
       "method": "GET",
@@ -324,6 +336,10 @@
     {
       "method": "GET",
       "path": "/v1/integrity/release-gate"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/integrity/capabilities"
     },
     {
       "method": "POST",
@@ -742,6 +758,13 @@
       "file": "apps/api/src/http/server.ts",
       "kind": "function",
       "symbol": "sendJson",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/server.ts",
+      "kind": "function",
+      "symbol": "readRawBody",
       "classification": "verified"
     },
     {

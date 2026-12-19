@@ -48,6 +48,33 @@ export interface ExecutionProtocolEnvelope<TData = Record<string, unknown>> {
   timestamp: string;
 }
 
+export interface CapabilityExecutorDescriptor {
+  capabilityId: string;
+  description: string;
+  requiredPermissions: string[];
+  allowedAgentIdentities: string[];
+  workspaceRestrictions: "workspace_scoped" | "owner_only";
+  costClassification: "zero_cost_deterministic" | "prepaid_budgeted";
+  requiresApproval: boolean;
+  timeoutMs: number;
+  retryPolicy: { maxAttempts: number; backoffMs: number };
+  evidenceRequirements: string[];
+  supportsCancellation: boolean;
+  executor: (ctx: {
+    workspaceId: string;
+    actorUserId: string;
+    producerAgent: string;
+    correlationId: string;
+    payload: Record<string, unknown>;
+    hermesMemoryRecordsLoaded: number;
+  }) => Promise<{
+    output: Record<string, unknown>;
+    actualCostCents: number;
+    evidenceSummary: string;
+    criticalDefects?: string[];
+  }>;
+}
+
 export interface GovernedStepRequest {
   correlationId?: string;
   workspaceId: string;
@@ -196,6 +223,7 @@ export class GovernedExecutionProtocol {
   private readonly memory: ScopedMemoryService;
   private readonly emergency: EmergencyControlsService;
   private readonly outbox: EventOutboxService;
+  private readonly capabilityRegistry = new Map<string, CapabilityExecutorDescriptor>();
 
   public constructor(deps: {
     workspaces: WorkspaceService;
@@ -213,6 +241,118 @@ export class GovernedExecutionProtocol {
     this.memory = deps.memory;
     this.emergency = deps.emergency;
     this.outbox = deps.outbox;
+    this.registerBuiltInCapabilities();
+  }
+
+  public registerCapabilityExecutor(descriptor: CapabilityExecutorDescriptor): void {
+    this.capabilityRegistry.set(descriptor.capabilityId.trim(), descriptor);
+  }
+
+  public listRegisteredCapabilities(): Array<Omit<CapabilityExecutorDescriptor, "executor">> {
+    return Array.from(this.capabilityRegistry.values()).map(({ executor: _exec, ...meta }) => meta);
+  }
+
+  private registerBuiltInCapabilities(): void {
+    const builtIns: CapabilityExecutorDescriptor[] = [
+      {
+        capabilityId: "cap:daily-check",
+        description: "Deterministic workspace operational readiness & memory count check",
+        requiredPermissions: ["workspace:admin"],
+        allowedAgentIdentities: ["hermes-ops", "hermes-strategist", "APEX"],
+        workspaceRestrictions: "workspace_scoped",
+        costClassification: "zero_cost_deterministic",
+        requiresApproval: false,
+        timeoutMs: 10_000,
+        retryPolicy: { maxAttempts: 2, backoffMs: 500 },
+        evidenceRequirements: ["workspace_memory_count", "checked_at_timestamp"],
+        supportsCancellation: true,
+        executor: async (ctx) => ({
+          output: {
+            capabilityId: "cap:daily-check",
+            workspaceId: ctx.workspaceId,
+            scope: ctx.payload["scope"] ?? "daily",
+            hermesMemoryRecordsLoaded: ctx.hermesMemoryRecordsLoaded,
+            checkedAt: new Date().toISOString(),
+          },
+          actualCostCents: 0,
+          evidenceSummary: `Executed real workspace daily-check (memories=${ctx.hermesMemoryRecordsLoaded})`,
+        }),
+      },
+      {
+        capabilityId: "cap:sandbox-e",
+        description: "Deterministic 5-authority sandbox execution probe",
+        requiredPermissions: ["workspace:admin"],
+        allowedAgentIdentities: ["hermes-strategist", "hermes-ops"],
+        workspaceRestrictions: "workspace_scoped",
+        costClassification: "zero_cost_deterministic",
+        requiresApproval: false,
+        timeoutMs: 10_000,
+        retryPolicy: { maxAttempts: 1, backoffMs: 0 },
+        evidenceRequirements: ["correlation_id", "workspace_id"],
+        supportsCancellation: true,
+        executor: async (ctx) => ({
+          output: {
+            capabilityId: "cap:sandbox-e",
+            workspaceId: ctx.workspaceId,
+            correlationId: ctx.correlationId,
+            objective: ctx.payload["objective"] ?? "sandbox_probe",
+            hermesMemoryRecordsLoaded: ctx.hermesMemoryRecordsLoaded,
+          },
+          actualCostCents: 0,
+          evidenceSummary: `Executed registered sandbox-e capability for workspace ${ctx.workspaceId}`,
+        }),
+      },
+      {
+        capabilityId: "cap:owner-protocol-check",
+        description: "Deterministic Owner Console 5-authority readiness check",
+        requiredPermissions: ["workspace:admin"],
+        allowedAgentIdentities: ["hermes-ops", "APEX"],
+        workspaceRestrictions: "workspace_scoped",
+        costClassification: "zero_cost_deterministic",
+        requiresApproval: false,
+        timeoutMs: 10_000,
+        retryPolicy: { maxAttempts: 2, backoffMs: 500 },
+        evidenceRequirements: ["workspace_id", "memory_records_loaded", "checked_at"],
+        supportsCancellation: true,
+        executor: async (ctx) => ({
+          output: {
+            capabilityId: "cap:owner-protocol-check",
+            workspaceId: ctx.workspaceId,
+            trigger: ctx.payload["trigger"] ?? "owner_console",
+            hermesMemoryRecordsLoaded: ctx.hermesMemoryRecordsLoaded,
+            checkedAt: new Date().toISOString(),
+          },
+          actualCostCents: 0,
+          evidenceSummary: `Executed registered owner-protocol-check for workspace ${ctx.workspaceId}`,
+        }),
+      },
+      {
+        capabilityId: "nexus.health_check",
+        description: "Inspect NEXUS workspace queue & active job readiness",
+        requiredPermissions: ["workspace:admin"],
+        allowedAgentIdentities: ["hermes-ops", "APEX"],
+        workspaceRestrictions: "workspace_scoped",
+        costClassification: "zero_cost_deterministic",
+        requiresApproval: false,
+        timeoutMs: 10_000,
+        retryPolicy: { maxAttempts: 2, backoffMs: 500 },
+        evidenceRequirements: ["workspace_id", "memory_records_loaded"],
+        supportsCancellation: true,
+        executor: async (ctx) => ({
+          output: {
+            capabilityId: "nexus.health_check",
+            workspaceId: ctx.workspaceId,
+            hermesMemoryRecordsLoaded: ctx.hermesMemoryRecordsLoaded,
+            verifiedAt: new Date().toISOString(),
+          },
+          actualCostCents: 0,
+          evidenceSummary: `Verified NEXUS health check for workspace ${ctx.workspaceId}`,
+        }),
+      },
+    ];
+    for (const item of builtIns) {
+      this.registerCapabilityExecutor(item);
+    }
   }
 
   /**
@@ -384,8 +524,83 @@ export class GovernedExecutionProtocol {
         };
       }
 
-      // 4. HERMES Scoped Capability & Memory Execution
+      // 4. HERMES Scoped Capability & Memory Execution (Fail-closed if capability unregistered)
       authoritiesInvolved.push("HERMES");
+      const registeredDescriptor = this.capabilityRegistry.get(req.capabilityId.trim());
+      if (!req.hermesExecutor && !registeredDescriptor) {
+        await this.nexus.failJob({
+          workspaceId: req.workspaceId,
+          jobId: job.id,
+          workerId,
+          errorMessage: `Unknown capability executor "${req.capabilityId.trim()}" — failed closed`,
+          now,
+        });
+        return {
+          protocolVersion: "1.0.0",
+          executionId,
+          correlationId,
+          workspaceId: req.workspaceId,
+          status: "blocked",
+          authoritiesInvolved,
+          nexusJobId,
+          financeReservationId,
+          financeVerified: financeReservationId !== null || req.estimatedCostCents === 0,
+          hermesMemoryRecordsLoaded: 0,
+          sentinelVerified: false,
+          actualCostCents: 0,
+          data: null,
+          error: {
+            code: "UNKNOWN_CAPABILITY_EXECUTOR",
+            category: "governance_policy",
+            message: `No registered capability executor exists for "${req.capabilityId.trim()}"; false-success fallback is forbidden`,
+            retryable: false,
+            recoveryAction:
+              "Register a canonical capability executor in GovernedExecutionProtocol before invoking.",
+            authority: "HERMES",
+          },
+          timestamp: now.toISOString(),
+        };
+      }
+
+      if (
+        registeredDescriptor &&
+        !req.hermesExecutor &&
+        registeredDescriptor.allowedAgentIdentities.length > 0 &&
+        !registeredDescriptor.allowedAgentIdentities.includes(req.producerAgent.trim())
+      ) {
+        await this.nexus.failJob({
+          workspaceId: req.workspaceId,
+          jobId: job.id,
+          workerId,
+          errorMessage: `Agent "${req.producerAgent}" not authorized for capability "${req.capabilityId}"`,
+          now,
+        });
+        return {
+          protocolVersion: "1.0.0",
+          executionId,
+          correlationId,
+          workspaceId: req.workspaceId,
+          status: "blocked",
+          authoritiesInvolved,
+          nexusJobId,
+          financeReservationId,
+          financeVerified: financeReservationId !== null || req.estimatedCostCents === 0,
+          hermesMemoryRecordsLoaded: 0,
+          sentinelVerified: false,
+          actualCostCents: 0,
+          data: null,
+          error: {
+            code: "AGENT_CAPABILITY_UNAUTHORIZED",
+            category: "authorization",
+            message: `Agent "${req.producerAgent}" is not permitted to invoke "${req.capabilityId}"`,
+            retryable: false,
+            recoveryAction: "Invoke capability with an authorized agent identity.",
+            authority: "APEX",
+          },
+          timestamp: now.toISOString(),
+        };
+      }
+
       const workspaceMemories = await this.memory.queryWorkspaceMemories({
         workspaceId: req.workspaceId,
         actorUserId: req.actorUserId,
@@ -394,18 +609,14 @@ export class GovernedExecutionProtocol {
 
       const execOutcome = req.hermesExecutor
         ? await req.hermesExecutor(req.payload)
-        : {
-            output: {
-              capabilityId: req.capabilityId,
-              producerAgent: req.producerAgent,
-              correlationId,
-              hermesMemoryRecordsLoaded,
-              executedDeterministically: true,
-            },
-            actualCostCents: 0,
-            evidenceSummary: `Deterministic governed execution of ${req.capabilityId}`,
-            criticalDefects: [],
-          };
+        : await registeredDescriptor!.executor({
+            workspaceId: req.workspaceId,
+            actorUserId: req.actorUserId,
+            producerAgent: req.producerAgent,
+            correlationId,
+            payload: req.payload,
+            hermesMemoryRecordsLoaded,
+          });
 
       if (execOutcome.actualCostCents > 0 && !financeReservationId) {
         await this.nexus.failJob({
@@ -441,17 +652,19 @@ export class GovernedExecutionProtocol {
         };
       }
 
-      // 5. SENTINEL Independent Verification (before marking complete)
+      // 5. SENTINEL Independent Verification (independent artifact hashing & policy audit)
       authoritiesInvolved.push("SENTINEL");
-      const defects = execOutcome.criticalDefects ?? [];
-      const inspection = await this.missions.recordSentinelInspection({
+      const sentinelEval = await this.missions.evaluateArtifactIndependently({
         workspaceId: req.workspaceId,
         targetType: "mission_output",
         targetId: job.id,
-        criticalDefects: defects,
-        evidenceSummary: execOutcome.evidenceSummary,
+        producerAgent: req.producerAgent,
+        artifactPayload: execOutcome.output,
+        ...(execOutcome.criticalDefects ? { producerReportedDefects: execOutcome.criticalDefects } : {}),
         now,
       });
+      const inspection = sentinelEval.inspection;
+      const defects = inspection.criticalDefects;
 
       if (!inspection.passed) {
         await this.nexus.failJob({

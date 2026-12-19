@@ -30,13 +30,33 @@ export interface ReserveBudgetInput {
   now?: Date;
 }
 
+export const DEFAULT_GLOBAL_DAILY_CAP_CENTS = 500; // USD $5.00/day aggregate prepaid ceiling across ALL workspaces
+
 export class FinancialGovernor {
   private readonly db: DatabaseClient;
   private readonly globalPrepaidOnly: boolean;
+  private readonly globalDailyCapCents: number;
+  private readonly verifiedPrepaidWallets = new Map<string, number>();
 
-  public constructor(db: DatabaseClient, globalPrepaidOnly = true) {
+  public constructor(
+    db: DatabaseClient,
+    globalPrepaidOnly = true,
+    globalDailyCapCents = DEFAULT_GLOBAL_DAILY_CAP_CENTS,
+  ) {
     this.db = db;
     this.globalPrepaidOnly = globalPrepaidOnly;
+    this.globalDailyCapCents = globalDailyCapCents;
+  }
+
+  public registerVerifiedPrepaidWallet(provider: string, balanceCents: number): void {
+    if (!provider.trim() || !Number.isInteger(balanceCents) || balanceCents < 0) {
+      throw new ValidationError("provider and non-negative integer balanceCents are required");
+    }
+    this.verifiedPrepaidWallets.set(provider.trim().toLowerCase(), balanceCents);
+  }
+
+  public getVerifiedPrepaidWalletBalance(provider: string): number | null {
+    return this.verifiedPrepaidWallets.get(provider.trim().toLowerCase()) ?? null;
   }
 
   public async setPolicy(input: SetBudgetPolicyInput): Promise<BudgetPolicy> {
@@ -203,10 +223,37 @@ export class FinancialGovernor {
       }
 
       const mustBePrepaid = this.globalPrepaidOnly || Boolean(policyRow.prepaid_only);
-      if (mustBePrepaid && !input.prepaidWalletVerified) {
+      const registeredWalletBalance = this.verifiedPrepaidWallets.get(input.provider.trim().toLowerCase());
+      const walletVerified =
+        registeredWalletBalance !== undefined
+          ? registeredWalletBalance >= estimatedCostCents
+          : input.prepaidWalletVerified;
+      if (mustBePrepaid && !walletVerified) {
         throw new BudgetPolicyError(
-          "Paid action blocked: prepaid wallet verification is required",
+          "Paid action blocked: verified prepaid provider wallet with sufficient balance is required",
           "PREPAID_ONLY_VIOLATION",
+        );
+      }
+
+      // Part 18 Section 6: Enforce GLOBAL aggregate daily ceiling across ALL workspaces atomically
+      const globalDailyRes = await tx.query<{ total: number | string | null }>(
+        `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
+         FROM budget_reservations
+         WHERE status IN ('held', 'committed')
+           AND created_at >= $1`,
+        [dayStart],
+      );
+      const globalDailyUsed = Number(globalDailyRes.rows[0]?.total ?? 0);
+      if (globalDailyUsed + estimatedCostCents > this.globalDailyCapCents) {
+        throw new BudgetPolicyError(
+          `Global aggregate daily ceiling (${this.globalDailyCapCents}¢) exceeded across workspaces`,
+          "BUDGET_EXCEEDED",
+          {
+            window: "global_daily",
+            usedCents: globalDailyUsed,
+            requestedCents: estimatedCostCents,
+            capCents: this.globalDailyCapCents,
+          },
         );
       }
 
@@ -386,6 +433,39 @@ export class FinancialGovernor {
         createdAt: row.created_at,
         updatedAt: now,
       });
+    });
+  }
+
+  /**
+   * Part 18 Section 6: Reclaims abandoned 'held' reservations older than maxAgeSeconds.
+   */
+  public async recoverExpiredReservations(
+    maxAgeSeconds = 900,
+    now = new Date(),
+  ): Promise<{ recoveredCount: number; releasedCents: number }> {
+    if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds <= 0) {
+      throw new ValidationError("maxAgeSeconds must be a positive integer");
+    }
+    const cutoffIso = new Date(now.getTime() - maxAgeSeconds * 1000).toISOString();
+    const nowIso = now.toISOString();
+
+    return this.db.withTransaction(async (tx) => {
+      const stale = await tx.query<{ id: string; reserved_cents: number | string }>(
+        `SELECT id, reserved_cents FROM budget_reservations
+         WHERE status = 'held' AND created_at <= $1`,
+        [cutoffIso],
+      );
+      let releasedCents = 0;
+      for (const row of stale.rows) {
+        releasedCents += Number(row.reserved_cents);
+        await tx.query(
+          `UPDATE budget_reservations
+           SET status = 'released', settled_cents = 0, updated_at = $1
+           WHERE id = $2 AND status = 'held'`,
+          [nowIso, row.id],
+        );
+      }
+      return { recoveredCount: stale.rows.length, releasedCents };
     });
   }
 }

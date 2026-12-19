@@ -7,7 +7,7 @@ import {
   MissionContractSchema,
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
-import { ValidationError } from "../errors/app-error.js";
+import { AuthorizationError, ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
 import type { AgentManifestRegistry } from "../modules/agents/agent-registry.js";
@@ -53,7 +53,7 @@ import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
 import type { VoiceSessionService } from "../modules/voice/voice-session-service.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
-import { readJsonBody, sendJson, type RouteDefinition } from "./server.js";
+import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
 
 const CreateWorkspaceBodySchema = z
   .object({
@@ -1423,6 +1423,12 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/commerce/orders/verify-payment",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
+        if (process.env.NODE_ENV === "production" || services.integrations.stripe.isConfigured()) {
+          throw new AuthorizationError(
+            "Caller-supplied payment verification is forbidden in live/configured mode; use cryptographically signed POST /v1/commerce/webhooks/stripe",
+            "AUTHORIZATION_DENIED",
+          );
+        }
         const body = parseBody(VerifyPaymentBodySchema, await readJsonBody(ctx.req));
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
         const result = await services.commerce.verifyPaymentAndGrantEntitlement({
@@ -1433,6 +1439,51 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           paymentSignatureVerified: body.paymentSignatureVerified,
         });
         sendJson(ctx.res, 200, result);
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/webhooks/stripe",
+      handler: async (ctx) => {
+        const rawBody = await readRawBody(ctx.req);
+        const signatureHeader = ctx.req.headers["stripe-signature"];
+        const stripeSignatureHeader = Array.isArray(signatureHeader)
+          ? (signatureHeader[0] ?? "")
+          : (signatureHeader ?? "");
+        const result = await services.commerce.ingestSignedStripePaymentWebhook({
+          rawBody,
+          stripeSignatureHeader,
+          stripeAdapter: services.integrations.stripe,
+        });
+        sendJson(ctx.res, 200, { verified: true, result });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/budgets/recover-expired",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              maxAgeSeconds: z.number().int().positive().default(900),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const recovered = await services.financial.recoverExpiredReservations(body.maxAgeSeconds);
+        sendJson(ctx.res, 200, { recovered });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/protocol/capabilities",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const capabilities = services.protocol.listRegisteredCapabilities();
+        sendJson(ctx.res, 200, { capabilities });
       },
     },
     {
@@ -2364,8 +2415,27 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const workspaceId = requireQueryParam(ctx.url, "workspaceId");
-        const gate = await services.integrity.evaluateReleaseGate(workspaceId, principal.userId);
+        const commit = ctx.url.searchParams.get("commit") ?? undefined;
+        const gate = await services.integrity.evaluateReleaseGate(
+          workspaceId,
+          principal.userId,
+          new Date(),
+          commit,
+        );
         sendJson(ctx.res, 200, { gate });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/integrity/capabilities",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const capabilities = await services.integrity.getPlatformCapabilityRegistry(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { capabilities });
       },
     },
     {

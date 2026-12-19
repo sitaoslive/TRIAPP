@@ -1,13 +1,37 @@
 {
-  "generatedAt": "2026-12-19T06:17:24.892Z",
-  "headSha": "15ebc1f",
-  "eventCount": 20,
+  "generatedAt": "2026-12-19T06:27:25.742Z",
+  "headSha": "0220c7f",
+  "eventCount": 24,
   "events": [
     {
       "eventType": "approval.requested",
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/governance/governance-service.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "charge.dispute.created",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/commerce-ledger.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "charge.refunded",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/commerce-ledger.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "checkout.session.completed",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/commerce-ledger.ts"
       ],
       "transport": "transactional_outbox"
     },
@@ -56,6 +80,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/nexus/nexus-orchestrator.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "payment.disputed",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/commerce-ledger.ts"
       ],
       "transport": "transactional_outbox"
     },

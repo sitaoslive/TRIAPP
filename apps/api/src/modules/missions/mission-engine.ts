@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   AutonomyLevelSchema,
   MissionContractSchema,
@@ -163,6 +163,102 @@ export class MissionAndSentinelEngine {
     });
 
     return mission;
+  }
+
+  /**
+   * Part 18 Section 5: Independent SENTINEL verification pipeline.
+   * Computes a real SHA-256 artifact hash and independently inspects artifact contents
+   * for placeholders, embedded secrets, fabricated revenue guarantees, and empty payloads.
+   * Producing agents CANNOT suppress detected defects or force a passing evaluation.
+   */
+  public async evaluateArtifactIndependently(params: {
+    workspaceId: string;
+    targetType: QualityInspectionContract["targetType"];
+    targetId: string;
+    producerAgent: string;
+    artifactPayload: Record<string, unknown>;
+    producerReportedDefects?: string[];
+    policyVersion?: string;
+    now?: Date;
+  }): Promise<{
+    inspection: QualityInspectionContract;
+    evaluatorId: string;
+    artifactHash: string;
+    criteriaEvaluated: string[];
+    policyVersion: string;
+  }> {
+    const policyVersion = params.policyVersion ?? "sentinel-policy-v1.8";
+    const evaluatorId = "SENTINEL_INDEPENDENT_V1";
+    const serialized = JSON.stringify(params.artifactPayload ?? {});
+    const artifactHash = createHash("sha256").update(serialized).digest("hex");
+
+    const independentDefects: string[] = [];
+    const criteriaEvaluated = [
+      "non_empty_artifact_schema",
+      "zero_production_placeholders",
+      "zero_embedded_credentials",
+      "zero_fabricated_revenue_guarantees",
+      "independent_producer_separation",
+    ];
+
+    if (params.producerAgent.trim().toUpperCase() === "SENTINEL") {
+      independentDefects.push("producer_self_certification_forbidden");
+    }
+
+    if (!params.artifactPayload || Object.keys(params.artifactPayload).length === 0) {
+      independentDefects.push("empty_artifact_output");
+    }
+
+    // Independent security & integrity checks on actual artifact content
+    const secretPatterns: Array<[RegExp, string]> = [
+      [/\bsk-[A-Za-z0-9]{16,}\b/, "embedded_openai_secret_detected"],
+      [/\bghp_[A-Za-z0-9]{20,}\b/, "embedded_github_token_detected"],
+      [/\bAKIA[0-9A-Z]{16}\b/, "embedded_aws_key_detected"],
+      [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "embedded_private_key_detected"],
+    ];
+    for (const [pattern, code] of secretPatterns) {
+      if (pattern.test(serialized)) {
+        independentDefects.push(code);
+      }
+    }
+
+    const placeholderPattern = /\b(TODO_PRODUCTION|TBD_PLACEHOLDER|MOCK_ONLY_RESULT|FAKE_SUCCESS)\b/i;
+    if (placeholderPattern.test(serialized)) {
+      independentDefects.push("production_placeholder_detected");
+    }
+
+    const guaranteePattern = /\b(guaranteed\s+(revenue|profit|income|10x)|100%\s+guaranteed\s+roi)\b/i;
+    if (guaranteePattern.test(serialized)) {
+      independentDefects.push("prohibited_unverified_revenue_guarantee");
+    }
+
+    const combinedDefects = Array.from(
+      new Set([
+        ...independentDefects,
+        ...(params.producerReportedDefects ?? []).map((d) => d.trim()).filter((d) => d.length > 0),
+      ]),
+    );
+
+    const evidenceSummary =
+      `[${evaluatorId} policy=${policyVersion} sha256=${artifactHash.slice(0, 16)}] ` +
+      `producer=${params.producerAgent} criteria=${criteriaEvaluated.length} defects=${combinedDefects.length}`;
+
+    const inspection = await this.recordSentinelInspection({
+      workspaceId: params.workspaceId,
+      targetType: params.targetType,
+      targetId: params.targetId,
+      criticalDefects: combinedDefects,
+      evidenceSummary,
+      ...(params.now !== undefined ? { now: params.now } : {}),
+    });
+
+    return {
+      inspection,
+      evaluatorId,
+      artifactHash,
+      criteriaEvaluated,
+      policyVersion,
+    };
   }
 
   /**

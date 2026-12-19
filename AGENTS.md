@@ -31,10 +31,11 @@ This file is the authoritative operational constitution for all human engineers 
 - **Hermes:** Intelligent reasoning sessions, tools, skills, specialist execution, governed dispatch.
 - **SENTINEL:** Independent quality, security, and evidence verification.
 - **FINANCE:** Budget reservations, provider costs, revenue reconciliation, profitability.
+- **AI Optimizer:** Exclusive controlled model-routing authority (OmniRoute, Neokens/Claude, direct LTX, authorized OpenAI image paths; zero FAL).
 - **Supabase:** Authoritative internal operational state.
 - **GHL:** Supported commercial records and native commercial operations.
 - **Payment Processor:** Authoritative payment and settlement status.
-- **n8n:** Approved external integration workflows.
+- **Render:** Primary continuous cloud execution platform (zero n8n runtime dependency).
 - **TRI:** Private native owner interface.
 
 ## 3. Mandatory Verification Before Every Commit

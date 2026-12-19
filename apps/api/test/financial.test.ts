@@ -201,14 +201,25 @@ describe("WP-2C: FinancialGovernor (Prepaid-Only Controls)", () => {
     expect(succeeded).toHaveLength(2);
     expect(rejected).toHaveLength(3);
 
-    // Workspace B still has its own independent 200-cent cap untouched
+    // Workspace B can reserve up to the remaining 100 cents under the global $5/day aggregate cap (400 + 100 = 500),
+    // and attempting 200 cents across workspaces is strictly blocked by the global USD $5/day ceiling (Part 18 Section 6).
+    await expect(
+      governor.reserveBudget({
+        workspaceId: wsB.workspace.id,
+        idempotencyKey: "wsb-over-global",
+        provider: "neokens",
+        estimatedCostCents: 200,
+        prepaidWalletVerified: true,
+      }),
+    ).rejects.toThrow(/Global aggregate daily ceiling/);
+
     const wsBRes = await governor.reserveBudget({
       workspaceId: wsB.workspace.id,
       idempotencyKey: "wsb-1",
       provider: "neokens",
-      estimatedCostCents: 200,
+      estimatedCostCents: 100,
       prepaidWalletVerified: true,
     });
-    expect(wsBRes.reservedCents).toBe(200);
+    expect(wsBRes.reservedCents).toBe(100);
   });
 });

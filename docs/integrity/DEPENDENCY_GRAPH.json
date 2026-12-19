@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T06:17:24.892Z",
-  "headSha": "15ebc1f",
+  "generatedAt": "2026-12-19T06:27:25.742Z",
+  "headSha": "0220c7f",
   "nodeCount": 73,
-  "edgeCount": 255,
+  "edgeCount": 256,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -794,6 +794,11 @@
     {
       "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "to": "apps/api/src/modules/integrations/external-adapters.ts",
       "relation": "imports"
     },
     {

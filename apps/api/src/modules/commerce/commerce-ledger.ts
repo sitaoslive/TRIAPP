@@ -15,6 +15,7 @@ import {
   ValidationError,
 } from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
+import type { StripeHttpAdapter } from "../integrations/external-adapters.js";
 
 export interface VerifiedProfitLossSummary {
   workspaceId: string;
@@ -322,6 +323,163 @@ export class CommerceAndFinancialLedger {
         }),
         deduplicated: false,
       };
+    });
+  }
+
+  /**
+   * Part 18 Section 7: Trusted cryptographic payment webhook ingestion boundary.
+   * Rejects any forged/unsigned payload, enforces full-amount match (blocking partial payments
+   * from granting entitlements), and routes refunds/disputes deterministically.
+   */
+  public async ingestSignedStripePaymentWebhook(params: {
+    rawBody: string;
+    stripeSignatureHeader: string;
+    stripeAdapter: StripeHttpAdapter;
+    now?: Date;
+  }): Promise<
+    | { eventType: "checkout.session.completed"; orderId: string; entitlementId: string; deduplicated: boolean }
+    | { eventType: "charge.refunded"; orderId: string; refundAmountCents: number }
+    | { eventType: "charge.dispute.created"; orderId: string; disputeAmountCents: number }
+  > {
+    const now = params.now ?? new Date();
+    const verified = params.stripeAdapter.verifyWebhookSignature(
+      params.rawBody,
+      params.stripeSignatureHeader,
+      Math.floor(now.getTime() / 1000),
+    );
+    if (!verified) {
+      throw new AuthorizationError(
+        "Cryptographic Stripe-Signature verification failed; payment event rejected",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+
+    let parsed: {
+      type?: string;
+      data?: {
+        object?: {
+          id?: string;
+          amount_total?: number;
+          amount_refunded?: number;
+          amount?: number;
+          payment_fee_cents?: number;
+          metadata?: { workspaceId?: string; orderId?: string };
+        };
+      };
+    };
+    try {
+      parsed = JSON.parse(params.rawBody) as typeof parsed;
+    } catch {
+      throw new ValidationError("Malformed JSON in signed Stripe webhook body");
+    }
+
+    const obj = parsed.data?.object;
+    const workspaceId = obj?.metadata?.workspaceId?.trim();
+    const orderId = obj?.metadata?.orderId?.trim();
+    if (!workspaceId || !orderId || !obj?.id) {
+      throw new ValidationError("Signed Stripe event missing metadata.workspaceId, metadata.orderId, or object.id");
+    }
+
+    if (parsed.type === "checkout.session.completed") {
+      const orderRes = await this.db.query<{ amount_cents: number | string }>(
+        "SELECT amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
+        [orderId, workspaceId],
+      );
+      const expectedAmountCents = Number(orderRes.rows[0]?.amount_cents ?? -1);
+      if (expectedAmountCents < 0) {
+        throw new NotFoundError("Order not found in workspace");
+      }
+      const paidCents = obj.amount_total ?? 0;
+      if (paidCents < expectedAmountCents) {
+        throw new ConflictError(
+          `Partial payment detected (${paidCents}¢ < ${expectedAmountCents}¢); entitlement grant blocked`,
+        );
+      }
+      const result = await this.verifyPaymentAndGrantEntitlement({
+        workspaceId,
+        orderId,
+        externalPaymentId: obj.id,
+        paymentFeeCents: obj.payment_fee_cents ?? 0,
+        paymentSignatureVerified: true,
+        now,
+      });
+      return {
+        eventType: "checkout.session.completed",
+        orderId: result.order.id,
+        entitlementId: result.entitlement.id,
+        deduplicated: result.deduplicated,
+      };
+    }
+
+    if (parsed.type === "charge.refunded") {
+      const refundAmountCents = obj.amount_refunded ?? obj.amount ?? 0;
+      await this.processRefund({
+        workspaceId,
+        orderId,
+        refundRef: obj.id,
+        refundAmountCents,
+        now,
+      });
+      return { eventType: "charge.refunded", orderId, refundAmountCents };
+    }
+
+    if (parsed.type === "charge.dispute.created") {
+      const disputeAmountCents = obj.amount ?? 0;
+      await this.processDisputeOrChargeback({
+        workspaceId,
+        orderId,
+        disputeRef: obj.id,
+        disputeAmountCents,
+        now,
+      });
+      return { eventType: "charge.dispute.created", orderId, disputeAmountCents };
+    }
+
+    throw new ValidationError(`Unsupported Stripe payment webhook event type "${parsed.type ?? "unknown"}"`);
+  }
+
+  public async processDisputeOrChargeback(params: {
+    workspaceId: string;
+    orderId: string;
+    disputeRef: string;
+    disputeAmountCents: number;
+    now?: Date;
+  }): Promise<void> {
+    const now = params.now ?? new Date();
+    const nowIso = now.toISOString();
+
+    await this.db.withTransaction(async (tx) => {
+      const orderRes = await tx.query<{ id: string }>(
+        "SELECT id FROM orders WHERE id = $1 AND workspace_id = $2",
+        [params.orderId, params.workspaceId],
+      );
+      if (orderRes.rows.length === 0) {
+        throw new NotFoundError("Order not found in workspace");
+      }
+
+      await tx.query(
+        "UPDATE orders SET status = 'disputed', updated_at = $1 WHERE id = $2 AND workspace_id = $3",
+        [nowIso, params.orderId, params.workspaceId],
+      );
+      await tx.query(
+        "UPDATE entitlements SET status = 'revoked', updated_at = $1 WHERE order_id = $2 AND workspace_id = $3",
+        [nowIso, params.orderId, params.workspaceId],
+      );
+      await tx.query(
+        `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
+         VALUES ($1, $2, NULL, 'chargeback', $3, 'USD', $4, $5, $6)`,
+        [randomUUID(), params.workspaceId, params.disputeAmountCents, params.disputeRef, true, nowIso],
+      );
+      await this.outbox.enqueue(
+        {
+          eventId: `payment.disputed:${params.disputeRef}`,
+          workspaceId: params.workspaceId,
+          eventType: "payment.disputed",
+          payload: { orderId: params.orderId, disputeAmountCents: params.disputeAmountCents },
+          now,
+        },
+        tx,
+      );
     });
   }
 

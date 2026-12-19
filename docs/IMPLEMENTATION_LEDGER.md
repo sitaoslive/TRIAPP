@@ -472,3 +472,19 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run integrity:audit`: PASS (`73` nodes, `255` edges, `0` cycles, `0` fitness violations, `125` routes, `64/64` TS↔Python↔Supabase table parity).
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**35/35 files, 91/91 tests**) + `pytest`: PASS (**18/18 tests**) = **109/109 automated tests passing**.
+
+## Milestone 23 — Part 18 Production Integrity, Fail-Closed Executors, Independent SENTINEL, Global $5/day Treasury Cap, Signed Payment Boundary & Live Supabase Commissioning
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema: **64/64 tables**, **64/64 RLS policies**, **7 commissioned owner-authorized workspaces**, **7 prepaid-only policies**, **0 fake orders/transactions**, `129` HTTP routes, `0` n8n runtime dependencies).
+- **Phase A — Correctness & Security Defect Closure:**
+  - Resolved `AGENTS.md` Section 2 contradiction (Render-native execution + AI Optimizer; zero `n8n`, zero `FAL`).
+  - Removed false-success fallback from `GovernedExecutionProtocol` (`apps/api/src/modules/protocol/execution-protocol.ts`), added canonical `CapabilityExecutorDescriptor` registry (`GET /v1/protocol/capabilities`), and enforced fail-closed `UNKNOWN_CAPABILITY_EXECUTOR` and `AGENT_CAPABILITY_UNAUTHORIZED`.
+  - Added independent SHA-256 SENTINEL artifact verification (`evaluateArtifactIndependently` in `apps/api/src/modules/missions/mission-engine.ts`) blocking placeholders, embedded secrets, empty outputs, and unverified revenue guarantees regardless of producer claims.
+- **Phase B — Financial Governor & Signed Payment Boundary:**
+  - Hardened `FinancialGovernor` (`apps/api/src/modules/financial/financial-governor.ts`) with atomic **global USD $5/day (`500¢`) aggregate ceiling** across ALL workspaces, `recoverExpiredReservations` (`POST /v1/budgets/recover-expired`), and verified prepaid wallet balance registry.
+  - Added cryptographic `POST /v1/commerce/webhooks/stripe` (`ingestSignedStripePaymentWebhook` + `processDisputeOrChargeback` in `apps/api/src/modules/commerce/commerce-ledger.ts`), blocking partial payments from granting entitlements and rejecting caller-supplied booleans (`403`) on `/v1/commerce/orders/verify-payment` whenever `NODE_ENV=production` or Stripe is configured.
+  - Added `GATE-EVIDENCE-INTEGRITY` (commit-bound freshness) and `GET /v1/integrity/capabilities` in `apps/api/src/modules/integrity/integrity-engine.ts`.
+- **Phase C — Live Supabase Commissioning & Bundle Restore Proof:**
+  - Executed `supabase/seeds/001_owner_authorized_workspaces.sql` idempotently on live `Trinityai` (`fboljvcgbtoijbfbojjs`): verified `7` workspaces, `7` owner memberships, `7` prepaid policies, `0` orders, `0` financial transactions.
+  - Verified independent-directory Git bundle restoration cleanly.
+  - Produced `docs/operations/PART18_PRODUCTION_INTEGRITY_CLOSURE_REPORT.md`.

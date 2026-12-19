@@ -58,7 +58,7 @@ export function sendJson(res: ServerResponse, statusCode: number, body: unknown)
   res.end(payload);
 }
 
-export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+export async function readRawBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
 
@@ -71,11 +71,14 @@ export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
     chunks.push(buf);
   }
 
-  if (totalBytes === 0) {
+  return totalBytes === 0 ? "" : Buffer.concat(chunks).toString("utf8");
+}
+
+export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  const raw = await readRawBody(req);
+  if (!raw) {
     return {};
   }
-
-  const raw = Buffer.concat(chunks).toString("utf8");
   try {
     return JSON.parse(raw) as unknown;
   } catch {
