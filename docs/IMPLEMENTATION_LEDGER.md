@@ -595,3 +595,15 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors across all workspaces).
   - `npm.cmd run test`: PASS (**41/41 files, 106/106 tests**) + `pytest`: PASS (**19/19 tests**) = **125/125 automated tests passing**.
   - `npm.cmd run deploy:preflight`: PASS.
+
+## Milestone 33 — Durable Commercial Persistence (Migration 000018, 72/72 Live Supabase Tables & RLS), Customer Feedback, Authorized Portfolio & Trinity HQ Pilot Panel
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema on `Trinityai`: **`72/72` tables**, **`72/72` RLS enabled**, **`72/72` RLS policies**, **`0` `anon` grants**, `98` legacy `public.*` tables untouched; **`162` HTTP routes**; **`125/125` automated tests passing**).
+- **Database Migration (`supabase/migrations/20261219000018_triapp_commercial_delivery_feedback_portfolio.sql`):**
+  - Created and live-applied `triapp.delivery_records`, `triapp.revision_requests`, `triapp.customer_feedback`, and `triapp.portfolio_items` with workspace-scoped RLS (`TO authenticated`), explicit `REVOKE ALL ... FROM anon`, and exact `72/72` 4-way parity (`Supabase Migrations == TS schema.ts == Python db.py == Live Supabase`).
+- **Durable Commercial Endpoints & Guards (`acquisition-factory.ts`, `routes.ts`):**
+  - Persisted `generateDeliveryManifest()` directly into `delivery_records`.
+  - Added `recordCustomerFeedback()` (`POST /v1/acquisition/feedback`) requiring verified delivery before recording feedback and emitting `customer.feedback.received`.
+  - Added `registerPortfolioItem()` & `listPortfolioItems()` (`POST/GET /v1/acquisition/portfolio`) blocking (`403`) any `authorized_client_work` lacking `customerAuthorizationVerified = true`.
+- **Trinity HQ Live UI (`apps/web/src/components/OwnerConsole.tsx`):**
+  - Wired live `fetchSevenDayPilotReport` & `fetchAcquisitionProspects` into the Owner Console status bar so the owner sees live honest 7-day pilot status (`verifiedPaidSales`, `verifiedRevenueCents`, `qualifiedTierA`) directly in Trinity HQ.

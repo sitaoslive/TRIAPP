@@ -378,6 +378,60 @@ describe("Section 68 — Fully Integrated 9-Scenario Commercial Sandbox (HTTP + 
     expect(manifest.contractCompletenessVerified).toBe(true);
     expect(manifest.items[0]?.sha256).toHaveLength(64);
 
+    // Durable Customer Feedback (Section 42) persisted into customer_feedback
+    const feedbackRes = await fetch(`${baseUrl}/v1/acquisition/feedback`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: ws.id,
+        orderId: order.id,
+        satisfactionScore: 5,
+        feedbackText: "Loved the lighting and bottle accuracy. Interested in monthly Content Engine.",
+        repeatOrderInterest: true,
+        testimonialAuthorized: true,
+        portfolioAuthorized: true,
+      }),
+    });
+    expect(feedbackRes.status).toBe(201);
+
+    // Authorized Portfolio Guard (Section 45): block unauthorized client work (403), allow authorized (201)
+    const unauthPortfolioRes = await fetch(`${baseUrl}/v1/acquisition/portfolio`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: ws.id,
+        title: "Unauthorized Client Reel",
+        ownershipType: "authorized_client_work",
+        deliverableType: "wow_reel",
+        customerAuthorizationVerified: false,
+      }),
+    });
+    expect(unauthPortfolioRes.status).toBe(403);
+
+    const authPortfolioRes = await fetch(`${baseUrl}/v1/acquisition/portfolio`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: ws.id,
+        title: "Aura Botanicals — Authorized Launch Reel",
+        ownershipType: "authorized_client_work",
+        deliverableType: "wow_reel",
+        customerAuthorizationVerified: true,
+        verifiedEvidenceSummary: "Order paid and delivered with written client portfolio approval",
+      }),
+    });
+    expect(authPortfolioRes.status).toBe(201);
+
+    const listPortfolioRes = await fetch(`${baseUrl}/v1/acquisition/portfolio?workspaceId=${ws.id}`, {
+      headers,
+    });
+    expect(listPortfolioRes.status).toBe(200);
+    const { items: portfolioItems } = (await listPortfolioRes.json()) as {
+      items: Array<{ title: string; customerAuthorizationVerified: boolean }>;
+    };
+    expect(portfolioItems.length).toBe(1);
+    expect(portfolioItems[0]?.customerAuthorizationVerified).toBe(true);
+
     // Verify 7-Day Pilot now reports real verified sale (and replay did NOT double-count!)
     const pilotAfterRes = await fetch(`${baseUrl}/v1/acquisition/pilot/report?workspaceId=${ws.id}`, {
       headers,

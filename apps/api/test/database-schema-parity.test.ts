@@ -59,10 +59,10 @@ describe("Database Schema & Migration 3-Way Parity + RLS Security Certification"
     expect(tsTables.length).toBe(tsSet.size);
     expect(pyTables.length).toBe(pySet.size);
 
-    // Exact 68 canonical triapp tables
-    expect(migrationSet.size).toBe(68);
-    expect(tsSet.size).toBe(68);
-    expect(pySet.size).toBe(68);
+    // Exact 72 canonical triapp tables
+    expect(migrationSet.size).toBe(72);
+    expect(tsSet.size).toBe(72);
+    expect(pySet.size).toBe(72);
 
     // Exact set equality
     const sortedMigrations = [...migrationSet].sort();

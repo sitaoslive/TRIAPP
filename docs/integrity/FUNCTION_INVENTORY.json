@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-19T07:07:48.432Z",
-  "headSha": "a2d49cd",
+  "generatedAt": "2026-12-19T07:13:14.851Z",
+  "headSha": "7ac7976",
   "totals": {
     "exportedSymbols": 124,
-    "httpRoutes": 159,
+    "httpRoutes": 162,
     "duplicateRoutes": 0,
-    "databaseTables": 68,
+    "databaseTables": 72,
     "registeredUiActions": 37
   },
   "routes": [
@@ -566,6 +566,18 @@
       "path": "/v1/acquisition/pilot/report"
     },
     {
+      "method": "POST",
+      "path": "/v1/acquisition/feedback"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/portfolio"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/portfolio"
+    },
+    {
       "method": "GET",
       "path": "/v1/events/stream"
     },
@@ -714,7 +726,11 @@
     "integration_sync_mappings",
     "youtube_production_plans",
     "persistent_goals",
-    "knowledge_graph_edges"
+    "knowledge_graph_edges",
+    "delivery_records",
+    "revision_requests",
+    "customer_feedback",
+    "portfolio_items"
   ],
   "uiActions": [
     "NAV_HOME",

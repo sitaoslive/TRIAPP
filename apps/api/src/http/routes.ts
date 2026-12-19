@@ -3705,6 +3705,81 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "POST",
+      path: "/v1/acquisition/feedback",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              orderId: z.string().min(1),
+              satisfactionScore: z.number().int().min(1).max(5),
+              feedbackText: z.string().min(1),
+              repeatOrderInterest: z.boolean(),
+              testimonialAuthorized: z.boolean(),
+              portfolioAuthorized: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const feedback = await services.acquisition.recordCustomerFeedback({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { feedback });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/portfolio",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              title: z.string().min(1),
+              ownershipType: z.enum(["speculative_demo", "authorized_client_work"]),
+              deliverableType: z.string().min(1),
+              customerAuthorizationVerified: z.boolean(),
+              publishingRestrictions: z.string().min(1).optional(),
+              verifiedEvidenceSummary: z.string().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const item = await services.acquisition.registerPortfolioItem({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          title: body.title,
+          ownershipType: body.ownershipType,
+          deliverableType: body.deliverableType,
+          customerAuthorizationVerified: body.customerAuthorizationVerified,
+          ...(body.publishingRestrictions !== undefined
+            ? { publishingRestrictions: body.publishingRestrictions }
+            : {}),
+          ...(body.verifiedEvidenceSummary !== undefined
+            ? { verifiedEvidenceSummary: body.verifiedEvidenceSummary }
+            : {}),
+        });
+        sendJson(ctx.res, 201, { item });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/portfolio",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        if (!workspaceId) {
+          throw new ValidationError("workspaceId query parameter is required");
+        }
+        const items = await services.acquisition.listPortfolioItems(workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { items });
+      },
+    },
+    {
       method: "GET",
       path: "/v1/events/stream",
       handler: async (ctx) => {

@@ -6,6 +6,7 @@ import {
   emergencyPauseWorkspaceSkills,
   explainWorkspaceKnowledge,
   fetchAcquisitionDashboard,
+  fetchAcquisitionProspects,
   fetchApexBriefing,
   fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
@@ -17,6 +18,7 @@ import {
   fetchRenderReadiness,
   fetchRevenueOffers,
   fetchRoutingDashboard,
+  fetchSevenDayPilotReport,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
   fetchWorkflowCatalog,
@@ -114,6 +116,15 @@ export function OwnerConsole() {
   const [acquisitionDash, setAcquisitionDash] = useState<
     AcquisitionDashboardApiResponse["dashboard"] | null
   >(null);
+  const [pilotReport, setPilotReport] = useState<{
+    prospectsResearched: number;
+    qualifiedTierA: number;
+    verifiedPaidSales: number;
+    verifiedRevenueCents: number;
+    pilotSucceeded: boolean;
+    honestStatus: string;
+  } | null>(null);
+  const [prospectCount, setProspectCount] = useState<number>(0);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -215,12 +226,14 @@ export function OwnerConsole() {
       setRenderReadiness(readiness);
       setWorkflowCatalog(catalog);
       if (workspaceId.trim()) {
-        const acq = await fetchAcquisitionDashboard(
-          API_BASE_URL,
-          workspaceId.trim(),
-          bearerToken.trim(),
-        );
+        const [acq, pilot, prospectsRes] = await Promise.all([
+          fetchAcquisitionDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+          fetchSevenDayPilotReport(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+          fetchAcquisitionProspects(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        ]);
         setAcquisitionDash(acq.dashboard);
+        setPilotReport(pilot.report);
+        setProspectCount(prospectsRes.prospects.length);
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load Render readiness");
@@ -765,6 +778,17 @@ export function OwnerConsole() {
                 </div>
                 <div className="status-chip">
                   Est. Monthly Time Saved: {skillFactoryDash.estimatedMonthlyMinutesSaved} min
+                </div>
+              </div>
+            )}
+            {pilotReport && (
+              <div className="status-row">
+                <div className="status-chip">
+                  7-Day Pilot: {pilotReport.honestStatus} ({prospectCount} prospects /{" "}
+                  {pilotReport.qualifiedTierA} Tier A / {pilotReport.verifiedPaidSales} verified sales)
+                </div>
+                <div className="status-chip">
+                  Verified Pilot Revenue: ${(pilotReport.verifiedRevenueCents / 100).toFixed(2)}
                 </div>
               </div>
             )}

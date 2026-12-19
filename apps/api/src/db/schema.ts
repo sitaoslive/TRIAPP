@@ -1010,6 +1010,52 @@ CREATE TABLE IF NOT EXISTS knowledge_graph_edges (
   to_id TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS delivery_records (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  contracted_deliverables_json TEXT NOT NULL DEFAULT '[]',
+  manifest_items_json TEXT NOT NULL DEFAULT '[]',
+  artifact_count INTEGER NOT NULL DEFAULT 0 CHECK (artifact_count >= 0),
+  access_scope TEXT NOT NULL DEFAULT 'private_customer_only' CHECK (access_scope IN ('private_customer_only')),
+  delivered_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS revision_requests (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+  affected_scenes_json TEXT NOT NULL DEFAULT '[]',
+  decision TEXT NOT NULL CHECK (decision IN ('in_scope_scene_regen', 'out_of_scope_quote_required')),
+  estimated_direct_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_direct_cost_cents >= 0),
+  quoted_additional_price_cents INTEGER NOT NULL DEFAULT 0 CHECK (quoted_additional_price_cents >= 0),
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS customer_feedback (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  satisfaction_score INTEGER NOT NULL CHECK (satisfaction_score BETWEEN 1 AND 5),
+  feedback_text TEXT NOT NULL,
+  repeat_order_interest INTEGER NOT NULL DEFAULT 0,
+  testimonial_authorized INTEGER NOT NULL DEFAULT 0,
+  portfolio_authorized INTEGER NOT NULL DEFAULT 0,
+  recorded_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS portfolio_items (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  ownership_type TEXT NOT NULL CHECK (ownership_type IN ('speculative_demo', 'authorized_client_work')),
+  deliverable_type TEXT NOT NULL,
+  customer_authorization_verified INTEGER NOT NULL DEFAULT 0,
+  publishing_restrictions TEXT NOT NULL DEFAULT 'private_only',
+  verified_evidence_summary TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

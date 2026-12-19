@@ -1376,23 +1376,214 @@ export class ClientAcquisitionFactory {
       accessScope: "private_customer_only" as const,
     }));
 
+    const manifestId = randomUUID();
+    const generatedAtUtc = new Date().toISOString();
+
+    await this.db.query(
+      `INSERT INTO delivery_records
+        (id, workspace_id, order_id, contracted_deliverables_json, manifest_items_json,
+         artifact_count, access_scope, delivered_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'private_customer_only', $7)`,
+      [
+        manifestId,
+        params.workspaceId,
+        params.orderId,
+        JSON.stringify(params.contractedDeliverables),
+        JSON.stringify(manifestItems),
+        manifestItems.length,
+        generatedAtUtc,
+      ],
+    );
+
     await this.outbox.enqueue({
       workspaceId: params.workspaceId,
       eventType: "delivery.verified",
       payload: {
+        manifestId,
         orderId: params.orderId,
         artifactCount: manifestItems.length,
       },
     });
 
     return {
-      manifestId: randomUUID(),
+      manifestId,
       orderId: params.orderId,
       orderStatus: order.status,
       contractCompletenessVerified: true,
       items: manifestItems,
-      generatedAtUtc: new Date().toISOString(),
+      generatedAtUtc,
     };
+  }
+
+  /**
+   * Section 42: Post-Delivery Customer Feedback & Retention Signal Persistence.
+   * Requires a verified delivered order; never fabricates customer reviews.
+   */
+  public async recordCustomerFeedback(params: {
+    workspaceId: string;
+    actorUserId: string;
+    orderId: string;
+    satisfactionScore: number;
+    feedbackText: string;
+    repeatOrderInterest: boolean;
+    testimonialAuthorized: boolean;
+    portfolioAuthorized: boolean;
+    now?: Date;
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    if (!Number.isInteger(params.satisfactionScore) || params.satisfactionScore < 1 || params.satisfactionScore > 5) {
+      throw new ValidationError("satisfactionScore must be an integer between 1 and 5");
+    }
+    if (!params.feedbackText.trim()) {
+      throw new ValidationError("feedbackText is required");
+    }
+    const deliveryRes = await this.db.query<{ id: string }>(
+      "SELECT id FROM delivery_records WHERE workspace_id = $1 AND order_id = $2 LIMIT 1",
+      [params.workspaceId, params.orderId],
+    );
+    if (!deliveryRes.rows[0]) {
+      throw new PolicyBlockedError(
+        `Cannot record post-delivery feedback before delivery manifest exists for order "${params.orderId}"`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    const id = randomUUID();
+    const nowIso = (params.now ?? new Date()).toISOString();
+    await this.db.query(
+      `INSERT INTO customer_feedback
+        (id, workspace_id, order_id, satisfaction_score, feedback_text,
+         repeat_order_interest, testimonial_authorized, portfolio_authorized, recorded_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        id,
+        params.workspaceId,
+        params.orderId,
+        params.satisfactionScore,
+        params.feedbackText.trim(),
+        params.repeatOrderInterest,
+        params.testimonialAuthorized,
+        params.portfolioAuthorized,
+        nowIso,
+      ],
+    );
+
+    await this.outbox.enqueue({
+      workspaceId: params.workspaceId,
+      eventType: "customer.feedback.received",
+      payload: {
+        feedbackId: id,
+        orderId: params.orderId,
+        satisfactionScore: params.satisfactionScore,
+        repeatOrderInterest: params.repeatOrderInterest,
+      },
+    });
+
+    return {
+      feedbackId: id,
+      orderId: params.orderId,
+      satisfactionScore: params.satisfactionScore,
+      repeatOrderInterest: params.repeatOrderInterest,
+      testimonialAuthorized: params.testimonialAuthorized,
+      portfolioAuthorized: params.portfolioAuthorized,
+      recordedAtUtc: nowIso,
+    };
+  }
+
+  /**
+   * Section 45: Authorized Portfolio Development.
+   * Never represents speculative concepts as paid client work and never publishes
+   * client work without explicit customerAuthorizationVerified = true.
+   */
+  public async registerPortfolioItem(params: {
+    workspaceId: string;
+    actorUserId: string;
+    title: string;
+    ownershipType: "speculative_demo" | "authorized_client_work";
+    deliverableType: string;
+    customerAuthorizationVerified: boolean;
+    publishingRestrictions?: string;
+    verifiedEvidenceSummary?: string;
+    now?: Date;
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    if (
+      params.ownershipType === "authorized_client_work" &&
+      !params.customerAuthorizationVerified
+    ) {
+      throw new PolicyBlockedError(
+        "Portfolio item rejected: authorized_client_work requires customerAuthorizationVerified = true (Section 45)",
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    const id = randomUUID();
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const restrictions =
+      params.publishingRestrictions?.trim() ||
+      (params.ownershipType === "speculative_demo"
+        ? "labeled_speculative_concept_only"
+        : "authorized_portfolio_showcase");
+
+    await this.db.query(
+      `INSERT INTO portfolio_items
+        (id, workspace_id, title, ownership_type, deliverable_type,
+         customer_authorization_verified, publishing_restrictions, verified_evidence_summary, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        id,
+        params.workspaceId,
+        params.title.trim(),
+        params.ownershipType,
+        params.deliverableType.trim(),
+        params.customerAuthorizationVerified,
+        restrictions,
+        (params.verifiedEvidenceSummary ?? "").trim(),
+        nowIso,
+      ],
+    );
+
+    return {
+      portfolioItemId: id,
+      title: params.title.trim(),
+      ownershipType: params.ownershipType,
+      customerAuthorizationVerified: params.customerAuthorizationVerified,
+      publishingRestrictions: restrictions,
+      createdAtUtc: nowIso,
+    };
+  }
+
+  public async listPortfolioItems(workspaceId: string, actorUserId: string) {
+    await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
+    const res = await this.db.query<{
+      id: string;
+      title: string;
+      ownership_type: string;
+      deliverable_type: string;
+      customer_authorization_verified: boolean | number;
+      publishing_restrictions: string;
+      verified_evidence_summary: string;
+      created_at: string;
+    }>(
+      `SELECT id, title, ownership_type, deliverable_type, customer_authorization_verified,
+              publishing_restrictions, verified_evidence_summary, created_at
+       FROM portfolio_items
+       WHERE workspace_id = $1
+       ORDER BY created_at DESC`,
+      [workspaceId],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      ownershipType: r.ownership_type,
+      deliverableType: r.deliverable_type,
+      customerAuthorizationVerified: Boolean(r.customer_authorization_verified),
+      publishingRestrictions: r.publishing_restrictions,
+      verifiedEvidenceSummary: r.verified_evidence_summary,
+      createdAt: r.created_at,
+    }));
   }
 
   /**
