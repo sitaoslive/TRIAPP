@@ -1025,4 +1025,73 @@ CREATE TABLE IF NOT EXISTS experiments (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS business_procedures (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  department TEXT NOT NULL,
+  source_type TEXT NOT NULL CHECK (source_type IN ('teach_apex', 'sop_document', 'transcript', 'workflow_export')),
+  raw_content_sha256 TEXT NOT NULL,
+  extracted_steps_json TEXT NOT NULL,
+  required_inputs_json TEXT NOT NULL,
+  expected_outputs_json TEXT NOT NULL,
+  restrictions_json TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS skill_packages (
+  skill_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  department TEXT NOT NULL,
+  slash_command TEXT,
+  skill_markdown TEXT NOT NULL,
+  manifest_json TEXT NOT NULL,
+  workflow_graph_json TEXT NOT NULL,
+  risk_level TEXT NOT NULL CHECK (risk_level IN ('low', 'moderate', 'high', 'critical')),
+  lifecycle_state TEXT NOT NULL CHECK (lifecycle_state IN (
+    'DISCOVERED', 'DRAFT', 'SPECIFIED', 'IMPLEMENTED', 'TESTING', 'REVIEW_REQUIRED',
+    'CERTIFIED', 'ACTIVE', 'PAUSED', 'DEPRECATED', 'REJECTED', 'FAILED_CERTIFICATION', 'ARCHIVED', 'REVOKED'
+  )),
+  rollback_version TEXT,
+  provenance TEXT NOT NULL,
+  last_verified_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (skill_id, version, workspace_id)
+);
+
+CREATE TABLE IF NOT EXISTS skill_evaluation_runs (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL,
+  skill_version TEXT NOT NULL,
+  cases_total INTEGER NOT NULL CHECK (cases_total >= 0),
+  cases_passed INTEGER NOT NULL CHECK (cases_passed >= 0),
+  sentinel_certified INTEGER NOT NULL DEFAULT 0,
+  estimated_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_cents >= 0),
+  report_json TEXT NOT NULL,
+  executed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS automation_opportunities (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  process_name TEXT NOT NULL,
+  department TEXT NOT NULL,
+  executions_per_month INTEGER NOT NULL CHECK (executions_per_month >= 0),
+  manual_minutes_per_exec INTEGER NOT NULL CHECK (manual_minutes_per_exec >= 0),
+  review_minutes_per_exec INTEGER NOT NULL CHECK (review_minutes_per_exec >= 0),
+  hourly_labor_cents INTEGER NOT NULL CHECK (hourly_labor_cents >= 0),
+  monthly_ai_cost_cents INTEGER NOT NULL CHECK (monthly_ai_cost_cents >= 0),
+  estimated_monthly_minutes_saved INTEGER NOT NULL CHECK (estimated_monthly_minutes_saved >= 0),
+  estimated_monthly_labor_capacity_cents INTEGER NOT NULL,
+  estimated_net_monthly_value_cents INTEGER NOT NULL,
+  recommended_mode TEXT NOT NULL CHECK (recommended_mode IN ('deterministic', 'hybrid_ai', 'manual_keep')),
+  created_at TEXT NOT NULL
+);
 """

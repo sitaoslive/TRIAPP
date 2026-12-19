@@ -44,6 +44,7 @@ import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol
 import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
 import { CanonicalModelGateway } from "./modules/providers/model-gateway.js";
 import { RevenueIntelligenceEngine } from "./modules/revenue/revenue-engine.js";
+import { SkillFactoryEngine } from "./modules/skills/skill-factory.js";
 import { SkillRegistryService } from "./modules/skills/skill-registry.js";
 import { ToolGateway } from "./modules/tools/tool-gateway.js";
 import { VoiceSessionService } from "./modules/voice/voice-session-service.js";
@@ -90,6 +91,7 @@ export interface BuiltApiApplication {
     apex: ApexExecutiveEngine;
     learning: ContinuousLearningEngine;
     protocol: GovernedExecutionProtocol;
+    skillFactory: SkillFactoryEngine;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -191,6 +193,15 @@ export function buildApiApplication(deps: {
     emergency,
     outbox,
   });
+  const skillFactory = new SkillFactoryEngine({
+    db: deps.db,
+    workspaces,
+    outbox,
+    revenue,
+    commerce,
+    assets,
+    protocol,
+  });
   const integrations = {
     ghl: new GhlRestV2Adapter({
       ...(deps.config.GHL_API_KEY ? { apiKey: deps.config.GHL_API_KEY } : {}),
@@ -282,6 +293,7 @@ export function buildApiApplication(deps: {
     apex,
     learning,
     protocol,
+    skillFactory,
     integrations,
   });
 
@@ -332,6 +344,7 @@ export function buildApiApplication(deps: {
       apex,
       learning,
       protocol,
+      skillFactory,
       integrations,
     },
   };

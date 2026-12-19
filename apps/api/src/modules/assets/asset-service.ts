@@ -18,6 +18,7 @@ const ALLOWED_MIME_TYPES = new Set([
   "application/zip",
   "text/plain",
   "text/markdown",
+  "text/html",
   "image/png",
   "image/jpeg",
   "image/webp",

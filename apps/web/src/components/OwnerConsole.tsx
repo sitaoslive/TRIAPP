@@ -8,6 +8,7 @@ import {
   fetchIntegrityDashboard,
   fetchRevenueOffers,
   fetchRoutingDashboard,
+  fetchSkillFactoryDashboard,
   fetchWorkspaces,
   probeBackendHealth,
   runGovernedProtocolCheck,
@@ -22,6 +23,7 @@ import {
   type ProtocolExecutionApiResponse,
   type RevenueOffersApiResponse,
   type RoutingDashboardResponse,
+  type SkillFactoryDashboardApiResponse,
   type WorkspaceListResponse,
 } from "../lib/api-client";
 
@@ -69,6 +71,9 @@ export function OwnerConsole() {
   const [protocolEnvelope, setProtocolEnvelope] = useState<
     ProtocolExecutionApiResponse["envelope"] | null
   >(null);
+  const [skillFactoryDash, setSkillFactoryDash] = useState<
+    SkillFactoryDashboardApiResponse["dashboard"] | null
+  >(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -110,18 +115,20 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const [capData, dashData, intData, extHealth, offersData] = await Promise.all([
+      const [capData, dashData, intData, extHealth, offersData, sfData] = await Promise.all([
         fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchIntegrityDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchIntegrationsHealth(API_BASE_URL, bearerToken.trim()),
         fetchRevenueOffers(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchSkillFactoryDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
       ]);
       setCapabilities(capData.capabilities);
       setRoutingDashboard(dashData.dashboard);
       setIntegrityDashboard(intData.dashboard);
       setIntegrationsHealth(extHealth.integrations);
       setRevenueOffers(offersData.offers);
+      setSkillFactoryDash(sfData.dashboard);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
     }
@@ -471,6 +478,18 @@ export function OwnerConsole() {
                     {o.offerCode}: ${(o.activePriceCents / 100).toFixed(2)}
                   </div>
                 ))}
+              </div>
+            )}
+            {skillFactoryDash && (
+              <div className="status-row">
+                <div className="status-chip">
+                  Skill Factory: {skillFactoryDash.activeSkills} active /{" "}
+                  {skillFactoryDash.certifiedSkills} certified /{" "}
+                  {skillFactoryDash.totalSkillPackages} total
+                </div>
+                <div className="status-chip">
+                  Est. Monthly Time Saved: {skillFactoryDash.estimatedMonthlyMinutesSaved} min
+                </div>
               </div>
             )}
           </>

@@ -358,3 +358,29 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run integrity:audit`: PASS (`69` nodes, `227` edges, `0` cycles, `0` fitness violations, `95` routes, `55/55` TS↔Python table parity).
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**31/31 files, 81/81 tests**, including `execution-protocol.test.ts`) + `pytest`: PASS (**15/15 tests**) = **96/96 automated tests passing**.
+
+## Milestone 17 — Universal Skill Factory, Portable `SKILL.md` Standard, Teach-APEX SOP Pipeline & Certified Production Skills
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`triapp` schema: **59/59 tables**, **59/59 RLS policies**, `102` HTTP routes).
+- **Database Migration (`supabase/migrations/20261218000013_triapp_skill_factory.sql`):**
+  - Applied live to Supabase `Trinityai` (`triapp.business_procedures`, `triapp.skill_packages`, `triapp.skill_evaluation_runs`, `triapp.automation_opportunities`) with RLS (`TO authenticated`) and 59/59 TS↔Python SQLite parity (`apps/api/src/db/schema.ts`, `services/python-worker/src/triapp_worker/db.py`).
+- **Universal Skill Factory Engine (`apps/api/src/modules/skills/skill-factory.ts`) & Portable Package (`skills/client-proposal/SKILL.md`):**
+  - **Portable `SKILL.md` Parser & Security Scanner:** Parses YAML frontmatter + Markdown instructions, rejects hardcoded secrets, destructive shell patterns (`rm -rf`, `curl | sh`, `eval(`), and prompt-injection/override strings at import time (`400`).
+  - **Workflow DAG Validator:** Detects and blocks cyclic workflow graphs (`400`) before persistence.
+  - **SOP / Teach-APEX Ingestion (`POST /v1/skill-factory/procedures/import`):** Converts natural-language SOPs into structured procedures with step graphs and required approvals.
+  - **Evaluation, SENTINEL Certification & Activation Lifecycle:** Strictly blocks activating uncertified `DRAFT` skills (`403 APPROVAL_REQUIRED`), enforces SENTINEL verification + quality threshold (`>= 0.85`), and activates into `ACTIVE` state.
+  - **Deterministic Automation ROI Discovery (`POST /v1/skill-factory/opportunities/discover`):** Calculates exact monthly minutes saved, labor capacity reclaimed, net monthly value, and recommended execution mode (`deterministic` / `hybrid_ai` / `manual_keep`) with zero fabricated revenue claims.
+  - **5 Certified Production Skills (`POST /v1/skill-factory/packages/invoke` via Governed 5-Authority Protocol):**
+    1. `commercial.client-proposal` (Section 86 vertical slice: transcript → verified active offer → deterministic pricing → branded HTML stored in `private_assets` with `text/html` MIME allowlist → SENTINEL verification → FINANCE `$0` reconciliation, held in `draft_awaiting_owner_approval`).
+    2. `youtube.postproduction` (title alternatives, thumbnail directions, chapter timestamps, blocked before public upload).
+    3. `research.podcast-summary` (structured executive summary & action items).
+    4. `youtube.performance-deep-dive` (deterministic CTR/retention/conversion diagnostic).
+    5. `finance.daily-reconciliation` (live verified ledger summary anchored to `FinancialGovernanceService`).
+- **Owner Web Console (`apps/web/src/components/OwnerConsole.tsx`, `api-client.ts`, `action-registry.ts`):**
+  - Wired live `LOAD_SKILL_FACTORY` (`GET /v1/skill-factory/dashboard`) with `0` disconnected UI actions.
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`70` nodes, `238` edges, `0` cycles, `0` fitness violations, `102` routes, `59/59` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors across `@triapp/contracts`, `@triapp/api`, `@triapp/web`).
+  - `npm.cmd run test`: PASS (**32/32 files, 83/83 tests**, including `skill-factory-e2e.test.ts`).
+  - `pytest`: PASS (**17/17 tests**). Total: **100/100 automated tests passing**.

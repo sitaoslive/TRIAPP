@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T01:13:16.994Z",
-  "headSha": "e809b30",
-  "nodeCount": 69,
-  "edgeCount": 228,
+  "generatedAt": "2026-12-19T01:19:26.814Z",
+  "headSha": "a857541",
+  "nodeCount": 70,
+  "edgeCount": 238,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -52,6 +52,7 @@
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
+    "apps/api/src/modules/skills/skill-factory.ts",
     "apps/api/src/modules/skills/skill-registry.ts",
     "apps/api/src/modules/tools/tool-gateway.ts",
     "apps/api/src/modules/voice/voice-session-service.ts",
@@ -264,6 +265,11 @@
     },
     {
       "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/skills/skill-factory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/skills/skill-registry.ts",
       "relation": "imports"
     },
@@ -465,6 +471,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/skills/skill-factory.ts",
       "relation": "imports"
     },
     {
@@ -1124,6 +1135,46 @@
     },
     {
       "from": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/modules/assets/asset-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },

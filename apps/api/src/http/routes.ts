@@ -46,6 +46,7 @@ import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-e
 import type { GovernedExecutionProtocol } from "../modules/protocol/execution-protocol.js";
 import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
 import type { RevenueIntelligenceEngine } from "../modules/revenue/revenue-engine.js";
+import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
 import type { VoiceSessionService } from "../modules/voice/voice-session-service.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
@@ -949,6 +950,102 @@ const ProtocolHandoffBodySchema = z
   })
   .strict();
 
+const ImportProcedureBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    title: z.string().min(1),
+    department: z.string().min(1),
+    sourceType: z.enum(["teach_apex", "sop_document", "transcript", "workflow_export"]),
+    rawContent: z.string().min(1),
+    requiredInputs: z.array(z.string().min(1)).default([]),
+    expectedOutputs: z.array(z.string().min(1)).default([]),
+    restrictions: z.array(z.string().min(1)).optional(),
+  })
+  .strict();
+
+const RegisterSkillPackageBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    skillId: z.string().min(1),
+    version: z.string().min(1),
+    department: z.string().min(1),
+    slashCommand: z.string().min(1).optional(),
+    skillMarkdown: z.string().min(1),
+    manifest: z.record(z.string(), z.unknown()).default({}),
+    workflowGraph: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          type: z.enum([
+            "trigger",
+            "input_validation",
+            "knowledge_retrieval",
+            "deterministic_transform",
+            "ai_reasoning",
+            "tool_invocation",
+            "condition",
+            "human_approval",
+            "quality_verification",
+            "budget_reservation",
+            "completion",
+          ]),
+          dependsOn: z.array(z.string().min(1)),
+        }),
+      )
+      .min(1),
+    riskLevel: z.enum(["low", "moderate", "high", "critical"]).default("moderate"),
+    rollbackVersion: z.string().min(1).optional(),
+    provenance: z.string().min(1),
+  })
+  .strict();
+
+const EvaluateSkillBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    skillId: z.string().min(1),
+    version: z.string().min(1),
+    casesTotal: z.number().int().min(1),
+    casesPassed: z.number().int().min(0),
+    estimatedCostCents: z.number().int().min(0).default(0),
+  })
+  .strict();
+
+const ActivateSkillBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    skillId: z.string().min(1),
+    version: z.string().min(1),
+  })
+  .strict();
+
+const InvokeSkillBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    skillId: z.enum([
+      "commercial.client-proposal",
+      "youtube.postproduction",
+      "research.podcast-summary",
+      "youtube.performance-deep-dive",
+      "finance.daily-reconciliation",
+    ]),
+    idempotencyKey: z.string().min(1),
+    input: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+
+const DiscoverAutomationBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    processName: z.string().min(1),
+    department: z.string().min(1),
+    executionsPerMonth: z.number().int().min(0),
+    manualMinutesPerExec: z.number().int().min(0),
+    reviewMinutesPerExec: z.number().int().min(0),
+    hourlyLaborCents: z.number().int().min(0),
+    monthlyAiCostCents: z.number().int().min(0),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -1001,6 +1098,7 @@ export interface CoreRouteServices {
   apex: ApexExecutiveEngine;
   learning: ContinuousLearningEngine;
   protocol: GovernedExecutionProtocol;
+  skillFactory: SkillFactoryEngine;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -2530,6 +2628,111 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           payload: body.payload,
         });
         sendJson(ctx.res, envelope.status === "completed" ? 200 : 422, { envelope });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/procedures/import",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ImportProcedureBodySchema, await readJsonBody(ctx.req));
+        const procedure = await services.skillFactory.importProcedure({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          title: body.title,
+          department: body.department,
+          sourceType: body.sourceType,
+          rawContent: body.rawContent,
+          requiredInputs: body.requiredInputs,
+          expectedOutputs: body.expectedOutputs,
+          ...(body.restrictions !== undefined ? { restrictions: body.restrictions } : {}),
+        });
+        sendJson(ctx.res, 201, { procedure });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterSkillPackageBodySchema, await readJsonBody(ctx.req));
+        const skill = await services.skillFactory.registerSkillPackage({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          skillId: body.skillId,
+          version: body.version,
+          department: body.department,
+          ...(body.slashCommand !== undefined ? { slashCommand: body.slashCommand } : {}),
+          skillMarkdown: body.skillMarkdown,
+          manifest: body.manifest,
+          workflowGraph: body.workflowGraph,
+          riskLevel: body.riskLevel,
+          ...(body.rollbackVersion !== undefined ? { rollbackVersion: body.rollbackVersion } : {}),
+          provenance: body.provenance,
+        });
+        sendJson(ctx.res, 201, { skill });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/evaluate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(EvaluateSkillBodySchema, await readJsonBody(ctx.req));
+        const evaluation = await services.skillFactory.evaluateAndCertifySkill({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { evaluation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/activate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ActivateSkillBodySchema, await readJsonBody(ctx.req));
+        const skill = await services.skillFactory.activateSkill({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { skill });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/invoke",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(InvokeSkillBodySchema, await readJsonBody(ctx.req));
+        const envelope = await services.skillFactory.invokeCertifiedSkill({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, envelope.status === "completed" ? 200 : 422, { envelope });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/opportunities/discover",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(DiscoverAutomationBodySchema, await readJsonBody(ctx.req));
+        const opportunity = await services.skillFactory.discoverAutomationOpportunity({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { opportunity });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/skill-factory/dashboard",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const dashboard = await services.skillFactory.getDashboard(workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { dashboard });
       },
     },
   ];

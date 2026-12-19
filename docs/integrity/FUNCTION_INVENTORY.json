@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T01:13:16.994Z",
-  "headSha": "e809b30",
+  "generatedAt": "2026-12-19T01:19:26.814Z",
+  "headSha": "a857541",
   "totals": {
-    "exportedSymbols": 90,
-    "httpRoutes": 95,
+    "exportedSymbols": 92,
+    "httpRoutes": 102,
     "duplicateRoutes": 0,
-    "databaseTables": 55,
-    "registeredUiActions": 15
+    "databaseTables": 59,
+    "registeredUiActions": 16
   },
   "routes": [
     {
@@ -388,6 +388,34 @@
     {
       "method": "POST",
       "path": "/v1/protocol/handoff"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/procedures/import"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/activate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/invoke"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/opportunities/discover"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/skill-factory/dashboard"
     }
   ],
   "databaseTables": [
@@ -445,7 +473,11 @@
     "sales_proposals",
     "lex_executive_handoffs",
     "learning_records",
-    "experiments"
+    "experiments",
+    "business_procedures",
+    "skill_packages",
+    "skill_evaluation_runs",
+    "automation_opportunities"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -462,7 +494,8 @@
     "LOAD_APEX_BRIEFING",
     "LOAD_INTEGRATIONS_HEALTH",
     "LOAD_REVENUE_OFFERS",
-    "RUN_GOVERNED_PROTOCOL"
+    "RUN_GOVERNED_PROTOCOL",
+    "LOAD_SKILL_FACTORY"
   ],
   "symbols": [
     {
@@ -950,6 +983,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/skills/skill-factory.ts",
+      "kind": "class",
+      "symbol": "SkillFactoryEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/skills/skill-registry.ts",
       "kind": "class",
       "symbol": "SkillRegistryService",
@@ -1072,6 +1112,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "runGovernedProtocolCheck",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchSkillFactoryDashboard",
       "classification": "verified"
     },
     {

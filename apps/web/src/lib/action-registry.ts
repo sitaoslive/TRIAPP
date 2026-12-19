@@ -133,4 +133,12 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Returns standard ExecutionProtocolEnvelope error without leaking stack traces",
     testReference: "apps/api/test/execution-protocol.test.ts",
   },
+  {
+    actionId: "LOAD_SKILL_FACTORY",
+    intent: "Fetch live Universal Skill Factory packages, procedures, and automation ROI telemetry",
+    requiredPermission: "authenticated",
+    target: "GET /v1/skill-factory/dashboard",
+    errorBehavior: "Reports real skill counts without fabricating time savings",
+    testReference: "apps/api/test/skill-factory-e2e.test.ts",
+  },
 ] as const;
