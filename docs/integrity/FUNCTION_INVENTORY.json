@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T11:53:41.121Z",
-  "headSha": "f598b51",
+  "generatedAt": "2026-12-19T11:55:28.388Z",
+  "headSha": "a29ddb2",
   "totals": {
-    "exportedSymbols": 135,
+    "exportedSymbols": 136,
     "httpRoutes": 196,
     "duplicateRoutes": 0,
     "databaseTables": 80,
@@ -1846,6 +1846,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchWeeklyExecutiveReview",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "captureOwnerIdea",
       "classification": "verified"
     },
     {

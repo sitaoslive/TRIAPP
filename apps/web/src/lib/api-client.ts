@@ -1097,3 +1097,39 @@ export async function fetchWeeklyExecutiveReview(
     };
   };
 }
+
+export async function captureOwnerIdea(
+  apiBaseUrl: string,
+  workspaceId: string,
+  title: string,
+  description: string,
+  businessArea: string,
+  bearerToken: string,
+): Promise<{
+  idea: { id: string; title: string; triageStatus: string };
+  duplicateDetected: boolean;
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/wealth/ideas`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({
+      workspaceId,
+      title,
+      description,
+      businessArea,
+      sourceChannel: "hq_console",
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Idea capture failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    idea: { id: string; title: string; triageStatus: string };
+    duplicateDetected: boolean;
+  };
+}

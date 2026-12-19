@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   autoBuildSkillFromRequest,
+  captureOwnerIdea,
   emergencyPauseWorkspaceSkills,
   explainWorkspaceKnowledge,
   fetchAcquisitionDashboard,
@@ -24,6 +25,7 @@ import {
   fetchSkillTemplates,
   fetchUniversalInbox,
   fetchWealthCenterReport,
+  fetchWeeklyExecutiveReview,
   fetchWorkflowCatalog,
   fetchWorkspaces,
   probeBackendHealth,
@@ -135,6 +137,12 @@ export function OwnerConsole() {
     fullyAutonomousReady: boolean;
     unreadInboxCount: number;
   } | null>(null);
+  const [weeklyReview, setWeeklyReview] = useState<{
+    nextMilestone: string;
+    recommendedPriorityActions: string[];
+  } | null>(null);
+  const [quickIdeaTitle, setQuickIdeaTitle] = useState("");
+  const [quickIdeaStatus, setQuickIdeaStatus] = useState<string | null>(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -335,11 +343,12 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const [res, wealthRes, readyRes, inboxRes] = await Promise.all([
+      const [res, wealthRes, readyRes, inboxRes, weeklyRes] = await Promise.all([
         fetchApexBriefing(API_BASE_URL, workspaceId.trim(), bearerToken.trim(), "es"),
         fetchWealthCenterReport(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchCommercialReadiness(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchUniversalInbox(API_BASE_URL, workspaceId.trim(), bearerToken.trim(), true),
+        fetchWeeklyExecutiveReview(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
       ]);
       setApexBriefing(res.briefing);
       const nextMs = wealthRes.report.milestones.find((m) => !m.achieved);
@@ -350,8 +359,39 @@ export function OwnerConsole() {
         fullyAutonomousReady: readyRes.readiness.fullyAutonomousReady,
         unreadInboxCount: inboxRes.conversations.length,
       });
+      setWeeklyReview({
+        nextMilestone: weeklyRes.review.nextMilestone,
+        recommendedPriorityActions: weeklyRes.review.recommendedPriorityActions,
+      });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load APEX briefing");
+    }
+  };
+
+  const handleQuickCaptureIdea = async () => {
+    setActionError(null);
+    setQuickIdeaStatus(null);
+    if (!bearerToken.trim() || !workspaceId.trim() || !quickIdeaTitle.trim()) {
+      setActionError("Owner bearer token, workspaceId, and idea title are required.");
+      return;
+    }
+    try {
+      const saved = await captureOwnerIdea(
+        API_BASE_URL,
+        workspaceId.trim(),
+        quickIdeaTitle.trim(),
+        `Captured from Trinity HQ Home: ${quickIdeaTitle.trim()}`,
+        "executive_portfolio",
+        bearerToken.trim(),
+      );
+      setQuickIdeaStatus(
+        saved.duplicateDetected
+          ? `Idea captured (duplicate flagged): "${saved.idea.title}"`
+          : `Idea captured in Inbox: "${saved.idea.title}"`,
+      );
+      setQuickIdeaTitle("");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to capture idea");
     }
   };
 
@@ -488,6 +528,32 @@ export function OwnerConsole() {
                 </div>
               </div>
             )}
+            {weeklyReview && (
+              <div className="status-row">
+                {weeklyReview.recommendedPriorityActions.map((act) => (
+                  <div key={act} className="status-chip">
+                    {act}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="status-row">
+              <input
+                type="text"
+                placeholder="Quick Idea Capture (saved to Idea Inbox with dedup)"
+                value={quickIdeaTitle}
+                onChange={(e) => setQuickIdeaTitle(e.target.value)}
+                aria-label="Quick Idea Title"
+              />
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handleQuickCaptureIdea()}
+              >
+                Capture Idea
+              </button>
+            </div>
+            {quickIdeaStatus && <p className="muted">{quickIdeaStatus}</p>}
           </>
         )}
 
@@ -520,6 +586,23 @@ export function OwnerConsole() {
                 onChange={(e) => setCommandInput(e.target.value)}
                 aria-label="APEX Command"
               />
+            </div>
+            <div className="status-row">
+              {[
+                "What is our next financial milestone?",
+                "Show me the evidence",
+                "¿Cuánto hemos ganado?",
+                "Pause outbound commercial communications",
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className="nav-btn"
+                  onClick={() => setCommandInput(preset)}
+                >
+                  {preset}
+                </button>
+              ))}
             </div>
             <button
               type="button"
