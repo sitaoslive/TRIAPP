@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { MemoryRecordSchema, type MemoryRecord } from "@triapp/contracts";
 import type { DatabaseClient } from "../../db/types.js";
-import { AuthorizationError, ValidationError } from "../../errors/app-error.js";
+import { AuthorizationError, NotFoundError, ValidationError } from "../../errors/app-error.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface StoreMemoryInput {
@@ -343,6 +343,130 @@ export class ScopedMemoryService {
         matches.length === 0
           ? `No verified workspace knowledge matched "${params.query}".`
           : `Found ${matches.length} permission-verified record(s) for "${params.query}" with ${relevantConflicts.length} detected conflict(s).`,
+    };
+  }
+
+  /**
+   * APEX OMNI 12.0 Section 7: Founder Memory Correction with Scope Classification.
+   * Archives the superseded record and stores a new verified record linked via provenance.
+   */
+  public async correctMemory(params: {
+    workspaceId: string;
+    actorUserId: string;
+    memoryId: string;
+    correctedContent: string;
+    correctionScope: "temporary_task" | "reusable_preference" | "project_rule" | "permanent_memory";
+    now?: Date;
+  }): Promise<{
+    supersededMemoryId: string;
+    correctedRecord: MemoryRecord;
+    correctionScope: "temporary_task" | "reusable_preference" | "project_rule" | "permanent_memory";
+  }> {
+    const membership = await this.workspaces.assertWorkspaceAccess(
+      params.workspaceId,
+      params.actorUserId,
+      "member",
+    );
+    const existingRes = await this.db.query<{
+      id: string;
+      category: MemoryRecord["category"];
+      sensitivity: MemoryRecord["sensitivity"];
+    }>(
+      `SELECT id, category, sensitivity FROM memory_records
+       WHERE id = $1 AND workspace_id = $2 AND archived = $3`,
+      [params.memoryId, params.workspaceId, false],
+    );
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      throw new NotFoundError(`Active memory record not found: ${params.memoryId}`);
+    }
+    if (existing.sensitivity === "owner_private" && membership.role !== "owner") {
+      throw new AuthorizationError(
+        "Only workspace owners can correct owner_private founder memories",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+
+    await this.db.query(
+      `UPDATE memory_records SET archived = $1 WHERE id = $2 AND workspace_id = $3`,
+      [true, params.memoryId, params.workspaceId],
+    );
+
+    const correctedRecord = await this.store({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      category: existing.category,
+      epistemicType: "verified_fact",
+      provenance: `owner_correction:${params.correctionScope}:${params.memoryId}`,
+      confidence: 1.0,
+      sensitivity: existing.sensitivity,
+      content: params.correctedContent,
+      ...(params.now ? { now: params.now } : {}),
+    });
+
+    return {
+      supersededMemoryId: params.memoryId,
+      correctedRecord,
+      correctionScope: params.correctionScope,
+    };
+  }
+
+  /**
+   * APEX OMNI 12.0 Section 7: Founder Right-to-Forget (archives record so it is never retrieved).
+   */
+  public async forgetMemory(params: {
+    workspaceId: string;
+    actorUserId: string;
+    memoryId: string;
+  }): Promise<{ forgottenMemoryId: string; archived: true }> {
+    const membership = await this.workspaces.assertWorkspaceAccess(
+      params.workspaceId,
+      params.actorUserId,
+      "member",
+    );
+    const existingRes = await this.db.query<{ id: string; sensitivity: MemoryRecord["sensitivity"] }>(
+      `SELECT id, sensitivity FROM memory_records WHERE id = $1 AND workspace_id = $2`,
+      [params.memoryId, params.workspaceId],
+    );
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      throw new NotFoundError(`Memory record not found: ${params.memoryId}`);
+    }
+    if (existing.sensitivity === "owner_private" && membership.role !== "owner") {
+      throw new AuthorizationError(
+        "Only workspace owners can forget owner_private founder memories",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+    await this.db.query(
+      `UPDATE memory_records SET archived = $1 WHERE id = $2 AND workspace_id = $3`,
+      [true, params.memoryId, params.workspaceId],
+    );
+    return { forgottenMemoryId: params.memoryId, archived: true };
+  }
+
+  /**
+   * APEX OMNI 12.0 Section 7: Owner-only structured export of workspace memories.
+   */
+  public async exportOwnerMemory(params: {
+    workspaceId: string;
+    actorUserId: string;
+  }): Promise<{
+    workspaceId: string;
+    exportedAt: string;
+    totalRecords: number;
+    records: MemoryRecord[];
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const records = await this.queryWorkspaceMemories({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+    });
+    return {
+      workspaceId: params.workspaceId,
+      exportedAt: new Date().toISOString(),
+      totalRecords: records.length,
+      records,
     };
   }
 }

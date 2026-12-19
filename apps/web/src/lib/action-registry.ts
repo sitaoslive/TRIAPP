@@ -461,4 +461,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Explicitly discloses simulation-only nature and never fabricates actual historical sales",
     testReference: "apps/api/test/autonomous-company-os-12.test.ts",
   },
+  {
+    actionId: "CORRECT_FOUNDER_MEMORY",
+    intent: "Archive a superseded founder memory and store a scope-classified owner correction",
+    requiredPermission: "authenticated",
+    target: "POST /v1/memory/correct",
+    errorBehavior: "Requires owner role for owner_private memories and returns 404 for unknown records",
+    testReference: "apps/api/test/autonomous-company-os-12.test.ts",
+  },
+  {
+    actionId: "NEGOTIATE_APEX_LIVE_MODE",
+    intent: "Negotiate APEX Live multimodal mode with graceful degradation (full_duplex_voice -> push_to_talk -> text_only)",
+    requiredPermission: "authenticated",
+    target: "POST /v1/voice/negotiate-mode",
+    errorBehavior: "Degrades cleanly based on actual runtime STT/TTS availability, mic permission, and network RTT",
+    testReference: "apps/api/test/autonomous-company-os-12.test.ts",
+  },
 ] as const;

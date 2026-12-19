@@ -723,3 +723,11 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Correlates verified failed/blocked `execution_traces` and `event_outbox` dead-letter rows, separates confirmed causes from hypotheses, recommends reversible recovery actions, and escalates recurring incidents (`>= 2` occurrences) to Software Factory 2.0.
 - **Section 28 — Business Digital Twin & Strategy Simulator (`apps/api/src/modules/wealth/wealth-expansion-service.ts`, `POST /v1/wealth/digital-twin/simulate`):**
   - Pure deterministic financial scenario simulator (`conservative`, `baseline`, `optimistic`) modeling pricing, conversion, traffic, CAC, refunds, payment fees, direct delivery, and fixed operating costs with explicit simulation-only disclosure.
+
+## Milestone 42 — Founder Memory Correction/Forget/Export (Section 7) & APEX Live Graceful Degradation Negotiation (Section 4)
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`218` HTTP routes, `58` wired Web HQ actions, `30` wired Android TRI endpoints, `84/84` DB schema parity, **`152/152` automated tests passing**: `49/49` Vitest files / `130/130` tests + `22/22` Python Pytest tests).
+- **Section 7 — Founder Memory Lifecycle (`apps/api/src/modules/memory/memory-service.ts`, `POST /v1/memory/{correct,forget}`, `GET /v1/memory/export`):**
+  - Implemented scope-classified owner memory correction (`temporary_task`, `reusable_preference`, `project_rule`, `permanent_memory`), right-to-forget archiving, and owner-only memory export with strict `owner_private` enforcement.
+- **Section 4 — APEX Live Runtime Capability Negotiation (`apps/api/src/modules/voice/voice-session-service.ts`, `POST /v1/voice/negotiate-mode`):**
+  - Implemented deterministic graceful degradation (`full_duplex_voice` → `push_to_talk` → `text_only`) based on runtime microphone permission, streaming STT/TTS availability, and measured RTT latency.

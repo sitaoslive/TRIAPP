@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T12:37:27.654Z",
-  "headSha": "4e35921",
+  "generatedAt": "2026-12-19T12:39:34.664Z",
+  "headSha": "acf126b",
   "totals": {
     "exportedSymbols": 142,
-    "httpRoutes": 214,
+    "httpRoutes": 218,
     "duplicateRoutes": 0,
     "databaseTables": 84,
-    "registeredUiActions": 56
+    "registeredUiActions": 58
   },
   "routes": [
     {
@@ -864,6 +864,22 @@
     {
       "method": "POST",
       "path": "/v1/wealth/digital-twin/simulate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/memory/correct"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/memory/forget"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/memory/export"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/voice/negotiate-mode"
     }
   ],
   "databaseTables": [
@@ -1008,7 +1024,9 @@
     "LOAD_CREATIVE_TASTE_PROFILE",
     "ANALYZE_WORLD_INTELLIGENCE",
     "CORRELATE_INCIDENTS",
-    "SIMULATE_DIGITAL_TWIN"
+    "SIMULATE_DIGITAL_TWIN",
+    "CORRECT_FOUNDER_MEMORY",
+    "NEGOTIATE_APEX_LIVE_MODE"
   ],
   "symbols": [
     {

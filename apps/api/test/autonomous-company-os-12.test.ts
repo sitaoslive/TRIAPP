@@ -386,4 +386,108 @@ describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () 
     expect(baseline?.estimatedMonthlyOrders).toBe(40);
     expect(baseline?.profitable).toBe(true);
   });
+
+  it("supports Founder Memory correction/forget/export and APEX Live graceful degradation (Sections 4 & 7)", async () => {
+    const { app, baseUrl, headers, workspaceId } = await bootServer();
+
+    // 1. Store private founder preference -> correct it -> verify superseded archived & new verified fact returned
+    const orig = await app.services.memory.store({
+      workspaceId,
+      actorUserId: "daniela-owner",
+      category: "personal",
+      epistemicType: "verified_fact",
+      provenance: "owner-onboarding",
+      confidence: 0.9,
+      sensitivity: "owner_private",
+      content: "Send daily briefing at 08:00 COT",
+    });
+
+    const corrRes = await fetch(`${baseUrl}/v1/memory/correct`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        memoryId: orig.id,
+        correctedContent: "Send daily briefing at 07:30 COT in concise Spanish",
+        correctionScope: "reusable_preference",
+      }),
+    });
+    expect(corrRes.status).toBe(200);
+    const corrJson = (await corrRes.json()) as {
+      correction: { supersededMemoryId: string; correctedRecord: { id: string; content: string; provenance: string } };
+    };
+    expect(corrJson.correction.supersededMemoryId).toBe(orig.id);
+    expect(corrJson.correction.correctedRecord.provenance).toContain("owner_correction:reusable_preference");
+
+    // 2. Owner export includes the corrected memory and excludes the archived original
+    const expRes = await fetch(`${baseUrl}/v1/memory/export?workspaceId=${workspaceId}`, { headers });
+    expect(expRes.status).toBe(200);
+    const expJson = (await expRes.json()) as { export: { totalRecords: number; records: Array<{ id: string }> } };
+    expect(expJson.export.totalRecords).toBe(1);
+    expect(expJson.export.records[0]?.id).toBe(corrJson.correction.correctedRecord.id);
+
+    // 3. Owner right-to-forget archives the corrected memory -> export returns 0
+    const forgetRes = await fetch(`${baseUrl}/v1/memory/forget`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        memoryId: corrJson.correction.correctedRecord.id,
+      }),
+    });
+    expect(forgetRes.status).toBe(200);
+    const expAfter = (await (await fetch(`${baseUrl}/v1/memory/export?workspaceId=${workspaceId}`, { headers })).json()) as {
+      export: { totalRecords: number };
+    };
+    expect(expAfter.export.totalRecords).toBe(0);
+
+    // 4. APEX Live Mode Negotiation: full_duplex_voice -> push_to_talk (high RTT) -> text_only (no mic)
+    const fullDuplex = (await (
+      await fetch(`${baseUrl}/v1/voice/negotiate-mode`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          microphonePermissionGranted: true,
+          streamingSttAvailable: true,
+          streamingTtsAvailable: true,
+          measuredRttMs: 120,
+          bilingualMode: "mixed",
+        }),
+      })
+    ).json()) as { negotiation: { selectedMode: string; degraded: boolean } };
+    expect(fullDuplex.negotiation.selectedMode).toBe("full_duplex_voice");
+    expect(fullDuplex.negotiation.degraded).toBe(false);
+
+    const ptt = (await (
+      await fetch(`${baseUrl}/v1/voice/negotiate-mode`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          microphonePermissionGranted: true,
+          streamingSttAvailable: true,
+          streamingTtsAvailable: true,
+          measuredRttMs: 750,
+          bilingualMode: "es",
+        }),
+      })
+    ).json()) as { negotiation: { selectedMode: string; degraded: boolean } };
+    expect(ptt.negotiation.selectedMode).toBe("push_to_talk");
+    expect(ptt.negotiation.degraded).toBe(true);
+
+    const textOnly = (await (
+      await fetch(`${baseUrl}/v1/voice/negotiate-mode`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          microphonePermissionGranted: false,
+          streamingSttAvailable: true,
+          streamingTtsAvailable: true,
+          measuredRttMs: 80,
+          bilingualMode: "en",
+        }),
+      })
+    ).json()) as { negotiation: { selectedMode: string; degraded: boolean } };
+    expect(textOnly.negotiation.selectedMode).toBe("text_only");
+    expect(textOnly.negotiation.degraded).toBe(true);
+  });
 });

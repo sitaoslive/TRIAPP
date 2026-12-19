@@ -5685,5 +5685,88 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { simulation });
       },
     },
+    {
+      method: "POST",
+      path: "/v1/memory/correct",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              memoryId: z.string().min(1),
+              correctedContent: z.string().min(1),
+              correctionScope: z.enum([
+                "temporary_task",
+                "reusable_preference",
+                "project_rule",
+                "permanent_memory",
+              ]),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const result = await services.memory.correctMemory({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { correction: result });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/memory/forget",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              memoryId: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const result = await services.memory.forgetMemory({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { forgotten: result });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/memory/export",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const exported = await services.memory.exportOwnerMemory({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { export: exported });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/voice/negotiate-mode",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              microphonePermissionGranted: z.boolean(),
+              streamingSttAvailable: z.boolean(),
+              streamingTtsAvailable: z.boolean(),
+              measuredRttMs: z.number().nonnegative(),
+              bilingualMode: z.enum(["es", "en", "mixed"]),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const negotiation = services.voice.negotiateLiveMode(body);
+        sendJson(ctx.res, 200, { negotiation });
+      },
+    },
   ];
 }

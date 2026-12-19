@@ -229,6 +229,77 @@ export class VoiceSessionService {
     return { ...(await this.requireOwnedSession(sessionId, actorUserId)) };
   }
 
+  /**
+   * APEX OMNI 12.0 Section 4: APEX Live Runtime Capability Negotiation & Graceful Degradation.
+   * Evaluates discovered streaming STT/TTS availability, microphone permission, and measured RTT
+   * to select `full_duplex_voice` -> `push_to_talk` -> `text_only` cleanly.
+   */
+  public negotiateLiveMode(params: {
+    microphonePermissionGranted: boolean;
+    streamingSttAvailable: boolean;
+    streamingTtsAvailable: boolean;
+    measuredRttMs: number;
+    bilingualMode: "es" | "en" | "mixed";
+  }): {
+    selectedMode: "full_duplex_voice" | "push_to_talk" | "text_only";
+    degraded: boolean;
+    degradationReason: string | null;
+    bilingualMode: "es" | "en" | "mixed";
+    components: {
+      speechCapture: "ready" | "unavailable";
+      transcription: "streaming" | "batch_ptt" | "disabled";
+      speechSynthesis: "streaming" | "disabled";
+      turnDetection: "full_duplex" | "manual_ptt" | "text_submit";
+    };
+  } {
+    if (!params.microphonePermissionGranted || !params.streamingSttAvailable) {
+      return {
+        selectedMode: "text_only",
+        degraded: true,
+        degradationReason: !params.microphonePermissionGranted
+          ? "Microphone permission not granted; degraded safely to text_only."
+          : "Streaming STT provider unavailable; degraded safely to text_only.",
+        bilingualMode: params.bilingualMode,
+        components: {
+          speechCapture: "unavailable",
+          transcription: "disabled",
+          speechSynthesis: params.streamingTtsAvailable ? "streaming" : "disabled",
+          turnDetection: "text_submit",
+        },
+      };
+    }
+
+    if (!params.streamingTtsAvailable || params.measuredRttMs > 450) {
+      return {
+        selectedMode: "push_to_talk",
+        degraded: true,
+        degradationReason: !params.streamingTtsAvailable
+          ? "Streaming TTS provider unavailable; degraded to push_to_talk."
+          : `Network RTT (${params.measuredRttMs}ms) exceeds full-duplex threshold (450ms); degraded to push_to_talk.`,
+        bilingualMode: params.bilingualMode,
+        components: {
+          speechCapture: "ready",
+          transcription: "batch_ptt",
+          speechSynthesis: params.streamingTtsAvailable ? "streaming" : "disabled",
+          turnDetection: "manual_ptt",
+        },
+      };
+    }
+
+    return {
+      selectedMode: "full_duplex_voice",
+      degraded: false,
+      degradationReason: null,
+      bilingualMode: params.bilingualMode,
+      components: {
+        speechCapture: "ready",
+        transcription: "streaming",
+        speechSynthesis: "streaming",
+        turnDetection: "full_duplex",
+      },
+    };
+  }
+
   private async requireOwnedSession(sessionId: string, actorUserId: string): Promise<VoiceSession> {
     const res = await this.db.query<VoiceSessionRow>(
       `SELECT session_id, workspace_id, owner_user_id, language,
