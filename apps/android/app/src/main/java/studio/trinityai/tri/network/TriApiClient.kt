@@ -297,6 +297,24 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
+    fun ingestSecureDocument(
+        workspaceId: String,
+        filename: String,
+        mimeType: String,
+        contentText: String,
+        confidential: Boolean,
+        bearerToken: String,
+    ): Pair<Int, String> {
+        val safeText = contentText.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+        val body = """{"workspaceId":"$workspaceId","filename":"$filename","mimeType":"$mimeType","contentText":"$safeText","confidential":$confidential}"""
+        return request(
+            method = "POST",
+            path = "/v1/assets/documents/ingest",
+            bearerToken = bearerToken,
+            jsonBody = body,
+        )
+    }
+
     private fun request(
         method: String,
         path: String,

@@ -485,4 +485,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Enforces workspace viewer isolation and flags critical unresolved security findings",
     testReference: "apps/api/test/autonomous-company-os-12.test.ts",
   },
+  {
+    actionId: "INGEST_SECURE_DOCUMENT",
+    intent: "Ingest and security-scan uploaded workspace documents without auto-exposing confidential files to shared memory",
+    requiredPermission: "authenticated",
+    target: "POST /v1/assets/documents/ingest",
+    errorBehavior: "Blocks executable MIME types, script tags, and prompt-injection payloads (400)",
+    testReference: "apps/api/test/part4-universal-platform-ops.test.ts",
+  },
+  {
+    actionId: "INSPECT_CREATIVE_QUALITY",
+    intent: "Run independent deterministic Creative Quality Intelligence inspection on media artifacts",
+    requiredPermission: "authenticated",
+    target: "POST /v1/cinema/inspect-quality",
+    errorBehavior: "Rejects defective media (422) and caps regeneration loops at 3 attempts",
+    testReference: "apps/api/test/part4-universal-platform-ops.test.ts",
+  },
 ] as const;

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T13:44:15.539Z",
-  "headSha": "14743a4",
+  "generatedAt": "2026-12-19T13:46:46.498Z",
+  "headSha": "a878847",
   "totals": {
     "exportedSymbols": 144,
-    "httpRoutes": 219,
+    "httpRoutes": 221,
     "duplicateRoutes": 0,
     "databaseTables": 84,
-    "registeredUiActions": 59
+    "registeredUiActions": 61
   },
   "routes": [
     {
@@ -884,6 +884,14 @@
     {
       "method": "GET",
       "path": "/v1/sentinel/security-posture"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/assets/documents/ingest"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/inspect-quality"
     }
   ],
   "databaseTables": [
@@ -1031,7 +1039,9 @@
     "SIMULATE_DIGITAL_TWIN",
     "CORRECT_FOUNDER_MEMORY",
     "NEGOTIATE_APEX_LIVE_MODE",
-    "LOAD_SECURITY_POSTURE"
+    "LOAD_SECURITY_POSTURE",
+    "INGEST_SECURE_DOCUMENT",
+    "INSPECT_CREATIVE_QUALITY"
   ],
   "symbols": [
     {

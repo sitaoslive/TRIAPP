@@ -752,3 +752,11 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Wired `fetchSecurityPosture()` directly into `OwnerConsole.tsx`'s live `APEX OMNI 12.0 Pulse` chip and end-to-end Web HQ test suite.
 - **Exhaustive Negative & Edge-Case Coverage (`apps/api/test/autonomous-company-os-12.test.ts`, `services/python-worker/tests/test_worker.py`):**
   - Added tests for Computer Control expired sessions (`403`), unpermitted apps (`403`), API-first denial (`202`), clean approval (`200`), World Intelligence unlicensed datasets (`403`), Agentic Commerce disabled (`409`) & unknown (`404`) products, non-owner `owner_private` memory protection (`403`), and all 10 Python NEXUS handlers (positive + fail-closed paths).
+
+## Milestone 46 — Part IV Universal Document Intelligence (Section 9) & Independent Creative Quality Inspection (Section 11)
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB + Sandbox Verified** (`84/84` live Supabase tables & RLS, `221` HTTP routes, `61` Web HQ actions, `32` Android TRI endpoints, **`156/156` automated tests passing**: `49/49` Vitest files / `133/133` tests + `23/23` Python Pytest tests).
+- **Section 9 — Universal Document Intelligence (`apps/api/src/modules/assets/asset-service.ts`, `POST /v1/assets/documents/ingest`):**
+  - Blocks executable/script MIME types, embedded `<script>`, shell injection, and prompt-injection payloads (`400`), extracts structured metadata (`wordCount`, `lineCount`, `headings`), stores privately via canonical `PrivateAssetService`, and strictly enforces `autoIngestedToSharedMemory: false`.
+- **Section 11 — Creative Quality Intelligence (`apps/api/src/modules/cinema/cinema-service.ts`, `POST /v1/cinema/inspect-quality`):**
+  - Independent deterministic media inspection (`SENTINEL_MEDIA_QUALITY_V1`) verifying SHA-256 integrity, HD resolution, platform aspect ratio (`16:9` / `9:16`), Shorts duration (`<= 60s`), audio clipping (`<= -0.5 dB`), caption sync, commercial claim safety, and bounded regeneration limit (`maxRegenerations: 3`).

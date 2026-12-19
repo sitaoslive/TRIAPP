@@ -5781,5 +5781,58 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { posture });
       },
     },
+    {
+      method: "POST",
+      path: "/v1/assets/documents/ingest",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              filename: z.string().min(1),
+              mimeType: z.string().min(1),
+              contentText: z.string(),
+              confidential: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const ingested = await services.assets.ingestAndInspectDocument({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { ingested });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/inspect-quality",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              assetSha256: z.string().min(1),
+              targetPlatform: z.enum(["youtube_long", "youtube_shorts", "instagram_reels", "carousel"]),
+              widthPx: z.number().int().positive(),
+              heightPx: z.number().int().positive(),
+              durationSeconds: z.number().nonnegative(),
+              audioPeakDb: z.number(),
+              captionsSynchronized: z.boolean(),
+              claimCopy: z.string(),
+              regenerationAttempt: z.number().int().nonnegative(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const inspection = await services.cinema.inspectCreativeMediaArtifact({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, inspection.passed ? 200 : 422, { inspection });
+      },
+    },
   ];
 }

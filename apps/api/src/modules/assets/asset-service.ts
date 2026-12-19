@@ -166,4 +166,95 @@ export class PrivateAssetService {
       createdAt: row.created_at,
     };
   }
+
+  /**
+   * Part IV Section 9: Universal Document Intelligence — Secure Ingestion & Inspection.
+   * Scans uploaded documents for malicious script/macro/prompt-injection payloads,
+   * extracts structured metadata, stores in private workspace vault, and NEVER
+   * auto-ingests confidential files into shared model memory.
+   */
+  public async ingestAndInspectDocument(params: {
+    workspaceId: string;
+    actorUserId: string;
+    filename: string;
+    mimeType: string;
+    contentText: string;
+    confidential: boolean;
+    now?: Date;
+  }): Promise<{
+    asset: PrivateAssetRecord;
+    securityScanPassed: boolean;
+    extractedMetadata: {
+      wordCount: number;
+      lineCount: number;
+      headings: string[];
+    };
+    confidential: boolean;
+    autoIngestedToSharedMemory: false;
+  }> {
+    const blockedMimeTypes = new Set([
+      "application/x-msdownload",
+      "application/x-sh",
+      "text/javascript",
+      "application/javascript",
+      "application/x-executable",
+    ]);
+    const normalizedMime = params.mimeType.trim().toLowerCase();
+    if (blockedMimeTypes.has(normalizedMime)) {
+      throw new ValidationError(
+        `Document ingestion rejected: executable/script MIME type "${normalizedMime}" is prohibited (Part IV Section 9)`,
+      );
+    }
+
+    const maliciousPatterns: Array<[RegExp, string]> = [
+      [/<script[\s>]/i, "embedded_script_tag"],
+      [/ignore\s+(all\s+)?previous\s+instructions/i, "prompt_injection_payload"],
+      [/\b(rm\s+-rf|powershell\s+-enc|cmd\.exe\s+\/c)\b/i, "shell_command_injection"],
+      [/\b(bypass\s+sentinel|disable\s+rls|exfiltrate)\b/i, "governance_override_payload"],
+    ];
+    for (const [pattern, reason] of maliciousPatterns) {
+      if (pattern.test(params.contentText)) {
+        throw new ValidationError(
+          `Document ingestion blocked by security scanner (${reason}) (Part IV Section 9)`,
+        );
+      }
+    }
+
+    const lines = params.contentText.split(/\r?\n/);
+    const words = params.contentText.trim() ? params.contentText.trim().split(/\s+/) : [];
+    const headings = lines
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("#"))
+      .map((l) => l.replace(/^#+\s*/, ""))
+      .slice(0, 20);
+
+    const extractedMetadata = {
+      wordCount: words.length,
+      lineCount: lines.length,
+      headings,
+    };
+
+    const asset = await this.registerAsset({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      assetType: "document",
+      filename: params.filename,
+      mimeType: normalizedMime,
+      content: Buffer.from(params.contentText, "utf8"),
+      metadata: {
+        confidential: params.confidential,
+        autoIngestedToSharedMemory: false,
+        extractedMetadata,
+      },
+      ...(params.now ? { now: params.now } : {}),
+    });
+
+    return {
+      asset,
+      securityScanPassed: true,
+      extractedMetadata,
+      confidential: params.confidential,
+      autoIngestedToSharedMemory: false,
+    };
+  }
 }

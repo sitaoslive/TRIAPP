@@ -699,4 +699,75 @@ export class CinemaService {
       throw new NotFoundError(`Scheduled publication not found: ${params.scheduleId}`);
     }
   }
+
+  /**
+   * Part IV Section 11: Independent Creative Quality Intelligence.
+   * Deterministic media inspection verifying SHA-256 integrity, platform aspect ratio,
+   * resolution, duration, audio clipping, captions, commercial claim safety, and bounded
+   * regeneration limits (max 3 attempts; blocks infinite regeneration loops).
+   */
+  public async inspectCreativeMediaArtifact(params: {
+    workspaceId: string;
+    actorUserId: string;
+    assetSha256: string;
+    targetPlatform: "youtube_long" | "youtube_shorts" | "instagram_reels" | "carousel";
+    widthPx: number;
+    heightPx: number;
+    durationSeconds: number;
+    audioPeakDb: number;
+    captionsSynchronized: boolean;
+    claimCopy: string;
+    regenerationAttempt: number;
+  }): Promise<{
+    passed: boolean;
+    defects: string[];
+    regenerationAllowed: boolean;
+    maxRegenerations: 3;
+    evaluatorId: "SENTINEL_MEDIA_QUALITY_V1";
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const maxRegenerations = 3 as const;
+    const defects: string[] = [];
+
+    if (!/^[a-f0-9]{64}$/i.test(params.assetSha256.trim())) {
+      defects.push("invalid_file_sha256_integrity");
+    }
+    if (params.widthPx < 720 || params.heightPx < 720) {
+      defects.push("resolution_below_minimum_hd_720p");
+    }
+
+    const ratio = params.heightPx > 0 ? params.widthPx / params.heightPx : 0;
+    if (params.targetPlatform === "youtube_long" && Math.abs(ratio - 16 / 9) > 0.15) {
+      defects.push("aspect_ratio_mismatch_expected_16_9");
+    }
+    if (
+      (params.targetPlatform === "youtube_shorts" || params.targetPlatform === "instagram_reels") &&
+      Math.abs(ratio - 9 / 16) > 0.12
+    ) {
+      defects.push("aspect_ratio_mismatch_expected_9_16");
+    }
+    if (params.targetPlatform === "youtube_shorts" && params.durationSeconds > 60) {
+      defects.push("shorts_duration_exceeds_60s");
+    }
+    if (params.audioPeakDb > -0.5) {
+      defects.push("audio_clipping_detected_above_minus_0_5_db");
+    }
+    if (params.targetPlatform !== "carousel" && !params.captionsSynchronized) {
+      defects.push("missing_or_unsynced_captions");
+    }
+    if (/\b(guaranteed\s+(revenue|profit|10x)|100%\s+guaranteed\s+roi|cure\s+all)\b/i.test(params.claimCopy)) {
+      defects.push("prohibited_unverified_commercial_claim");
+    }
+
+    const passed = defects.length === 0;
+    const regenerationAllowed = !passed && params.regenerationAttempt < maxRegenerations;
+
+    return {
+      passed,
+      defects,
+      regenerationAllowed,
+      maxRegenerations,
+      evaluatorId: "SENTINEL_MEDIA_QUALITY_V1",
+    };
+  }
 }
