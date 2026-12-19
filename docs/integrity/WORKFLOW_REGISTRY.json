@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T11:43:36.438Z",
-  "headSha": "90bd08a",
+  "generatedAt": "2026-12-19T11:45:27.432Z",
+  "headSha": "e5731c3",
   "schedulerOwnershipPolicy": {
     "NEXUS": "Authoritative internal missions, task graphs, leases, heartbeats, and durable recovery",
     "n8n": "Designated external integration automation only (must never duplicate NEXUS missions)",
