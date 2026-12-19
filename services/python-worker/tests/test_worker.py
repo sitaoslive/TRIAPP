@@ -431,3 +431,33 @@ def test_outbox_drain_endpoint_fail_closed_and_audit_logged() -> None:
         assert audit_row["outcome"] == "allowed"
     finally:
         db.close()
+
+
+def test_python_schema_forbids_fal_provider_in_media_jobs() -> None:
+    import sqlite3
+
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute(
+            """
+            INSERT INTO creative_campaigns
+              (id, workspace_id, project_id, title, commercial_objective, status,
+               budget_cap_cents, visual_bible_json, script_json, created_at, updated_at)
+            VALUES ('camp-1', 'ws-1', NULL, 'Test', 'Obj', 'draft', 100, '{}', '{}', $1, $2)
+            """,
+            (now, now),
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute(
+                """
+                INSERT INTO media_generation_jobs
+                  (id, workspace_id, campaign_id, scene_id, provider, model, generation_type,
+                   idempotency_key, prompt, estimated_cost_cents, status, created_at, updated_at)
+                VALUES ('mj-1', 'ws-1', 'camp-1', NULL, 'fal.ai', 'ltx', 'image_to_video',
+                        'k-fal', 'test', 10, 'queued', $1, $2)
+                """,
+                (now, now),
+            )
+    finally:
+        db.close()

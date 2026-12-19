@@ -108,7 +108,7 @@ export function buildApiApplication(deps: {
     memory,
   });
   const voice = new VoiceSessionService(workspaces, jarvis);
-  const proactive = new ProactiveTriggerEvaluator(workspaces, outbox);
+  const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
   const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
   const delegations = new SpecialistDelegationService(workspaces, emergency);
   const evaluator = new AgentEvaluationRunner(jarvis);

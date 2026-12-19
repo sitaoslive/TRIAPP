@@ -434,6 +434,103 @@ const CinemaScheduleBodySchema = z
   })
   .strict();
 
+const ResumeHermesSessionBodySchema = z
+  .object({
+    sessionId: z.string().min(1),
+    expectedWorkspaceId: z.string().min(1),
+  })
+  .strict();
+
+const CinemaProductRefBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    name: z.string().min(1),
+    materialNotes: z.string().min(1),
+    dimensions: z.record(z.string(), z.unknown()).default({}),
+    preservationRules: z.array(z.string()).default([]),
+    assetId: z.string().min(1).nullable().optional(),
+  })
+  .strict();
+
+const CinemaCampaignTransitionBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    campaignId: z.string().min(1),
+    nextStatus: z.enum([
+      "draft",
+      "researching",
+      "strategy_ready",
+      "concept_ready",
+      "script_ready",
+      "storyboard_ready",
+      "generating_images",
+      "inspecting_images",
+      "generating_video",
+      "editing",
+      "inspecting_final_media",
+      "awaiting_approval",
+      "approved",
+      "scheduled",
+      "publishing",
+      "published",
+      "measuring_performance",
+      "completed",
+      "blocked",
+      "failed",
+      "cancelled",
+    ]),
+  })
+  .strict();
+
+const CinemaSceneBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    campaignId: z.string().min(1),
+    sceneNumber: z.number().int().min(1),
+    durationSeconds: z.number().int().min(1).max(60),
+    imagePrompt: z.string().min(1),
+    motionPrompt: z.string().default(""),
+    keyframeAssetId: z.string().min(1).nullable().optional(),
+  })
+  .strict();
+
+const CinemaTimelineBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    campaignId: z.string().min(1),
+    version: z.number().int().min(1),
+    tracks: z.array(z.record(z.string(), z.unknown())).min(1),
+    exportSettings: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+
+const CinemaCarouselBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    campaignId: z.string().min(1),
+    title: z.string().min(1),
+    version: z.number().int().min(1),
+    slides: z
+      .array(
+        z.object({
+          index: z.number().int().min(1),
+          headline: z.string().min(1),
+          body: z.string().min(1),
+          assetId: z.string().min(1).optional(),
+        }),
+      )
+      .min(1),
+  })
+  .strict();
+
+const CinemaConfirmPublishedBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    scheduleId: z.string().min(1),
+    externalPostId: z.string().min(1),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -1241,6 +1338,126 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, schedule.deduplicated ? 200 : 201, { schedule });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/hermes/sessions/resume",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ResumeHermesSessionBodySchema, await readJsonBody(ctx.req));
+        const session = await services.hermesSessions.resumeSession({
+          sessionId: body.sessionId,
+          expectedWorkspaceId: body.expectedWorkspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { session });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/products",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaProductRefBodySchema, await readJsonBody(ctx.req));
+        const product = await services.cinema.registerProductReference({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          name: body.name,
+          materialNotes: body.materialNotes,
+          dimensions: body.dimensions,
+          preservationRules: body.preservationRules,
+          ...(body.assetId !== undefined ? { assetId: body.assetId } : {}),
+        });
+        sendJson(ctx.res, 201, { product });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/campaigns/transition",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaCampaignTransitionBodySchema, await readJsonBody(ctx.req));
+        const campaign = await services.cinema.transitionCampaignStatus({
+          workspaceId: body.workspaceId,
+          campaignId: body.campaignId,
+          actorUserId: principal.userId,
+          nextStatus: body.nextStatus,
+        });
+        sendJson(ctx.res, 200, { campaign });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/scenes",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaSceneBodySchema, await readJsonBody(ctx.req));
+        const scene = await services.cinema.addScene({
+          workspaceId: body.workspaceId,
+          campaignId: body.campaignId,
+          actorUserId: principal.userId,
+          sceneNumber: body.sceneNumber,
+          durationSeconds: body.durationSeconds,
+          imagePrompt: body.imagePrompt,
+          motionPrompt: body.motionPrompt,
+          ...(body.keyframeAssetId !== undefined ? { keyframeAssetId: body.keyframeAssetId } : {}),
+        });
+        sendJson(ctx.res, 201, { scene });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/timelines",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaTimelineBodySchema, await readJsonBody(ctx.req));
+        const timeline = await services.cinema.saveTimeline({
+          workspaceId: body.workspaceId,
+          campaignId: body.campaignId,
+          actorUserId: principal.userId,
+          version: body.version,
+          tracks: body.tracks,
+          exportSettings: body.exportSettings,
+        });
+        sendJson(ctx.res, 201, { timeline });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/carousels",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaCarouselBodySchema, await readJsonBody(ctx.req));
+        const carousel = await services.cinema.saveCarousel({
+          workspaceId: body.workspaceId,
+          campaignId: body.campaignId,
+          actorUserId: principal.userId,
+          title: body.title,
+          version: body.version,
+          slides: body.slides.map((s) => ({
+            index: s.index,
+            headline: s.headline,
+            body: s.body,
+            ...(s.assetId !== undefined ? { assetId: s.assetId } : {}),
+          })),
+        });
+        sendJson(ctx.res, 201, { carousel });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/schedules/confirm",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CinemaConfirmPublishedBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        await services.cinema.confirmPublished({
+          workspaceId: body.workspaceId,
+          scheduleId: body.scheduleId,
+          externalPostId: body.externalPostId,
+        });
+        sendJson(ctx.res, 200, { status: "published", scheduleId: body.scheduleId });
       },
     },
   ];

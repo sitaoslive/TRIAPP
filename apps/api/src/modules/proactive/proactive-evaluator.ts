@@ -1,3 +1,4 @@
+import type { DatabaseClient } from "../../db/types.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
@@ -23,14 +24,19 @@ export interface ProactiveDecision {
 /**
  * Prompt 03 Section 38: Event-Driven Proactive Intelligence Evaluator.
  * Evaluates urgency, enforces quiet hours (20:00–06:00 local hour) for non-critical
- * triggers, deduplicates events, and queues notifications via the transactional outbox.
+ * triggers, and deduplicates durably against `event_outbox` so restarts never duplicate alerts.
  */
 export class ProactiveTriggerEvaluator {
+  private readonly db: DatabaseClient;
   private readonly workspaces: WorkspaceService;
   private readonly outbox: EventOutboxService;
-  private readonly seenKeys = new Set<string>();
 
-  public constructor(workspaces: WorkspaceService, outbox: EventOutboxService) {
+  public constructor(
+    db: DatabaseClient,
+    workspaces: WorkspaceService,
+    outbox: EventOutboxService,
+  ) {
+    this.db = db;
     this.workspaces = workspaces;
     this.outbox = outbox;
   }
@@ -46,9 +52,14 @@ export class ProactiveTriggerEvaluator {
   }): Promise<ProactiveDecision> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
 
-    const dedupeKey = `${params.workspaceId}:${params.eventId}`;
+    const outboxEventId = `proactive.briefing:${params.eventId}`;
     const urgency = this.classifyUrgency(params.triggerType);
-    if (this.seenKeys.has(dedupeKey)) {
+
+    const existing = await this.db.query<{ event_id: string }>(
+      "SELECT event_id FROM event_outbox WHERE event_id = $1 AND workspace_id = $2",
+      [outboxEventId, params.workspaceId],
+    );
+    if (existing.rows.length > 0) {
       return {
         eventId: params.eventId,
         workspaceId: params.workspaceId,
@@ -58,7 +69,6 @@ export class ProactiveTriggerEvaluator {
         summary: params.summary,
       };
     }
-    this.seenKeys.add(dedupeKey);
 
     const hour = params.localHour ?? (params.now ?? new Date()).getUTCHours();
     const inQuietHours = hour >= 20 || hour < 6;
@@ -66,7 +76,7 @@ export class ProactiveTriggerEvaluator {
       inQuietHours && urgency !== "critical" ? "defer_quiet_hours" : "notify_now";
 
     await this.outbox.enqueue({
-      eventId: `proactive.briefing:${params.eventId}`,
+      eventId: outboxEventId,
       workspaceId: params.workspaceId,
       eventType:
         action === "notify_now" ? "proactive.notification.queued" : "proactive.notification.deferred",
