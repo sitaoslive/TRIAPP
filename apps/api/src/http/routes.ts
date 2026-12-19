@@ -2068,6 +2068,36 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     {
       method: "POST",
+      path: "/v1/cinema/carousels/regenerate-slide",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              carouselId: z.string().min(1),
+              slideIndex: z.number().int().min(1),
+              headline: z.string().min(1),
+              body: z.string().min(1),
+              assetId: z.string().min(1).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const carousel = await services.cinema.regenerateCarouselSlide({
+          workspaceId: body.workspaceId,
+          carouselId: body.carouselId,
+          actorUserId: principal.userId,
+          slideIndex: body.slideIndex,
+          headline: body.headline,
+          body: body.body,
+          ...(body.assetId !== undefined ? { assetId: body.assetId } : {}),
+        });
+        sendJson(ctx.res, 200, { carousel });
+      },
+    },
+    {
+      method: "POST",
       path: "/v1/cinema/schedules/confirm",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
@@ -3971,6 +4001,38 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           ...(body.incomingVersion !== undefined ? { incomingVersion: body.incomingVersion } : {}),
         });
         sendJson(ctx.res, 200, { record });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/ghl/workflows/analyze",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              workflows: z
+                .array(
+                  z
+                    .object({
+                      id: z.string().min(1),
+                      name: z.string().min(1),
+                      source: z.enum(["ghl", "trinity_native"]),
+                      triggerEvent: z.string().min(1),
+                      outboundChannels: z.array(z.string()),
+                      nextWorkflowIds: z.array(z.string()),
+                    })
+                    .strict(),
+                )
+                .min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const analysis = services.ghlSync.analyzeWorkflowGraph(body.workflows);
+        sendJson(ctx.res, 200, { analysis });
       },
     },
     {

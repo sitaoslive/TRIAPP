@@ -217,4 +217,117 @@ export class GhlSyncRegistryService {
       payloadChecksum: r.payload_checksum,
     }));
   }
+
+  /**
+   * Part II Section 15: GHL & Trinity Native Workflow Conflict, Duplicate-Trigger & Loop Graph Analyzer.
+   * Detects duplicate triggers on the same event, competing outbound messaging collisions,
+   * and circular workflow dependency cycles before activation.
+   */
+  public analyzeWorkflowGraph(
+    workflows: ReadonlyArray<{
+      id: string;
+      name: string;
+      source: "ghl" | "trinity_native";
+      triggerEvent: string;
+      outboundChannels: string[];
+      nextWorkflowIds: string[];
+    }>,
+  ): {
+    safeToActivate: boolean;
+    totalWorkflowsAnalyzed: number;
+    duplicateTriggers: Array<{ triggerEvent: string; workflowIds: string[]; crossSystemConflict: boolean }>;
+    messagingCollisions: Array<{ triggerEvent: string; channel: string; workflowIds: string[] }>;
+    circularLoops: string[][];
+  } {
+    const byTrigger = new Map<string, Array<{ id: string; source: "ghl" | "trinity_native"; outboundChannels: string[] }>>();
+    const adjacency = new Map<string, string[]>();
+
+    for (const wf of workflows) {
+      const normalizedTrigger = wf.triggerEvent.trim().toLowerCase();
+      const group = byTrigger.get(normalizedTrigger) ?? [];
+      group.push({ id: wf.id, source: wf.source, outboundChannels: wf.outboundChannels });
+      byTrigger.set(normalizedTrigger, group);
+      adjacency.set(wf.id, wf.nextWorkflowIds);
+    }
+
+    const duplicateTriggers: Array<{ triggerEvent: string; workflowIds: string[]; crossSystemConflict: boolean }> = [];
+    const messagingCollisions: Array<{ triggerEvent: string; channel: string; workflowIds: string[] }> = [];
+
+    for (const [triggerEvent, group] of byTrigger.entries()) {
+      if (group.length > 1) {
+        const sources = new Set(group.map((g) => g.source));
+        duplicateTriggers.push({
+          triggerEvent,
+          workflowIds: group.map((g) => g.id),
+          crossSystemConflict: sources.size > 1,
+        });
+
+        const byChannel = new Map<string, string[]>();
+        for (const wf of group) {
+          for (const ch of wf.outboundChannels) {
+            const normCh = ch.trim().toLowerCase();
+            if (!normCh) continue;
+            const list = byChannel.get(normCh) ?? [];
+            list.push(wf.id);
+            byChannel.set(normCh, list);
+          }
+        }
+        for (const [channel, wfIds] of byChannel.entries()) {
+          if (wfIds.length > 1) {
+            messagingCollisions.push({ triggerEvent, channel, workflowIds: wfIds });
+          }
+        }
+      }
+    }
+
+    // DFS cycle detection across nextWorkflowIds
+    const visited = new Set<string>();
+    const onStack = new Set<string>();
+    const stack: string[] = [];
+    const circularLoops: string[][] = [];
+    const seenCycleKeys = new Set<string>();
+
+    const dfs = (nodeId: string): void => {
+      visited.add(nodeId);
+      onStack.add(nodeId);
+      stack.push(nodeId);
+
+      for (const nextId of adjacency.get(nodeId) ?? []) {
+        if (!adjacency.has(nextId)) continue;
+        if (!visited.has(nextId)) {
+          dfs(nextId);
+        } else if (onStack.has(nextId)) {
+          const cycleStart = stack.indexOf(nextId);
+          const cycle = [...stack.slice(cycleStart), nextId];
+          const key = [...cycle.slice(0, -1)].sort().join("->");
+          if (!seenCycleKeys.has(key)) {
+            seenCycleKeys.add(key);
+            circularLoops.push(cycle);
+          }
+        }
+      }
+
+      stack.pop();
+      onStack.delete(nodeId);
+    };
+
+    for (const wf of workflows) {
+      if (!visited.has(wf.id)) {
+        dfs(wf.id);
+      }
+    }
+
+    const safeToActivate =
+      duplicateTriggers.length === 0 &&
+      messagingCollisions.length === 0 &&
+      circularLoops.length === 0;
+
+    return {
+      safeToActivate,
+      totalWorkflowsAnalyzed: workflows.length,
+      duplicateTriggers,
+      messagingCollisions,
+      circularLoops,
+    };
+  }
 }

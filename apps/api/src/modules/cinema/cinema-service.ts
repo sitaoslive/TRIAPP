@@ -554,6 +554,110 @@ export class CinemaService {
   }
 
   /**
+   * Part II Section 22: Advanced Carousel Factory — Single-Slide Regeneration.
+   * Updates or regenerates one target slide without touching or regenerating other slides,
+   * preserving visual continuity while incrementing carousel version and recording outbox audit.
+   */
+  public async regenerateCarouselSlide(params: {
+    workspaceId: string;
+    carouselId: string;
+    actorUserId: string;
+    slideIndex: number;
+    headline: string;
+    body: string;
+    assetId?: string;
+    now?: Date;
+  }): Promise<{
+    id: string;
+    version: number;
+    regeneratedSlideIndex: number;
+    untouchedSlideCount: number;
+    slides: Array<{ index: number; headline: string; body: string; assetId?: string }>;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    if (!params.headline.trim() || !params.body.trim()) {
+      throw new ValidationError("Slide headline and body are required");
+    }
+    const existingRes = await this.db.query<{
+      id: string;
+      version: number | string;
+      slides_json: string;
+    }>(
+      `SELECT id, version, slides_json FROM carousel_compositions
+       WHERE id = $1 AND workspace_id = $2`,
+      [params.carouselId, params.workspaceId],
+    );
+    const row = existingRes.rows[0];
+    if (!row) {
+      throw new NotFoundError(`Carousel composition not found: ${params.carouselId}`);
+    }
+
+    const slides = JSON.parse(row.slides_json) as Array<{
+      index: number;
+      headline: string;
+      body: string;
+      assetId?: string;
+    }>;
+    const targetPos = slides.findIndex((s) => s.index === params.slideIndex);
+    if (targetPos === -1) {
+      throw new NotFoundError(
+        `Slide index ${params.slideIndex} not found in carousel "${params.carouselId}"`,
+      );
+    }
+
+    const updatedSlides = slides.map((slide, idx) =>
+      idx === targetPos
+        ? {
+            index: slide.index,
+            headline: params.headline.trim(),
+            body: params.body.trim(),
+            ...(params.assetId !== undefined
+              ? { assetId: params.assetId }
+              : slide.assetId !== undefined
+                ? { assetId: slide.assetId }
+                : {}),
+          }
+        : slide,
+    );
+
+    const nextVersion = Number(row.version) + 1;
+    const now = params.now ?? new Date();
+    const nowIso = now.toISOString();
+
+    await this.db.withTransaction(async (tx) => {
+      await tx.query(
+        `UPDATE carousel_compositions
+         SET slides_json = $1, version = $2, updated_at = $3
+         WHERE id = $4 AND workspace_id = $5`,
+        [JSON.stringify(updatedSlides), nextVersion, nowIso, params.carouselId, params.workspaceId],
+      );
+      await this.outbox.enqueue(
+        {
+          eventId: `cinema.carousel.slide_regenerated:${params.carouselId}:v${nextVersion}:s${params.slideIndex}`,
+          workspaceId: params.workspaceId,
+          eventType: "cinema.carousel.slide_regenerated",
+          payload: {
+            carouselId: params.carouselId,
+            slideIndex: params.slideIndex,
+            version: nextVersion,
+            untouchedSlideCount: updatedSlides.length - 1,
+          },
+          now,
+        },
+        tx,
+      );
+    });
+
+    return {
+      id: params.carouselId,
+      version: nextVersion,
+      regeneratedSlideIndex: params.slideIndex,
+      untouchedSlideCount: updatedSlides.length - 1,
+      slides: updatedSlides,
+    };
+  }
+
+  /**
    * Sections 37–38 & 59: Governed GHL Publication Scheduler.
    * Schedules as 'scheduled' (NEVER 'published'), deduplicates by idempotencyKey,
    * and requires matching approved asset version.

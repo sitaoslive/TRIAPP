@@ -338,5 +338,147 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
     });
     expect(searchWsB.status).toBe(200);
     expect(((await searchWsB.json()) as { results: { totalMatches: number } }).results.totalMatches).toBe(0);
+
+    // 7. Part II Section 22: Advanced Carousel Factory — Single-Slide Regeneration (without touching other slides)
+    const campRes = await fetch(`${baseUrl}/v1/cinema/campaigns`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsA.id,
+        title: "Trinity Studio Launch Carousel",
+        commercialObjective: "Drive verified Trinity To Start sales",
+        budgetCapCents: 200,
+      }),
+    });
+    expect(campRes.status).toBe(201);
+    const campaignId = ((await campRes.json()) as { campaign: { id: string } }).campaign.id;
+
+    const carouselRes = await fetch(`${baseUrl}/v1/cinema/carousels`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsA.id,
+        campaignId,
+        title: "5 Reasons Autonomous Workflows Win",
+        version: 1,
+        slides: [
+          { index: 1, headline: "Hook Slide", body: "Stop wasting 20 hours a week." },
+          { index: 2, headline: "Old Slide 2", body: "Needs sharper commercial framing." },
+          { index: 3, headline: "CTA Slide", body: "Start with Trinity To Start ($13)." },
+        ],
+      }),
+    });
+    expect(carouselRes.status).toBe(201);
+    const carouselId = ((await carouselRes.json()) as { carousel: { id: string } }).carousel.id;
+
+    const regenRes = await fetch(`${baseUrl}/v1/cinema/carousels/regenerate-slide`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsA.id,
+        carouselId,
+        slideIndex: 2,
+        headline: "Verified Revenue First",
+        body: "Every workflow ties directly to settled Stripe revenue.",
+      }),
+    });
+    expect(regenRes.status).toBe(200);
+    const regenBody = (await regenRes.json()) as {
+      carousel: {
+        version: number;
+        regeneratedSlideIndex: number;
+        untouchedSlideCount: number;
+        slides: Array<{ index: number; headline: string; body: string }>;
+      };
+    };
+    expect(regenBody.carousel.version).toBe(2);
+    expect(regenBody.carousel.regeneratedSlideIndex).toBe(2);
+    expect(regenBody.carousel.untouchedSlideCount).toBe(2);
+    expect(regenBody.carousel.slides[0]?.headline).toBe("Hook Slide");
+    expect(regenBody.carousel.slides[1]?.headline).toBe("Verified Revenue First");
+    expect(regenBody.carousel.slides[2]?.headline).toBe("CTA Slide");
+
+    const invalidSlideRes = await fetch(`${baseUrl}/v1/cinema/carousels/regenerate-slide`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsA.id,
+        carouselId,
+        slideIndex: 99,
+        headline: "Missing",
+        body: "Missing",
+      }),
+    });
+    expect(invalidSlideRes.status).toBe(404);
+
+    // 8. Part II Section 15: GHL & Trinity Native Workflow Conflict, Duplicate-Trigger & Loop Graph Analyzer
+    const conflictGraphRes = await fetch(`${baseUrl}/v1/ghl/workflows/analyze`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsA.id,
+        workflows: [
+          {
+            id: "ghl-wf-welcome",
+            name: "GHL Welcome Email",
+            source: "ghl",
+            triggerEvent: "contact.created",
+            outboundChannels: ["email"],
+            nextWorkflowIds: ["trinity-wf-followup"],
+          },
+          {
+            id: "trinity-wf-followup",
+            name: "Trinity Native Followup",
+            source: "trinity_native",
+            triggerEvent: "contact.created",
+            outboundChannels: ["email", "sms"],
+            nextWorkflowIds: ["ghl-wf-welcome"],
+          },
+        ],
+      }),
+    });
+    expect(conflictGraphRes.status).toBe(200);
+    const conflictAnalysis = (await conflictGraphRes.json()) as {
+      analysis: {
+        safeToActivate: boolean;
+        duplicateTriggers: Array<{ triggerEvent: string; crossSystemConflict: boolean }>;
+        messagingCollisions: Array<{ channel: string }>;
+        circularLoops: string[][];
+      };
+    };
+    expect(conflictAnalysis.analysis.safeToActivate).toBe(false);
+    expect(conflictAnalysis.analysis.duplicateTriggers[0]?.crossSystemConflict).toBe(true);
+    expect(conflictAnalysis.analysis.messagingCollisions[0]?.channel).toBe("email");
+    expect(conflictAnalysis.analysis.circularLoops.length).toBe(1);
+
+    const cleanGraphRes = await fetch(`${baseUrl}/v1/ghl/workflows/analyze`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsA.id,
+        workflows: [
+          {
+            id: "trinity-wf-lead",
+            name: "Lead Qualification",
+            source: "trinity_native",
+            triggerEvent: "lead.captured",
+            outboundChannels: ["email"],
+            nextWorkflowIds: ["trinity-wf-fulfillment"],
+          },
+          {
+            id: "trinity-wf-fulfillment",
+            name: "Verified Payment Fulfillment",
+            source: "trinity_native",
+            triggerEvent: "payment.verified",
+            outboundChannels: ["whatsapp"],
+            nextWorkflowIds: [],
+          },
+        ],
+      }),
+    });
+    expect(cleanGraphRes.status).toBe(200);
+    expect(
+      ((await cleanGraphRes.json()) as { analysis: { safeToActivate: boolean } }).analysis.safeToActivate,
+    ).toBe(true);
   });
 });

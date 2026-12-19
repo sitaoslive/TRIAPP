@@ -774,3 +774,13 @@ Append-only engineering evidence log. Every phase and work package records exact
 - **Part V Section 35 — Telegram Academy Delivery (`apps/api/src/modules/commerce/commerce-ledger.ts`, `POST /v1/commerce/telegram/{provision,revoke}`):**
   - Strictly blocks provisioning for unpaid or revoked orders (`403`), issues single-use 60-minute expiring invite receipts (`memberLimit: 1`, `permanentInviteLinkExposed: false`, SHA-256 receipt), and revokes canonical `entitlements` cleanly upon refund.
 - **Architectural Reconciliation Note:** Per binding `AGENTS.md`, `n8n` (Part V Sec 16–18, 45) and `fal.ai` (Part V Sec 24) remain permanently superseded by Render-native workflows (`zeroN8nDependencies: true`) and authorized direct LTX / OpenAI / OmniRoute / Neokens providers (`zeroFalProviderAllowed: true`).
+
+## Milestone 50 — Part II Unified Commercial OS Gap Closure (Section 22 Single-Slide Carousel Regeneration & Section 15 GHL Workflow Conflict Graph Analyzer)
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB + Sandbox Verified** (`84/84` live Supabase tables & RLS, `225` HTTP routes, `62` Web HQ actions, `32` Android TRI endpoints, **`161/161` automated tests passing**: `50/50` Vitest files / `138/138` tests + `23/23` Python Pytest tests).
+- **Part II Section 22 — Advanced Carousel Factory Single-Slide Regeneration (`apps/api/src/modules/cinema/cinema-service.ts`, `POST /v1/cinema/carousels/regenerate-slide`):**
+  - Added `CinemaService.regenerateCarouselSlide()` enabling targeted regeneration of a single slide (`slideIndex`) while keeping all other slides byte-for-byte untouched, bumping `version`, emitting `cinema.carousel.slide_regenerated` outbox audit events, and returning `404` on invalid slide indices.
+- **Part II Section 15 — GHL & Trinity Native Workflow Conflict Graph Analyzer (`apps/api/src/modules/integrations/ghl-sync-registry.ts`, `POST /v1/ghl/workflows/analyze`):**
+  - Added `GhlSyncRegistryService.analyzeWorkflowGraph()` detecting duplicate event triggers (including cross-system GHL + Trinity native conflicts), competing outbound messaging channel collisions, and circular workflow dependency loops via DFS cycle detection prior to activation.
+- **E2E Verification (`apps/api/test/part2-unified-commercial-journeys.test.ts`):**
+  - Verified both new Part II capabilities end-to-end over live HTTP alongside Customer 360, 17-state journey gating, Universal Inbox ownership locking, Funnel publish gating, zero-double-count Content Attribution, and cross-workspace Global Search isolation.
