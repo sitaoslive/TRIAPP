@@ -62,7 +62,7 @@ const GROUPS = {
   ],
   fulfillment_telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_ACADEMY_CHANNEL_ID"],
   research_apify: ["APIFY_API_TOKEN"],
-  render_primary_cloud: ["RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID"],
+  render_primary_cloud: ["RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID", "RENDER_WORKFLOW_SLUG"],
 };
 
 const report = {};

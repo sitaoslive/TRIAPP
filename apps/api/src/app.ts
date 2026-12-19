@@ -273,6 +273,10 @@ export function buildApiApplication(deps: {
       ...(deps.config.RENDER_WORKFLOW_SERVICE_ID
         ? { serviceId: deps.config.RENDER_WORKFLOW_SERVICE_ID }
         : {}),
+      ...(deps.config.RENDER_WORKFLOW_SLUG ? { workflowSlug: deps.config.RENDER_WORKFLOW_SLUG } : {}),
+      activeAccount: deps.config.RENDER_ACTIVE_ACCOUNT,
+      ...(deps.config.RENDER_SECONDARY_API_KEY ? { secondaryApiKey: deps.config.RENDER_SECONDARY_API_KEY } : {}),
+      ...(deps.config.RENDER_SECONDARY_WORKFLOW_SLUG ? { secondaryWorkflowSlug: deps.config.RENDER_SECONDARY_WORKFLOW_SLUG } : {}),
       backupEnabled: deps.config.N8N_BACKUP_ENABLED,
       ...(deps.config.N8N_BACKUP_WEBHOOK_URL
         ? { backupWebhookUrl: deps.config.N8N_BACKUP_WEBHOOK_URL }

@@ -84,6 +84,10 @@ export const EnvSchema = z
     RENDER_API_BASE_URL: OptionalNonEmptyStringSchema,
     RENDER_API_KEY: OptionalNonEmptyStringSchema,
     RENDER_WORKFLOW_SERVICE_ID: OptionalNonEmptyStringSchema,
+    RENDER_WORKFLOW_SLUG: OptionalNonEmptyStringSchema,
+    RENDER_ACTIVE_ACCOUNT: z.enum(["primary", "secondary"]).default("primary"),
+    RENDER_SECONDARY_API_KEY: OptionalNonEmptyStringSchema,
+    RENDER_SECONDARY_WORKFLOW_SLUG: OptionalNonEmptyStringSchema,
     // Strictly opt-in emergency failover backup to Render (disabled by default; Render is always primary)
     N8N_BACKUP_ENABLED: BooleanEnvSchema.default(false),
     N8N_BACKUP_WEBHOOK_URL: OptionalNonEmptyStringSchema,
