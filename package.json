@@ -22,6 +22,7 @@
     "build": "npm run build --workspaces",
     "start:api": "node apps/api/dist/index.js",
     "deploy:preflight": "node scripts/deploy-preflight.mjs",
+    "commission:verify": "node scripts/commission-verify.mjs",
     "backup:verify": "node scripts/backup-repo.mjs"
   },
   "devDependencies": {

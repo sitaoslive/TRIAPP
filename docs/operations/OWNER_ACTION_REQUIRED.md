@@ -12,3 +12,12 @@
 | 6 | **Telegram Academy Fulfillment** | Supply `TELEGRAM_BOT_TOKEN` and confirm private channel/course assets are uploaded before enabling automated entitlement delivery. | `LIVE VERIFIED` |
 | 7 | **Native Android TRI APK** | Configure permanent Android release keystore + optional Firebase Cloud Messaging credentials, build signed APK via Gradle, and complete physical Samsung device acceptance. | `LIVE VERIFIED` |
 | 8 | **Personal Connectors (Optional)** | Authorize OAuth scopes for Gmail / Google Calendar / Drive if live personal agenda briefings are desired; until connected, APEX honestly reports them as disconnected. | `LIVE VERIFIED` |
+
+---
+
+### Quick Commissioning Verification Command
+Once your keys are configured in Render `trinity-core-secrets` (or local `.env`), run:
+```bash
+npm run commission:verify
+```
+This checks every subsystem (`core_platform`, `commerce_stripe`, `commercial_ghl`, `prepaid_ai_providers`, `fulfillment_telegram`) and verifies the USD \$5.00/day prepaid-only ceiling **without ever printing secret values**.
