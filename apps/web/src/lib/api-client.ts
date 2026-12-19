@@ -1007,3 +1007,61 @@ export async function runGlobalSearch(
     };
   };
 }
+
+export async function fetchWealthCenterReport(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  report: {
+    workspaceId: string;
+    operatingStage: string;
+    verifiedFinancials: { netProfitCents: number; collectedRevenueCents: number };
+    milestones: Array<{ id: string; label: string; achieved: boolean; remainingGapCents: number }>;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/wealth/center?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Wealth Center request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    report: {
+      workspaceId: string;
+      operatingStage: string;
+      verifiedFinancials: { netProfitCents: number; collectedRevenueCents: number };
+      milestones: Array<{ id: string; label: string; achieved: boolean; remainingGapCents: number }>;
+    };
+  };
+}
+
+export async function fetchCommercialReadiness(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  readiness: {
+    workspaceId: string;
+    fullyAutonomousReady: boolean;
+    dimensions: Record<string, string>;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/wealth/readiness?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Commercial readiness request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    readiness: {
+      workspaceId: string;
+      fullyAutonomousReady: boolean;
+      dimensions: Record<string, string>;
+    };
+  };
+}

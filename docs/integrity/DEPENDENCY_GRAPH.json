@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T07:36:50.099Z",
-  "headSha": "bcbd1a6",
-  "nodeCount": 82,
-  "edgeCount": 288,
+  "generatedAt": "2026-12-19T11:40:54.150Z",
+  "headSha": "41ed6e2",
+  "nodeCount": 83,
+  "edgeCount": 294,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -64,6 +64,7 @@
     "apps/api/src/modules/skills/skill-registry.ts",
     "apps/api/src/modules/tools/tool-gateway.ts",
     "apps/api/src/modules/voice/voice-session-service.ts",
+    "apps/api/src/modules/wealth/wealth-expansion-service.ts",
     "apps/api/src/modules/webhooks/webhook-gateway.ts",
     "apps/api/src/modules/workflows/autonomous-scheduler.ts",
     "apps/api/src/modules/workflows/native-workflow-catalog.ts",
@@ -323,6 +324,11 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/voice/voice-session-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
       "relation": "imports"
     },
     {
@@ -588,6 +594,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/voice/voice-session-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
       "relation": "imports"
     },
     {
@@ -1442,6 +1453,26 @@
     },
     {
       "from": "apps/api/src/modules/voice/voice-session-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },

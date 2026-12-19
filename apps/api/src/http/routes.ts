@@ -70,6 +70,7 @@ import type { RevenueIntelligenceEngine } from "../modules/revenue/revenue-engin
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
 import type { VoiceSessionService } from "../modules/voice/voice-session-service.js";
+import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansion-service.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
@@ -1133,6 +1134,7 @@ export interface CoreRouteServices {
   contextCompiler: KnowledgeContextCompiler;
   goalAutonomy: GoalAndAutonomyEngine;
   unifiedCommercial: UnifiedCommercialOsService;
+  wealthExpansion: WealthAndExpansionService;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -4756,6 +4758,452 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           changedCapabilityId,
         });
         sendJson(ctx.res, 200, { impact });
+      },
+    },
+    // --- Part III: Autonomous Wealth Creation & Business Expansion OS ---
+    {
+      method: "GET",
+      path: "/v1/wealth/center",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const unitMarginParam = ctx.url.searchParams.get("referenceUnitContributionCents");
+        const referenceUnitContributionCents =
+          unitMarginParam && /^\d+$/.test(unitMarginParam) ? Number(unitMarginParam) : undefined;
+        const report = await services.wealthExpansion.getWealthCenterReport({
+          workspaceId,
+          actorUserId: principal.userId,
+          ...(referenceUnitContributionCents !== undefined
+            ? { referenceUnitContributionCents }
+            : {}),
+        });
+        sendJson(ctx.res, 200, { report });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/scaling/evaluate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              unitPriceCents: z.number().int().nonnegative(),
+              unitDirectCostCents: z.number().int().nonnegative(),
+              cacCents: z.number().int().nonnegative(),
+              ltvCents: z.number().int().nonnegative(),
+              refundRatePct: z.number().min(0).max(100),
+              fulfillmentReliabilityPct: z.number().min(0).max(100),
+              supportCapacityVerified: z.boolean(),
+              complianceVerified: z.boolean(),
+              paymentProcessorVerified: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const evaluation = await services.wealthExpansion.evaluateScalingReadiness({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { evaluation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/portfolio/rank",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              items: z
+                .array(
+                  z.object({
+                    id: z.string().min(1),
+                    name: z.string().min(1),
+                    verifiedMonthlyProfitCents: z.number().int(),
+                    estimatedDaysToNextSale: z.number().int().nonnegative(),
+                    startupCostCents: z.number().int().nonnegative(),
+                    contributionMarginPct: z.number().min(0).max(100),
+                    automationPotentialScore: z.number().min(1).max(10),
+                    evidenceQualityScore: z.number().min(1).max(10),
+                    riskScore: z.number().min(1).max(10),
+                  }),
+                )
+                .min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const ranked = services.wealthExpansion.rankPortfolioOpportunities(body.items);
+        sendJson(ctx.res, 200, { ranked });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/scenarios",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              baseMonthlyUnits: z.number().int().nonnegative(),
+              averageOrderValueCents: z.number().int().nonnegative(),
+              variableCostPerUnitCents: z.number().int().nonnegative(),
+              baseRefundRatePct: z.number().min(0).max(50),
+              fixedOperatingExpensesCents: z.number().int().nonnegative(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const scenarios = services.wealthExpansion.computeFinancialScenarios(body);
+        sendJson(ctx.res, 200, { scenarios });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/wealth/readiness",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const readiness = await services.wealthExpansion.evaluateCommercialReadiness({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { readiness });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/ideas",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              title: z.string().min(1).max(200),
+              description: z.string().min(1).max(4000),
+              businessArea: z.string().min(1).max(120),
+              sourceChannel: z
+                .enum(["tri_voice", "tri_text", "hq_console", "apex_discovery", "external_signal"])
+                .optional(),
+              priority: z.enum(["low", "normal", "high", "critical"]).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const result = await services.wealthExpansion.captureIdea({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          title: body.title,
+          description: body.description,
+          businessArea: body.businessArea,
+          ...(body.sourceChannel !== undefined ? { sourceChannel: body.sourceChannel } : {}),
+          ...(body.priority !== undefined ? { priority: body.priority } : {}),
+        });
+        sendJson(ctx.res, 201, result);
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/wealth/ideas",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const ideas = await services.wealthExpansion.listIdeas({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { ideas });
+      },
+    },
+    {
+      method: "PATCH",
+      path: "/v1/wealth/ideas/triage",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              ideaId: z.string().min(1),
+              triageStatus: z.enum([
+                "captured",
+                "execute_now",
+                "research",
+                "attach_to_project",
+                "defer",
+                "archive",
+              ]),
+              attachedProjectId: z.string().min(1).nullable().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const idea = await services.wealthExpansion.triageIdea({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          ideaId: body.ideaId,
+          triageStatus: body.triageStatus,
+          ...(body.attachedProjectId !== undefined
+            ? { attachedProjectId: body.attachedProjectId }
+            : {}),
+        });
+        sendJson(ctx.res, 200, { idea });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/ventures",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              name: z.string().min(1).max(160),
+              businessModel: z.string().min(1).max(160),
+              operatingStage: z
+                .enum([
+                  "IDEA",
+                  "RESEARCHING",
+                  "VALIDATING",
+                  "BUILDING",
+                  "LAUNCH_READY",
+                  "ACTIVE",
+                  "PROFITABLE",
+                  "SCALING",
+                  "PAUSED",
+                  "RETIRED",
+                ])
+                .optional(),
+              targetCustomer: z.string().min(1).max(240),
+              problemStatement: z.string().min(1).max(2000),
+              estimatedUnitPriceCents: z.number().int().nonnegative(),
+              estimatedUnitCostCents: z.number().int().nonnegative(),
+              validationBudgetCents: z.number().int().nonnegative().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const venture = await services.wealthExpansion.createVentureProposal({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          name: body.name,
+          businessModel: body.businessModel,
+          ...(body.operatingStage !== undefined ? { operatingStage: body.operatingStage } : {}),
+          targetCustomer: body.targetCustomer,
+          problemStatement: body.problemStatement,
+          estimatedUnitPriceCents: body.estimatedUnitPriceCents,
+          estimatedUnitCostCents: body.estimatedUnitCostCents,
+          ...(body.validationBudgetCents !== undefined
+            ? { validationBudgetCents: body.validationBudgetCents }
+            : {}),
+        });
+        sendJson(ctx.res, 201, { venture });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/wealth/ventures",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const ventures = await services.wealthExpansion.listVentureProposals({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { ventures });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/ventures/launch-gates",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              ventureId: z.string().min(1),
+              gateUpdates: z.object({
+                gate_1_problem_validated: z.boolean().optional(),
+                gate_2_audience_identified: z.boolean().optional(),
+                gate_3_unit_economics_positive: z.boolean().optional(),
+                gate_4_offer_defined: z.boolean().optional(),
+                gate_5_fulfillment_verified: z.boolean().optional(),
+                gate_6_checkout_sandbox_verified: z.boolean().optional(),
+                gate_7_compliance_cleared: z.boolean().optional(),
+                gate_8_sentinel_quality_passed: z.boolean().optional(),
+                gate_9_budget_cap_reserved: z.boolean().optional(),
+                gate_10_owner_explicit_approval: z.boolean().optional(),
+              }),
+              requestLaunchApproval: z.boolean().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const result = await services.wealthExpansion.evaluateVentureLaunchGates({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          ventureId: body.ventureId,
+          gateUpdates: body.gateUpdates,
+          ...(body.requestLaunchApproval !== undefined
+            ? { requestLaunchApproval: body.requestLaunchApproval }
+            : {}),
+        });
+        sendJson(ctx.res, 200, result);
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/art/costing",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              resinAndMaterialCents: z.number().int().nonnegative(),
+              printingTimeCents: z.number().int().nonnegative(),
+              failedPrintAllowanceCents: z.number().int().nonnegative(),
+              postProcessingCents: z.number().int().nonnegative(),
+              finishingCents: z.number().int().nonnegative(),
+              packagingCents: z.number().int().nonnegative(),
+              shippingAndInsuranceCents: z.number().int().nonnegative(),
+              paymentFeesCents: z.number().int().nonnegative(),
+              returnsAllowanceCents: z.number().int().nonnegative(),
+              targetPriceCents: z.number().int().nonnegative(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const economics = services.wealthExpansion.calculatePhysicalArtUnitEconomics(body);
+        sendJson(ctx.res, 200, { economics });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/art/collections",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              title: z.string().min(1).max(200),
+              tier: z.enum([
+                "accessible",
+                "signature",
+                "collector_edition",
+                "monumental",
+                "custom_commission",
+              ]),
+              editionSize: z.number().int().min(1),
+              physicalEngineeringValidated: z.boolean(),
+              manufacturable: z.boolean(),
+              costs: z.object({
+                resinAndMaterialCents: z.number().int().nonnegative(),
+                printingTimeCents: z.number().int().nonnegative(),
+                failedPrintAllowanceCents: z.number().int().nonnegative(),
+                postProcessingCents: z.number().int().nonnegative(),
+                finishingCents: z.number().int().nonnegative(),
+                packagingCents: z.number().int().nonnegative(),
+                shippingAndInsuranceCents: z.number().int().nonnegative(),
+                paymentFeesCents: z.number().int().nonnegative(),
+                returnsAllowanceCents: z.number().int().nonnegative(),
+                targetPriceCents: z.number().int().nonnegative(),
+              }),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const collection = await services.wealthExpansion.registerArtCollection({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { collection });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/wealth/art/collections",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const collections = await services.wealthExpansion.listArtCollections({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { collections });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/playbooks",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              slug: z.string().min(1).max(120),
+              title: z.string().min(1).max(200),
+              category: z.enum([
+                "acquisition",
+                "fulfillment",
+                "retention",
+                "product_launch",
+                "pricing",
+                "operations",
+                "expansion",
+              ]),
+              version: z.number().int().min(1).optional(),
+              preconditions: z.array(z.string()).default([]),
+              steps: z.array(z.string().min(1)).min(1),
+              estimatedCostCents: z.number().int().nonnegative().optional(),
+              riskLevel: z.enum(["low", "medium", "high", "critical"]).optional(),
+              approvalRequired: z.boolean().optional(),
+              successCriteria: z.string().min(1),
+              validated: z.boolean().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const playbook = await services.wealthExpansion.registerPlaybook({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          slug: body.slug,
+          title: body.title,
+          category: body.category,
+          ...(body.version !== undefined ? { version: body.version } : {}),
+          preconditions: body.preconditions,
+          steps: body.steps,
+          ...(body.estimatedCostCents !== undefined
+            ? { estimatedCostCents: body.estimatedCostCents }
+            : {}),
+          ...(body.riskLevel !== undefined ? { riskLevel: body.riskLevel } : {}),
+          ...(body.approvalRequired !== undefined
+            ? { approvalRequired: body.approvalRequired }
+            : {}),
+          successCriteria: body.successCriteria,
+          ...(body.validated !== undefined ? { validated: body.validated } : {}),
+        });
+        sendJson(ctx.res, 201, { playbook });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/wealth/playbooks",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const playbooks = await services.wealthExpansion.listPlaybooks({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { playbooks });
       },
     },
   ];

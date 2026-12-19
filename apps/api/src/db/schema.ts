@@ -1126,6 +1126,86 @@ CREATE TABLE IF NOT EXISTS content_attributions (
   recorded_at TEXT NOT NULL,
   UNIQUE (workspace_id, order_id, attribution_model)
 );
+
+CREATE TABLE IF NOT EXISTS idea_inbox (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  normalized_title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  business_area TEXT NOT NULL,
+  source_channel TEXT NOT NULL DEFAULT 'tri_voice' CHECK (source_channel IN ('tri_voice', 'tri_text', 'hq_console', 'apex_discovery', 'external_signal')),
+  priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high', 'critical')),
+  triage_status TEXT NOT NULL DEFAULT 'captured' CHECK (triage_status IN ('captured', 'execute_now', 'research', 'attach_to_project', 'defer', 'archive')),
+  attached_project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  duplicate_of_id TEXT REFERENCES idea_inbox(id) ON DELETE SET NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS venture_proposals (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  business_model TEXT NOT NULL,
+  operating_stage TEXT NOT NULL DEFAULT 'IDEA' CHECK (operating_stage IN (
+    'IDEA', 'RESEARCHING', 'VALIDATING', 'BUILDING', 'LAUNCH_READY',
+    'ACTIVE', 'PROFITABLE', 'SCALING', 'PAUSED', 'RETIRED'
+  )),
+  target_customer TEXT NOT NULL,
+  problem_statement TEXT NOT NULL,
+  estimated_unit_price_cents INTEGER NOT NULL CHECK (estimated_unit_price_cents >= 0),
+  estimated_unit_cost_cents INTEGER NOT NULL CHECK (estimated_unit_cost_cents >= 0),
+  validation_budget_cents INTEGER NOT NULL DEFAULT 0 CHECK (validation_budget_cents >= 0),
+  gates_json TEXT NOT NULL DEFAULT '{}',
+  launch_approved INTEGER NOT NULL DEFAULT 0,
+  owner_approved_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS art_collections (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  tier TEXT NOT NULL CHECK (tier IN ('accessible', 'signature', 'collector_edition', 'monumental', 'custom_commission')),
+  edition_size INTEGER NOT NULL DEFAULT 1 CHECK (edition_size >= 1),
+  physical_engineering_validated INTEGER NOT NULL DEFAULT 0,
+  manufacturable INTEGER NOT NULL DEFAULT 0,
+  resin_and_material_cents INTEGER NOT NULL DEFAULT 0 CHECK (resin_and_material_cents >= 0),
+  printing_time_cents INTEGER NOT NULL DEFAULT 0 CHECK (printing_time_cents >= 0),
+  failed_print_allowance_cents INTEGER NOT NULL DEFAULT 0 CHECK (failed_print_allowance_cents >= 0),
+  post_processing_cents INTEGER NOT NULL DEFAULT 0 CHECK (post_processing_cents >= 0),
+  finishing_cents INTEGER NOT NULL DEFAULT 0 CHECK (finishing_cents >= 0),
+  packaging_cents INTEGER NOT NULL DEFAULT 0 CHECK (packaging_cents >= 0),
+  shipping_and_insurance_cents INTEGER NOT NULL DEFAULT 0 CHECK (shipping_and_insurance_cents >= 0),
+  payment_fees_cents INTEGER NOT NULL DEFAULT 0 CHECK (payment_fees_cents >= 0),
+  returns_allowance_cents INTEGER NOT NULL DEFAULT 0 CHECK (returns_allowance_cents >= 0),
+  target_price_cents INTEGER NOT NULL CHECK (target_price_cents >= 0),
+  contribution_margin_cents INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS business_playbooks (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  slug TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('acquisition', 'fulfillment', 'retention', 'product_launch', 'pricing', 'operations', 'expansion')),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  preconditions_json TEXT NOT NULL DEFAULT '[]',
+  steps_json TEXT NOT NULL DEFAULT '[]',
+  estimated_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_cents >= 0),
+  risk_level TEXT NOT NULL DEFAULT 'medium' CHECK (risk_level IN ('low', 'medium', 'high', 'critical')),
+  approval_required INTEGER NOT NULL DEFAULT 1,
+  success_criteria TEXT NOT NULL,
+  validated INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, slug, version)
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

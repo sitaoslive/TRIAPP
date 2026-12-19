@@ -54,6 +54,7 @@ import { SkillFactoryEngine } from "./modules/skills/skill-factory.js";
 import { SkillRegistryService } from "./modules/skills/skill-registry.js";
 import { ToolGateway } from "./modules/tools/tool-gateway.js";
 import { VoiceSessionService } from "./modules/voice/voice-session-service.js";
+import { WealthAndExpansionService } from "./modules/wealth/wealth-expansion-service.js";
 import { WebhookGateway } from "./modules/webhooks/webhook-gateway.js";
 import { WorkspaceService } from "./modules/workspaces/workspace-service.js";
 
@@ -104,6 +105,7 @@ export interface BuiltApiApplication {
     contextCompiler: KnowledgeContextCompiler;
     goalAutonomy: GoalAndAutonomyEngine;
     unifiedCommercial: UnifiedCommercialOsService;
+    wealthExpansion: WealthAndExpansionService;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -291,6 +293,11 @@ export function buildApiApplication(deps: {
     workspaces,
     outbox,
   });
+  const wealthExpansion = new WealthAndExpansionService({
+    db: deps.db,
+    workspaces,
+    commerce,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -334,6 +341,7 @@ export function buildApiApplication(deps: {
     contextCompiler,
     goalAutonomy,
     unifiedCommercial,
+    wealthExpansion,
     integrations,
   });
 
@@ -391,6 +399,7 @@ export function buildApiApplication(deps: {
       contextCompiler,
       goalAutonomy,
       unifiedCommercial,
+      wealthExpansion,
       integrations,
     },
   };

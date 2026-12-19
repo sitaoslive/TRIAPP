@@ -622,3 +622,25 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Workspace-Scoped Global Search (`POST /v1/search/global`) + Web HQ Action Registry & Native Android TRI (`TriApiClient.kt`) parity.
 - **Verification Evidence:**
   - `npm.cmd run render:validate`: PASS | `npm.cmd run lint:guards`: PASS | `npm.cmd run integrity:audit`: PASS (`82` nodes, `288` edges, `0` cycles, `0` fitness violations, `179` routes, `76/76` DB tables) | `npm.cmd run build` & `typecheck`: PASS | `npm.cmd run test`: PASS (**42/42 files, 107/107 tests**) + `pytest`: PASS (**19/19 tests**) = **126/126 automated tests passing** | `npm.cmd run deploy:preflight`: PASS.
+
+## Milestone 35 — Part III Autonomous Wealth Creation & Business Expansion OS (Migration 000020, 80/80 Live Supabase Tables & RLS, Wealth Center, 10-Gate Venture Factory, Physical Art Costing, Idea Inbox, Playbooks & Commercial Readiness)
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema on `Trinityai`: **`80/80` tables**, **`80/80` RLS enabled**, **`80/80` RLS policies**, **`0` `anon` grants**, `98` legacy `public.*` tables untouched; **`195` HTTP routes**; **`44` wired Web HQ actions**; **`128/128` automated tests passing**).
+- **Database Migration (`supabase/migrations/20261219000020_triapp_part3_wealth_expansion_os.sql`):**
+  - Created and live-applied `triapp.idea_inbox`, `triapp.venture_proposals`, `triapp.art_collections`, and `triapp.business_playbooks` with workspace-scoped RLS (`TO authenticated`), explicit `REVOKE ALL ... FROM anon`, and exact `80/80` 4-way parity (`Supabase Migrations == TS schema.ts == Python db.py == Live Supabase`).
+- **WealthAndExpansionService (`apps/api/src/modules/wealth/wealth-expansion-service.ts`) & 16 Wired HTTP Routes:**
+  - **Wealth Center & Financial Milestones (`GET /v1/wealth/center`):** Computes live verified P&L from `CommerceAndFinancialLedger`, tracks all 9 milestones from `First verified profitable sale` to `$500,000 monthly profit` (explicitly labeled aspirational, starting from honest `$0` baseline), and enforces stage classification (`PROFITABLE` strictly requires `netProfitCents > 0`).
+  - **Scaling Decision Engine (`POST /v1/wealth/scaling/evaluate`):** Blocks scaling unless verified profit > 0, contribution margin > 0, `CAC < LTV`, refund rate < 5%, fulfillment reliability >= 95%, and support/compliance/payment processor are verified.
+  - **Portfolio Prioritization & 4-Scenario Financial Planning (`POST /v1/wealth/portfolio/rank`, `POST /v1/wealth/scenarios`):** Transparent deterministic ranking + `conservative`, `base`, `growth`, and `stress` scenarios with explicit `forecastOnlyDisclosure`.
+  - **Physical Art & Product Cost Engine (`POST /v1/wealth/art/costing`, `POST/GET /v1/wealth/art/collections`):** Full resin/print/failure/post-processing/finishing/packaging/shipping/fees/returns unit economics + strict `403` guard blocking `manufacturable: true` unless `physicalEngineeringValidated === true`.
+  - **Autonomous Venture Factory (`POST/GET /v1/wealth/ventures`, `POST /v1/wealth/ventures/launch-gates`):** Enforces configurable WIP incubation limit (`3` concurrent active experiments, `409` on overflow) and all 10 mandatory Launch Gates (fails closed `403` if any gate is unsatisfied).
+  - **Universal Idea Inbox (`POST/GET /v1/wealth/ideas`, `PATCH /v1/wealth/ideas/triage`):** Normalized title deduplication without auto-spawning resource-consuming projects.
+  - **Reusable Validated Playbooks & 10-Dimension Commercial Readiness (`POST/GET /v1/wealth/playbooks`, `GET /v1/wealth/readiness`):** Durable versioned playbooks + evidence-based commercial readiness classification across all 10 operational dimensions.
+  - **Full-Stack Wiring:** Wired across `apps/api/src/app.ts`, `apps/api/src/http/routes.ts`, `apps/web/src/lib/action-registry.ts`, `apps/web/src/lib/api-client.ts`, and `apps/android/app/src/main/java/studio/trinityai/tri/network/TriApiClient.kt`.
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS (`4` services, `zeroN8nDependencies: true`, `secretHygienePassed: true`).
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`83` nodes, `294` edges, `0` cycles, `0` fitness violations, `195` routes, `80/80` DB tables).
+  - `npm.cmd run build` & `typecheck`: PASS (`0` errors across all workspaces).
+  - `npm.cmd run test`: PASS (**43/43 files, 109/109 tests**, including `part3-wealth-expansion-os.test.ts`) + `pytest`: PASS (**19/19 tests**) = **128/128 automated tests passing**.
+  - `npm.cmd run deploy:preflight`: PASS.

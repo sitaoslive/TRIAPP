@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T07:36:50.099Z",
-  "headSha": "bcbd1a6",
+  "generatedAt": "2026-12-19T11:40:54.150Z",
+  "headSha": "41ed6e2",
   "totals": {
-    "exportedSymbols": 131,
-    "httpRoutes": 179,
+    "exportedSymbols": 134,
+    "httpRoutes": 195,
     "duplicateRoutes": 0,
-    "databaseTables": 76,
-    "registeredUiActions": 40
+    "databaseTables": 80,
+    "registeredUiActions": 44
   },
   "routes": [
     {
@@ -724,6 +724,70 @@
     {
       "method": "GET",
       "path": "/v1/skill-factory/dependencies/impact"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/wealth/center"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/scaling/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/portfolio/rank"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/scenarios"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/wealth/readiness"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/ideas"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/wealth/ideas"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/wealth/ideas/triage"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/ventures"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/wealth/ventures"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/ventures/launch-gates"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/art/costing"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/art/collections"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/wealth/art/collections"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/playbooks"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/wealth/playbooks"
     }
   ],
   "databaseTables": [
@@ -802,7 +866,11 @@
     "customer_profiles",
     "customer_conversations",
     "commercial_funnels",
-    "content_attributions"
+    "content_attributions",
+    "idea_inbox",
+    "venture_proposals",
+    "art_collections",
+    "business_playbooks"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -844,7 +912,11 @@
     "EVALUATE_BUSINESS_CASE",
     "LOAD_UNIVERSAL_INBOX",
     "LOAD_CUSTOMER_360",
-    "RUN_GLOBAL_SEARCH"
+    "RUN_GLOBAL_SEARCH",
+    "LOAD_WEALTH_CENTER",
+    "CAPTURE_IDEA",
+    "EVALUATE_VENTURE_LAUNCH_GATES",
+    "LOAD_COMMERCIAL_READINESS"
   ],
   "symbols": [
     {
@@ -1465,6 +1537,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
+      "kind": "class",
+      "symbol": "WealthAndExpansionService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/webhooks/webhook-gateway.ts",
       "kind": "class",
       "symbol": "WebhookGateway",
@@ -1741,6 +1820,20 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "runGlobalSearch",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchWealthCenterReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchCommercialReadiness",
       "classification": "verified"
     },
     {

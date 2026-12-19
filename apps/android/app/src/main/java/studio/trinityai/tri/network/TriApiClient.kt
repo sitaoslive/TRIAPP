@@ -169,6 +169,40 @@ class TriApiClient(private val baseUrl: String) {
         )
     }
 
+    fun fetchWealthCenter(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/wealth/center?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun captureIdea(
+        workspaceId: String,
+        title: String,
+        description: String,
+        businessArea: String,
+        bearerToken: String,
+    ): Pair<Int, String> {
+        val t = title.replace("\\", "\\\\").replace("\"", "\\\"")
+        val d = description.replace("\\", "\\\\").replace("\"", "\\\"")
+        val a = businessArea.replace("\\", "\\\\").replace("\"", "\\\"")
+        return request(
+            method = "POST",
+            path = "/v1/wealth/ideas",
+            bearerToken = bearerToken,
+            jsonBody = """{"workspaceId":"$workspaceId","title":"$t","description":"$d","businessArea":"$a","sourceChannel":"tri_voice"}""",
+        )
+    }
+
+    fun fetchCommercialReadiness(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/wealth/readiness?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
     private fun request(
         method: String,
         path: String,
