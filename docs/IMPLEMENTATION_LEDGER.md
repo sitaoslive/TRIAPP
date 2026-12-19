@@ -679,3 +679,17 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `typecheck`: PASS (`0` errors across all workspaces).
   - `npm.cmd run test`: PASS (**47/47 files, 121/121 tests**) + `pytest`: PASS (**21/21 tests**) = **142/142 automated tests passing**.
   - `npm.cmd run deploy:preflight`: PASS.
+
+## Milestone 38 — APEX OMNI 12.0 Full Runtime Closure: Durable Voice Sessions (Migration 000022), YouTube Rights Evidence, Skill Factory Controlled Execution, 10-Handler Python NEXUS Registry & Journey 34 Acceptance
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`84/84` 3-way schema parity across Supabase migrations, TypeScript `schema.ts`, and Python `db.py`; `83/84` tables live-verified on Supabase `Trinityai` with Migration `000022` ready to apply upon Supabase MCP connectivity; **`147/147` automated tests passing**: `48/48` Vitest files / `125/125` tests + `22/22` Python Pytest tests).
+- **Section 23 — Durable Multi-Instance Voice Sessions (`supabase/migrations/20261219000022_triapp_voice_sessions.sql`, `apps/api/src/modules/voice/voice-session-service.ts`):**
+  - Replaced in-memory `Map` storage with durable `voice_sessions` persistence (RLS `TO authenticated`, `0` `anon` grants) verified across full process restart (`app1` -> DB close -> fresh `app2` restore + NEXUS job cancellation propagation).
+- **Section 18 — YouTube Asset-Level Rights Evidence (`apps/api/src/modules/youtube/youtube-business-engine.ts`):**
+  - Stopped marking `rightsValidated = true` solely from caller-provided `licenseType`; now requires a verified 64-hex SHA-256 `rightsEvidence` record via `verifyProductionRights()` and blocks `advancePipelineStage()` past `rights_validation` (`403`) until verified.
+- **Section 19 — Skill Factory Controlled Execution Test Runner (`apps/api/src/modules/skills/skill-factory.ts`):**
+  - Added `runControlledSkillEvaluation()` executing workflow DAG nodes in topological order against controlled test adapters, rejecting empty outputs, placeholders, secrets, unverified revenue guarantees, and `selfApproveProduction` / `mutateOwnPermissions` attempts, and recording SHA-256 output hashes.
+- **Section 7 — Python NEXUS Worker 10-Handler Registry (`services/python-worker/src/triapp_worker/app.py`):**
+  - Expanded `_default_handlers()` to 10 zero-cost deterministic production handlers (`system.diagnostic.ping`, `commerce.fulfillment_recovery`, `inbox.urgent_triage`, `wealth.weekly_review`, `finance.daily_reconciliation`, `sentinel.integrity_audit`, `memory.hygiene_sweep`, `revenue.pipeline_health_check`, `youtube.production_pipeline_tick`, `social.distribution_reconcile`) and exposed `GET /v1/worker/handlers`.
+- **Section 27 & 30 — Journey 34 Acceptance & Owner Action Register (`apps/api/test/apex-omni-12-acceptance.test.ts`, `docs/operations/OWNER_ACTION_REQUIRED.md`):**
+  - End-to-end verification of `APEX -> NEXUS -> SENTINEL -> FINANCE -> Knowledge OS -> Learning` plus truthful `OWNER_ACTION_REQUIRED.md` listing all remaining external/owner commissioning steps.

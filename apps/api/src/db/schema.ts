@@ -1255,6 +1255,20 @@ CREATE TABLE IF NOT EXISTS compute_benchmarks (
   approved_for_routing INTEGER NOT NULL DEFAULT 0,
   benchmarked_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS voice_sessions (
+  session_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  owner_user_id TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'es' CHECK (language IN ('es', 'en')),
+  audio_state TEXT NOT NULL DEFAULT 'idle' CHECK (audio_state IN ('idle', 'speaking', 'interrupted')),
+  operation_state TEXT NOT NULL DEFAULT 'idle' CHECK (operation_state IN ('idle', 'running', 'completed', 'cancelled')),
+  active_operation_id TEXT,
+  last_result_json TEXT,
+  turn_count INTEGER NOT NULL DEFAULT 0 CHECK (turn_count >= 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

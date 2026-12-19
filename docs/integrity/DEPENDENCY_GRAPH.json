@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T12:17:50.729Z",
-  "headSha": "12f0aeb",
+  "generatedAt": "2026-12-19T12:28:57.863Z",
+  "headSha": "16c0eb9",
   "nodeCount": 84,
-  "edgeCount": 303,
+  "edgeCount": 304,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1470,6 +1470,11 @@
     {
       "from": "apps/api/src/modules/tools/tool-gateway.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/voice/voice-session-service.ts",
+      "to": "apps/api/src/db/types.ts",
       "relation": "imports"
     },
     {

@@ -208,7 +208,8 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
       },
       token,
     );
-    expect(ytPlan.plan.rightsValidated).toBe(true);
+    // Section 18: without asset-level rightsEvidence, rightsValidated MUST remain false
+    expect(ytPlan.plan.rightsValidated).toBe(false);
     expect(ytPlan.plan.revenueStatus).toBe("forecast_only_unverified");
 
     // 11. Milestone 30 Skill Factory Web Client Wiring: Export, $0 Isolated Test Lab & Dependency Impact

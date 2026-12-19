@@ -448,6 +448,11 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
         format: "original_ranking_editorial",
         topic: "Top 3 Original Creative Systems",
         licenseType: "original_trinity",
+        rightsEvidence: {
+          evidenceSha256: "a".repeat(64),
+          provenanceSource: "trinity-original-studio-vault",
+          verifiedBy: "sentinel-rights-auditor",
+        },
         rankingTopics: ["Brand Consistency", "Cinema Lighting", "Voice Direction"],
       }),
     });

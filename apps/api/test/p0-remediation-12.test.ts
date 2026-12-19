@@ -132,7 +132,7 @@ describe("APEX OMNI 12.0 — P0 Financial Security Remediation, 100x Concurrency
     });
 
     // Interrupting audio playback must NOT cancel the running NEXUS job
-    const interrupted = app.services.voice.interruptAudioPlayback({
+    const interrupted = await app.services.voice.interruptAudioPlayback({
       sessionId: session.sessionId,
       actorUserId: "daniela-owner",
     });

@@ -501,7 +501,7 @@ def test_worker_integrity_endpoint_reports_48_tables_and_halt_state() -> None:
         assert r200.status_code == 200
         body = r200.json()
         assert body["health_state"] == "verified_operational"
-        assert body["table_count"] == 83
+        assert body["table_count"] == 84
         assert body["global_paid_halted"] is False
     finally:
         db.close()
@@ -798,5 +798,58 @@ def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
         assert trace is not None
         assert trace["capability_id"] == "hermes.governed_execute"
         assert trace["status"] == "completed"
+    finally:
+        db.close()
+
+
+def test_worker_expanded_10_handler_registry_and_fail_closed_guards() -> None:
+    db = _make_seeded_db()
+    try:
+        client = TestClient(create_app(config=WorkerConfig(worker_id="nexus-10-worker"), db=db))
+        res = client.get("/v1/worker/handlers")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["handler_count"] == 10
+        for expected in [
+            "finance.daily_reconciliation",
+            "sentinel.integrity_audit",
+            "memory.hygiene_sweep",
+            "revenue.pipeline_health_check",
+            "youtube.production_pipeline_tick",
+            "social.distribution_reconcile",
+        ]:
+            assert expected in body["handlers"]
+
+        now = datetime.now(timezone.utc).isoformat()
+        # Enqueue a YouTube job with rightsValidated=False -> MUST fail closed
+        db.execute(
+            """
+            INSERT INTO nexus_jobs (
+              id, workspace_id, job_type, idempotency_key, status,
+              estimated_cost_cents, payload_json, created_at, updated_at
+            ) VALUES ($1, 'ws-1', 'youtube.production_pipeline_tick', 'yt-fail-1', 'pending', 0, $2, $3, $4)
+            """,
+            ("job-yt-fail", '{"planId":"plan-1","rightsValidated":false}', now, now),
+        )
+        tick_fail = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+        assert tick_fail.status_code == 200
+        assert tick_fail.json()["outcome"] == "failed"
+
+        # Enqueue a Social reconcile job without platformReceiptId -> scheduled_unverified (never published!)
+        db.execute(
+            """
+            INSERT INTO nexus_jobs (
+              id, workspace_id, job_type, idempotency_key, status,
+              estimated_cost_cents, payload_json, created_at, updated_at
+            ) VALUES ($1, 'ws-1', 'social.distribution_reconcile', 'soc-1', 'pending', 0, $2, $3, $4)
+            """,
+            ("job-soc-1", '{"postId":"post-1"}', now, now),
+        )
+        tick_soc = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+        assert tick_soc.status_code == 200
+        assert tick_soc.json()["outcome"] == "completed"
+        row = db.fetchone("SELECT result_json FROM nexus_jobs WHERE id = 'job-soc-1'")
+        assert row is not None
+        assert "scheduled_unverified" in str(row["result_json"])
     finally:
         db.close()

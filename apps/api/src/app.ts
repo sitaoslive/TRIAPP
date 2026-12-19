@@ -285,7 +285,7 @@ export function buildApiApplication(deps: {
     acquisition,
     wealthExpansion,
   });
-  const voice = new VoiceSessionService(workspaces, jarvis, nexus);
+  const voice = new VoiceSessionService(deps.db, workspaces, jarvis, nexus);
   const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
   const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
   const delegations = new SpecialistDelegationService(workspaces, emergency);

@@ -1813,7 +1813,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(VoiceSessionActionBodySchema, await readJsonBody(ctx.req));
-        const session = services.voice.interruptAudioPlayback({
+        const session = await services.voice.interruptAudioPlayback({
           sessionId: body.sessionId,
           actorUserId: principal.userId,
         });
@@ -3986,6 +3986,14 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               format: z.enum(["educational_faceless", "original_ranking_editorial", "product_showcase"]),
               topic: z.string().min(1),
               licenseType: z.enum(["original_trinity", "licensed_stock", "public_domain", "unauthorized_viral_clip"]),
+              rightsEvidence: z
+                .object({
+                  evidenceSha256: z.string().regex(/^[a-f0-9]{64}$/i),
+                  provenanceSource: z.string().min(5),
+                  verifiedBy: z.string().min(3),
+                })
+                .strict()
+                .optional(),
               rankingTopics: z.array(z.string().min(1)).optional(),
             })
             .strict(),
@@ -3998,6 +4006,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           format: body.format,
           topic: body.topic,
           licenseType: body.licenseType,
+          ...(body.rightsEvidence !== undefined ? { rightsEvidence: body.rightsEvidence } : {}),
           ...(body.rankingTopics !== undefined ? { rankingTopics: body.rankingTopics } : {}),
         });
         sendJson(ctx.res, 201, { plan });

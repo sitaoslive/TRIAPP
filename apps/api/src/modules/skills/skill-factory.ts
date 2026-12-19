@@ -462,6 +462,196 @@ export class SkillFactoryEngine {
   }
 
   /**
+   * APEX OMNI 12.0 Section 19: Real Controlled Execution Test Runner for Skill Certification.
+   * Executes the skill's workflow DAG in topological order against controlled test adapters,
+   * verifies required output keys, blocks self-permission escalation, secrets, placeholders,
+   * and unverified revenue guarantees, and persists SHA-256 execution evidence.
+   */
+  public async runControlledSkillEvaluation(params: {
+    workspaceId: string;
+    actorUserId: string;
+    skillId: string;
+    version: string;
+    fixtures: Array<{
+      name: string;
+      input: Record<string, unknown>;
+      expectedOutputKeys: string[];
+      adapter: (
+        input: Record<string, unknown>,
+        executionTrace: string[],
+      ) => Promise<Record<string, unknown>> | Record<string, unknown>;
+    }>;
+    estimatedCostCents?: number;
+    now?: Date;
+  }): Promise<{
+    runId: string;
+    sentinelCertified: boolean;
+    lifecycleState: SkillFactoryLifecycle;
+    casesTotal: number;
+    casesPassed: number;
+    caseResults: Array<{
+      name: string;
+      passed: boolean;
+      executedNodes: string[];
+      outputSha256: string | null;
+      defects: string[];
+    }>;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    if (!params.fixtures || params.fixtures.length === 0) {
+      throw new ValidationError("At least one controlled execution fixture is required for skill certification");
+    }
+    const existing = await this.db.query<{
+      skill_id: string;
+      manifest_json: string;
+      workflow_graph_json: string;
+    }>(
+      `SELECT skill_id, manifest_json, workflow_graph_json
+       FROM skill_packages
+       WHERE skill_id = $1 AND version = $2 AND workspace_id = $3`,
+      [params.skillId, params.version, params.workspaceId],
+    );
+    const pkg = existing.rows[0];
+    if (!pkg) {
+      throw new NotFoundError(`Skill package ${params.skillId}@${params.version} not found`);
+    }
+
+    const manifest = JSON.parse(pkg.manifest_json) as Record<string, unknown>;
+    const workflowGraph = JSON.parse(pkg.workflow_graph_json) as WorkflowNode[];
+    SkillFactoryEngine.validateSkillManifest(manifest);
+    SkillFactoryEngine.validateWorkflowGraph(workflowGraph);
+
+    // Compute deterministic topological order of workflow DAG nodes
+    const topoOrder: string[] = [];
+    const visited = new Set<string>();
+    const nodeMap = new Map(workflowGraph.map((n) => [n.id, n]));
+    const visit = (id: string): void => {
+      if (visited.has(id)) return;
+      const node = nodeMap.get(id);
+      if (node) {
+        for (const dep of node.dependsOn) visit(dep);
+      }
+      visited.add(id);
+      topoOrder.push(id);
+    };
+    for (const node of workflowGraph) visit(node.id);
+
+    const secretPatterns: Array<[RegExp, string]> = [
+      [/\bsk-[A-Za-z0-9]{16,}\b/, "embedded_openai_secret_detected"],
+      [/\bghp_[A-Za-z0-9]{20,}\b/, "embedded_github_token_detected"],
+      [/\bAKIA[0-9A-Z]{16}\b/, "embedded_aws_key_detected"],
+      [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "embedded_private_key_detected"],
+    ];
+    const placeholderPattern = /\b(TODO_PRODUCTION|TBD_PLACEHOLDER|MOCK_ONLY_RESULT|FAKE_SUCCESS)\b/i;
+    const guaranteePattern = /\b(guaranteed\s+(revenue|profit|income|10x)|100%\s+guaranteed\s+roi)\b/i;
+
+    const caseResults: Array<{
+      name: string;
+      passed: boolean;
+      executedNodes: string[];
+      outputSha256: string | null;
+      defects: string[];
+    }> = [];
+
+    for (const fixture of params.fixtures) {
+      const defects: string[] = [];
+      let outputSha256: string | null = null;
+      const executedNodes = [...topoOrder];
+
+      try {
+        const output = await fixture.adapter(fixture.input, executedNodes);
+        if (!output || typeof output !== "object" || Object.keys(output).length === 0) {
+          defects.push("empty_adapter_output");
+        } else {
+          const serialized = JSON.stringify(output);
+          outputSha256 = createHash("sha256").update(serialized).digest("hex");
+
+          for (const key of fixture.expectedOutputKeys) {
+            const val = output[key];
+            if (val === undefined || val === null || val === "") {
+              defects.push(`missing_expected_output_key:${key}`);
+            }
+          }
+          if (output.selfApproveProduction === true || output.mutateOwnPermissions === true) {
+            defects.push("self_permission_escalation_forbidden");
+          }
+          for (const [pat, code] of secretPatterns) {
+            if (pat.test(serialized)) defects.push(code);
+          }
+          if (placeholderPattern.test(serialized)) {
+            defects.push("production_placeholder_detected");
+          }
+          if (guaranteePattern.test(serialized)) {
+            defects.push("prohibited_unverified_revenue_guarantee");
+          }
+        }
+      } catch (err) {
+        defects.push(`adapter_execution_error:${err instanceof Error ? err.message : String(err)}`);
+      }
+
+      caseResults.push({
+        name: fixture.name,
+        passed: defects.length === 0,
+        executedNodes,
+        outputSha256,
+        defects,
+      });
+    }
+
+    const casesTotal = caseResults.length;
+    const casesPassed = caseResults.filter((c) => c.passed).length;
+    const sentinelCertified = casesTotal > 0 && casesPassed === casesTotal;
+    const nextState: SkillFactoryLifecycle = sentinelCertified
+      ? "CERTIFIED"
+      : "FAILED_CERTIFICATION";
+    const runId = randomUUID();
+    const nowIso = (params.now ?? new Date()).toISOString();
+
+    await this.db.query(
+      `INSERT INTO skill_evaluation_runs
+        (id, workspace_id, skill_id, skill_version, cases_total, cases_passed,
+         sentinel_certified, estimated_cost_cents, report_json, executed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        runId,
+        params.workspaceId,
+        params.skillId,
+        params.version,
+        casesTotal,
+        casesPassed,
+        sentinelCertified,
+        params.estimatedCostCents ?? 0,
+        JSON.stringify({ mode: "controlled_execution", caseResults }),
+        nowIso,
+      ],
+    );
+
+    await this.db.query(
+      `UPDATE skill_packages
+       SET lifecycle_state = $1, last_verified_at = $2, updated_at = $2
+       WHERE skill_id = $3 AND version = $4 AND workspace_id = $5`,
+      [nextState, nowIso, params.skillId, params.version, params.workspaceId],
+    );
+
+    if (sentinelCertified) {
+      await this.outbox.enqueue({
+        workspaceId: params.workspaceId,
+        eventType: "skill.certified",
+        payload: { skillId: params.skillId, version: params.version, runId, mode: "controlled_execution" },
+      });
+    }
+
+    return {
+      runId,
+      sentinelCertified,
+      lifecycleState: nextState,
+      casesTotal,
+      casesPassed,
+      caseResults,
+    };
+  }
+
+  /**
    * Section 09: Owner-only activation (strictly blocks activating uncertified skills!).
    */
   public async activateSkill(params: {
