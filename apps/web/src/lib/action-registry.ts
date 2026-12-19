@@ -253,4 +253,28 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Rejects unauthorized viral clip republishing (403) and keeps ad revenue forecast-only",
     testReference: "apps/web/test/web-client-and-registry.test.ts",
   },
+  {
+    actionId: "EXPORT_SKILL_PACKAGE",
+    intent: "Export a clean portable SKILL.md package stripped of workspace secrets",
+    requiredPermission: "authenticated",
+    target: "GET /v1/skill-factory/packages/export",
+    errorBehavior: "Enforces workspace viewer isolation and returns 404 for unknown skills",
+    testReference: "apps/web/test/web-client-and-registry.test.ts",
+  },
+  {
+    actionId: "RUN_SKILL_TEST_LAB",
+    intent: "Execute isolated $0 dry-run fixtures in the Skill Test Laboratory with external side effects blocked",
+    requiredPermission: "authenticated",
+    target: "POST /v1/skill-factory/test-lab/run",
+    errorBehavior: "Blocks external side effects and validates workflow DAG & output keys deterministically",
+    testReference: "apps/web/test/web-client-and-registry.test.ts",
+  },
+  {
+    actionId: "ANALYZE_SKILL_DEPENDENCIES",
+    intent: "Analyze which workspace skills are impacted by a changed capability or tool dependency",
+    requiredPermission: "authenticated",
+    target: "GET /v1/skill-factory/dependencies/impact",
+    errorBehavior: "Flags active and certified skills requiring re-certification before next execution",
+    testReference: "apps/web/test/web-client-and-registry.test.ts",
+  },
 ] as const;

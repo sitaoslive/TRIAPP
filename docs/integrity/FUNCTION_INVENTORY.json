@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T06:50:19.345Z",
-  "headSha": "54c41ea",
+  "generatedAt": "2026-12-19T06:53:18.171Z",
+  "headSha": "73c65cb",
   "totals": {
-    "exportedSymbols": 119,
+    "exportedSymbols": 122,
     "httpRoutes": 148,
     "duplicateRoutes": 0,
     "databaseTables": 68,
-    "registeredUiActions": 30
+    "registeredUiActions": 33
   },
   "routes": [
     {
@@ -702,7 +702,10 @@
     "EXPLAIN_KNOWLEDGE",
     "LOAD_GHL_CAPABILITIES",
     "LOAD_AUTONOMOUS_SCHEDULES",
-    "CREATE_YOUTUBE_PLAN"
+    "CREATE_YOUTUBE_PLAN",
+    "EXPORT_SKILL_PACKAGE",
+    "RUN_SKILL_TEST_LAB",
+    "ANALYZE_SKILL_DEPENDENCIES"
   ],
   "symbols": [
     {
@@ -1515,6 +1518,27 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "createYouTubeProductionPlan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "exportSkillPackage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "runSkillTestLabFixtures",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "analyzeSkillDependencyImpact",
       "classification": "verified"
     },
     {

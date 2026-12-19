@@ -760,3 +760,78 @@ export async function createYouTubeProductionPlan(
     plan: { id: string; rightsValidated: boolean; revenueStatus: string };
   };
 }
+
+export async function exportSkillPackage(
+  apiBaseUrl: string,
+  workspaceId: string,
+  skillKey: string,
+  bearerToken: string,
+): Promise<{ package: { skillKey: string; version: string; skillMarkdown: string } }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/skill-factory/packages/export?workspaceId=${encodeURIComponent(workspaceId)}&skillKey=${encodeURIComponent(skillKey)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Export skill package failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    package: { skillKey: string; version: string; skillMarkdown: string };
+  };
+}
+
+export async function runSkillTestLabFixtures(
+  apiBaseUrl: string,
+  input: {
+    workspaceId: string;
+    skillKey: string;
+    fixtures: Array<{ name: string; input: Record<string, unknown>; expectedKeys: string[] }>;
+  },
+  bearerToken: string,
+): Promise<{
+  report: { externalSideEffectsBlocked: boolean; actualCostCents: number; passedCases: number; totalCases: number };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/skill-factory/test-lab/run`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Skill Test Lab run failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    report: { externalSideEffectsBlocked: boolean; actualCostCents: number; passedCases: number; totalCases: number };
+  };
+}
+
+export async function analyzeSkillDependencyImpact(
+  apiBaseUrl: string,
+  workspaceId: string,
+  capabilityId: string,
+  bearerToken: string,
+): Promise<{
+  impact: {
+    changedCapabilityId: string;
+    impactedSkills: Array<{ skillKey: string; version: string; requiresRecertification: boolean }>;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/skill-factory/dependencies/impact?workspaceId=${encodeURIComponent(workspaceId)}&capabilityId=${encodeURIComponent(capabilityId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Skill dependency impact failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    impact: {
+      changedCapabilityId: string;
+      impactedSkills: Array<{ skillKey: string; version: string; requiresRecertification: boolean }>;
+    };
+  };
+}

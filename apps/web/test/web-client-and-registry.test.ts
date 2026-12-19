@@ -8,10 +8,12 @@ import { SqliteDatabaseClient } from "../../api/src/db/sqlite.js";
 import { createLogger } from "../../api/src/logging/logger.js";
 import { FRONTEND_ACTION_REGISTRY } from "../src/lib/action-registry.js";
 import {
+  analyzeSkillDependencyImpact,
   autoBuildSkillFromRequest,
   createYouTubeProductionPlan,
   emergencyPauseWorkspaceSkills,
   explainWorkspaceKnowledge,
+  exportSkillPackage,
   fetchAcquisitionDashboard,
   fetchApexBriefing,
   fetchAutonomousScheduleCatalog,
@@ -31,6 +33,7 @@ import {
   probeBackendHealth,
   runDueSkillSchedules,
   runGovernedProtocolCheck,
+  runSkillTestLabFixtures,
   sendJarvisCommand,
   triggerSyntheticProbes,
   upsertProspectBusiness,
@@ -205,5 +208,25 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
     );
     expect(ytPlan.plan.rightsValidated).toBe(true);
     expect(ytPlan.plan.revenueStatus).toBe("forecast_only_unverified");
+
+    // 11. Milestone 30 Skill Factory Web Client Wiring: Export, $0 Isolated Test Lab & Dependency Impact
+    const exported = await exportSkillPackage(baseUrl, workspaceId, built.built.skillId, token);
+    expect(exported.package.skillMarkdown).toContain("---");
+
+    const lab = await runSkillTestLabFixtures(
+      baseUrl,
+      {
+        workspaceId,
+        skillKey: built.built.skillId,
+        fixtures: [{ name: "web-dry-run", input: { period: "weekly" }, expectedKeys: ["skillKey", "period"] }],
+      },
+      token,
+    );
+    expect(lab.report.externalSideEffectsBlocked).toBe(true);
+    expect(lab.report.actualCostCents).toBe(0);
+    expect(lab.report.passedCases).toBe(1);
+
+    const depImpact = await analyzeSkillDependencyImpact(baseUrl, workspaceId, "knowledge.search", token);
+    expect(depImpact.impact.changedCapabilityId).toBe("knowledge.search");
   });
 });

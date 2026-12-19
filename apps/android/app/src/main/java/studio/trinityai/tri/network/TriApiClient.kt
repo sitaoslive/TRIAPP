@@ -103,6 +103,22 @@ class TriApiClient(private val baseUrl: String) {
         )
     }
 
+    fun exportSkillPackage(workspaceId: String, skillKey: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/skill-factory/packages/export?workspaceId=$workspaceId&skillKey=$skillKey",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun analyzeSkillDependencies(workspaceId: String, capabilityId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/skill-factory/dependencies/impact?workspaceId=$workspaceId&capabilityId=$capabilityId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
     private fun request(
         method: String,
         path: String,
