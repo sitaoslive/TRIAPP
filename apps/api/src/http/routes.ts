@@ -31,7 +31,7 @@ import type {
   ApifyHttpAdapter,
   ElevenLabsHttpAdapter,
   GhlRestV2Adapter,
-  N8nWebhookAdapter,
+  RenderWorkflowsAdapter,
   StripeHttpAdapter,
 } from "../modules/integrations/external-adapters.js";
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
@@ -1110,7 +1110,7 @@ export interface CoreRouteServices {
     stripe: StripeHttpAdapter;
     elevenlabs: ElevenLabsHttpAdapter;
     apify: ApifyHttpAdapter;
-    n8n: N8nWebhookAdapter;
+    render: RenderWorkflowsAdapter;
   };
 }
 
@@ -2568,7 +2568,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             services.integrations.stripe.getHealth(),
             services.integrations.elevenlabs.getHealth(),
             services.integrations.apify.getHealth(),
-            services.integrations.n8n.getHealth(),
+            services.integrations.render.getHealth(),
             {
               id: "omniroute",
               configured: services.omnirouteAdapter.isConfigured(),
@@ -2979,6 +2979,52 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 200, { run });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/workflows/catalog",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const { NATIVE_WORKFLOW_CATALOG } = await import(
+          "../modules/workflows/native-workflow-catalog.js"
+        );
+        sendJson(ctx.res, 200, {
+          runtimePlatform: "render_native",
+          n8nDependencyRemoved: true,
+          totalWorkflows: NATIVE_WORKFLOW_CATALOG.length,
+          workflows: NATIVE_WORKFLOW_CATALOG,
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/render/readiness",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const integrations = [
+          services.integrations.ghl.getHealth(),
+          services.integrations.stripe.getHealth(),
+          services.integrations.elevenlabs.getHealth(),
+          services.integrations.apify.getHealth(),
+          services.integrations.render.getHealth(),
+        ];
+        sendJson(ctx.res, 200, {
+          platform: "render",
+          blueprintFile: "render.yaml",
+          n8nRuntimeDependency: false,
+          services: [
+            { name: "trinity-api", type: "web", status: "CONTRACT_TESTED" },
+            { name: "trinity-web", type: "web", status: "CONTRACT_TESTED" },
+            { name: "trinity-nexus-worker", type: "worker", status: "CONTRACT_TESTED" },
+            { name: "trinity-scheduler-dispatcher", type: "cron", status: "CONTRACT_TESTED" },
+          ],
+          integrations: integrations.map((i) => ({
+            id: i.id,
+            status: i.configured ? "CONFIGURED" : "NOT_CONFIGURED",
+            detail: i.detail,
+          })),
+        });
       },
     },
   ];

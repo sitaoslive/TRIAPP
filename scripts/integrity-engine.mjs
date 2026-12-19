@@ -211,6 +211,19 @@ if (duplicateRoutes.length > 0) {
   });
 }
 
+// 3b. Render Native Cloud OS (Section 03): Enforce zero n8n runtime dependencies
+for (const file of tsFiles) {
+  const rel = relative(ROOT, file).replace(/\\/g, "/");
+  const content = readFileSync(file, "utf8");
+  if (/\b(N8nWebhookAdapter|N8N_BASE_URL|N8N_API_KEY)\b/.test(content)) {
+    fitnessViolations.push({
+      rule: "NO_N8N_RUNTIME_DEPENDENCY",
+      file: rel,
+      detail: "Legacy n8n runtime dependency detected; all automations must run natively on Render/NEXUS",
+    });
+  }
+}
+
 // 4. Extract SQL tables from schema.ts AND verify exact parity with Python worker db.py
 const schemaContent = readFileSync(join(ROOT, "apps", "api", "src", "db", "schema.ts"), "utf8");
 const tableRe = /CREATE TABLE IF NOT EXISTS\s+([a-z0-9_]+)/g;

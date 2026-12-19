@@ -28,7 +28,7 @@ import {
   ApifyHttpAdapter,
   ElevenLabsHttpAdapter,
   GhlRestV2Adapter,
-  N8nWebhookAdapter,
+  RenderWorkflowsAdapter,
   StripeHttpAdapter,
 } from "./modules/integrations/external-adapters.js";
 import { SystemIntegrityEngine } from "./modules/integrity/integrity-engine.js";
@@ -97,7 +97,7 @@ export interface BuiltApiApplication {
       stripe: StripeHttpAdapter;
       elevenlabs: ElevenLabsHttpAdapter;
       apify: ApifyHttpAdapter;
-      n8n: N8nWebhookAdapter;
+      render: RenderWorkflowsAdapter;
     };
   };
 }
@@ -222,9 +222,12 @@ export function buildApiApplication(deps: {
       ...(deps.config.APIFY_API_TOKEN ? { token: deps.config.APIFY_API_TOKEN } : {}),
       timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
     }),
-    n8n: new N8nWebhookAdapter({
-      ...(deps.config.N8N_BASE_URL ? { baseUrl: deps.config.N8N_BASE_URL } : {}),
-      ...(deps.config.N8N_API_KEY ? { apiKey: deps.config.N8N_API_KEY } : {}),
+    render: new RenderWorkflowsAdapter({
+      ...(deps.config.RENDER_API_BASE_URL ? { baseUrl: deps.config.RENDER_API_BASE_URL } : {}),
+      ...(deps.config.RENDER_API_KEY ? { apiKey: deps.config.RENDER_API_KEY } : {}),
+      ...(deps.config.RENDER_WORKFLOW_SERVICE_ID
+        ? { serviceId: deps.config.RENDER_WORKFLOW_SERVICE_ID }
+        : {}),
       timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
     }),
   };

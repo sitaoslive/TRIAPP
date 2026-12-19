@@ -11,7 +11,7 @@ import {
   ApifyHttpAdapter,
   ElevenLabsHttpAdapter,
   GhlRestV2Adapter,
-  N8nWebhookAdapter,
+  RenderWorkflowsAdapter,
   StripeHttpAdapter,
 } from "../src/modules/integrations/external-adapters.js";
 
@@ -26,7 +26,7 @@ async function startLocalServer(
   return { server, baseUrl: `http://127.0.0.1:${port}` };
 }
 
-describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify & n8n", () => {
+describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify & Render Workflows", () => {
   const openServers: Server[] = [];
   const openDbs: SqliteDatabaseClient[] = [];
 
@@ -60,16 +60,18 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
       new ApifyHttpAdapter({}).runActorAndFetchDataset({ actorId: "apify~test", actorInput: {} }),
     ).rejects.toMatchObject({ code: "TRANSPORT_UNCONFIGURED" });
     await expect(
-      new N8nWebhookAdapter({}).triggerWebhook({
-        webhookPath: "lead-sync",
+      new RenderWorkflowsAdapter({}).dispatchTask({
+        missionId: "m-1",
+        taskId: "t-1",
         workspaceId: "ws-1",
-        idempotencyKey: "k-n8n-1",
-        payload: {},
+        idempotencyKey: "k-rnd-1",
+        taskName: "batch.research",
+        artifactRefs: [],
       }),
     ).rejects.toMatchObject({ code: "TRANSPORT_UNCONFIGURED" });
 
     // 2. Real local HTTP server verifying all 5 transports
-    let n8nSignatureHeader = "";
+    let renderSignatureHeader = "";
     const { server, baseUrl } = await startLocalServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on("data", (c: Buffer) => chunks.push(c));
@@ -104,10 +106,10 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
           res.end(JSON.stringify([{ handle: "@brand1", followers: 12000 }]));
           return;
         }
-        if (req.method === "POST" && req.url === "/webhook/lead-sync") {
-          n8nSignatureHeader = String(req.headers["x-trinity-signature"] ?? "");
+        if (req.method === "POST" && req.url === "/workflows/srv_render_1/runs") {
+          renderSignatureHeader = String(req.headers["x-trinity-signature"] ?? "");
           res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: true }));
+          res.end(JSON.stringify({ id: "rnd_run_42", status: "queued" }));
           return;
         }
         res.writeHead(404);
@@ -176,15 +178,22 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     expect(ds.runId).toBe("run_001");
     expect(ds.items).toHaveLength(1);
 
-    const n8n = new N8nWebhookAdapter({ baseUrl, apiKey: "n8n-secret-key" });
-    const trig = await n8n.triggerWebhook({
-      webhookPath: "lead-sync",
-      workspaceId: "ws-1",
-      idempotencyKey: "idem-n8n-1",
-      payload: { leadId: "L1" },
+    const render = new RenderWorkflowsAdapter({
+      baseUrl,
+      apiKey: "rnd-secret-key",
+      serviceId: "srv_render_1",
     });
-    expect(trig.accepted).toBe(true);
-    expect(n8nSignatureHeader).toMatch(/^[0-9a-f]{64}$/);
+    const run = await render.dispatchTask({
+      missionId: "m-1",
+      taskId: "t-1",
+      workspaceId: "ws-1",
+      idempotencyKey: "idem-rnd-1",
+      taskName: "batch.research",
+      artifactRefs: ["asset-1"],
+    });
+    expect(run.renderRunId).toBe("rnd_run_42");
+    expect(run.status).toBe("queued");
+    expect(renderSignatureHeader).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("GET /v1/integrations/health reports all 7 external integrations honestly as authentication_required when unconfigured", async () => {

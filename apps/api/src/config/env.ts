@@ -63,8 +63,9 @@ export const EnvSchema = z
     ELEVENLABS_API_KEY: OptionalNonEmptyStringSchema,
     ELEVENLABS_VOICE_ID: OptionalNonEmptyStringSchema,
     APIFY_API_TOKEN: OptionalNonEmptyStringSchema,
-    N8N_BASE_URL: OptionalNonEmptyStringSchema,
-    N8N_API_KEY: OptionalNonEmptyStringSchema,
+    RENDER_API_BASE_URL: OptionalNonEmptyStringSchema,
+    RENDER_API_KEY: OptionalNonEmptyStringSchema,
+    RENDER_WORKFLOW_SERVICE_ID: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
     if (env.DATABASE_URL !== undefined) {

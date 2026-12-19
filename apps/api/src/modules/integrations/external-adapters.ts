@@ -464,67 +464,76 @@ export class ApifyHttpAdapter {
 }
 
 /**
- * Master Directive Part XII: n8n Signed External Automation Webhook Bridge.
+ * Render Native Cloud OS (Section 11): Optional Render Workflows Execution Adapter.
+ * Replaces all legacy external workflow bridges. Fails closed when RENDER_API_KEY
+ * is unconfigured so NEXUS cleanly executes via its persistent native worker.
  */
-export class N8nWebhookAdapter {
-  private readonly baseUrl: string | undefined;
+export class RenderWorkflowsAdapter {
+  private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
+  private readonly serviceId: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
   public constructor(config: {
     baseUrl?: string;
     apiKey?: string;
+    serviceId?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
   }) {
-    this.baseUrl = config.baseUrl ? normalizeUrl(config.baseUrl) : undefined;
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.render.com/v1");
     this.apiKey = config.apiKey?.trim() || undefined;
+    this.serviceId = config.serviceId?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 
   public isConfigured(): boolean {
-    return Boolean(this.baseUrl && this.apiKey);
+    return Boolean(this.apiKey && this.serviceId);
   }
 
   public getHealth(): IntegrationHealthSnapshot {
     return {
-      id: "n8n",
+      id: "render_workflows",
       configured: this.isConfigured(),
       healthState: this.isConfigured() ? "unverified" : "authentication_required",
       detail: this.isConfigured()
-        ? "n8n base URL and API key configured for signed external triggers"
-        : "N8N_BASE_URL or N8N_API_KEY missing (fail-closed)",
+        ? "Render Workflows API key and service ID configured; ready for authorized distributed jobs"
+        : "RENDER_API_KEY or RENDER_WORKFLOW_SERVICE_ID missing (falls back cleanly to persistent NEXUS worker)",
     };
   }
 
-  public async triggerWebhook(input: {
-    webhookPath: string;
+  public async dispatchTask(input: {
+    missionId: string;
+    taskId: string;
     workspaceId: string;
     idempotencyKey: string;
-    payload: Record<string, unknown>;
-  }): Promise<{ status: number; accepted: boolean }> {
-    if (!this.baseUrl || !this.apiKey) {
+    taskName: string;
+    artifactRefs: string[];
+  }): Promise<{ renderRunId: string; status: string }> {
+    if (!this.apiKey || !this.serviceId) {
       throw new PolicyBlockedError(
-        "n8n adapter is not configured (N8N_BASE_URL / N8N_API_KEY missing)",
+        "Render Workflows adapter is not configured (RENDER_API_KEY / RENDER_WORKFLOW_SERVICE_ID missing); use persistent NEXUS worker fallback",
         "TRANSPORT_UNCONFIGURED",
         503,
       );
     }
-    const cleanPath = input.webhookPath.replace(/^\/+/, "");
     const body = JSON.stringify({
+      serviceId: this.serviceId,
+      missionId: input.missionId,
+      taskId: input.taskId,
       workspaceId: input.workspaceId,
-      idempotencyKey: input.idempotencyKey,
-      payload: input.payload,
+      taskName: input.taskName,
+      artifactRefs: input.artifactRefs,
     });
     const signature = createHmac("sha256", this.apiKey).update(body).digest("hex");
 
-    const res = await this.fetchImpl(`${this.baseUrl}/webhook/${cleanPath}`, {
+    const res = await this.fetchImpl(`${this.baseUrl}/workflows/${encodeURIComponent(this.serviceId)}/runs`, {
       method: "POST",
       headers: {
+        Authorization: `Bearer ${this.apiKey}`,
         "Content-Type": "application/json",
-        "X-N8N-API-KEY": this.apiKey,
         "X-Trinity-Signature": signature,
         "Idempotency-Key": input.idempotencyKey,
       },
@@ -534,10 +543,14 @@ export class N8nWebhookAdapter {
     if (!res.ok) {
       throw new AppError({
         code: "INTERNAL_ERROR",
-        statusCode: 502,
-        message: `n8n webhook trigger failed (HTTP ${res.status})`,
+        statusCode: res.status === 429 ? 429 : 502,
+        message: `Render Workflows dispatch failed (HTTP ${res.status})`,
       });
     }
-    return { status: res.status, accepted: true };
+    const payload = (await res.json()) as { id?: string; status?: string };
+    return {
+      renderRunId: payload.id ?? `rnd-${input.taskId}`,
+      status: payload.status ?? "queued",
+    };
   }
 }

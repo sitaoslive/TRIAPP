@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T01:35:33.106Z",
-  "headSha": "0fe78dd",
+  "generatedAt": "2026-12-19T01:39:35.303Z",
+  "headSha": "4749bde",
   "totals": {
-    "exportedSymbols": 96,
-    "httpRoutes": 112,
+    "exportedSymbols": 97,
+    "httpRoutes": 114,
     "duplicateRoutes": 0,
     "databaseTables": 60,
     "registeredUiActions": 20
@@ -456,6 +456,14 @@
     {
       "method": "POST",
       "path": "/v1/skill-factory/schedules/run-due"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workflows/catalog"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/render/readiness"
     }
   ],
   "databaseTables": [
@@ -925,7 +933,7 @@
       "language": "typescript",
       "file": "apps/api/src/modules/integrations/external-adapters.ts",
       "kind": "class",
-      "symbol": "N8nWebhookAdapter",
+      "symbol": "RenderWorkflowsAdapter",
       "classification": "verified"
     },
     {
@@ -1073,6 +1081,13 @@
       "file": "apps/api/src/modules/workspaces/workspace-service.ts",
       "kind": "class",
       "symbol": "WorkspaceService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "kind": "function",
+      "symbol": "runCentralScheduleDispatcher",
       "classification": "verified"
     },
     {

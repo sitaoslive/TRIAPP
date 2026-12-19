@@ -92,7 +92,7 @@ export class CapabilityStoreService {
         { id: "elevenlabs", status: checkEnv("ELEVENLABS_API_KEY") },
         { id: "stripe", status: checkEnv("STRIPE_SECRET_KEY") },
         { id: "ghl", status: checkEnv("GHL_API_KEY") },
-        { id: "n8n", status: checkEnv("N8N_API_KEY") },
+        { id: "render_workflows", status: checkEnv("RENDER_API_KEY") },
         { id: "apify", status: checkEnv("APIFY_API_TOKEN") },
       ],
     };

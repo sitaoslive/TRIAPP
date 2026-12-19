@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T01:35:33.106Z",
-  "headSha": "0fe78dd",
-  "nodeCount": 70,
-  "edgeCount": 239,
+  "generatedAt": "2026-12-19T01:39:35.303Z",
+  "headSha": "4749bde",
+  "nodeCount": 72,
+  "edgeCount": 242,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -57,7 +57,9 @@
     "apps/api/src/modules/tools/tool-gateway.ts",
     "apps/api/src/modules/voice/voice-session-service.ts",
     "apps/api/src/modules/webhooks/webhook-gateway.ts",
+    "apps/api/src/modules/workflows/native-workflow-catalog.ts",
     "apps/api/src/modules/workspaces/workspace-service.ts",
+    "apps/api/src/workers/render-cron-dispatcher.ts",
     "apps/web/src/app/layout.tsx",
     "apps/web/src/app/page.tsx",
     "apps/web/src/components/OwnerConsole.tsx",
@@ -1261,6 +1263,21 @@
     {
       "from": "apps/api/src/modules/workspaces/workspace-service.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/skills/skill-factory.ts",
       "relation": "imports"
     },
     {

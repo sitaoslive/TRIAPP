@@ -419,3 +419,20 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run integrity:audit`: PASS (`70` nodes, `239` edges, `0` cycles, `0` fitness violations, `112` routes, `60/60` TS↔Python table parity).
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**32/32 files, 86/86 tests**) + `pytest`: PASS (**18/18 tests**) = **104/104 automated tests passing**.
+
+## Milestone 20 — Render Native Autonomous Cloud Operating System (Zero n8n Runtime Dependency)
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`114` HTTP routes, `60/60` live Supabase `triapp` tables & RLS policies, `0` n8n runtime dependencies).
+- **Complete n8n Removal & Replacement:**
+  - Removed `N8nWebhookAdapter`, `N8N_BASE_URL`, and `N8N_API_KEY` from runtime code and replaced them with `RenderWorkflowsAdapter` (`apps/api/src/modules/integrations/external-adapters.ts`, failing closed and falling back cleanly to the persistent NEXUS worker).
+  - Enforced permanently via `NO_N8N_RUNTIME_DEPENDENCY` in `scripts/integrity-engine.mjs` and documented in `docs/architecture/N8N_MIGRATION_INVENTORY.md`.
+- **Render Infrastructure as Code & Central Cron Dispatcher:**
+  - Created `render.yaml` (`trinity-api`, `trinity-web`, `trinity-nexus-worker`, `trinity-scheduler-dispatcher` cron job, `trinity-core-secrets` env group with `sync: false`) and `scripts/validate-render-blueprint.mjs` (`npm run render:validate`).
+  - Implemented `apps/api/src/workers/render-cron-dispatcher.ts` (single central Render Cron dispatcher with bounded single-run missed-schedule protection).
+  - Implemented `apps/api/src/modules/workflows/native-workflow-catalog.ts` (`25` canonical native workflows across all 12 families) wired to `GET /v1/workflows/catalog` and `GET /v1/render/readiness`, plus `docs/operations/RENDER_DEPLOYMENT_MANIFEST.md`.
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS (`4` services, `zeroN8nDependencies: true`, `secretHygienePassed: true`).
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`72` nodes, `242` edges, `0` cycles, `0` fitness violations, `114` routes, `60/60` TS↔Python↔Supabase table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**33/33 files, 88/88 tests**, including `render-native-cloud-os.test.ts` certifying Section 64 Sandbox Scenarios A–G) + `pytest`: PASS (**18/18 tests**) = **106/106 automated tests passing**.
