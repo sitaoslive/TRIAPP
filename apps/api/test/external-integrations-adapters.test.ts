@@ -65,13 +65,14 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
         taskId: "t-1",
         workspaceId: "ws-1",
         idempotencyKey: "k-rnd-1",
-        taskName: "batch.research",
+        taskName: "system.diagnostic.ping",
         artifactRefs: [],
       }),
     ).rejects.toMatchObject({ code: "TRANSPORT_UNCONFIGURED" });
 
     // 2. Real local HTTP server verifying all 5 transports
-    let renderSignatureHeader = "";
+    let renderRequest: Record<string, unknown> = {};
+    let renderAuthorization = "";
     const { server, baseUrl } = await startLocalServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on("data", (c: Buffer) => chunks.push(c));
@@ -106,8 +107,9 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
           res.end(JSON.stringify([{ handle: "@brand1", followers: 12000 }]));
           return;
         }
-        if (req.method === "POST" && req.url === "/workflows/srv_render_1/runs") {
-          renderSignatureHeader = String(req.headers["x-trinity-signature"] ?? "");
+        if (req.method === "POST" && req.url === "/task-runs") {
+          renderAuthorization = String(req.headers.authorization ?? "");
+          renderRequest = JSON.parse(Buffer.concat(chunks).toString("utf8"));
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ id: "rnd_run_42", status: "queued" }));
           return;
@@ -188,18 +190,21 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
       baseUrl,
       apiKey: "rnd-secret-key",
       serviceId: "srv_render_1",
+      workflowSlug: "trinity-workflows",
     });
     const run = await render.dispatchTask({
       missionId: "m-1",
       taskId: "t-1",
       workspaceId: "ws-1",
       idempotencyKey: "idem-rnd-1",
-      taskName: "batch.research",
-      artifactRefs: ["asset-1"],
+      taskName: "system.diagnostic.ping",
+      artifactRefs: [],
     });
     expect(run.renderRunId).toBe("rnd_run_42");
     expect(run.status).toBe("queued");
-    expect(renderSignatureHeader).toMatch(/^[0-9a-f]{64}$/);
+    expect(renderAuthorization).toBe("Bearer rnd-secret-key");
+    expect(renderRequest).toMatchObject({ task: "trinity-workflows/triapp_dispatch", input: [{taskName:"system.diagnostic.ping",artifactRefs:[]}] });
+    expect(renderRequest.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("GET /v1/integrations/health reports all 7 external integrations honestly as authentication_required when unconfigured", async () => {
@@ -248,112 +253,45 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     });
   });
 
-  it("RenderWorkflowsAdapter uses Render primary first and invokes n8n ONLY as an explicitly armed emergency backup on Render 5xx outage", async () => {
-    let backupCalled = 0;
-    let backupOriginHeader = "";
-    let backupSignatureHeader = "";
-
-    const failoverServer = createServer((req, res) => {
-      if (req.url === "/workflows/srv_down/runs") {
-        res.statusCode = 503;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ error: "render_service_unavailable" }));
+  it("Render rejects ambiguous 503 without replay and only calls authenticated emergency backup before submission", async () => {
+    let renderCalls = 0;
+    let backupCalls = 0;
+    const { server, baseUrl } = await startLocalServer((req, res) => {
+      if (req.url === "/task-runs") {
+        renderCalls += 1;
+        res.writeHead(503, {"Content-Type":"application/json"});
+        res.end(JSON.stringify({error:"render_service_unavailable"}));
         return;
       }
-      if (req.url === "/n8n-backup-hook") {
-        backupCalled += 1;
-        backupOriginHeader = String(req.headers["x-trinity-backup-origin"] ?? "");
-        backupSignatureHeader = String(req.headers["x-trinity-signature"] ?? "");
-        res.statusCode = 200;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify({ executionId: "bkp_exec_77", status: "queued_via_emergency_backup" }));
-        return;
-      }
-      res.statusCode = 404;
-      res.end();
+      res.writeHead(404); res.end();
     });
-
-    await new Promise<void>((resolve) => failoverServer.listen(0, "127.0.0.1", () => resolve()));
-    openServers.push(failoverServer);
-    const { port } = failoverServer.address() as AddressInfo;
-    const baseUrl = `http://127.0.0.1:${port}`;
-
-    // 1. Default (backupEnabled=false): Render 503 fails closed and NEVER calls n8n
-    const renderOnly = new RenderWorkflowsAdapter({
-      baseUrl,
-      apiKey: "rnd-secret-key",
-      serviceId: "srv_down",
-      backupEnabled: false,
-      backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
-    });
-    expect(renderOnly.isBackupConfigured()).toBe(false);
-    await expect(
-      renderOnly.dispatchTask({
-        missionId: "m-fail",
-        taskId: "t-fail-1",
-        workspaceId: "ws-1",
-        idempotencyKey: "idem-fail-1",
-        taskName: "batch.research",
-        artifactRefs: [],
-      }),
-    ).rejects.toThrow(/503/);
-    expect(backupCalled).toBe(0);
-
-    // 2. Armed emergency backup (backupEnabled=true): Render 503 fails over cleanly to signed backup webhook
-    const renderWithBackup = new RenderWorkflowsAdapter({
-      baseUrl,
-      apiKey: "rnd-secret-key",
-      serviceId: "srv_down",
-      backupEnabled: true,
-      backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
-      backupSigningSecret: "backup-hmac-secret",
-    });
-    expect(renderWithBackup.isBackupConfigured()).toBe(true);
-    const failoverResult = await renderWithBackup.dispatchTask({
-      missionId: "m-fail",
-      taskId: "t-fail-2",
-      workspaceId: "ws-1",
-      idempotencyKey: "idem-fail-2",
-      taskName: "batch.research",
-      artifactRefs: ["doc-1"],
-    });
-    expect(backupCalled).toBe(1);
-    expect(backupOriginHeader).toBe("render_failover");
-    expect(backupSignatureHeader).toMatch(/^[0-9a-f]{64}$/);
-    expect(failoverResult.executionBackend).toBe("n8n_emergency_backup");
-    expect(failoverResult.renderRunId).toBe("bkp_exec_77");
-
-    // 3. Armed backup also covers unconfigured Render cleanly
-    const unconfiguredWithBackup = new RenderWorkflowsAdapter({
-      backupEnabled: true,
-      backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
-      backupSigningSecret: "backup-hmac-secret",
-    });
-    const unconfFailover = await unconfiguredWithBackup.dispatchTask({
-      missionId: "m-unconf",
-      taskId: "t-unconf-1",
-      workspaceId: "ws-1",
-      idempotencyKey: "idem-unconf-1",
-      taskName: "batch.research",
-      artifactRefs: [],
-    });
-    expect(unconfFailover.executionBackend).toBe("n8n_emergency_backup");
-    expect(backupCalled).toBe(2);
-
-    // 4. When armed backup itself returns 404/500, fails closed cleanly (502)
-    const brokenBackup = new RenderWorkflowsAdapter({
-      backupEnabled: true,
-      backupWebhookUrl: `${baseUrl}/missing-backup-endpoint`,
-    });
-    await expect(
-      brokenBackup.dispatchTask({
-        missionId: "m-bkp-err",
-        taskId: "t-bkp-err",
-        workspaceId: "ws-1",
-        idempotencyKey: "idem-bkp-err",
-        taskName: "batch.research",
-        artifactRefs: [],
-      }),
-    ).rejects.toThrow(/Emergency failover backup dispatch also failed/i);
+    openServers.push(server);
+    const diagnostic = { missionId:"m-fail", taskId:"t-fail", workspaceId:"ws-1",
+      idempotencyKey:"idem-fail", taskName:"system.diagnostic.ping", artifactRefs:[] };
+    const secret = "backup-test-hmac-secret-32-characters";
+    const backupUrl = "https://backup.example.test/hook";
+    const guardedFetch: typeof fetch = async (input, init) => {
+      if (String(input) !== backupUrl) return fetch(input, init);
+      backupCalls += 1;
+      const headers = new Headers(init?.headers);
+      expect(headers.get("authorization")).toBe("Bearer " + secret);
+      expect(headers.get("idempotency-key")).toBe(diagnostic.idempotencyKey);
+      expect(headers.get("x-trinity-signature")).toBe(createHmac("sha256", secret).update(String(init?.body)).digest("hex"));
+      return new Response(JSON.stringify({jobId:"nexus-job-77",status:"submitted"}),{status:200});
+    };
+    const armed = { backupEnabled:true, backupWebhookUrl:backupUrl, backupSigningSecret:secret, fetchImpl:guardedFetch };
+    const primary = new RenderWorkflowsAdapter({ ...armed, baseUrl, apiKey:"rnd-secret-key", workflowSlug:"trinity-workflows" });
+    expect(primary.isBackupConfigured()).toBe(true);
+    await expect(primary.dispatchTask(diagnostic)).rejects.toThrow(/503/);
+    expect(renderCalls).toBe(1);
+    expect(backupCalls).toBe(0);
+    const backup = new RenderWorkflowsAdapter(armed);
+    await expect(backup.dispatchTask(diagnostic)).resolves.toMatchObject({executionBackend:"n8n_emergency_backup",renderRunId:"nexus-job-77",status:"submitted"});
+    expect(backupCalls).toBe(1);
+    const insecure = new RenderWorkflowsAdapter({...armed,backupWebhookUrl:baseUrl});
+    expect(insecure.isBackupConfigured()).toBe(false);
+    await expect(insecure.dispatchTask(diagnostic)).rejects.toMatchObject({code:"TRANSPORT_UNCONFIGURED"});
+    const failed = new RenderWorkflowsAdapter({...armed,fetchImpl:async()=>new Response("",{status:500})});
+    await expect(failed.dispatchTask(diagnostic)).rejects.toThrow(/n8n backup dispatch failed/);
   });
 });
