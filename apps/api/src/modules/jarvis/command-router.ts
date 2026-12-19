@@ -350,6 +350,33 @@ export class JarvisCommandRouter {
       };
     }
 
+    // Section 60: Voice-First Outbound Commercial Communications Emergency Pause
+    if (
+      normalized.includes("pause outbound commercial communications") ||
+      normalized.includes("pausa comunicaciones salientes") ||
+      normalized.includes("pause all outbound")
+    ) {
+      await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+      const control = await this.emergency.setControl({
+        scopeType: "global_external_comms",
+        scopeId: "global",
+        halted: true,
+        reason: `Voice emergency pause: ${params.command.trim()}`,
+        updatedBy: params.actorUserId,
+      });
+      return {
+        intent: "COMMERCIAL_ACQUISITION_COMMAND",
+        language,
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary:
+          language === "es"
+            ? "Todas las comunicaciones comerciales salientes han sido pausadas globalmente."
+            : "All outbound commercial communications have been paused globally.",
+        data: { control },
+      };
+    }
+
     // Section 60: Voice-First Commercial Acquisition Management
     if (
       this.acquisition &&

@@ -3389,10 +3389,12 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/acquisition/revisions/evaluate",
       handler: async (ctx) => {
-        services.auth.authenticateRequest(ctx.req);
+        const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(
           z
             .object({
+              workspaceId: z.string().min(1).optional(),
+              orderId: z.string().min(1).optional(),
               contractedRevisionsIncluded: z.number().int().min(0),
               revisionsAlreadyUsed: z.number().int().min(0),
               affectedSceneIds: z.array(z.string().min(1)).min(1),
@@ -3402,15 +3404,28 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             .strict(),
           await readJsonBody(ctx.req),
         );
-        const revision = services.acquisition.evaluateRevisionRequest({
-          contractedRevisionsIncluded: body.contractedRevisionsIncluded,
-          revisionsAlreadyUsed: body.revisionsAlreadyUsed,
-          affectedSceneIds: body.affectedSceneIds,
-          estimatedSceneCostCents: body.estimatedSceneCostCents,
-          ...(body.quoteRatePerExtraSceneCents !== undefined
-            ? { quoteRatePerExtraSceneCents: body.quoteRatePerExtraSceneCents }
-            : {}),
-        });
+        const revision = body.workspaceId
+          ? await services.acquisition.recordRevisionEvaluation({
+              workspaceId: body.workspaceId,
+              actorUserId: principal.userId,
+              ...(body.orderId !== undefined ? { orderId: body.orderId } : {}),
+              contractedRevisionsIncluded: body.contractedRevisionsIncluded,
+              revisionsAlreadyUsed: body.revisionsAlreadyUsed,
+              affectedSceneIds: body.affectedSceneIds,
+              estimatedSceneCostCents: body.estimatedSceneCostCents,
+              ...(body.quoteRatePerExtraSceneCents !== undefined
+                ? { quoteRatePerExtraSceneCents: body.quoteRatePerExtraSceneCents }
+                : {}),
+            })
+          : services.acquisition.evaluateRevisionRequest({
+              contractedRevisionsIncluded: body.contractedRevisionsIncluded,
+              revisionsAlreadyUsed: body.revisionsAlreadyUsed,
+              affectedSceneIds: body.affectedSceneIds,
+              estimatedSceneCostCents: body.estimatedSceneCostCents,
+              ...(body.quoteRatePerExtraSceneCents !== undefined
+                ? { quoteRatePerExtraSceneCents: body.quoteRatePerExtraSceneCents }
+                : {}),
+            });
         sendJson(ctx.res, 200, { revision });
       },
     },

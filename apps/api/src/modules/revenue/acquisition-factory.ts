@@ -803,6 +803,51 @@ export class ClientAcquisitionFactory {
   }
 
   /**
+   * Section 41 & 57: Durably persist a revision evaluation into triapp.revision_requests.
+   */
+  public async recordRevisionEvaluation(params: {
+    workspaceId: string;
+    actorUserId: string;
+    orderId?: string;
+    contractedRevisionsIncluded: number;
+    revisionsAlreadyUsed: number;
+    affectedSceneIds: string[];
+    estimatedSceneCostCents: number;
+    quoteRatePerExtraSceneCents?: number;
+    now?: Date;
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const evaluation = this.evaluateRevisionRequest({
+      contractedRevisionsIncluded: params.contractedRevisionsIncluded,
+      revisionsAlreadyUsed: params.revisionsAlreadyUsed,
+      affectedSceneIds: params.affectedSceneIds,
+      estimatedSceneCostCents: params.estimatedSceneCostCents,
+      ...(params.quoteRatePerExtraSceneCents !== undefined
+        ? { quoteRatePerExtraSceneCents: params.quoteRatePerExtraSceneCents }
+        : {}),
+    });
+    const id = randomUUID();
+    const nowIso = (params.now ?? new Date()).toISOString();
+    await this.db.query(
+      `INSERT INTO revision_requests
+        (id, workspace_id, order_id, affected_scenes_json, decision,
+         estimated_direct_cost_cents, quoted_additional_price_cents, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        id,
+        params.workspaceId,
+        params.orderId ?? null,
+        JSON.stringify(evaluation.affectedSceneIds),
+        evaluation.decision,
+        evaluation.estimatedDirectCostCents,
+        evaluation.quotedAdditionalPriceCents,
+        nowIso,
+      ],
+    );
+    return { revisionRequestId: id, ...evaluation, recordedAtUtc: nowIso };
+  }
+
+  /**
    * Section 08: Configurable Geographical & Market Segmentation Profiles.
    */
   public listMarketProfiles(): readonly MarketProfile[] {

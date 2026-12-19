@@ -329,11 +329,13 @@ describe("Section 68 — Fully Integrated 9-Scenario Commercial Sandbox (HTTP + 
     });
     expect(stagePaidOkRes.status).toBe(200);
 
-    // SCENARIO 3: Scoped Revision Intelligence (reuses accepted scenes, never regenerates full video)
+    // SCENARIO 3: Scoped Revision Intelligence (reuses accepted scenes, persisted durably into revision_requests)
     const revRes = await fetch(`${baseUrl}/v1/acquisition/revisions/evaluate`, {
       method: "POST",
       headers,
       body: JSON.stringify({
+        workspaceId: ws.id,
+        orderId: order.id,
         contractedRevisionsIncluded: 2,
         revisionsAlreadyUsed: 1,
         affectedSceneIds: ["scene-002"],
@@ -342,8 +344,9 @@ describe("Section 68 — Fully Integrated 9-Scenario Commercial Sandbox (HTTP + 
     });
     expect(revRes.status).toBe(200);
     const { revision } = (await revRes.json()) as {
-      revision: { decision: string; regenerateFullVideo: boolean };
+      revision: { revisionRequestId: string; decision: string; regenerateFullVideo: boolean };
     };
+    expect(revision.revisionRequestId).toBeTruthy();
     expect(revision.decision).toBe("in_scope_scene_regen");
     expect(revision.regenerateFullVideo).toBe(false);
 
@@ -519,6 +522,22 @@ describe("Section 68 — Fully Integrated 9-Scenario Commercial Sandbox (HTTP + 
     };
     expect(eligibility.eligible).toBe(false);
     expect(eligibility.blockedBySuppression).toBe(true);
+
+    // Section 60 Voice Emergency Pause for Outbound Commercial Communications
+    const voicePauseRes = await fetch(`${baseUrl}/v1/jarvis/command`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: ws.id,
+        command: "Pause outbound commercial communications.",
+      }),
+    });
+    expect(voicePauseRes.status).toBe(200);
+    const voicePauseBody = (await voicePauseRes.json()) as {
+      result: { intent: string; executedDeterministically: boolean };
+    };
+    expect(voicePauseBody.result.intent).toBe("COMMERCIAL_ACQUISITION_COMMAND");
+    expect(voicePauseBody.result.executedDeterministically).toBe(true);
 
     // SCENARIO 8: SENTINEL Hard-Failure blocks release even with high rubric average
     const upsertQuality = await fetch(`${baseUrl}/v1/acquisition/prospects`, {
