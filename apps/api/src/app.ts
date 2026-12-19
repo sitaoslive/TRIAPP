@@ -31,6 +31,8 @@ import {
   RenderWorkflowsAdapter,
   StripeHttpAdapter,
 } from "./modules/integrations/external-adapters.js";
+import { GhlSyncRegistryService } from "./modules/integrations/ghl-sync-registry.js";
+import { YouTubeBusinessEngine } from "./modules/youtube/youtube-business-engine.js";
 import { SystemIntegrityEngine } from "./modules/integrity/integrity-engine.js";
 import { JarvisCommandRouter } from "./modules/jarvis/command-router.js";
 import { DocumentIngestionService } from "./modules/knowledge/document-ingestion.js";
@@ -94,6 +96,8 @@ export interface BuiltApiApplication {
     protocol: GovernedExecutionProtocol;
     skillFactory: SkillFactoryEngine;
     acquisition: ClientAcquisitionFactory;
+    ghlSync: GhlSyncRegistryService;
+    youtube: YouTubeBusinessEngine;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -272,6 +276,8 @@ export function buildApiApplication(deps: {
     emergency,
     outbox,
   });
+  const ghlSync = new GhlSyncRegistryService();
+  const youtube = new YouTubeBusinessEngine();
 
   const routes = createCoreRoutes({
     auth,
@@ -310,6 +316,8 @@ export function buildApiApplication(deps: {
     protocol,
     skillFactory,
     acquisition,
+    ghlSync,
+    youtube,
     integrations,
   });
 
@@ -362,6 +370,8 @@ export function buildApiApplication(deps: {
       protocol,
       skillFactory,
       acquisition,
+      ghlSync,
+      youtube,
       integrations,
     },
   };

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T06:27:25.742Z",
-  "headSha": "0220c7f",
+  "generatedAt": "2026-12-19T06:30:28.517Z",
+  "headSha": "2585909",
   "totals": {
-    "exportedSymbols": 105,
-    "httpRoutes": 129,
+    "exportedSymbols": 107,
+    "httpRoutes": 136,
     "duplicateRoutes": 0,
     "databaseTables": 64,
     "registeredUiActions": 25
@@ -524,6 +524,34 @@
     {
       "method": "GET",
       "path": "/v1/events/stream"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/memory/explain"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/memory/conflicts"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ghl/capabilities"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ghl/sync"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/youtube/plans"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/youtube/plans"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/schedules/catalog"
     }
   ],
   "databaseTables": [
@@ -1014,6 +1042,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+      "kind": "class",
+      "symbol": "GhlSyncRegistryService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/integrity/integrity-engine.ts",
       "kind": "class",
       "symbol": "SystemIntegrityEngine",
@@ -1171,6 +1206,13 @@
       "file": "apps/api/src/modules/workspaces/workspace-service.ts",
       "kind": "class",
       "symbol": "WorkspaceService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/youtube/youtube-business-engine.ts",
+      "kind": "class",
+      "symbol": "YouTubeBusinessEngine",
       "classification": "verified"
     },
     {

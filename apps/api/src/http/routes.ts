@@ -35,6 +35,9 @@ import type {
   RenderWorkflowsAdapter,
   StripeHttpAdapter,
 } from "../modules/integrations/external-adapters.js";
+import type { GhlSyncRegistryService } from "../modules/integrations/ghl-sync-registry.js";
+import type { YouTubeBusinessEngine } from "../modules/youtube/youtube-business-engine.js";
+import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-scheduler.js";
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
@@ -1109,6 +1112,8 @@ export interface CoreRouteServices {
   protocol: GovernedExecutionProtocol;
   skillFactory: SkillFactoryEngine;
   acquisition: ClientAcquisitionFactory;
+  ghlSync: GhlSyncRegistryService;
+  youtube: YouTubeBusinessEngine;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -3439,6 +3444,135 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
 
         ctx.req.once("close", () => {
           clearInterval(timer);
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/memory/explain",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              query: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const explanation = await services.memory.explainKnowledge({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          query: body.query,
+        });
+        sendJson(ctx.res, 200, { explanation });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/memory/conflicts",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const conflicts = await services.memory.detectKnowledgeConflicts({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { conflicts });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ghl/capabilities",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, { capabilities: services.ghlSync.getCapabilityMatrix() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/ghl/sync",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              locationId: z.string().min(1),
+              entityType: z.enum(["contact", "opportunity", "social_post", "product", "order"]),
+              internalEntityId: z.string().min(1),
+              externalEntityId: z.string().min(1),
+              sourceOfTruth: z.enum(["ghl", "triapp", "payment_processor"]),
+              verifiedReadAfterWrite: z.boolean(),
+              incomingVersion: z.number().int().positive().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const record = services.ghlSync.recordSyncMapping({
+          workspaceId: body.workspaceId,
+          locationId: body.locationId,
+          entityType: body.entityType,
+          internalEntityId: body.internalEntityId,
+          externalEntityId: body.externalEntityId,
+          sourceOfTruth: body.sourceOfTruth,
+          verifiedReadAfterWrite: body.verifiedReadAfterWrite,
+          ...(body.incomingVersion !== undefined ? { incomingVersion: body.incomingVersion } : {}),
+        });
+        sendJson(ctx.res, 200, { record });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/youtube/plans",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              channelHandle: z.string().min(1),
+              format: z.enum(["educational_faceless", "original_ranking_editorial", "product_showcase"]),
+              topic: z.string().min(1),
+              licenseType: z.enum(["original_trinity", "licensed_stock", "public_domain", "unauthorized_viral_clip"]),
+              rankingTopics: z.array(z.string().min(1)).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const plan = services.youtube.createOriginalProductionPlan({
+          workspaceId: body.workspaceId,
+          channelHandle: body.channelHandle,
+          format: body.format,
+          topic: body.topic,
+          licenseType: body.licenseType,
+          ...(body.rankingTopics !== undefined ? { rankingTopics: body.rankingTopics } : {}),
+        });
+        sendJson(ctx.res, 201, { plan });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/youtube/plans",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { plans: services.youtube.listWorkspacePlans(workspaceId) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/schedules/catalog",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, {
+          timezone: "America/Bogota",
+          totalSchedules: CANONICAL_AUTONOMOUS_SCHEDULES.length,
+          schedules: CANONICAL_AUTONOMOUS_SCHEDULES,
         });
       },
     },

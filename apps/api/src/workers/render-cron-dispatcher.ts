@@ -5,12 +5,15 @@ import { loadConfig } from "../config/env.js";
 import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "../db/postgres.js";
 import type { DatabaseClient } from "../db/types.js";
 import { createLogger, type Logger } from "../logging/logger.js";
+import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 
 export interface CronDispatchSummary {
   workspacesScanned: number;
   totalDueFound: number;
   totalExecuted: number;
+  recoveredReservations: number;
+  releasedReservationCents: number;
   errors: Array<{ workspaceId: string; message: string }>;
   dispatchedAtUtc: string;
 }
@@ -24,10 +27,14 @@ export interface CronDispatchSummary {
 export async function runCentralScheduleDispatcher(deps: {
   db: DatabaseClient;
   skillFactory: SkillFactoryEngine;
+  financial?: FinancialGovernor;
   logger: Logger;
   now?: Date;
 }): Promise<CronDispatchSummary> {
   const nowDate = deps.now ?? new Date();
+  const recovered = deps.financial
+    ? await deps.financial.recoverExpiredReservations(900, nowDate)
+    : { recoveredCount: 0, releasedCents: 0 };
   const wsRes = await deps.db.query<{ id: string; owner_user_id: string }>(
     `SELECT w.id, COALESCE(wm.user_id, 'system-scheduler') AS owner_user_id
      FROM workspaces w
@@ -62,6 +69,8 @@ export async function runCentralScheduleDispatcher(deps: {
     workspacesScanned: wsRes.rows.length,
     totalDueFound,
     totalExecuted,
+    recoveredReservations: recovered.recoveredCount,
+    releasedReservationCents: recovered.releasedCents,
     errors,
     dispatchedAtUtc: nowDate.toISOString(),
   };
@@ -86,6 +95,7 @@ async function runCli(): Promise<void> {
     const summary = await runCentralScheduleDispatcher({
       db,
       skillFactory: app.services.skillFactory,
+      financial: app.services.financial,
       logger,
     });
     logger.info("Render central schedule dispatcher completed", { summary });

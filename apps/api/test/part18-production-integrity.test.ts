@@ -334,4 +334,136 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
     const protoCaps = (await protoCapsRes.json()) as { capabilities: Array<{ capabilityId: string }> };
     expect(protoCaps.capabilities.some((c) => c.capabilityId === "cap:daily-check")).toBe(true);
   });
+
+  it("verifies Knowledge OS hybrid retrieval + conflict detection, GHL sync loop prevention, YouTube rights gate, and 21-schedule catalog", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    openDbs.push(db);
+    await applyCoreSchema(db);
+
+    const app = buildApiApplication({
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      db,
+      logger: createLogger("error"),
+    });
+    await new Promise<void>((resolve) => app.server.listen(0, "127.0.0.1", () => resolve()));
+    openServers.push(app.server);
+    const { port } = app.server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const token = app.services.auth.signToken("daniela");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+    const wsRes = await fetch(`${baseUrl}/v1/workspaces`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ slug: "part18-advanced-os", name: "Trinity Advanced OS" }),
+    });
+    const workspaceId = ((await wsRes.json()) as { workspace: { id: string } }).workspace.id;
+
+    // 1. Knowledge OS: conflicting pricing facts detected instead of silently overwritten
+    await app.services.memory.store({
+      workspaceId,
+      actorUserId: "daniela",
+      category: "semantic",
+      epistemicType: "verified_fact",
+      provenance: "pricing-doc-v1",
+      confidence: 0.95,
+      sensitivity: "internal",
+      content: "Trinity To Start flagship offer price is $13 USD",
+    });
+    await app.services.memory.store({
+      workspaceId,
+      actorUserId: "daniela",
+      category: "semantic",
+      epistemicType: "hypothesis",
+      provenance: "draft-notes-v2",
+      confidence: 0.7,
+      sensitivity: "internal",
+      content: "Trinity To Start flagship offer price is $29 USD",
+    });
+
+    const explainRes = await fetch(`${baseUrl}/v1/memory/explain`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId, query: "Trinity To Start flagship offer price" }),
+    });
+    expect(explainRes.status).toBe(200);
+    const explainJson = (await explainRes.json()) as {
+      explanation: { matchedRecords: unknown[]; activeConflicts: unknown[] };
+    };
+    expect(explainJson.explanation.matchedRecords.length).toBe(2);
+    expect(explainJson.explanation.activeConflicts.length).toBeGreaterThanOrEqual(1);
+
+    // 2. GHL Sync Registry: capability matrix, read-after-write verification & echo-loop guard
+    const ghlCapsRes = await fetch(`${baseUrl}/v1/ghl/capabilities`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(ghlCapsRes.status).toBe(200);
+    const ghlSyncRes = await fetch(`${baseUrl}/v1/ghl/sync`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        locationId: "loc_trinity_01",
+        entityType: "contact",
+        internalEntityId: "lead-01",
+        externalEntityId: "ghl-contact-99",
+        sourceOfTruth: "ghl",
+        verifiedReadAfterWrite: true,
+      }),
+    });
+    expect(ghlSyncRes.status).toBe(200);
+    const ghlSyncJson = (await ghlSyncRes.json()) as { record: { syncStatus: string } };
+    expect(ghlSyncJson.record.syncStatus).toBe("synced");
+    expect(
+      app.services.ghlSync.isLoopbackWebhookEvent({
+        origin: "triapp_sync",
+        workspaceId,
+        entityType: "contact",
+      }).isLoop,
+    ).toBe(true);
+
+    // 3. YouTube Business Engine: unauthorized viral clips strictly blocked (403); original ranking passes
+    const blockedYt = await fetch(`${baseUrl}/v1/youtube/plans`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        channelHandle: "@trinitystudio",
+        format: "original_ranking_editorial",
+        topic: "Top 5 AI Ads",
+        licenseType: "unauthorized_viral_clip",
+      }),
+    });
+    expect(blockedYt.status).toBe(403);
+
+    const okYt = await fetch(`${baseUrl}/v1/youtube/plans`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        channelHandle: "@trinitystudio",
+        format: "original_ranking_editorial",
+        topic: "Top 3 Original Creative Systems",
+        licenseType: "original_trinity",
+        rankingTopics: ["Brand Consistency", "Cinema Lighting", "Voice Direction"],
+      }),
+    });
+    expect(okYt.status).toBe(201);
+    const okYtJson = (await okYt.json()) as {
+      plan: { rightsValidated: boolean; revenueStatus: string; rankingItems: unknown[] };
+    };
+    expect(okYtJson.plan.rightsValidated).toBe(true);
+    expect(okYtJson.plan.revenueStatus).toBe("forecast_only_unverified");
+    expect(okYtJson.plan.rankingItems).toHaveLength(3);
+
+    // 4. Canonical 21-Schedule Autonomous Operating Catalog in America/Bogota
+    const schedRes = await fetch(`${baseUrl}/v1/schedules/catalog`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(schedRes.status).toBe(200);
+    const schedJson = (await schedRes.json()) as { timezone: string; totalSchedules: number };
+    expect(schedJson.timezone).toBe("America/Bogota");
+    expect(schedJson.totalSchedules).toBe(21);
+  });
 });
