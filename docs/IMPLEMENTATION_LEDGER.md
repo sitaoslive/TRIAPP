@@ -403,3 +403,19 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**32/32 files, 85/85 tests**, certifying Journeys A, B, C, D, E, F, I, J, composition guards, rollback, workspace isolation, emergency pause, and slash commands).
   - `pytest`: PASS (**17/17 tests**). Total: **102/102 automated tests passing**.
+
+## Milestone 19 — Autonomous Auto-Build Pipeline, Event-Driven Dispatcher, Scheduled Routine Runner & Python/Web Parity
+
+- **Status:** Implemented, Integrated, Tested (`112` HTTP routes, `60/60` TS↔Python table parity; `59` live-verified Supabase `triapp` tables + Migration `000014` ready in `supabase/migrations/20261218000014_triapp_skill_schedules.sql`).
+- **Autonomous Capabilities Added (`apps/api/src/modules/skills/skill-factory.ts` & `routes.ts`):**
+  - `POST /v1/skill-factory/auto-build`: Single-call natural-language Skill Factory pipeline (deduplicates against existing workspace skills -> imports SOP -> generates validated DAG + manifest + `SKILL.md` -> runs SENTINEL evaluation -> holds strictly at `CERTIFIED`, never auto-activating without owner approval).
+  - `POST /v1/skill-factory/events/dispatch`: Event-driven automatic skill execution (`meeting.transcript.available`, `commercial.payment.verified`, `media.render.completed`, `youtube.analytics.updated`) with deterministic `event:<eventId>:<skillId>` idempotency.
+  - `POST /v1/skill-factory/schedules` & `POST /v1/skill-factory/schedules/run-due`: Canonical NEXUS-owned scheduled routines with `maxExecutions`, `missedRunPolicy`, and single-run missed-schedule protection.
+- **Web Console & Python Worker Parity:**
+  - Wired `LOAD_SKILL_TEMPLATES` and `PAUSE_WORKSPACE_SKILLS` into `apps/web/src/components/OwnerConsole.tsx` (`STUDIO` tab, `0` disconnected actions).
+  - Added Python FastAPI `POST /v1/skill-factory/validate-package` (`SKILL.md` prompt-injection scanner + DAG cycle detector) in `services/python-worker/src/triapp_worker/app.py`.
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`70` nodes, `239` edges, `0` cycles, `0` fitness violations, `112` routes, `60/60` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**32/32 files, 86/86 tests**) + `pytest`: PASS (**18/18 tests**) = **104/104 automated tests passing**.

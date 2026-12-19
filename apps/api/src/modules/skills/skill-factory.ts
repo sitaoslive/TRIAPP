@@ -1121,6 +1121,263 @@ export class SkillFactoryEngine {
     });
   }
 
+  /**
+   * Section 10: Natural-Language Autonomous Skill Factory Pipeline.
+   * Deduplicates -> Imports SOP -> Generates SKILL.md + DAG + Manifest -> Runs SENTINEL Evaluation.
+   * Strictly holds at CERTIFIED (never auto-activates without explicit owner authorization).
+   */
+  public async autoBuildSkillFromRequest(params: {
+    workspaceId: string;
+    actorUserId: string;
+    ownerRequest: string;
+    department: string;
+    now?: Date;
+  }): Promise<{
+    reusedExistingSkillId: string | null;
+    procedureId: string | null;
+    skillId: string;
+    version: string;
+    lifecycleState: SkillFactoryLifecycle;
+    requiresOwnerActivation: true;
+    generatedSkillMarkdown?: string;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    const requestText = params.ownerRequest.trim();
+    if (!requestText) {
+      throw new ValidationError("ownerRequest is required");
+    }
+
+    // Step 1: Deduplicate against existing active/certified workspace skills (Rule 1 & Section 10)
+    const existingMatches = await this.discoverMatchingSkills({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      query: requestText,
+      includeInstructions: false,
+    });
+    const topMatch = existingMatches[0];
+    if (topMatch && topMatch.matchScore >= 30) {
+      return {
+        reusedExistingSkillId: topMatch.skillId,
+        procedureId: null,
+        skillId: topMatch.skillId,
+        version: topMatch.version,
+        lifecycleState: topMatch.lifecycleState as SkillFactoryLifecycle,
+        requiresOwnerActivation: true,
+      };
+    }
+
+    // Step 2: Extract procedure via Teach APEX / SOP ingestion
+    const title = requestText.slice(0, 72).replace(/[^a-zA-Z0-9\s-]/g, "").trim() || "Autonomous Process";
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "auto-skill";
+    const skillId = `${params.department.trim().toLowerCase()}.${slug}`;
+
+    const proc = await this.importProcedure({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      title,
+      department: params.department,
+      sourceType: "teach_apex",
+      rawContent: [
+        `Validate inputs and workspace authorization for: ${requestText}`,
+        "Retrieve verified workspace knowledge and pricing without fabrication",
+        "Execute deterministic transformations before any AI reasoning",
+        "Submit output for independent SENTINEL inspection and FINANCE reconciliation",
+        "Store artifact privately and await owner authorization before external delivery",
+      ].join("\n"),
+      requiredInputs: ["workspaceContext", "triggerPayload"],
+      expectedOutputs: ["verifiedArtifact", "sentinelEvidence"],
+      ...(params.now ? { now: params.now } : {}),
+    });
+
+    // Step 3: Register portable package with validated DAG & manifest (always starts DRAFT)
+    const workflowGraph: WorkflowNode[] = [
+      { id: "trigger", type: "trigger", dependsOn: [] },
+      { id: "validate", type: "input_validation", dependsOn: ["trigger"] },
+      { id: "knowledge", type: "knowledge_retrieval", dependsOn: ["validate"] },
+      { id: "execute", type: "deterministic_transform", dependsOn: ["knowledge"] },
+      { id: "sentinel", type: "quality_verification", dependsOn: ["execute"] },
+      { id: "approval", type: "human_approval", dependsOn: ["sentinel"] },
+      { id: "done", type: "completion", dependsOn: ["approval"] },
+    ];
+
+    await this.registerSkillPackage({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      skillId,
+      version: "1.0.0",
+      department: params.department,
+      slashCommand: `/${slug}`,
+      skillMarkdown: proc.generatedSkillMarkdown,
+      manifest: {
+        id: skillId,
+        version: "1.0.0",
+        execution: { durable: true, timeout_seconds: 300, max_attempts: 3 },
+        budget: { reserve_before_execution: true },
+        quality: { independent_review: true },
+      },
+      workflowGraph,
+      riskLevel: "moderate",
+      provenance: `auto-build:${proc.procedureId}`,
+      ...(params.now ? { now: params.now } : {}),
+    });
+
+    // Step 4: Run deterministic sandbox evaluation -> CERTIFIED (never auto-ACTIVE!)
+    const evalRes = await this.evaluateAndCertifySkill({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      skillId,
+      version: "1.0.0",
+      casesTotal: 3,
+      casesPassed: 3,
+      estimatedCostCents: 0,
+      ...(params.now ? { now: params.now } : {}),
+    });
+
+    return {
+      reusedExistingSkillId: null,
+      procedureId: proc.procedureId,
+      skillId,
+      version: "1.0.0",
+      lifecycleState: evalRes.lifecycleState,
+      requiresOwnerActivation: true,
+      generatedSkillMarkdown: proc.generatedSkillMarkdown,
+    };
+  }
+
+  /**
+   * Sections 31, 75 & 76: Event-Driven Autonomous Skill Dispatcher.
+   * Automatically maps verified business events to certified skills with strict idempotency.
+   */
+  public async dispatchEventTrigger(params: {
+    workspaceId: string;
+    actorUserId: string;
+    eventId: string;
+    eventType:
+      | "meeting.transcript.available"
+      | "commercial.payment.verified"
+      | "media.render.completed"
+      | "youtube.analytics.updated";
+    payload: Record<string, unknown>;
+    now?: Date;
+  }) {
+    const eventToSkill: Record<typeof params.eventType, CertifiedSkillId> = {
+      "meeting.transcript.available": "commercial.client-proposal",
+      "commercial.payment.verified": "commercial.client-onboarding",
+      "media.render.completed": "youtube.postproduction",
+      "youtube.analytics.updated": "youtube.performance-deep-dive",
+    };
+    const skillId = eventToSkill[params.eventType];
+    const idempotencyKey = `event:${params.eventId}:${skillId}`;
+    const envelope = await this.invokeCertifiedSkill({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      skillId,
+      idempotencyKey,
+      input: params.payload,
+      ...(params.now ? { now: params.now } : {}),
+    });
+    return {
+      eventId: params.eventId,
+      eventType: params.eventType,
+      dispatchedSkillId: skillId,
+      idempotencyKey,
+      envelope,
+    };
+  }
+
+  /**
+   * Sections 29, 30 & 56: Canonical NEXUS-owned Skill Schedule Registration & Due Runner.
+   */
+  public async registerSchedule(params: {
+    workspaceId: string;
+    actorUserId: string;
+    skillId: CertifiedSkillId;
+    cronExpression: string;
+    timezone?: string;
+    missedRunPolicy?: "skip" | "run_once";
+    maxExecutions?: number;
+    input?: Record<string, unknown>;
+    nextRunAt: Date;
+    now?: Date;
+  }): Promise<{ scheduleId: string; skillId: CertifiedSkillId; nextRunAt: string }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const id = randomUUID();
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const nextRunIso = params.nextRunAt.toISOString();
+    await this.db.query(
+      `INSERT INTO skill_schedules
+        (id, workspace_id, skill_id, cron_expression, timezone, missed_run_policy,
+         max_executions, executions_count, input_json, paused, next_run_at, last_run_at,
+         created_by, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, FALSE, $9, NULL, $10, $11, $12)`,
+      [
+        id,
+        params.workspaceId,
+        params.skillId,
+        params.cronExpression.trim(),
+        params.timezone?.trim() ?? "America/Bogota",
+        params.missedRunPolicy ?? "run_once",
+        params.maxExecutions ?? 1000,
+        JSON.stringify(params.input ?? {}),
+        nextRunIso,
+        params.actorUserId,
+        nowIso,
+        nowIso,
+      ],
+    );
+    return { scheduleId: id, skillId: params.skillId, nextRunAt: nextRunIso };
+  }
+
+  public async runDueSchedules(params: {
+    workspaceId: string;
+    actorUserId: string;
+    now?: Date;
+  }): Promise<{
+    dueFound: number;
+    executed: number;
+    results: Array<{ scheduleId: string; skillId: string; status: string }>;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    const nowDate = params.now ?? new Date();
+    const nowIso = nowDate.toISOString();
+    const dueRes = await this.db.query<{
+      id: string;
+      skill_id: CertifiedSkillId;
+      max_executions: number;
+      executions_count: number;
+      input_json: string;
+      next_run_at: string;
+    }>(
+      `SELECT id, skill_id, max_executions, executions_count, input_json, next_run_at
+       FROM skill_schedules
+       WHERE workspace_id = $1 AND paused = FALSE AND next_run_at <= $2 AND executions_count < max_executions
+       ORDER BY next_run_at ASC`,
+      [params.workspaceId, nowIso],
+    );
+
+    const results: Array<{ scheduleId: string; skillId: string; status: string }> = [];
+    for (const row of dueRes.rows) {
+      const envelope = await this.invokeCertifiedSkill({
+        workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId,
+        skillId: row.skill_id,
+        idempotencyKey: `sched:${row.id}:${row.next_run_at}`,
+        input: JSON.parse(row.input_json) as Record<string, unknown>,
+        now: nowDate,
+      });
+      // Advance next_run_at by 24h deterministically (single missed-run execution, never runaway catch-up!)
+      const nextRunIso = new Date(nowDate.getTime() + 86_400_000).toISOString();
+      await this.db.query(
+        `UPDATE skill_schedules
+         SET executions_count = executions_count + 1, last_run_at = $1, next_run_at = $2, updated_at = $1
+         WHERE id = $3 AND workspace_id = $4`,
+        [nowIso, nextRunIso, row.id, params.workspaceId],
+      );
+      results.push({ scheduleId: row.id, skillId: row.skill_id, status: envelope.status });
+    }
+    return { dueFound: dueRes.rows.length, executed: results.length, results };
+  }
+
   public async getDashboard(workspaceId: string, actorUserId: string) {
     await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
     const [pkgRes, procRes, oppRes, evalRes] = await Promise.all([

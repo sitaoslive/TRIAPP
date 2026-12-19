@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-19T01:26:24.261Z",
-  "headSha": "6ffb9f3",
+  "generatedAt": "2026-12-19T01:32:03.152Z",
+  "headSha": "d54128a",
   "totals": {
     "exportedSymbols": 94,
-    "httpRoutes": 108,
+    "httpRoutes": 112,
     "duplicateRoutes": 0,
-    "databaseTables": 59,
+    "databaseTables": 60,
     "registeredUiActions": 18
   },
   "routes": [
@@ -440,6 +440,22 @@
     {
       "method": "POST",
       "path": "/v1/skill-factory/emergency/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/auto-build"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/events/dispatch"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/schedules"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/schedules/run-due"
     }
   ],
   "databaseTables": [
@@ -501,7 +517,8 @@
     "business_procedures",
     "skill_packages",
     "skill_evaluation_runs",
-    "automation_opportunities"
+    "automation_opportunities",
+    "skill_schedules"
   ],
   "uiActions": [
     "NAV_HOME",

@@ -638,4 +638,114 @@ describe("Universal Skill Factory — Journeys A, B, C, D, ROI, DAG Validation &
     });
     expect(allowedInB.status).toBe(200);
   });
+
+  it("certifies autonomous auto-build deduplication, event-driven dispatch idempotency, and scheduled routine runner", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    openDbs.push(db);
+    await applyCoreSchema(db);
+    const app = buildApiApplication({
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      db,
+      logger: createLogger("error"),
+    });
+    await new Promise<void>((resolve) => app.server.listen(0, "127.0.0.1", () => resolve()));
+    openServers.push(app.server);
+    const { port } = app.server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const token = app.services.auth.signToken("owner-daniela");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+    const wsRes = await fetch(`${baseUrl}/v1/workspaces`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ slug: "ws-autonomous", name: "Autonomous Skill Factory" }),
+    });
+    const workspaceId = ((await wsRes.json()) as { workspace: { id: string } }).workspace.id;
+
+    // 1. Natural-Language Autonomous Auto-Build (holds strictly at CERTIFIED, never auto-ACTIVE)
+    const build1 = await fetch(`${baseUrl}/v1/skill-factory/auto-build`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        ownerRequest: "Every Friday generate our weekly executive margin report",
+        department: "finance",
+      }),
+    });
+    expect(build1.status).toBe(201);
+    const b1Json = (await build1.json()) as {
+      built: { lifecycleState: string; reusedExistingSkillId: string | null; skillId: string };
+    };
+    expect(b1Json.built.lifecycleState).toBe("CERTIFIED");
+    expect(b1Json.built.reusedExistingSkillId).toBeNull();
+
+    // Calling auto-build again with the same intent deduplicates and reuses the existing skill!
+    const build2 = await fetch(`${baseUrl}/v1/skill-factory/auto-build`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        ownerRequest: "Every Friday generate our weekly executive margin report",
+        department: "finance",
+      }),
+    });
+    expect(build2.status).toBe(200);
+    const b2Json = (await build2.json()) as { built: { reusedExistingSkillId: string | null } };
+    expect(b2Json.built.reusedExistingSkillId).toBe(b1Json.built.skillId);
+
+    // 2. Event-Driven Autonomous Dispatch (commercial.payment.verified -> commercial.client-onboarding)
+    const evt1 = await fetch(`${baseUrl}/v1/skill-factory/events/dispatch`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        eventId: "stripe_evt_999",
+        eventType: "commercial.payment.verified",
+        payload: { paymentId: "pay_999", clientName: "Maison Noir" },
+      }),
+    });
+    expect(evt1.status).toBe(200);
+    const evtJson = (await evt1.json()) as {
+      dispatched: { dispatchedSkillId: string; idempotencyKey: string; envelope: { status: string } };
+    };
+    expect(evtJson.dispatched.dispatchedSkillId).toBe("commercial.client-onboarding");
+    expect(evtJson.dispatched.idempotencyKey).toBe("event:stripe_evt_999:commercial.client-onboarding");
+    expect(evtJson.dispatched.envelope.status).toBe("completed");
+
+    // 3. Autonomous Scheduled Routine Runner (runs once, never double-executes missed runs)
+    const pastIso = new Date(Date.now() - 60_000).toISOString();
+    const schedRes = await fetch(`${baseUrl}/v1/skill-factory/schedules`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        skillId: "finance.daily-reconciliation",
+        cronExpression: "0 18 * * *",
+        maxExecutions: 1,
+        nextRunAt: pastIso,
+      }),
+    });
+    expect(schedRes.status).toBe(201);
+
+    const run1 = await fetch(`${baseUrl}/v1/skill-factory/schedules/run-due`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId }),
+    });
+    expect(run1.status).toBe(200);
+    const run1Json = (await run1.json()) as { run: { dueFound: number; executed: number } };
+    expect(run1Json.run.dueFound).toBe(1);
+    expect(run1Json.run.executed).toBe(1);
+
+    // Second run-due immediately after must execute 0 (bounded & non-duplicating!)
+    const run2 = await fetch(`${baseUrl}/v1/skill-factory/schedules/run-due`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId }),
+    });
+    expect(run2.status).toBe(200);
+    const run2Json = (await run2.json()) as { run: { dueFound: number; executed: number } };
+    expect(run2Json.run.dueFound).toBe(0);
+    expect(run2Json.run.executed).toBe(0);
+  });
 });

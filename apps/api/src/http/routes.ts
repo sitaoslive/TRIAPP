@@ -2881,5 +2881,105 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { paused });
       },
     },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/auto-build",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              ownerRequest: z.string().min(1),
+              department: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const built = await services.skillFactory.autoBuildSkillFromRequest({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, built.reusedExistingSkillId ? 200 : 201, { built });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/events/dispatch",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              eventId: z.string().min(1),
+              eventType: z.enum([
+                "meeting.transcript.available",
+                "commercial.payment.verified",
+                "media.render.completed",
+                "youtube.analytics.updated",
+              ]),
+              payload: z.record(z.string(), z.unknown()).default({}),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const dispatched = await services.skillFactory.dispatchEventTrigger({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, dispatched.envelope.status === "completed" ? 200 : 422, { dispatched });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/schedules",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              skillId: CertifiedSkillIdSchema,
+              cronExpression: z.string().min(1),
+              timezone: z.string().min(1).optional(),
+              missedRunPolicy: z.enum(["skip", "run_once"]).optional(),
+              maxExecutions: z.number().int().min(1).max(10000).optional(),
+              input: z.record(z.string(), z.unknown()).optional(),
+              nextRunAt: z.string().datetime(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const schedule = await services.skillFactory.registerSchedule({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          skillId: body.skillId,
+          cronExpression: body.cronExpression,
+          ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
+          ...(body.missedRunPolicy !== undefined ? { missedRunPolicy: body.missedRunPolicy } : {}),
+          ...(body.maxExecutions !== undefined ? { maxExecutions: body.maxExecutions } : {}),
+          ...(body.input !== undefined ? { input: body.input } : {}),
+          nextRunAt: new Date(body.nextRunAt),
+        });
+        sendJson(ctx.res, 201, { schedule });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/schedules/run-due",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({ workspaceId: z.string().min(1) }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const run = await services.skillFactory.runDueSchedules({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { run });
+      },
+    },
   ];
 }

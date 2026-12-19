@@ -871,6 +871,24 @@ CREATE TABLE IF NOT EXISTS automation_opportunities (
   recommended_mode TEXT NOT NULL CHECK (recommended_mode IN ('deterministic', 'hybrid_ai', 'manual_keep')),
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS skill_schedules (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL,
+  cron_expression TEXT NOT NULL,
+  timezone TEXT NOT NULL DEFAULT 'America/Bogota',
+  missed_run_policy TEXT NOT NULL DEFAULT 'run_once' CHECK (missed_run_policy IN ('skip', 'run_once')),
+  max_executions INTEGER NOT NULL DEFAULT 1000,
+  executions_count INTEGER NOT NULL DEFAULT 0,
+  input_json TEXT NOT NULL DEFAULT '{}',
+  paused INTEGER NOT NULL DEFAULT 0,
+  next_run_at TEXT NOT NULL,
+  last_run_at TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {
