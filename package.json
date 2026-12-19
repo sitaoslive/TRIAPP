@@ -13,8 +13,10 @@
   "scripts": {
     "lint:guards": "node scripts/ci-guards.mjs",
     "integrity:audit": "node scripts/integrity-engine.mjs",
+    "integrity:impact": "node scripts/impact-analysis.mjs",
     "typecheck": "npm run typecheck --workspaces",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "build": "npm run build --workspaces",
     "start:api": "node apps/api/dist/index.js",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@vitest/coverage-v8": "^3.2.7",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^3.0.5"

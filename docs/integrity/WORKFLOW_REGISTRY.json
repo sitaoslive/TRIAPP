@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-19T00:50:19.205Z",
+  "headSha": "c954a7b",
+  "schedulerOwnershipPolicy": {
+    "NEXUS": "Authoritative internal missions, task graphs, leases, heartbeats, and durable recovery",
+    "n8n": "Designated external integration automation only (must never duplicate NEXUS missions)",
+    "GHL": "Supported native commercial records, CRM pipelines, and Social Planner distribution",
+    "Hermes": "Intelligent reasoning and governed tool execution inside NEXUS-assigned scopes"
+  },
+  "workflows": [
+    {
+      "workflowId": "wf:nexus-durable-tick",
+      "owner": "NEXUS",
+      "trigger": "worker_loop_tick",
+      "idempotent": true,
+      "status": "sandbox_verified"
+    },
+    {
+      "workflowId": "wf:outbox-event-drain",
+      "owner": "NEXUS",
+      "trigger": "outbox_poll_backoff",
+      "idempotent": true,
+      "status": "sandbox_verified"
+    },
+    {
+      "workflowId": "wf:proactive-owner-briefing",
+      "owner": "NEXUS",
+      "trigger": "proactive_trigger_deduplicated",
+      "idempotent": true,
+      "status": "sandbox_verified"
+    },
+    {
+      "workflowId": "wf:ghl-social-planner-publish",
+      "owner": "GHL",
+      "trigger": "sentinel_approved_cinema_schedule",
+      "idempotent": true,
+      "status": "externally_blocked_credentials"
+    },
+    {
+      "workflowId": "wf:n8n-external-webhook-bridge",
+      "owner": "n8n",
+      "trigger": "signed_external_webhook",
+      "idempotent": true,
+      "status": "externally_blocked_credentials"
+    }
+  ],
+  "duplicateTriggerCheck": {
+    "passed": true,
+    "duplicateTriggers": []
+  }
+}

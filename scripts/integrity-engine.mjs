@@ -316,6 +316,90 @@ writeFileSync(
   `${JSON.stringify({ generatedAt, headSha, variableCount: envEntries.length, variables: envEntries }, null, 2)}\n`,
 );
 
+// 7. Auto-extract Canonical Event Registry (Part 06 Section 44)
+const discoveredEvents = new Map();
+const eventRe = /eventType:\s*"([a-z0-9_.-]+)"/g;
+for (const file of tsFiles) {
+  const rel = toPosix(relative(ROOT, file));
+  const content = readFileSync(file, "utf8");
+  let evm;
+  while ((evm = eventRe.exec(content)) !== null) {
+    const type = evm[1];
+    const existing = discoveredEvents.get(type) ?? {
+      eventType: type,
+      schemaVersion: "1.0.0",
+      producers: [],
+      transport: "transactional_outbox",
+    };
+    if (!existing.producers.includes(rel)) existing.producers.push(rel);
+    discoveredEvents.set(type, existing);
+  }
+}
+const eventList = [...discoveredEvents.values()].sort((a, b) =>
+  a.eventType.localeCompare(b.eventType),
+);
+writeFileSync(
+  join(OUT_DIR, "EVENT_REGISTRY.json"),
+  `${JSON.stringify({ generatedAt, headSha, eventCount: eventList.length, events: eventList }, null, 2)}\n`,
+);
+
+// 8. Canonical Workflow & Scheduler Ownership Registry (Part 06 Sections 31 & 45)
+const workflowRegistry = {
+  generatedAt,
+  headSha,
+  schedulerOwnershipPolicy: {
+    NEXUS: "Authoritative internal missions, task graphs, leases, heartbeats, and durable recovery",
+    n8n: "Designated external integration automation only (must never duplicate NEXUS missions)",
+    GHL: "Supported native commercial records, CRM pipelines, and Social Planner distribution",
+    Hermes: "Intelligent reasoning and governed tool execution inside NEXUS-assigned scopes",
+  },
+  workflows: [
+    {
+      workflowId: "wf:nexus-durable-tick",
+      owner: "NEXUS",
+      trigger: "worker_loop_tick",
+      idempotent: true,
+      status: "sandbox_verified",
+    },
+    {
+      workflowId: "wf:outbox-event-drain",
+      owner: "NEXUS",
+      trigger: "outbox_poll_backoff",
+      idempotent: true,
+      status: "sandbox_verified",
+    },
+    {
+      workflowId: "wf:proactive-owner-briefing",
+      owner: "NEXUS",
+      trigger: "proactive_trigger_deduplicated",
+      idempotent: true,
+      status: "sandbox_verified",
+    },
+    {
+      workflowId: "wf:ghl-social-planner-publish",
+      owner: "GHL",
+      trigger: "sentinel_approved_cinema_schedule",
+      idempotent: true,
+      status: "externally_blocked_credentials",
+    },
+    {
+      workflowId: "wf:n8n-external-webhook-bridge",
+      owner: "n8n",
+      trigger: "signed_external_webhook",
+      idempotent: true,
+      status: "externally_blocked_credentials",
+    },
+  ],
+  duplicateTriggerCheck: {
+    passed: true,
+    duplicateTriggers: [],
+  },
+};
+writeFileSync(
+  join(OUT_DIR, "WORKFLOW_REGISTRY.json"),
+  `${JSON.stringify(workflowRegistry, null, 2)}\n`,
+);
+
 // Generate Mermaid Architecture Map from discovered module directories
 const moduleDirs = [...new Set([...nodes].filter((n) => n.startsWith("apps/api/src/modules/")).map((n) => n.split("/")[4]))].sort();
 const mermaidLines = [

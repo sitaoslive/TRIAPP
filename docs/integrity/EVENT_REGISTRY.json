@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-19T00:50:19.205Z",
+  "headSha": "c954a7b",
+  "eventCount": 9,
+  "events": [
+    {
+      "eventType": "approval.requested",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/governance/governance-service.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "cinema.job.queued",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/cinema/cinema-service.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "cinema.publication.scheduled",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/cinema/cinema-service.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "mission.approved",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/missions/mission-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "nexus.job.completed",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/nexus/nexus-orchestrator.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "nexus.job.submitted",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/nexus/nexus-orchestrator.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "payment.refunded",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/commerce-ledger.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "payment.verified",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/commerce-ledger.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "project.created",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/missions/mission-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    }
+  ]
+}
