@@ -141,4 +141,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Reports real skill counts without fabricating time savings",
     testReference: "apps/api/test/skill-factory-e2e.test.ts",
   },
+  {
+    actionId: "LOAD_SKILL_TEMPLATES",
+    intent: "Fetch canonical Universal Automation Templates library",
+    requiredPermission: "authenticated",
+    target: "GET /v1/skill-factory/templates",
+    errorBehavior: "Fails closed without displaying fabricated templates",
+    testReference: "apps/api/test/skill-factory-e2e.test.ts",
+  },
+  {
+    actionId: "PAUSE_WORKSPACE_SKILLS",
+    intent: "Trigger Owner Emergency Pause for all active skills in the selected isolated workspace",
+    requiredPermission: "owner",
+    target: "POST /v1/skill-factory/emergency/pause",
+    errorBehavior: "Requires owner role and isolates blast radius strictly to active workspace",
+    testReference: "apps/api/test/skill-factory-e2e.test.ts",
+  },
 ] as const;

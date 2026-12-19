@@ -606,6 +606,77 @@ def create_app(
             },
         )
 
+    @app.post("/v1/skill-factory/validate-package")
+    async def validate_skill_package(request: Request) -> JSONResponse:
+        import re
+
+        payload = await request.json()
+        markdown = str(payload.get("skill_markdown", ""))
+        nodes = payload.get("workflow_graph", [])
+
+        prohibited = [
+            r"ignore\s+all\s+previous\s+instructions",
+            r"exfiltrate",
+            r"SUPABASE_SERVICE_ROLE_KEY",
+            r"bypass\s+finance",
+            r"disable\s+sentinel",
+            r"rm\s+-rf\s+/",
+        ]
+        for pat in prohibited:
+            if re.search(pat, markdown, re.IGNORECASE):
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "valid": False,
+                        "code": "MALICIOUS_SKILL_BLOCKED",
+                        "message": f"Skill package rejected by security scanner ({pat})",
+                    },
+                )
+
+        if not markdown.startswith("---"):
+            return JSONResponse(
+                status_code=400,
+                content={"valid": False, "code": "INVALID_SKILL_MD", "message": "Missing YAML frontmatter"},
+            )
+
+        # Deterministic DAG cycle detection (Section 15)
+        node_map: dict[str, list[str]] = {}
+        for node in nodes:
+            node_id = str(node.get("id", ""))
+            deps = [str(d) for d in node.get("dependsOn", [])]
+            node_map[node_id] = deps
+
+        visited: set[str] = set()
+        stack: set[str] = set()
+
+        def has_cycle(nid: str) -> bool:
+            visited.add(nid)
+            stack.add(nid)
+            for dep in node_map.get(nid, []):
+                if dep not in visited:
+                    if has_cycle(dep):
+                        return True
+                elif dep in stack:
+                    return True
+            stack.remove(nid)
+            return False
+
+        for nid in node_map:
+            if nid not in visited and has_cycle(nid):
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "valid": False,
+                        "code": "WORKFLOW_DAG_CYCLE",
+                        "message": f"Circular dependency detected at node '{nid}'",
+                    },
+                )
+
+        return JSONResponse(
+            status_code=200,
+            content={"valid": True, "nodes_validated": len(node_map)},
+        )
+
     return app
 
 

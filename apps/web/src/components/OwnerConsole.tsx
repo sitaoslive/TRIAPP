@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  emergencyPauseWorkspaceSkills,
   fetchApexBriefing,
   fetchCapabilitySnapshot,
   fetchIntegrationsHealth,
@@ -9,12 +10,14 @@ import {
   fetchRevenueOffers,
   fetchRoutingDashboard,
   fetchSkillFactoryDashboard,
+  fetchSkillTemplates,
   fetchWorkspaces,
   probeBackendHealth,
   runGovernedProtocolCheck,
   sendJarvisCommand,
   triggerSyntheticProbes,
   type ApexBriefingApiResponse,
+  type AutomationTemplateApiResponse,
   type CapabilitySnapshotResponse,
   type IntegrationsHealthApiResponse,
   type IntegrityDashboardResponse,
@@ -74,6 +77,10 @@ export function OwnerConsole() {
   const [skillFactoryDash, setSkillFactoryDash] = useState<
     SkillFactoryDashboardApiResponse["dashboard"] | null
   >(null);
+  const [skillTemplates, setSkillTemplates] = useState<
+    AutomationTemplateApiResponse["templates"]
+  >([]);
+  const [pauseStatus, setPauseStatus] = useState<string | null>(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -90,6 +97,40 @@ export function OwnerConsole() {
   useEffect(() => {
     void refreshHealth();
   }, [refreshHealth]);
+
+  const handleLoadSkillTemplates = async () => {
+    setActionError(null);
+    if (!bearerToken.trim()) {
+      setActionError("Owner bearer token is required to load automation templates.");
+      return;
+    }
+    try {
+      const res = await fetchSkillTemplates(API_BASE_URL, bearerToken.trim());
+      setSkillTemplates(res.templates);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to load skill templates");
+    }
+  };
+
+  const handlePauseWorkspaceSkills = async () => {
+    setActionError(null);
+    setPauseStatus(null);
+    if (!bearerToken.trim() || !workspaceId.trim()) {
+      setActionError("Owner bearer token and Workspace ID are required for Emergency Pause.");
+      return;
+    }
+    try {
+      const res = await emergencyPauseWorkspaceSkills(
+        API_BASE_URL,
+        workspaceId.trim(),
+        "Owner console emergency pause",
+        bearerToken.trim(),
+      );
+      setPauseStatus(`Paused ${res.paused.pausedCount} active skills in workspace ${res.paused.workspaceId}`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Emergency pause failed");
+    }
+  };
 
   const handleLoadWorkspaces = async () => {
     setActionError(null);
@@ -367,11 +408,44 @@ export function OwnerConsole() {
         )}
 
         {active === "STUDIO" && (
-          <p className="muted">
-            Creative Factory &amp; SENTINEL Inspection. External media providers (OpenAI Images,
-            Direct LTX Video, ElevenLabs; fal.ai forbidden) remain disabled until authorized and
-            verified against the USD $5/day prepaid Financial Governor.
-          </p>
+          <>
+            <p className="muted">
+              Creative Studio, Universal Skill Factory &amp; SENTINEL Inspection. External media
+              providers (OpenAI Images, Direct LTX Video, ElevenLabs; fal.ai forbidden) remain
+              disabled until authorized and verified against the USD $5/day prepaid Financial
+              Governor.
+            </p>
+            <div className="status-row">
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handleLoadSkillTemplates()}
+              >
+                Load Automation Templates
+              </button>
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handlePauseWorkspaceSkills()}
+              >
+                Emergency Pause Workspace Skills
+              </button>
+            </div>
+            {pauseStatus && (
+              <div className="status-row">
+                <div className="status-chip">{pauseStatus}</div>
+              </div>
+            )}
+            {skillTemplates.length > 0 && (
+              <div className="status-row">
+                {skillTemplates.map((tpl) => (
+                  <div key={tpl.templateId} className="status-chip">
+                    {tpl.name} ({tpl.department})
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         {active === "CONTROL" && (

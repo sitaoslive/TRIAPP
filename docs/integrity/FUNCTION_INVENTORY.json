@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T01:24:21.959Z",
-  "headSha": "6c34410",
+  "generatedAt": "2026-12-19T01:26:24.261Z",
+  "headSha": "6ffb9f3",
   "totals": {
-    "exportedSymbols": 92,
+    "exportedSymbols": 94,
     "httpRoutes": 108,
     "duplicateRoutes": 0,
     "databaseTables": 59,
-    "registeredUiActions": 16
+    "registeredUiActions": 18
   },
   "routes": [
     {
@@ -519,7 +519,9 @@
     "LOAD_INTEGRATIONS_HEALTH",
     "LOAD_REVENUE_OFFERS",
     "RUN_GOVERNED_PROTOCOL",
-    "LOAD_SKILL_FACTORY"
+    "LOAD_SKILL_FACTORY",
+    "LOAD_SKILL_TEMPLATES",
+    "PAUSE_WORKSPACE_SKILLS"
   ],
   "symbols": [
     {
@@ -1143,6 +1145,20 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchSkillFactoryDashboard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchSkillTemplates",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "emergencyPauseWorkspaceSkills",
       "classification": "verified"
     },
     {

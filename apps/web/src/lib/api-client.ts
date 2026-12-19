@@ -358,10 +358,12 @@ export interface SkillFactoryDashboardApiResponse {
     totalSkillPackages: number;
     activeSkills: number;
     certifiedSkills: number;
+    pausedSkills?: number;
     importedProcedures: number;
     discoveredOpportunities: number;
     estimatedMonthlyMinutesSaved: number;
     evaluationRuns: number;
+    availableTemplates?: number;
   };
 }
 
@@ -382,4 +384,51 @@ export async function fetchSkillFactoryDashboard(
     throw new Error(`Skill Factory dashboard request failed with HTTP ${res.status}`);
   }
   return (await res.json()) as SkillFactoryDashboardApiResponse;
+}
+
+export interface AutomationTemplateApiResponse {
+  templates: Array<{
+    templateId: string;
+    name: string;
+    department: string;
+    pattern: string;
+    defaultSkillId: string;
+  }>;
+}
+
+export async function fetchSkillTemplates(
+  apiBaseUrl: string,
+  bearerToken: string,
+): Promise<AutomationTemplateApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/skill-factory/templates`, {
+    cache: "no-store",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Skill templates request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as AutomationTemplateApiResponse;
+}
+
+export async function emergencyPauseWorkspaceSkills(
+  apiBaseUrl: string,
+  workspaceId: string,
+  reason: string,
+  bearerToken: string,
+): Promise<{ paused: { pausedCount: number; scope: string; workspaceId: string } }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/skill-factory/emergency/pause`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({ workspaceId, scope: "workspace", reason }),
+  });
+  if (!res.ok) {
+    throw new Error(`Emergency pause failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as { paused: { pausedCount: number; scope: string; workspaceId: string } };
 }
