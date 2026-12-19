@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T15:45:48.442Z",
-  "headSha": "d690a7b",
-  "nodeCount": 84,
-  "edgeCount": 306,
+  "generatedAt": "2026-12-19T16:16:03.848Z",
+  "headSha": "6e3af50",
+  "nodeCount": 87,
+  "edgeCount": 316,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -31,6 +31,7 @@
     "apps/api/src/modules/cinema/cinema-service.ts",
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
+    "apps/api/src/modules/commerce/design-showroom.ts",
     "apps/api/src/modules/commerce/unified-commercial-os.ts",
     "apps/api/src/modules/control/emergency-controls.ts",
     "apps/api/src/modules/events/outbox-service.ts",
@@ -74,6 +75,8 @@
     "apps/api/src/workers/render-cron-dispatcher.ts",
     "apps/web/src/app/layout.tsx",
     "apps/web/src/app/page.tsx",
+    "apps/web/src/app/showroom/page.tsx",
+    "apps/web/src/components/DesignShowroomStudio.tsx",
     "apps/web/src/components/OwnerConsole.tsx",
     "apps/web/src/lib/action-registry.ts",
     "apps/web/src/lib/api-client.ts",
@@ -170,6 +173,11 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/commerce/design-showroom.ts",
       "relation": "imports"
     },
     {
@@ -435,6 +443,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/commerce/design-showroom.ts",
       "relation": "imports"
     },
     {
@@ -905,6 +918,36 @@
     {
       "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "to": "apps/api/src/modules/integrations/external-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/modules/commerce/unified-commercial-os.ts",
       "relation": "imports"
     },
     {
@@ -1615,6 +1658,16 @@
     {
       "from": "apps/web/src/app/page.tsx",
       "to": "apps/web/src/components/OwnerConsole.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/app/showroom/page.tsx",
+      "to": "apps/web/src/components/DesignShowroomStudio.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/DesignShowroomStudio.tsx",
+      "to": "apps/web/src/lib/api-client.ts",
       "relation": "imports"
     },
     {

@@ -1492,4 +1492,35 @@ CREATE TABLE IF NOT EXISTS voice_sessions (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS design_showroom_sessions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  created_by TEXT NOT NULL,
+  brand_preset TEXT NOT NULL DEFAULT 'atome_design' CHECK (brand_preset IN ('atome_design', 'only_home_demo', 'custom_workspace')),
+  mode TEXT NOT NULL DEFAULT 'website' CHECK (mode IN ('website', 'showroom')),
+  currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD', 'COP')),
+  style TEXT NOT NULL DEFAULT 'Orgánico moderno',
+  palette_index INTEGER NOT NULL DEFAULT 0 CHECK (palette_index BETWEEN 0 AND 5),
+  budget_amount INTEGER NOT NULL CHECK (budget_amount > 0),
+  strict_budget INTEGER NOT NULL DEFAULT 1,
+  concept_tier TEXT NOT NULL DEFAULT 'Equilibrio' CHECK (concept_tier IN ('Esencial', 'Equilibrio', 'Signature')),
+  state_json TEXT NOT NULL DEFAULT '{}',
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  approved INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS design_showroom_shares (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  session_id TEXT NOT NULL REFERENCES design_showroom_sessions(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  snapshot_json TEXT NOT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 """

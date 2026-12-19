@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T15:45:48.442Z",
-  "headSha": "d690a7b",
-  "eventCount": 30,
+  "generatedAt": "2026-12-19T16:16:03.848Z",
+  "headSha": "6e3af50",
+  "eventCount": 33,
   "events": [
     {
       "eventType": "approval.requested",
@@ -184,6 +184,30 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/revenue/revenue-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "showroom.design_created",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/design-showroom.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "showroom.design_shared",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/design-showroom.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "showroom.design.converted",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/commerce/design-showroom.ts"
       ],
       "transport": "transactional_outbox"
     },

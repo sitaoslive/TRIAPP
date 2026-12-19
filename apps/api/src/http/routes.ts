@@ -25,6 +25,12 @@ import type { AuthTokenService } from "../modules/auth/token-service.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
+import {
+  SHOWROOM_CONCEPTS,
+  SHOWROOM_ROOMS,
+  SHOWROOM_STYLES,
+  type DesignShowroomService,
+} from "../modules/commerce/design-showroom.js";
 import type { UnifiedCommercialOsService } from "../modules/commerce/unified-commercial-os.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { EventOutboxService } from "../modules/events/outbox-service.js";
@@ -1135,6 +1141,7 @@ export interface CoreRouteServices {
   contextCompiler: KnowledgeContextCompiler;
   goalAutonomy: GoalAndAutonomyEngine;
   unifiedCommercial: UnifiedCommercialOsService;
+  designShowroom: DesignShowroomService;
   wealthExpansion: WealthAndExpansionService;
   platformOps: UniversalPlatformOpsService;
   integrations: {
@@ -5953,6 +5960,259 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         const revocation = await services.commerce.revokeTelegramCourseEntitlement(body);
         sendJson(ctx.res, 200, { revocation });
+      },
+    },
+    // =========================================================================
+    // White-Label AI Design Showroom Engine (integrated from prompt-design-studio)
+    // =========================================================================
+    {
+      method: "GET",
+      path: "/v1/showroom/catalog",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        const presetParam = ctx.url.searchParams.get("brandPreset")?.trim() ?? "atome_design";
+        if (!workspaceId) {
+          throw new ValidationError("workspaceId query parameter is required");
+        }
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const brandPreset =
+          presetParam === "only_home_demo" || presetParam === "custom_workspace"
+            ? presetParam
+            : "atome_design";
+        sendJson(ctx.res, 200, {
+          brandPreset,
+          palettes: services.designShowroom.getPalettes(),
+          rooms: SHOWROOM_ROOMS,
+          styles: SHOWROOM_STYLES,
+          concepts: SHOWROOM_CONCEPTS,
+          catalog: services.designShowroom.getCatalogForPreset(brandPreset),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/showroom/analyze-room",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              currentRoom: z.enum(SHOWROOM_ROOMS).default("Sala"),
+              notes: z.string().max(1000).optional(),
+              hasPhoto: z.boolean().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const analysis = services.designShowroom.analyzeRoom({
+          currentRoom: body.currentRoom,
+          ...(body.notes !== undefined ? { notes: body.notes } : {}),
+          ...(body.hasPhoto !== undefined ? { hasPhoto: body.hasPhoto } : {}),
+        });
+        sendJson(ctx.res, 200, { analysis });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/showroom/recommend",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              brandPreset: z.enum(["atome_design", "only_home_demo", "custom_workspace"]).default("atome_design"),
+              roomCategory: z.enum(SHOWROOM_ROOMS).default("Sala"),
+              style: z.enum(SHOWROOM_STYLES).default("Orgánico moderno"),
+              conceptTier: z.enum(SHOWROOM_CONCEPTS).default("Equilibrio"),
+              budgetAmount: z.number().int().positive(),
+              strictBudget: z.boolean().default(true),
+              paletteIndex: z.number().int().min(0).max(5).optional(),
+              styleNotes: z.string().max(1000).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const recommendation = services.designShowroom.recommendLayout({
+          brandPreset: body.brandPreset,
+          roomCategory: body.roomCategory,
+          style: body.style,
+          conceptTier: body.conceptTier,
+          budgetAmount: body.budgetAmount,
+          strictBudget: body.strictBudget,
+          ...(body.paletteIndex !== undefined ? { paletteIndex: body.paletteIndex } : {}),
+          ...(body.styleNotes !== undefined ? { styleNotes: body.styleNotes } : {}),
+        });
+        sendJson(ctx.res, 200, { recommendation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/showroom/sessions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              sessionId: z.string().min(1).optional(),
+              brandPreset: z.enum(["atome_design", "only_home_demo", "custom_workspace"]).default("atome_design"),
+              mode: z.enum(["website", "showroom"]).optional(),
+              style: z.enum(SHOWROOM_STYLES),
+              paletteIndex: z.number().int().min(0).max(5),
+              budgetAmount: z.number().int().positive(),
+              strictBudget: z.boolean(),
+              conceptTier: z.enum(SHOWROOM_CONCEPTS),
+              rooms: z
+                .array(
+                  z
+                    .object({
+                      id: z.string().min(1).max(64),
+                      category: z.enum(SHOWROOM_ROOMS),
+                    })
+                    .strict(),
+                )
+                .min(1)
+                .max(5),
+              items: z.array(
+                z
+                  .object({
+                    id: z.string().min(1),
+                    roomId: z.string().min(1),
+                    quantity: z.number().int().min(1).max(20),
+                    selected: z.boolean(),
+                  })
+                  .strict(),
+              ),
+              notes: z.string().max(2000).optional(),
+              approved: z.boolean().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const session = await services.designShowroom.saveSession({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          brandPreset: body.brandPreset,
+          style: body.style,
+          paletteIndex: body.paletteIndex,
+          budgetAmount: body.budgetAmount,
+          strictBudget: body.strictBudget,
+          conceptTier: body.conceptTier,
+          rooms: body.rooms,
+          items: body.items,
+          ...(body.sessionId !== undefined ? { sessionId: body.sessionId } : {}),
+          ...(body.mode !== undefined ? { mode: body.mode } : {}),
+          ...(body.notes !== undefined ? { notes: body.notes } : {}),
+          ...(body.approved !== undefined ? { approved: body.approved } : {}),
+        });
+        sendJson(ctx.res, body.sessionId ? 200 : 201, { session });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/showroom/shares",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              sessionId: z.string().min(1),
+              ttlHours: z.number().int().min(1).max(720).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const share = await services.designShowroom.createImmutableShareLink({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          sessionId: body.sessionId,
+          ...(body.ttlHours !== undefined ? { ttlHours: body.ttlHours } : {}),
+        });
+        sendJson(ctx.res, 201, { share });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/showroom/shares/resolve",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              shareToken: z.string().min(10),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const resolved = await services.designShowroom.resolveShareToken({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          shareToken: body.shareToken,
+        });
+        sendJson(ctx.res, 200, { share: resolved });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/showroom/shares/revoke",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              sessionId: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const revoked = await services.designShowroom.revokeSessionShares({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          sessionId: body.sessionId,
+        });
+        sendJson(ctx.res, 200, { revoked });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/showroom/convert-to-order",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              sessionId: z.string().min(1),
+              customerName: z.string().min(2).max(200),
+              customerEmail: z.string().email(),
+              customerPhone: z.string().max(30).optional(),
+              consentGranted: z.boolean(),
+              productIdForCheckout: z.string().min(1).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const conversion = await services.designShowroom.convertSessionToLeadAndOrder({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          sessionId: body.sessionId,
+          customerName: body.customerName,
+          customerEmail: body.customerEmail,
+          consentGranted: body.consentGranted,
+          ...(body.customerPhone !== undefined ? { customerPhone: body.customerPhone } : {}),
+          ...(body.productIdForCheckout !== undefined
+            ? { productIdForCheckout: body.productIdForCheckout }
+            : {}),
+        });
+        sendJson(ctx.res, 201, { conversion });
       },
     },
   ];

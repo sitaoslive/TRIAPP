@@ -17,6 +17,7 @@ import { AuthTokenService } from "./modules/auth/token-service.js";
 import { CapabilityStoreService } from "./modules/capabilities/capability-store.js";
 import { CinemaService } from "./modules/cinema/cinema-service.js";
 import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.js";
+import { DesignShowroomService } from "./modules/commerce/design-showroom.js";
 import { UnifiedCommercialOsService } from "./modules/commerce/unified-commercial-os.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
@@ -106,6 +107,7 @@ export interface BuiltApiApplication {
     contextCompiler: KnowledgeContextCompiler;
     goalAutonomy: GoalAndAutonomyEngine;
     unifiedCommercial: UnifiedCommercialOsService;
+    designShowroom: DesignShowroomService;
     wealthExpansion: WealthAndExpansionService;
     platformOps: UniversalPlatformOpsService;
     integrations: {
@@ -313,6 +315,13 @@ export function buildApiApplication(deps: {
     workspaces,
     outbox,
   });
+  const designShowroom = new DesignShowroomService({
+    db: deps.db,
+    workspaces,
+    outbox,
+    unifiedCommercial,
+    commerce,
+  });
   const platformOps = new UniversalPlatformOpsService({
     db: deps.db,
     workspaces,
@@ -360,6 +369,7 @@ export function buildApiApplication(deps: {
     contextCompiler,
     goalAutonomy,
     unifiedCommercial,
+    designShowroom,
     wealthExpansion,
     platformOps,
     integrations,
@@ -419,6 +429,7 @@ export function buildApiApplication(deps: {
       contextCompiler,
       goalAutonomy,
       unifiedCommercial,
+      designShowroom,
       wealthExpansion,
       platformOps,
       integrations,

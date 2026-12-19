@@ -1366,3 +1366,157 @@ export async function fetchSecurityPosture(
     };
   };
 }
+
+export interface ShowroomCatalogResponse {
+  brandPreset: "atome_design" | "only_home_demo" | "custom_workspace";
+  palettes: Array<{ index: number; name: string; description: string; colors: string[] }>;
+  rooms: string[];
+  styles: string[];
+  concepts: string[];
+  catalog: Array<{
+    id: string;
+    sku: string;
+    name: string;
+    category: string;
+    finish: string;
+    price: number;
+    currency: "USD" | "COP";
+  }>;
+}
+
+export interface ShowroomRecommendationResponse {
+  recommendation: {
+    source: "deterministic_catalog_engine";
+    model: string;
+    currency: "USD" | "COP";
+    summary: string;
+    totalPrice: number;
+    withinBudget: boolean;
+    recommendedItems: Array<{ id: string; sku: string; name: string; price: number; reason: string }>;
+    layoutTitle: string;
+    layoutFlowTip: string;
+    layoutZones: Array<{
+      id?: string;
+      label: string;
+      category: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      rotation: number;
+      placementNote: string;
+    }>;
+  };
+}
+
+export async function fetchShowroomCatalog(
+  apiBaseUrl: string,
+  workspaceId: string,
+  brandPreset: "atome_design" | "only_home_demo" | "custom_workspace",
+  bearerToken: string,
+): Promise<ShowroomCatalogResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/showroom/catalog?workspaceId=${encodeURIComponent(workspaceId)}&brandPreset=${encodeURIComponent(brandPreset)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Showroom catalog request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as ShowroomCatalogResponse;
+}
+
+export async function recommendShowroomLayout(
+  apiBaseUrl: string,
+  input: {
+    workspaceId: string;
+    brandPreset: "atome_design" | "only_home_demo" | "custom_workspace";
+    roomCategory: string;
+    style: string;
+    conceptTier: "Esencial" | "Equilibrio" | "Signature";
+    budgetAmount: number;
+    strictBudget: boolean;
+    paletteIndex?: number;
+    styleNotes?: string;
+  },
+  bearerToken: string,
+): Promise<ShowroomRecommendationResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/showroom/recommend`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Showroom recommendation failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as ShowroomRecommendationResponse;
+}
+
+export async function saveShowroomSession(
+  apiBaseUrl: string,
+  input: {
+    workspaceId: string;
+    brandPreset: "atome_design" | "only_home_demo" | "custom_workspace";
+    style: string;
+    paletteIndex: number;
+    budgetAmount: number;
+    strictBudget: boolean;
+    conceptTier: "Esencial" | "Equilibrio" | "Signature";
+    rooms: Array<{ id: string; category: string }>;
+    items: Array<{ id: string; roomId: string; quantity: number; selected: boolean }>;
+    notes?: string;
+  },
+  bearerToken: string,
+): Promise<{
+  session: {
+    id: string;
+    revision: number;
+    currency: "USD" | "COP";
+    totalPrice: number;
+    withinBudget: boolean;
+    expiresAt: string;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/showroom/sessions`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Save showroom session failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    session: {
+      id: string;
+      revision: number;
+      currency: "USD" | "COP";
+      totalPrice: number;
+      withinBudget: boolean;
+      expiresAt: string;
+    };
+  };
+}
+
+export async function createShowroomShareQr(
+  apiBaseUrl: string,
+  input: { workspaceId: string; sessionId: string; ttlHours?: number },
+  bearerToken: string,
+): Promise<{ share: { shareId: string; shareToken: string; expiresAt: string; readOnly: true } }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/showroom/shares`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Create showroom share failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    share: { shareId: string; shareToken: string; expiresAt: string; readOnly: true };
+  };
+}

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T15:45:48.442Z",
-  "headSha": "d690a7b",
+  "generatedAt": "2026-12-19T16:16:03.848Z",
+  "headSha": "6e3af50",
   "totals": {
-    "exportedSymbols": 146,
-    "httpRoutes": 225,
+    "exportedSymbols": 152,
+    "httpRoutes": 233,
     "duplicateRoutes": 0,
-    "databaseTables": 84,
-    "registeredUiActions": 62
+    "databaseTables": 86,
+    "registeredUiActions": 66
   },
   "routes": [
     {
@@ -908,6 +908,38 @@
     {
       "method": "POST",
       "path": "/v1/commerce/telegram/revoke"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/showroom/catalog"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/showroom/analyze-room"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/showroom/recommend"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/showroom/sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/showroom/shares"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/showroom/shares/resolve"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/showroom/shares/revoke"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/showroom/convert-to-order"
     }
   ],
   "databaseTables": [
@@ -994,7 +1026,9 @@
     "execution_traces",
     "oss_evaluations",
     "compute_benchmarks",
-    "voice_sessions"
+    "voice_sessions",
+    "design_showroom_sessions",
+    "design_showroom_shares"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -1058,7 +1092,11 @@
     "LOAD_SECURITY_POSTURE",
     "INGEST_SECURE_DOCUMENT",
     "INSPECT_CREATIVE_QUALITY",
-    "PROVISION_TELEGRAM_ENTITLEMENT"
+    "PROVISION_TELEGRAM_ENTITLEMENT",
+    "LOAD_SHOWROOM_CATALOG",
+    "RECOMMEND_SHOWROOM_LAYOUT",
+    "SAVE_SHOWROOM_SESSION",
+    "CREATE_SHOWROOM_SHARE_QR"
   ],
   "symbols": [
     {
@@ -1374,6 +1412,13 @@
       "file": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "kind": "class",
       "symbol": "CommerceAndFinancialLedger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/design-showroom.ts",
+      "kind": "class",
+      "symbol": "DesignShowroomService",
       "classification": "verified"
     },
     {
@@ -1742,6 +1787,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/web/src/components/DesignShowroomStudio.tsx",
+      "kind": "function",
+      "symbol": "DesignShowroomStudio",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/web/src/components/OwnerConsole.tsx",
       "kind": "function",
       "symbol": "OwnerConsole",
@@ -2060,6 +2112,34 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchSecurityPosture",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchShowroomCatalog",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "recommendShowroomLayout",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "saveShowroomSession",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "createShowroomShareQr",
       "classification": "verified"
     },
     {

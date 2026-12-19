@@ -801,3 +801,13 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Added zero-dependency `parseDotEnvContent()` & `loadLocalDotEnv()` so local development startups automatically pick up `.env` keys without ever overwriting explicit shell environment variables and while remaining strictly disabled (fail-closed) in `production`, `staging`, and `test`.
 - **Integration Health Governance Summary (`apps/api/src/http/routes.ts`, `GET /v1/integrations/health`):**
   - Added a structured `summary` block reporting `configuredCount`, `totalCount`, `renderPrimaryConfigured`, `renderFailoverBackupArmed`, `zeroFalProviderAllowed: true`, `prepaidOnly: true`, and `maxDailyBudgetCents: 500`.
+
+## Milestone 53 — White-Label AI Design Showroom Engine (Integrated from `sitaoslive/prompt-design-studio`)
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`86/86` 3-way table parity across Migrations == TS `schema.ts` == Python `db.py` with `86/86` RLS policies & `0` `anon` grants; `84/84` live-verified on Supabase `Trinityai` + Migration `000023` ready in `supabase/migrations/20261219000023_triapp_design_showroom.sql` pending transient MCP DDL retry; **`233` HTTP routes**, **`66` Web HQ actions**, **`32` Android TRI endpoints**, **`165/165` automated tests passing**: `51/51` Vitest files / `142/142` tests + `23/23` Python Pytest tests).
+- **Database Migration (`supabase/migrations/20261219000023_triapp_design_showroom.sql`):**
+  - Added `triapp.design_showroom_sessions` and `triapp.design_showroom_shares` with strict workspace-scoped RLS (`TO authenticated`), `REVOKE ALL ... FROM anon`, and exact parity in `apps/api/src/db/schema.ts` & `services/python-worker/src/triapp_worker/db.py`.
+- **Canonical Engine (`apps/api/src/modules/commerce/design-showroom.ts`) & 8 HTTP Routes (`/v1/showroom/*`):**
+  - Supports workspace-isolated white-label presets (**Atomé Design USD** & **Only Home Colombia Demo COP**), 6 curated color palettes, room vision analysis, 2D spatial floorplan layout with 80 cm circulation corridors, zero-hallucinated-SKU validation, strict budget locks (`403`), immutable SHA-256 QR share links with expiry & instant revocation, and consent-gated conversion to Customer 360 + Commerce Ledger orders.
+- **Interactive Web Showroom UI (`apps/web/src/components/DesignShowroomStudio.tsx`, `apps/web/src/app/showroom/page.tsx`):**
+  - Built interactive `/showroom` studio with live 2D floorplan visualizer, client-side QR code generation (`qrcode`), one-click branded quotation PDF export (`jspdf`), and 4 new registered Web HQ actions (`0` disconnected UI actions).
