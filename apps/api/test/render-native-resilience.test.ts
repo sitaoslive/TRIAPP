@@ -207,4 +207,110 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
       await db.close();
     }
   });
+
+  it("autonomously queues idempotent fulfillment recovery and urgent inbox triage jobs, emits wealth pulse, and respects global emergency halt", async () => {
+    const db = await createTestDb();
+    try {
+      const config = loadConfig({ NODE_ENV: "test" });
+      const logger = createLogger("error");
+      const app = buildApiApplication({ config, db, logger });
+
+      const ws = (
+        await app.services.workspaces.createWorkspace({
+          slug: "autopilot-ws",
+          name: "Autopilot Commercial WS",
+          ownerUserId: "owner-autopilot",
+        })
+      ).workspace;
+
+      // 1. Seed a verified PAID order with no delivery manifest yet
+      const prod = await app.services.commerce.registerProduct({
+        workspaceId: ws.id,
+        code: "AUTO-REEL",
+        name: "Autonomous WOW Reel",
+        priceCents: 49700,
+        stripePriceId: "price_auto_reel",
+        checkoutEnabled: true,
+      });
+      const order = await app.services.commerce.createOrder({
+        workspaceId: ws.id,
+        productId: prod.id,
+        customerRef: "vip@brand.co",
+      });
+      await app.services.commerce.verifyPaymentAndGrantEntitlement({
+        workspaceId: ws.id,
+        orderId: order.id,
+        externalPaymentId: "pi_autopilot_001",
+        paymentFeeCents: 1500,
+        paymentSignatureVerified: true,
+      });
+
+      // 2. Seed an urgent unread inbox conversation (refund request)
+      const cust = await app.services.unifiedCommercial.upsertCustomerProfile({
+        workspaceId: ws.id,
+        actorUserId: "owner-autopilot",
+        email: "vip@brand.co",
+        fullName: "VIP Client",
+      });
+      await app.services.unifiedCommercial.ingestConversationMessage({
+        workspaceId: ws.id,
+        actorUserId: "owner-autopilot",
+        customerId: cust.customerId,
+        channel: "ghl_email",
+        messageText: "Urgent: please confirm delivery link or process refund",
+      });
+
+      // 3. First autopilot sweep queues exactly 1 fulfillment recovery + 1 urgent inbox triage + reports PROFITABLE wealth pulse
+      const run1 = await runCentralScheduleDispatcher({
+        db,
+        skillFactory: app.services.skillFactory,
+        financial: app.services.financial,
+        nexus: app.services.nexus,
+        emergency: app.services.emergency,
+        wealthExpansion: app.services.wealthExpansion,
+        logger,
+      });
+      expect(run1.autopilotHalted).toBe(false);
+      expect(run1.autopilotFulfillmentRecoveriesQueued).toBe(1);
+      expect(run1.autopilotInboxTriagesQueued).toBe(1);
+      expect(run1.wealthSnapshots[0]?.operatingStage).toBe("PROFITABLE");
+      expect(run1.wealthSnapshots[0]?.verifiedNetProfitCents).toBe(48200);
+
+      // 4. Immediate second sweep must be idempotent (0 duplicate jobs queued)
+      const run2 = await runCentralScheduleDispatcher({
+        db,
+        skillFactory: app.services.skillFactory,
+        financial: app.services.financial,
+        nexus: app.services.nexus,
+        emergency: app.services.emergency,
+        wealthExpansion: app.services.wealthExpansion,
+        logger,
+      });
+      expect(run2.autopilotFulfillmentRecoveriesQueued).toBe(0);
+      expect(run2.autopilotInboxTriagesQueued).toBe(0);
+
+      // 5. Global emergency halt stops autonomous job queuing immediately
+      await app.services.emergency.setControl({
+        scopeType: "global_autonomous_missions",
+        scopeId: "global",
+        halted: true,
+        reason: "Owner emergency pause test",
+        updatedBy: "owner-autopilot",
+      });
+      const runHalted = await runCentralScheduleDispatcher({
+        db,
+        skillFactory: app.services.skillFactory,
+        financial: app.services.financial,
+        nexus: app.services.nexus,
+        emergency: app.services.emergency,
+        wealthExpansion: app.services.wealthExpansion,
+        logger,
+      });
+      expect(runHalted.autopilotHalted).toBe(true);
+      expect(runHalted.autopilotFulfillmentRecoveriesQueued).toBe(0);
+      expect(runHalted.autopilotInboxTriagesQueued).toBe(0);
+    } finally {
+      await db.close();
+    }
+  });
 });

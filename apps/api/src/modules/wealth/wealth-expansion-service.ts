@@ -1414,7 +1414,7 @@ export class WealthAndExpansionService {
         [params.workspaceId],
       ),
       this.db.query<{ cnt: number | string }>(
-        `SELECT COUNT(*) AS cnt FROM orders WHERE workspace_id = $1 AND status = 'paid'`,
+        `SELECT COUNT(*) AS cnt FROM orders WHERE workspace_id = $1 AND status IN ('payment_verified', 'paid')`,
         [params.workspaceId],
       ),
       this.db.query<{ cnt: number | string }>(

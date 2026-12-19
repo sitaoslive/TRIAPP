@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T11:55:28.388Z",
-  "headSha": "a29ddb2",
+  "generatedAt": "2026-12-19T12:00:00.083Z",
+  "headSha": "b4a3aaf",
   "nodeCount": 83,
-  "edgeCount": 295,
+  "edgeCount": 297,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1543,6 +1543,11 @@
     },
     {
       "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
       "relation": "imports"
     },
@@ -1554,6 +1559,11 @@
     {
       "from": "apps/api/src/workers/render-cron-dispatcher.ts",
       "to": "apps/api/src/modules/skills/skill-factory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
       "relation": "imports"
     },
     {
