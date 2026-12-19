@@ -43,6 +43,7 @@ import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluat
 import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol.js";
 import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
 import { CanonicalModelGateway } from "./modules/providers/model-gateway.js";
+import { ClientAcquisitionFactory } from "./modules/revenue/acquisition-factory.js";
 import { RevenueIntelligenceEngine } from "./modules/revenue/revenue-engine.js";
 import { SkillFactoryEngine } from "./modules/skills/skill-factory.js";
 import { SkillRegistryService } from "./modules/skills/skill-registry.js";
@@ -92,6 +93,7 @@ export interface BuiltApiApplication {
     learning: ContinuousLearningEngine;
     protocol: GovernedExecutionProtocol;
     skillFactory: SkillFactoryEngine;
+    acquisition: ClientAcquisitionFactory;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -202,6 +204,13 @@ export function buildApiApplication(deps: {
     assets,
     protocol,
   });
+  const acquisition = new ClientAcquisitionFactory({
+    db: deps.db,
+    workspaces,
+    assets,
+    commerce,
+    outbox,
+  });
   const integrations = {
     ghl: new GhlRestV2Adapter({
       ...(deps.config.GHL_API_KEY ? { apiKey: deps.config.GHL_API_KEY } : {}),
@@ -298,6 +307,7 @@ export function buildApiApplication(deps: {
     learning,
     protocol,
     skillFactory,
+    acquisition,
     integrations,
   });
 
@@ -349,6 +359,7 @@ export function buildApiApplication(deps: {
       learning,
       protocol,
       skillFactory,
+      acquisition,
       integrations,
     },
   };

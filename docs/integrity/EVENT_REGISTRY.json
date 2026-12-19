@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T01:43:25.317Z",
-  "headSha": "8f404eb",
-  "eventCount": 17,
+  "generatedAt": "2026-12-19T01:57:13.156Z",
+  "headSha": "b59b374",
+  "eventCount": 20,
   "events": [
     {
       "eventType": "approval.requested",
@@ -76,10 +76,26 @@
       "transport": "transactional_outbox"
     },
     {
+      "eventType": "preview.certified",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/revenue/acquisition-factory.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
       "eventType": "project.created",
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/missions/mission-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "prospect.discovered",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/revenue/acquisition-factory.ts"
       ],
       "transport": "transactional_outbox"
     },
@@ -136,6 +152,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/skills/skill-factory.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "subscription.activated",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/revenue/acquisition-factory.ts"
       ],
       "transport": "transactional_outbox"
     }

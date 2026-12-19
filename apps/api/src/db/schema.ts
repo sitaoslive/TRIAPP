@@ -889,6 +889,65 @@ CREATE TABLE IF NOT EXISTS skill_schedules (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS prospect_businesses (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  business_name TEXT NOT NULL,
+  canonical_domain TEXT NOT NULL,
+  country TEXT NOT NULL DEFAULT 'CO',
+  market_category TEXT NOT NULL,
+  contact_channel TEXT,
+  source_provenance TEXT NOT NULL,
+  qualification_score INTEGER NOT NULL DEFAULT 0 CHECK (qualification_score BETWEEN 0 AND 100),
+  qualification_tier TEXT NOT NULL DEFAULT 'C' CHECK (qualification_tier IN ('A', 'B', 'C', 'DISQUALIFIED')),
+  disqualifier_reason TEXT,
+  score_breakdown_json TEXT NOT NULL DEFAULT '{}',
+  suppressed INTEGER NOT NULL DEFAULT 0,
+  stage TEXT NOT NULL DEFAULT 'Discovered',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, canonical_domain)
+);
+
+CREATE TABLE IF NOT EXISTS creative_previews (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  prospect_id TEXT NOT NULL REFERENCES prospect_businesses(id) ON DELETE CASCADE,
+  preview_type TEXT NOT NULL CHECK (preview_type IN ('product_hero', 'visual_campaign', 'storyboard', 'brand_diagnosis')),
+  estimated_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_cents >= 0),
+  expected_contribution_cents INTEGER NOT NULL DEFAULT 0,
+  sentinel_score INTEGER NOT NULL DEFAULT 0 CHECK (sentinel_score BETWEEN 0 AND 100),
+  sentinel_certified INTEGER NOT NULL DEFAULT 0,
+  hard_failure_reason TEXT,
+  private_asset_id TEXT,
+  public_release_authorized INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS recurring_subscriptions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_name TEXT NOT NULL,
+  offer_code TEXT NOT NULL,
+  monthly_price_cents INTEGER NOT NULL CHECK (monthly_price_cents > 0),
+  contracted_deliverables_per_period INTEGER NOT NULL CHECK (contracted_deliverables_per_period > 0),
+  delivered_this_period INTEGER NOT NULL DEFAULT 0 CHECK (delivered_this_period >= 0),
+  direct_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (direct_cost_cents >= 0),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'cancelled')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS customer_referrals (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  referring_customer TEXT NOT NULL,
+  referred_business TEXT NOT NULL,
+  communication_eligible INTEGER NOT NULL DEFAULT 0,
+  verified_revenue_cents INTEGER NOT NULL DEFAULT 0 CHECK (verified_revenue_cents >= 0),
+  created_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

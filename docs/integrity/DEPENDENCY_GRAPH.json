@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T01:43:25.317Z",
-  "headSha": "8f404eb",
-  "nodeCount": 72,
-  "edgeCount": 245,
+  "generatedAt": "2026-12-19T01:57:13.156Z",
+  "headSha": "b59b374",
+  "nodeCount": 73,
+  "edgeCount": 253,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -51,6 +51,7 @@
     "apps/api/src/modules/protocol/execution-protocol.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
+    "apps/api/src/modules/revenue/acquisition-factory.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
     "apps/api/src/modules/skills/skill-factory.ts",
     "apps/api/src/modules/skills/skill-registry.ts",
@@ -262,6 +263,11 @@
     },
     {
       "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/revenue/revenue-engine.ts",
       "relation": "imports"
     },
@@ -468,6 +474,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/providers/http-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/revenue/acquisition-factory.ts",
       "relation": "imports"
     },
     {
@@ -1123,6 +1134,36 @@
     {
       "from": "apps/api/src/modules/providers/model-gateway.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "to": "apps/api/src/modules/assets/asset-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },
     {

@@ -436,3 +436,20 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run integrity:audit`: PASS (`72` nodes, `242` edges, `0` cycles, `0` fitness violations, `114` routes, `60/60` TS↔Python↔Supabase table parity).
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**33/33 files, 88/88 tests**, including `render-native-cloud-os.test.ts` certifying Section 64 Sandbox Scenarios A–G) + `pytest`: PASS (**18/18 tests**) = **106/106 automated tests passing**.
+
+## Milestone 21 — Autonomous Client Acquisition, Creative Sales & Recurring Revenue Factory (Sections 01–70)
+
+- **Status:** Implemented, Integrated, Tested (`122` HTTP routes, `64/64` TS↔Python table parity; `64` tables created in Supabase `Trinityai` `triapp` schema via Migration `000015`, with `60/64` RLS policies live-verified and 4 new table RLS policies in `supabase/migrations/20261218000015_triapp_client_acquisition_factory.sql` awaiting Supabase MCP retry after timeout).
+- **Canonical Engine (`apps/api/src/modules/revenue/acquisition-factory.ts`):**
+  - `upsertProspectBusiness`: Domain normalization & per-workspace deduplication (`UNIQUE(workspace_id, canonical_domain)`).
+  - `scoreAndQualifyProspect`: Explainable 7-weight qualification score (`25/20/15/15/10/10/5%`) + mandatory hard disqualifiers that always override high numerical scores (`DISQUALIFIED`).
+  - `generateCreativePreview`: Strictly blocks Tier B/C/DISQUALIFIED prospects (`403`), enforces positive cost-first expected contribution (`prob * contribution - cost > 0`), applies SENTINEL 90/100 rubric with mandatory hard failures (`422`), and stores private speculative HTML concepts in `private_assets` (`public_release_authorized = false`).
+  - `classifyProspectResponse`: Classifies customer replies and immediately suppresses `opt_out` / `complaint` contacts (`suppressed = true`), blocking all subsequent commercial actions (`403`).
+  - `activateSubscription`, `recordReferral` (consent-gated), `computeUnitEconomics` (explicitly returns `cacCents: null`, `cacStatus: "undefined_zero_paying_customers"` when 0 paying customers exist — never `$0` CAC), and `getAcquisitionDashboard`.
+  - Wired 8 routes (`/v1/acquisition/{prospects,prospects/score,previews,responses/classify,subscriptions,referrals,unit-economics,dashboard}`).
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS (`4` services, `zeroN8nDependencies: true`, `secretHygienePassed: true`).
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`73` nodes, `253` edges, `0` cycles, `0` fitness violations, `122` routes, `64/64` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**35/35 files, 91/91 tests**, including `client-acquisition-factory.test.ts` & `web-client-and-registry.test.ts`) + `pytest`: PASS (**18/18 tests**) = **109/109 automated tests passing**.

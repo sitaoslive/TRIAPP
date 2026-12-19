@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-19T01:43:25.317Z",
-  "headSha": "8f404eb",
+  "generatedAt": "2026-12-19T01:57:13.156Z",
+  "headSha": "b59b374",
   "totals": {
-    "exportedSymbols": 99,
-    "httpRoutes": 114,
+    "exportedSymbols": 101,
+    "httpRoutes": 122,
     "duplicateRoutes": 0,
-    "databaseTables": 60,
+    "databaseTables": 64,
     "registeredUiActions": 22
   },
   "routes": [
@@ -464,6 +464,38 @@
     {
       "method": "GET",
       "path": "/v1/render/readiness"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/prospects"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/prospects/score"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/previews"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/responses/classify"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/subscriptions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/referrals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/unit-economics"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/dashboard"
     }
   ],
   "databaseTables": [
@@ -526,7 +558,11 @@
     "skill_packages",
     "skill_evaluation_runs",
     "automation_opportunities",
-    "skill_schedules"
+    "skill_schedules",
+    "prospect_businesses",
+    "creative_previews",
+    "recurring_subscriptions",
+    "customer_referrals"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -1027,6 +1063,20 @@
       "file": "apps/api/src/modules/providers/model-gateway.ts",
       "kind": "class",
       "symbol": "CanonicalModelGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "kind": "function",
+      "symbol": "normalizeCanonicalDomain",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "kind": "class",
+      "symbol": "ClientAcquisitionFactory",
       "classification": "verified"
     },
     {

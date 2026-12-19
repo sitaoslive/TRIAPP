@@ -45,6 +45,7 @@ import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-evaluator.js";
 import type { GovernedExecutionProtocol } from "../modules/protocol/execution-protocol.js";
 import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
+import type { ClientAcquisitionFactory } from "../modules/revenue/acquisition-factory.js";
 import type { RevenueIntelligenceEngine } from "../modules/revenue/revenue-engine.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
@@ -1105,6 +1106,7 @@ export interface CoreRouteServices {
   learning: ContinuousLearningEngine;
   protocol: GovernedExecutionProtocol;
   skillFactory: SkillFactoryEngine;
+  acquisition: ClientAcquisitionFactory;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -3025,6 +3027,232 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             detail: i.detail,
           })),
         });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/prospects",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              businessName: z.string().min(1),
+              domain: z.string().min(3),
+              country: z.string().min(2).max(4).optional(),
+              marketCategory: z.string().min(1),
+              contactChannel: z.string().min(1).optional(),
+              sourceProvenance: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const prospect = await services.acquisition.upsertProspectBusiness({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          businessName: body.businessName,
+          domain: body.domain,
+          ...(body.country !== undefined ? { country: body.country } : {}),
+          marketCategory: body.marketCategory,
+          ...(body.contactChannel !== undefined ? { contactChannel: body.contactChannel } : {}),
+          sourceProvenance: body.sourceProvenance,
+        });
+        sendJson(ctx.res, prospect.deduplicated ? 200 : 201, { prospect });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/prospects/score",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              prospectId: z.string().min(1),
+              scores: z.object({
+                verifiedNeed: z.number().min(0).max(100),
+                serviceFit: z.number().min(0).max(100),
+                buyingSignals: z.number().min(0).max(100),
+                expectedMargin: z.number().min(0).max(100),
+                deliverability: z.number().min(0).max(100),
+                repeatPotential: z.number().min(0).max(100),
+                productionFeasibility: z.number().min(0).max(100),
+                hardDisqualifier: z.string().min(1).optional(),
+              }),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const qualification = await services.acquisition.scoreAndQualifyProspect({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          prospectId: body.prospectId,
+          scores: {
+            verifiedNeed: body.scores.verifiedNeed,
+            serviceFit: body.scores.serviceFit,
+            buyingSignals: body.scores.buyingSignals,
+            expectedMargin: body.scores.expectedMargin,
+            deliverability: body.scores.deliverability,
+            repeatPotential: body.scores.repeatPotential,
+            productionFeasibility: body.scores.productionFeasibility,
+            ...(body.scores.hardDisqualifier !== undefined
+              ? { hardDisqualifier: body.scores.hardDisqualifier }
+              : {}),
+          },
+        });
+        sendJson(ctx.res, 200, { qualification });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/previews",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              prospectId: z.string().min(1),
+              previewType: z.enum(["product_hero", "visual_campaign", "storyboard", "brand_diagnosis"]),
+              estimatedCostCents: z.number().int().min(0),
+              estimatedSaleContributionCents: z.number().int().min(0),
+              conservativeSaleProbability: z.number().min(0).max(1),
+              conceptSummary: z.string().min(1),
+              rubric: z.object({
+                brandFidelity: z.number().min(0).max(100),
+                productFidelity: z.number().min(0).max(100),
+                visualCraftsmanship: z.number().min(0).max(100),
+                commercialRelevance: z.number().min(0).max(100),
+                originality: z.number().min(0).max(100),
+                technicalIntegrity: z.number().min(0).max(100),
+                accessibility: z.number().min(0).max(100),
+                hardFailureReason: z.string().min(1).optional(),
+              }),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const preview = await services.acquisition.generateCreativePreview({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          prospectId: body.prospectId,
+          previewType: body.previewType,
+          estimatedCostCents: body.estimatedCostCents,
+          estimatedSaleContributionCents: body.estimatedSaleContributionCents,
+          conservativeSaleProbability: body.conservativeSaleProbability,
+          conceptSummary: body.conceptSummary,
+          rubric: {
+            brandFidelity: body.rubric.brandFidelity,
+            productFidelity: body.rubric.productFidelity,
+            visualCraftsmanship: body.rubric.visualCraftsmanship,
+            commercialRelevance: body.rubric.commercialRelevance,
+            originality: body.rubric.originality,
+            technicalIntegrity: body.rubric.technicalIntegrity,
+            accessibility: body.rubric.accessibility,
+            ...(body.rubric.hardFailureReason !== undefined
+              ? { hardFailureReason: body.rubric.hardFailureReason }
+              : {}),
+          },
+        });
+        sendJson(ctx.res, preview.sentinelCertified ? 201 : 422, { preview });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/responses/classify",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              prospectId: z.string().min(1),
+              messageText: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const result = await services.acquisition.classifyProspectResponse({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { result });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/subscriptions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              customerName: z.string().min(1),
+              offerCode: z.string().min(1),
+              monthlyPriceCents: z.number().int().positive(),
+              contractedDeliverablesPerPeriod: z.number().int().positive(),
+              directCostCents: z.number().int().min(0),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const subscription = await services.acquisition.activateSubscription({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { subscription });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/referrals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              referringCustomer: z.string().min(1),
+              referredBusiness: z.string().min(1),
+              communicationEligible: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const referral = await services.acquisition.recordReferral({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { referral });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/unit-economics",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const unitEconomics = await services.acquisition.computeUnitEconomics(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { unitEconomics });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/dashboard",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const dashboard = await services.acquisition.getAcquisitionDashboard(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { dashboard });
       },
     },
   ];
