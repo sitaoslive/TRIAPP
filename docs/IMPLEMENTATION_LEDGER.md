@@ -833,6 +833,7 @@ Append-only engineering evidence log. Every phase and work package records exact
 ## Milestone 56 — Part VI SENTINEL Release Gate & Backup Path Correction
 
 - **Date:** 2026-12-19
+- **Commit:** `ada5b08d21f2de24787c2e91210d1ab7de98b0fb`
 - **Status:** Implemented, Tested, and **Sandbox Verified**; production verification remains owner-action dependent.
 - **SENTINEL (`apps/api/src/http/routes.ts`, `apps/api/src/modules/missions/mission-engine.ts`):** The public inspection endpoint now requires an artifact payload and producer identity, runs independent content checks, persists the artifact hash, and returns `422` for detected defects instead of trusting caller-supplied defect lists/evidence summaries. Mission completion checks the latest inspection and performs the check/update transactionally; reinspection timestamps advance beyond an existing inspection to prevent stale passes winning timestamp ties.
 - **Backup recovery (`scripts/backup-repo.mjs`):** Replaced unsafe string-prefix path containment with path-relative containment. The default sibling backup location is now accepted without permitting writes inside the worktree.
