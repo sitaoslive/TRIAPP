@@ -1,12 +1,16 @@
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+import asyncio
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 import time
 import uuid
 from typing import AsyncIterator, Awaitable, Callable
+from urllib.request import Request as HttpRequest, HTTPRedirectHandler, build_opener
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -218,8 +222,35 @@ def create_app(
     outbox_sink: object | None = None,
 ) -> FastAPI:
     cfg = config or WorkerConfig.from_env()
+    if cfg.require_internal_auth and not cfg.internal_worker_secret:
+        raise ValueError("INTERNAL_WORKER_SECRET is required for deployed worker")
     logger = StructuredRedactingLogger(level=cfg.log_level)
     registered_handlers = handlers if handlers is not None else _default_handlers()
+    if handlers is None:
+        def handle_apex_reasoning(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
+            endpoint = cfg.apex_api_base_url
+            secret = cfg.internal_worker_secret
+            if not endpoint or not secret or urlsplit(endpoint).scheme != "https":
+                raise RuntimeError("APEX reasoning API HTTPS service transport is unconfigured")
+            body = json.dumps({"workspaceId": job.workspace_id, "jobId": job.id, "workerId": cfg.worker_id}).encode()
+            req = HttpRequest(f"{endpoint.rstrip('/')}/v1/internal/apex/plan", data=body,
+                              headers={"Authorization": f"Bearer {secret}", "Content-Type": "application/json"},
+                              method="POST")
+            # An internal API lease, not caller-supplied provider parameters, governs reasoning.
+            class NoRedirect(HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+            with build_opener(NoRedirect()).open(req, timeout=40) as response:
+                result = json.loads(response.read(1024 * 1024))
+            if (not isinstance(result, dict) or result.get("status") != "plan_ready_for_owner_review"
+                    or result.get("actualCostCents") != 0 or not result.get("inspectionId")
+                    or not result.get("artifactHash") or not result.get("plan")
+                    or result.get("externalActionsExecuted") is not False):
+                raise RuntimeError("APEX reasoning did not provide verified advisory plan evidence")
+            return result, 0
+
+        registered_handlers["apex.reasoning_plan"] = handle_apex_reasoning
+
 
     owned_db: WorkerDatabase | None = None
     active_db: WorkerDatabase | None = db
@@ -233,6 +264,30 @@ def create_app(
         )
         active_db = owned_db
 
+    def poll_apex_jobs() -> None:
+        if active_db is None:
+            return
+        now = datetime.now(timezone.utc).isoformat()
+        rows = active_db.fetchall(
+            "SELECT DISTINCT workspace_id FROM nexus_jobs WHERE job_type = 'apex.reasoning_plan' "
+            "AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $1)) LIMIT 10",
+            (now,),
+        )
+        runtime = NexusWorkerRuntime(active_db, worker_id=cfg.worker_id, lease_seconds=max(60, cfg.lease_seconds))
+        for row in rows:
+            try:
+                runtime.process_next_job(str(row["workspace_id"]), registered_handlers, job_type="apex.reasoning_plan")
+            except EmergencyHaltError:
+                continue
+
+    async def apex_loop() -> None:
+        while True:
+            try:
+                await asyncio.to_thread(poll_apex_jobs)
+            except Exception as exc:
+                logger.error("APEX queue polling failed", error_type=type(exc).__name__)
+            await asyncio.sleep(5)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         logger.info(
@@ -240,9 +295,16 @@ def create_app(
             worker_id=cfg.worker_id,
             database_configured=active_db is not None,
         )
+        task = None
+        if cfg.apex_api_base_url and cfg.internal_worker_secret and active_db is not None and handlers is None:
+            task = asyncio.create_task(apex_loop())
         try:
             yield
         finally:
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
             if owned_db is not None:
                 owned_db.close()
 
@@ -250,6 +312,7 @@ def create_app(
         title="TRINITY REBIRTH Python Worker",
         version="0.1.0",
         docs_url=None,
+        openapi_url=None,
         redoc_url=None,
         lifespan=lifespan,
     )
@@ -261,7 +324,17 @@ def create_app(
     ) -> Response:
         req_id = request.headers.get("x-request-id") or str(uuid.uuid4())
         started = time.perf_counter()
-        response = await call_next(request)
+        if request.url.path != "/health/live" and request.url.path != "/health/ready":
+            secret = cfg.internal_worker_secret
+            presented = request.headers.get("authorization", "")
+            if secret is None:
+                response = _error_response(503, "TRANSPORT_UNCONFIGURED", "Worker service authentication is not configured.")
+            elif not hmac.compare_digest(presented.encode("utf-8"), f"Bearer {secret}".encode("utf-8")):
+                response = _error_response(401, "AUTHENTICATION_REQUIRED", "Worker service authentication required.")
+            else:
+                response = await call_next(request)
+        else:
+            response = await call_next(request)
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         response.headers["X-Request-Id"] = req_id
         response.headers["X-Response-Time-Ms"] = str(elapsed_ms)
@@ -462,7 +535,7 @@ def create_app(
                 "Requested task exceeds the USD $5/day (500 cents) prepaid ceiling.",
             )
 
-        if payload.estimated_cost_cents > 0 and not payload.reservation_id:
+        if payload.estimated_cost_cents > 0 and (not payload.reservation_id or active_db is None):
             return _error_response(
                 402,
                 "PREPAID_ONLY_VIOLATION",
@@ -494,90 +567,13 @@ def create_app(
                 except ReservationError as exc:
                     return _error_response(402, exc.code, exc.message)
 
-        # Section 21: Fail closed when no upstream verified Hermes runtime is configured
-        if not cfg.hermes_upstream_enabled:
-            return _error_response(
-                503,
-                "TRANSPORT_UNCONFIGURED",
-                "Upstream Hermes runtime is not commissioned; execution fails closed.",
-            )
-
-        # APEX OMNI 12.0 Section 6: Governed multi-turn reasoning & evidence-linked execution
-        execution_id = str(uuid.uuid4())
-        now_iso = datetime.now(timezone.utc).isoformat()
-        retrieved_memories: list[dict[str, object]] = []
-        if active_db is not None:
-            rows = active_db.fetchall(
-                """
-                SELECT id, category, content, archived
-                FROM memory_records
-                WHERE workspace_id = $1 AND sensitivity <> 'owner_private'
-                ORDER BY created_at DESC
-                LIMIT 10
-                """,
-                (payload.workspace_id,),
-            )
-            retrieved_memories = [
-                {
-                    "id": str(r["id"]),
-                    "category": str(r["category"]),
-                    "content": str(r["content"]),
-                }
-                for r in rows
-                if not bool(r.get("archived", False))
-            ][:5]
-
-        plan_steps = [
-            f"1. Scoped context compiled ({len(retrieved_memories)} authorized workspace memories).",
-            f"2. Governed plan prepared for mission {payload.mission_id} (autonomy={payload.autonomy_level}, max_turns={payload.max_turns}).",
-            "3. Tool & budget boundaries verified prior to external dispatch.",
-        ]
-        evidence_payload = json.dumps(
-            {
-                "execution_id": execution_id,
-                "workspace_id": payload.workspace_id,
-                "mission_id": payload.mission_id,
-                "idempotency_key": payload.idempotency_key,
-                "plan_steps": plan_steps,
-                "retrieved_memory_ids": [m["id"] for m in retrieved_memories],
-            },
-            sort_keys=True,
-        )
-        evidence_hash = hashlib.sha256(evidence_payload.encode("utf-8")).hexdigest()
-
-        if active_db is not None:
-            active_db.execute(
-                """
-                INSERT INTO execution_traces (
-                  id, workspace_id, project_id, agent_id, capability_id,
-                  status, cost_cents, duration_ms, error_classification, evidence_ref, recorded_at
-                ) VALUES ($1, $2, NULL, 'hermes-runtime', 'hermes.governed_execute',
-                          'completed', $3, 1, NULL, $4, $5)
-                """,
-                (
-                    execution_id,
-                    payload.workspace_id,
-                    payload.estimated_cost_cents,
-                    f"sha256:{evidence_hash}",
-                    now_iso,
-                ),
-            )
-
-        return JSONResponse(
-            status_code=200,
-            content={
-                "status": "completed",
-                "execution_id": execution_id,
-                "workspace_id": payload.workspace_id,
-                "mission_id": payload.mission_id,
-                "idempotency_key": payload.idempotency_key,
-                "bounded_turns_used": 1,
-                "retrieved_memory_count": len(retrieved_memories),
-                "plan_steps": plan_steps,
-                "evidence_hash": evidence_hash,
-                "actual_cost_cents": payload.estimated_cost_cents,
-                "completed_at": now_iso,
-            },
+        # A feature flag cannot establish a commissioned reasoning transport. There
+        # is currently no provider adapter on this worker; never invent a completion,
+        # duration, cost, or evidence trace. Reasoning must go through the canonical gateway.
+        return _error_response(
+            503,
+            "TRANSPORT_UNCONFIGURED",
+            "Verified Hermes reasoning transport is not commissioned; no execution was performed.",
         )
 
     @app.get("/v1/worker/integrity")
@@ -619,7 +615,7 @@ def create_app(
                 "database_connected": True,
                 "table_count": table_count,
                 "global_paid_halted": global_paid_halted,
-                "hermes_upstream_enabled": cfg.hermes_upstream_enabled,
+                "hermes_upstream_enabled": False,
             },
         )
 
@@ -917,6 +913,7 @@ def create_app(
     async def evaluate_sentinel_artifact(request: Request) -> JSONResponse:
         """Part 18 Section 5: Independent SHA-256 SENTINEL artifact evaluation (Python parity)."""
         import hashlib
+
         import json as _json
         import re
 

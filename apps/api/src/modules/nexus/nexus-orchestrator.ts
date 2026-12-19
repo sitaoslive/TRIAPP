@@ -135,7 +135,7 @@ export class NexusOrchestrator {
       const candidate = await tx.query<{ id: string }>(
         `SELECT id FROM nexus_jobs
          WHERE workspace_id = $1
-           AND (status = 'pending' OR (status = 'leased' AND lease_expires_at <= $2))
+           AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $2))
          ORDER BY created_at ASC
          LIMIT 1`,
         [workspaceId, nowIso],
@@ -145,12 +145,14 @@ export class NexusOrchestrator {
         return null;
       }
 
-      await tx.query(
+      const claimed = await tx.query(
         `UPDATE nexus_jobs
          SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
-         WHERE id = $4 AND workspace_id = $5`,
+         WHERE id = $4 AND workspace_id = $5
+           AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $3))`,
         [workerId.trim(), leaseExpiresAt, nowIso, next.id, workspaceId],
       );
+      if (claimed.rowCount !== 1) return null;
 
       const loaded = await tx.query<NexusJobRow>(
         `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
@@ -181,7 +183,7 @@ export class NexusOrchestrator {
         `UPDATE nexus_jobs
          SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
          WHERE id = $4 AND workspace_id = $5
-           AND (status = 'pending' OR (status = 'leased' AND lease_expires_at <= $3))`,
+           AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $3))`,
         [workerId.trim(), leaseExpiresAt, nowIso, jobId, workspaceId],
       );
       if (updated.rowCount === 0) {
@@ -212,7 +214,8 @@ export class NexusOrchestrator {
     }
 
     if (job.reservationId !== null) {
-      const settled = params.actualCostCents ?? job.estimatedCostCents;
+      if (params.actualCostCents === undefined) throw new ValidationError("A paid job requires actual cost evidence before settlement");
+      const settled = params.actualCostCents;
       await this.financialGovernor.commitReservation(
         params.workspaceId,
         job.reservationId,
@@ -257,7 +260,7 @@ export class NexusOrchestrator {
       throw new ConflictError("Job is not actively leased by this worker");
     }
 
-    if (job.reservationId !== null && (params.releaseBudget ?? true)) {
+    if (job.reservationId !== null && params.releaseBudget === true) {
       await this.financialGovernor.releaseReservation(params.workspaceId, job.reservationId);
     }
 
@@ -341,7 +344,7 @@ export class NexusOrchestrator {
       const stale = await tx.query<{ id: string; workspace_id: string; leased_by: string | null }>(
         `SELECT id, workspace_id, leased_by
          FROM nexus_jobs
-         WHERE status = 'leased' AND lease_expires_at IS NOT NULL AND lease_expires_at <= $1`,
+         WHERE status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at IS NOT NULL AND lease_expires_at <= $1`,
         [nowIso],
       );
       if (stale.rows.length === 0) {
@@ -350,12 +353,14 @@ export class NexusOrchestrator {
 
       const jobIds: string[] = [];
       for (const row of stale.rows) {
-        await tx.query(
+        const recovered = await tx.query(
           `UPDATE nexus_jobs
            SET status = 'pending', leased_by = NULL, lease_expires_at = NULL, updated_at = $1
-           WHERE id = $2 AND workspace_id = $3 AND status = 'leased'`,
+           WHERE id = $2 AND workspace_id = $3 AND status = 'leased'
+             AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $1`,
           [nowIso, row.id, row.workspace_id],
         );
+        if (recovered.rowCount !== 1) continue;
         await this.outbox.enqueue(
           {
             eventId: `nexus.lease.recovered:${row.id}:${nowIso}`,
@@ -386,7 +391,8 @@ export class NexusOrchestrator {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
-    return this.db.withTransaction(async (tx) => {
+    let releaseReservationId: string | null = null;
+    const cancelled = await this.db.withTransaction(async (tx) => {
       const res = await tx.query<NexusJobRow>(
         `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
                 reservation_id, leased_by, lease_expires_at, payload_json, result_json,
@@ -402,17 +408,19 @@ export class NexusOrchestrator {
         return this.mapJobRow(row);
       }
 
-      if (row.reservation_id) {
-        await this.financialGovernor.releaseReservation(params.workspaceId, row.reservation_id);
+      if (row.reservation_id && row.status === "leased") {
+        throw new ConflictError("Leased paid job requires cost and external-effect reconciliation before cancellation");
       }
 
       const reason = (params.reason ?? "Cancelled by owner").slice(0, 500);
-      await tx.query(
+      const updatedStatus = await tx.query(
         `UPDATE nexus_jobs
          SET status = 'cancelled', leased_by = NULL, lease_expires_at = NULL, last_error = $1, updated_at = $2
-         WHERE id = $3 AND workspace_id = $4`,
-        [reason, nowIso, params.jobId, params.workspaceId],
+         WHERE id = $3 AND workspace_id = $4 AND status = $5`,
+        [reason, nowIso, params.jobId, params.workspaceId, row.status],
       );
+      if (updatedStatus.rowCount !== 1) throw new ConflictError("Job state changed before cancellation");
+      releaseReservationId = row.reservation_id;
       await this.outbox.enqueue(
         {
           eventId: `nexus.job.cancelled:${params.jobId}`,
@@ -433,6 +441,10 @@ export class NexusOrchestrator {
       );
       return this.mapJobRow(updated.rows[0]!);
     });
+    // Cancellation is durable before releasing a never-dispatched reservation.
+    // If this second step fails, retain the hold for reconciliation.
+    if (releaseReservationId) await this.financialGovernor.releaseReservation(params.workspaceId, releaseReservationId);
+    return cancelled;
   }
 
   public async getJob(workspaceId: string, jobId: string): Promise<NexusJob> {

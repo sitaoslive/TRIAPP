@@ -333,10 +333,10 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
     expect(schedule.deduplicated).toBe(false);
 
     // Confirm explicit live publication
-    await services.cinema.confirmPublished({
+    await expect(services.cinema.confirmPublished({
       workspaceId,
       scheduleId: schedule.id,
       externalPostId: "ghl_post_verified_123",
-    });
+    })).rejects.toThrow("No matching server-dispatched GHL post");
   });
 });

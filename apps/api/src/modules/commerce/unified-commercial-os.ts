@@ -498,12 +498,11 @@ export class UnifiedCommercialOsService {
       );
     }
 
-    const nowIso = new Date().toISOString();
-    await this.db.query(
-      "UPDATE commercial_funnels SET published = TRUE, updated_at = $1 WHERE id = $2 AND workspace_id = $3",
-      [nowIso, funnelId, workspaceId],
+    throw new PolicyBlockedError(
+      "GHL funnel publication requires independent live page, checkout, and fulfillment evidence; local flags cannot certify publication",
+      "APPROVAL_REQUIRED",
+      403,
     );
-    return { funnelId, published: true, publishedAtUtc: nowIso };
   }
 
   public async analyzeFunnelBottleneck(workspaceId: string, actorUserId: string, funnelId: string) {

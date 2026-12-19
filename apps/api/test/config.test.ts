@@ -50,6 +50,10 @@ describe("loadConfig", () => {
     ).toThrow(ValidationError);
   });
 
+  it("rejects disabling prepaid-only mode", () => {
+    expect(() => loadConfig({ TRINITY_PREPAID_ONLY: "false" })).toThrow();
+  });
+
   it("enforces USD $5/day ceiling (<= 500 cents) and defaults N8N_BACKUP_ENABLED to false", () => {
     const defaults = loadConfig({});
     expect(defaults.TRINITY_MAX_DAILY_BUDGET_CENTS).toBe(500);

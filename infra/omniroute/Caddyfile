@@ -1,0 +1,11 @@
+# Optional host-level Caddy; set OMNIROUTE_PUBLIC_HOST to your DNS hostname.
+# The dashboard remains accessible only by SSH tunnel; publish the two API paths.
+{$OMNIROUTE_PUBLIC_HOST} {
+  @api path /v1/models /v1/chat/completions
+  handle @api {
+    reverse_proxy 127.0.0.1:20128
+  }
+  handle {
+    respond "Not found" 404
+  }
+}

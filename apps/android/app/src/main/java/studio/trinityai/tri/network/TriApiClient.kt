@@ -2,6 +2,8 @@ package studio.trinityai.tri.network
 
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONObject
 
 /**
  * Master Directive Part X (Sections 19, 21, 28):
@@ -10,6 +12,12 @@ import java.net.URL
  */
 class TriApiClient(private val baseUrl: String) {
     private val normalizedBase = baseUrl.trimEnd('/')
+    init {
+        val url = URL(normalizedBase)
+        require(url.protocol == "https" && url.userInfo == null && url.query == null && url.ref == null) {
+            "An HTTPS backend origin is required"
+        }
+    }
 
     fun checkLiveness(): Pair<Int, String> = request("GET", "/health/live", null, null)
 
@@ -22,14 +30,19 @@ class TriApiClient(private val baseUrl: String) {
         )
 
     fun sendApexCommand(workspaceId: String, command: String, bearerToken: String): Pair<Int, String> {
-        val escaped = command.replace("\\", "\\\\").replace("\"", "\\\"")
         return request(
             method = "POST",
             path = "/v1/jarvis/command",
             bearerToken = bearerToken,
-            jsonBody = """{"workspaceId":"$workspaceId","command":"$escaped"}""",
+            jsonBody = JSONObject().put("workspaceId", workspaceId).put("command", command).toString(),
         )
     }
+
+    fun verifyOwnerSession(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/auth/owner-session?workspaceId=" + URLEncoder.encode(workspaceId, "UTF-8"), bearerToken, null)
+
+    fun fetchWorkspaces(bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/workspaces", bearerToken, null)
 
     fun fetchIntegrityDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
@@ -73,14 +86,6 @@ class TriApiClient(private val baseUrl: String) {
         request(
             method = "GET",
             path = "/v1/integrity/capabilities?workspaceId=$workspaceId",
-            bearerToken = bearerToken,
-            jsonBody = null,
-        )
-
-    fun fetchAcquisitionDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
-        request(
-            method = "GET",
-            path = "/v1/acquisition/dashboard?workspaceId=$workspaceId",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -353,6 +358,7 @@ class TriApiClient(private val baseUrl: String) {
         jsonBody: String?,
     ): Pair<Int, String> {
         val connection = (URL("$normalizedBase$path").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
             requestMethod = method
             connectTimeout = 10_000
             readTimeout = 15_000

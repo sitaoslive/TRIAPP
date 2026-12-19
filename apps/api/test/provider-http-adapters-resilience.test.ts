@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, resolve } from "node:path";
@@ -34,23 +35,21 @@ async function startStubHttpServer(
 const SAMPLE_FREE_MODEL: VerifiedModelDescriptor = {
   provider: "omniroute",
   modelId: "free-router-v1",
-  tier: "free_eligible",
+  tier: "routine",
   maxCostCentsPerCall: 0,
   supportsTools: true,
-  supportsJsonMode: true,
-  supportsPromptCaching: false,
-  verified: true,
+  supportsStructuredOutput: true,
+  catalogueVerified: true,
 };
 
 const SAMPLE_NEOKENS_MODEL: VerifiedModelDescriptor = {
   provider: "neokens",
   modelId: "claude-sonnet-verified",
-  tier: "prepaid_standard",
+  tier: "reasoning",
   maxCostCentsPerCall: 15,
   supportsTools: true,
-  supportsJsonMode: true,
-  supportsPromptCaching: true,
-  verified: true,
+  supportsStructuredOutput: true,
+  catalogueVerified: true,
 };
 
 describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
@@ -63,7 +62,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(unconf.isConfigured()).toBe(false);
     expect((await unconf.healthCheck()).healthy).toBe(false);
 
-    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" = "ok";
+    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" | "missing-cost" | "bad-cost" = "ok";
     const baseUrl = await startStubHttpServer((req, res) => {
       if (req.url === "/models") {
         if (mode === "500") {
@@ -94,7 +93,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         return;
       }
       res
-        .writeHead(200, { "content-type": "application/json" })
+        .writeHead(200, { "content-type": "application/json", ...(mode === "missing-cost" ? {} : { "x-omniroute-cost-cents": mode === "bad-cost" ? "0.5" : "0" }) })
         .end(
           JSON.stringify({
             id: "req_omni_1",
@@ -121,7 +120,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(ok.text).toBe("Verified free response");
     expect(ok.actualCostCents).toBe(0);
 
-    for (const errMode of ["401", "402", "429", "500", "malformed"] as const) {
+    for (const errMode of ["401", "402", "429", "500", "malformed", "missing-cost", "bad-cost"] as const) {
       mode = errMode;
       await expect(
         adapter.invoke({
@@ -138,7 +137,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
   });
 
   it("tests NeokensHttpAdapter across both Anthropic Messages API and OpenAI-compatible protocols with cost headers & error classification", async () => {
-    let mode: "ok" | "empty" | "429" | "402" = "ok";
+    let mode: "ok" | "empty" | "429" | "402" | "missing-cost" | "bad-cost" = "ok";
     const baseUrl = await startStubHttpServer((req, res) => {
       if (mode === "429") {
         res.writeHead(429).end("rate limited");
@@ -156,7 +155,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         res
           .writeHead(200, {
             "content-type": "application/json",
-            "x-neokens-cost-cents": "7",
+            ...(mode === "missing-cost" ? {} : { "x-neokens-cost-cents": mode === "bad-cost" ? "-1" : "7" }),
           })
           .end(
             JSON.stringify({
@@ -180,7 +179,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         res
           .writeHead(200, {
             "content-type": "application/json",
-            "x-neokens-cost-cents": "9",
+            ...(mode === "missing-cost" ? {} : { "x-neokens-cost-cents": mode === "bad-cost" ? "9007199254740992" : "9" }),
           })
           .end(
             JSON.stringify({
@@ -220,6 +219,8 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
       }),
     ).rejects.toThrow(/empty text content/i);
 
+    mode = "missing-cost";
+    await expect(anthropicAdapter.invoke({ modelId: "claude-sonnet-verified", prompt: "Missing cost", maxOutputTokens: 50, idempotencyKey: "neo-anth-missing-cost" })).rejects.toThrow(/actual cost unavailable/i);
     mode = "ok";
     const openaiAdapter = new NeokensHttpAdapter({
       baseUrl,
@@ -237,7 +238,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(resOai.text).toBe("OpenAI-compat response verified");
     expect(resOai.actualCostCents).toBe(9);
 
-    for (const errMode of ["empty", "429", "402"] as const) {
+    for (const errMode of ["empty", "429", "402", "missing-cost", "bad-cost"] as const) {
       mode = errMode;
       await expect(
         openaiAdapter.invoke({
@@ -253,51 +254,64 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
   it("verifies commission-verify.mjs readiness reporting and USD $5/day prepaid ceiling enforcement", () => {
     const scriptPath = resolve(repoRoot, "scripts", "commission-verify.mjs");
 
-    // 1. All 18 secrets present + $5/day cap -> ready_to_commission (n8n backup disabled by default)
+    // Complete configuration is not live verification; no real credentials are used.
     const fullEnv: Record<string, string> = {
       DATABASE_URL: "postgres://user:pass@localhost:5432/triapp",
       SUPABASE_URL: "https://example.supabase.co",
       SUPABASE_ANON_KEY: "anon-key",
       TRINITY_AUTH_TOKEN_SECRET: "secret-32-chars-minimum-value-here",
-      INTERNAL_WORKER_SECRET: "worker-secret",
+      INTERNAL_WORKER_SECRET: "synthetic-worker-secret-for-test-only",
       STRIPE_SECRET_KEY: "sk_test_example",
       STRIPE_WEBHOOK_SECRET: "whsec_example",
       GHL_API_KEY: "ghl-key",
       GHL_LOCATION_ID: "loc-1",
+      GHL_WORKSPACE_ID: "ws-1",
       GHL_WEBHOOK_PUBLIC_KEY: "pub-key",
       OMNIROUTE_BASE_URL: "https://omni.example.com",
+      OMNIROUTE_API_KEY: "synthetic-router-key",
+      NEOKENS_BASE_URL: "https://neokens.example.com",
       NEOKENS_API_KEY: "neo-key",
       OPENAI_API_KEY: "oa-key",
       LTX_API_KEY: "ltx-key",
       ELEVENLABS_API_KEY: "el-key",
+      ELEVENLABS_VOICE_ID: "synthetic-voice",
       TELEGRAM_BOT_TOKEN: "tg-token",
+      TELEGRAM_ACADEMY_CHANNEL_ID: "synthetic-channel",
       RENDER_API_KEY: "rnd_key_example",
-      RENDER_WORKFLOW_SERVICE_ID: "srv_trinity_primary",
+      RENDER_WORKFLOW_SERVICE_ID: "wfl-test-primary",
+      RENDER_WORKFLOW_SLUG: "trinity-workflows",
+      APIFY_API_TOKEN: "synthetic-research-token",
       TRINITY_PREPAID_ONLY: "true",
       TRINITY_MAX_DAILY_BUDGET_CENTS: "500",
     };
-    const readyOut = JSON.parse(
-      execFileSync(process.execPath, [scriptPath], { env: fullEnv, encoding: "utf8" }),
-    ) as {
-      status: string;
-      configuredSecrets: number;
-      financialCeilingCompliant: boolean;
-      renderFailoverBackup: { enabled: boolean; mode: string };
+    const run = (env: Record<string, string>) => {
+      // Use a directory without a local .env to make the fixture deterministic.
+      const result = spawnSync(process.execPath, [scriptPath], {
+        env, encoding: "utf8", cwd: tmpdir(),
+      });
+      expect(result.error).toBeUndefined();
+      return { exit: result.status, report: JSON.parse(result.stdout) };
     };
-    expect(readyOut.status).toBe("ready_to_commission");
-    expect(readyOut.configuredSecrets).toBe(18);
-    expect(readyOut.financialCeilingCompliant).toBe(true);
-    expect(readyOut.renderFailoverBackup.enabled).toBe(false);
-    expect(readyOut.renderFailoverBackup.mode).toBe("disabled_render_only");
-
-    // 2. Exceeding $5/day cap (9999 cents) MUST fail financialCeilingCompliant!
-    const overCapOut = JSON.parse(
-      execFileSync(process.execPath, [scriptPath], {
-        env: { ...fullEnv, TRINITY_MAX_DAILY_BUDGET_CENTS: "9999" },
-        encoding: "utf8",
-      }),
-    ) as { status: string; financialCeilingCompliant: boolean };
-    expect(overCapOut.financialCeilingCompliant).toBe(false);
-    expect(overCapOut.status).toBe("owner_secrets_required");
+    const ready = run(fullEnv);
+    expect(ready.exit).toBe(0);
+    expect(ready.report.status).toBe("configured_unverified");
+    expect(ready.report.configuredSecrets).toBe(25);
+    expect(ready.report.financialCeilingCompliant).toBe(true);
+    expect(ready.report.renderFailoverBackup.enabled).toBe(false);
+    expect(ready.report.renderFailoverBackup.mode).toBe("disabled_render_only");
+    for (const group of Object.values(ready.report.subsystems)) {
+      expect(group).toMatchObject({ status: "CONFIGURED_UNVERIFIED", missingKeys: [] });
+    }
+    for (const cap of ["9999", "0", "-1", "2.5", "NaN"]) {
+      const failed = run({ ...fullEnv, TRINITY_MAX_DAILY_BUDGET_CENTS: cap });
+      expect(failed.exit).toBe(1);
+      expect(failed.report.financialCeilingCompliant).toBe(false);
+    }
+    const unprepaid = run({ ...fullEnv, TRINITY_PREPAID_ONLY: "false" });
+    expect(unprepaid.exit).toBe(1);
+    const missing = run({ ...fullEnv, OMNIROUTE_API_KEY: "" });
+    expect(missing.exit).toBe(1);
+    expect(missing.report.subsystems.prepaid_ai_providers.missingKeys).toContain("OMNIROUTE_API_KEY");
+    expect(JSON.stringify(missing.report)).not.toContain(fullEnv.NEOKENS_API_KEY);
   });
 });

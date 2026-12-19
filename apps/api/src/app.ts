@@ -1,6 +1,10 @@
 import type { Server } from "node:http";
 import type { AppConfig } from "./config/env.js";
 import type { DatabaseClient } from "./db/types.js";
+import { createOptimizerRoutes } from "./http/optimizer-routes.js";
+import { OptimizerDispatchGate } from "./modules/providers/optimizer-dispatch-gate.js";
+import { parseOmniFreePolicy } from "./modules/providers/omniroute-free-policy.js";
+import { parseNeokensPolicy } from "./modules/providers/neokens-catalogue.js";
 import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
@@ -135,8 +139,8 @@ export function buildApiApplication(deps: {
   const financial = new FinancialGovernor(
     deps.db,
     deps.config.TRINITY_PREPAID_ONLY,
-    undefined,
-    deps.config.NODE_ENV === "production",
+    deps.config.TRINITY_MAX_DAILY_BUDGET_CENTS,
+    deps.config.NODE_ENV === "production" || deps.config.NODE_ENV === "staging",
   );
   const outbox = new EventOutboxService(deps.db);
   const nexus = new NexusOrchestrator(deps.db, financial, outbox);
@@ -165,17 +169,28 @@ export function buildApiApplication(deps: {
     emergency,
   });
   const omnirouteAdapter = new OmniRouteHttpAdapter({
+    freePolicies: parseOmniFreePolicy(deps.config.OMNIROUTE_FREE_MODEL_POLICY_JSON),
     ...(deps.config.OMNIROUTE_BASE_URL ? { baseUrl: deps.config.OMNIROUTE_BASE_URL } : {}),
     ...(deps.config.OMNIROUTE_API_KEY ? { apiKey: deps.config.OMNIROUTE_API_KEY } : {}),
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
   });
+  const neokensPolicies = parseNeokensPolicy(deps.config.NEOKENS_MODEL_POLICY_JSON);
+  const balance = deps.config.NEOKENS_VERIFIED_BALANCE_CENTS;
+  const verifiedAt = deps.config.NEOKENS_BALANCE_VERIFIED_AT;
+  if (balance !== undefined && verifiedAt) {
+    const timestamp = new Date(verifiedAt);
+    if (Number.isFinite(timestamp.getTime()) && timestamp.getTime() <= Date.now() && Date.now() - timestamp.getTime() < 900000) {
+      financial.registerVerifiedPrepaidWallet("neokens", balance, 900, timestamp);
+    }
+  }
   const neokensAdapter = new NeokensHttpAdapter({
+    reviewedPolicies: neokensPolicies,
     ...(deps.config.NEOKENS_BASE_URL ? { baseUrl: deps.config.NEOKENS_BASE_URL } : {}),
     ...(deps.config.NEOKENS_API_KEY ? { apiKey: deps.config.NEOKENS_API_KEY } : {}),
     protocol: deps.config.NEOKENS_PROTOCOL,
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
   });
-  const modelGateway = new CanonicalModelGateway({ financial, emergency });
+  const modelGateway = new CanonicalModelGateway({ financial, emergency, dispatchGate: new OptimizerDispatchGate(deps.db, deps.config.OMNIROUTE_FREE_DAILY_REQUESTS, deps.config.OMNIROUTE_FREE_DAILY_TOKENS, deps.config.OMNIROUTE_FREE_MAX_IN_FLIGHT) });
   if (omnirouteAdapter.isConfigured()) {
     modelGateway.registerAdapter(omnirouteAdapter);
   }
@@ -236,6 +251,7 @@ export function buildApiApplication(deps: {
     ghl: new GhlRestV2Adapter({
       ...(deps.config.GHL_API_KEY ? { apiKey: deps.config.GHL_API_KEY } : {}),
       ...(deps.config.GHL_LOCATION_ID ? { locationId: deps.config.GHL_LOCATION_ID } : {}),
+      ...(deps.config.GHL_WORKSPACE_ID ? { workspaceId: deps.config.GHL_WORKSPACE_ID } : {}),
       timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
     }),
     stripe: new StripeHttpAdapter({
@@ -258,6 +274,10 @@ export function buildApiApplication(deps: {
       ...(deps.config.RENDER_WORKFLOW_SERVICE_ID
         ? { serviceId: deps.config.RENDER_WORKFLOW_SERVICE_ID }
         : {}),
+      ...(deps.config.RENDER_WORKFLOW_SLUG ? { workflowSlug: deps.config.RENDER_WORKFLOW_SLUG } : {}),
+      activeAccount: deps.config.RENDER_ACTIVE_ACCOUNT,
+      ...(deps.config.RENDER_SECONDARY_API_KEY ? { secondaryApiKey: deps.config.RENDER_SECONDARY_API_KEY } : {}),
+      ...(deps.config.RENDER_SECONDARY_WORKFLOW_SLUG ? { secondaryWorkflowSlug: deps.config.RENDER_SECONDARY_WORKFLOW_SLUG } : {}),
       backupEnabled: deps.config.N8N_BACKUP_ENABLED,
       ...(deps.config.N8N_BACKUP_WEBHOOK_URL
         ? { backupWebhookUrl: deps.config.N8N_BACKUP_WEBHOOK_URL }
@@ -281,6 +301,7 @@ export function buildApiApplication(deps: {
     commerce,
   });
   const jarvis = new JarvisCommandRouter({
+    nexus,
     workspaces,
     emergency,
     commerce,
@@ -296,10 +317,12 @@ export function buildApiApplication(deps: {
   });
   const voice = new VoiceSessionService(deps.db, workspaces, jarvis, nexus);
   const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
-  const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
+  const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers, protocol, modelGateway);
   const delegations = new SpecialistDelegationService(workspaces, emergency);
   const evaluator = new AgentEvaluationRunner(jarvis);
   const cinema = new CinemaService({
+    ghl: integrations.ghl,
+    assets,
     db: deps.db,
     workspaces,
     financial,
@@ -328,6 +351,9 @@ export function buildApiApplication(deps: {
   });
 
   const routes = createCoreRoutes({
+    internalWorkerSecret: deps.config.INTERNAL_WORKER_SECRET,
+    apexExternalPlanningWorkspaceSlug: deps.config.APEX_EXTERNAL_PLANNING_WORKSPACE_SLUG,
+    modelGateway,
     auth,
     workspaces,
     outbox,
@@ -379,7 +405,7 @@ export function buildApiApplication(deps: {
     config: deps.config,
     db: deps.db,
     logger: deps.logger,
-    routes,
+    routes: [...routes, ...createOptimizerRoutes({ auth, workspaces, modelGateway, neokensAdapter, omnirouteAdapter, cache: agentManager.cache })],
   });
 
   return {

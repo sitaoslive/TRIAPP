@@ -20,3 +20,9 @@ apps/android/build/
 apps/android/app/build/
 *.tsbuildinfo
 *.egg-info/
+
+# Private deployment environment files and downloaded Firebase credentials
+.env.*
+!.env.example
+apps/android/app/google-services.json
+*firebase-adminsdk*.json

@@ -1,0 +1,144 @@
+{
+  "name": "TRIAPP — guarded emergency diagnostic relay",
+  "active": false,
+  "nodes": [
+    {
+      "id": "guarded-webhook",
+      "name": "Authenticated emergency webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "triapp-emergency-diagnostic",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "triapp-emergency-diagnostic",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "validate",
+      "name": "Validate and deduplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b=$input.first().json.body;\nconst keys=[\"workspaceId\",\"missionId\",\"taskId\",\"idempotencyKey\",\"taskName\",\"artifactRefs\"];\nif(!b || typeof b!==\"object\" || Object.keys(b).length!==keys.length || !keys.every(k=>Object.hasOwn(b,k))) throw new Error(\"Invalid envelope\");\nif(b.taskName!==\"system.diagnostic.ping\" || !Array.isArray(b.artifactRefs) || b.artifactRefs.length) throw new Error(\"Unsupported task\");\nfor(const k of keys.slice(0,4)) if(typeof b[k]!==\"string\" || !/^[A-Za-z0-9_.:-]{1,128}$/.test(b[k])) throw new Error(\"Invalid identity\");\nif(!$vars.TRIAPP_RENDER_WORKSPACE_ID || b.workspaceId!==$vars.TRIAPP_RENDER_WORKSPACE_ID) throw new Error(\"Unauthorized workspace\");\nconst origin=$vars.TRIAPP_BACKEND_ORIGIN;\nif(!origin || !/^https:\\/\\/[^/@?#]+\\/?$/.test(origin)) throw new Error(\"Backend HTTPS origin missing\");\nconst crypto=require(\"crypto\");\nconst identity=JSON.stringify([b.workspaceId,b.missionId,b.taskId,b.idempotencyKey]);\nreturn [{json:{backendOrigin:origin.replace(/\\/$/,\"\"),job:{workspaceId:b.workspaceId,jobType:\"system.diagnostic.ping\",idempotencyKey:\"render-diagnostic:\"+crypto.createHash(\"sha256\").update(identity).digest(\"hex\"),payload:{echo:\"render-diagnostic\"},estimatedCostCents:0,prepaidWalletVerified:false}}}];"
+      }
+    },
+    {
+      "id": "backend",
+      "name": "Submit to canonical NEXUS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.backendOrigin + '/v1/nexus/jobs' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.job) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "receipt",
+      "name": "Verify NEXUS receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const id=$input.first().json.job?.id; if(typeof id!==\"string\" || !id) throw new Error(\"Missing NEXUS receipt\"); return [{json:{jobId:id,status:\"submitted\"}}];"
+      }
+    },
+    {
+      "id": "response",
+      "name": "Return real receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Authenticated emergency webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate and deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Submit to canonical NEXUS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit to canonical NEXUS": {
+      "main": [
+        [
+          {
+            "node": "Verify NEXUS receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify NEXUS receipt": {
+      "main": [
+        [
+          {
+            "node": "Return real receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

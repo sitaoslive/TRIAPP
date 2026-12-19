@@ -829,3 +829,36 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Embedded `DesignShowroomStudio` directly inside the main Trinity HQ `STUDIO` tab sharing the live authenticated `workspaceId` and `bearerToken`, in addition to the standalone `/showroom` route.
 - **Exhaustive Function & Branch Coverage (`design-showroom.test.ts`, `external-integrations-adapters.test.ts`, `part2-unified-commercial-journeys.test.ts`):**
   - Covered all 8 Showroom room categories × 3 concept tiers across USD & COP presets, revision updates (`v1 -> v2`), duplicate/unknown room validation, empty-selection share blocking, share TTL expiry (`403`), non-existent session `404`, Render unconfigured + broken backup failover (`502`), and 3-node circular GHL workflow loops.
+
+### 2026-12-19 — launch integrity remediation candidate
+- Implemented PostgreSQL transaction-scoped aggregate reservation serialization, configured ceiling propagation, staging wallet verification and rejection of over-reservation settlement. PostgreSQL date outputs normalized to the existing ISO contract.
+- Worker HTTP authentication required for staging/production; removed fabricated Hermes completion, trace and estimated-cost-as-actual output. Upstream Hermes remains BLOCKED until a real governed transport is commissioned.
+- Added isolated Docker Compose sandbox with clean migrations, API, web, Python worker and real PostgreSQL cross-replica budget test. No provider keys or runtime external network access are supplied.
+- Commission checks now distinguish configuration from verification and fail nonzero when required settings are missing.
+- CI now records coverage, verifies backup and runs sandbox smoke. Status: PARTIAL until CI evidence; no production changes or paid provider calls.
+
+### CI 84 follow-up
+- Observed run 50508940320: build, typecheck, guards and Python suite passed; 142/143 Vitest tests passed; commissioning test used obsolete 18-key contract; sandbox host readiness probe failed. Replaced stale test with explicit 22-key exit/status assertions and internal network readiness checks; added coverage on failure and wallet exposure/replay tests. New CI pending. No live provider activation.
+
+- Provider adapters now reject missing, malformed or unsafe actual cost headers instead of settling estimates as real cost. Contract tests cover each protocol; live support for these headers still requires commissioning.
+
+- Run 50515238264: all 144 TypeScript tests, 24 Python tests, build, typecheck and guards passed. Backup verification incorrectly rejected sibling directory TRIAPP-backups due to raw string prefix; corrected using path-relative containment and symlink resolution, with detached HEAD included in the bundle and a regression test. Latest CI pending.
+
+### 2026-12-19 — Part IV overlapping launch and commerce candidate reconciliation
+- Reconciled PR #1's aggregate budget, verified cost, backup and isolated sandbox changes with PR #5's payment, GHL, private assets, native and worker authentication changes. Kept bearer authentication as the single worker contract; aligned sandbox probe and regression tests. Preserved both CI Android and PostgreSQL jobs.
+- This exact local candidate: build, typecheck, guards, 53 Vitest suites / 151 tests, 25 Python tests, Render blueprint validation, deployment preflight and Git bundle verification passed. Vitest measured 90.23% functions, 81.15% lines, 71.75% branches (all files). No external provider or production actions. Docker and physical Android acceptance remain unverified.
+
+
+## Neokens V2 optimizer — 2026-12-19
+Implemented candidate: authenticated catalogue, reviewed tariff gates, deterministic tier selection, budget-aware output limits, scoped exact cache, owner-only API, reservation/replay controls and synthetic regression tests. Status PARTIAL: CI, backup verification, authenticated wallet/receipt contract, agent/UI integration and production commissioning are not verified.
+
+
+## OmniRoute free-first candidate — 2026-12-19
+Implemented dedicated container installation, authenticated model discovery, reviewed hard-zero-overage policy, free-first canonical selection, owner API, durable admission/replay quotas, explicit paid fallback and regression tests. CI / live container / upstream quota and billing / production migration verification pending. No spend or deployment.
+
+### 2026-12-19 — Part IV integrated optimizer, capability discovery and execution safety review
+- Reconciled PR #2's reviewed free-first OmniRoute/Neokens optimizer and Render workflow transport with the launch/commerce candidate. Preserved service-scoped secrets, no automatic paid APEX fallback, the $5/day prepaid gate, workspace opt-in for external planning, and true zero-cost receipt before plan evidence.
+- Added actual dynamic capability discovery; workspace-scoped MCP records and migration 000100 (legacy records retained, no inferred tenant); owner-only OSS/compute and browser policy decisions; scoped trace project checks; database health no longer presented as live RLS proof. NEXUS avoids stale paid dispatch replay and preserves ambiguous holds, with both TS/Python regression cases.
+- Exact local verification: production build, strict typecheck, guards, Render validation, integrity scan (240 routes, 88-table schema parity, 0 cycles/fitness violations), deployment preflight, 56 Vitest suites / 166 tests, 25 Python worker tests, offline Git-bundle verification and test restoration passed. Coverage 90.23% functions, 81.23% lines, 72.93% branches. Commissioning returned owner_secrets_required (0/25 settings, financial ceiling compliant); no live credentials, Android device/SDK, or Docker were available in this executor. All live release gates remain outstanding. See PART_IV_RECONCILIATION_AUDIT_20261219.md.
+
+- Public-template hygiene follow-up: blanked inherited account-specific Render workflow ID; no account identifier is required in Git. Render Workflow SDK unit suite: 11/11 passed. Remote candidate must use sanitized tree based on main without introducing earlier draft history.

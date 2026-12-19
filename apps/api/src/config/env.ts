@@ -58,14 +58,24 @@ export const EnvSchema = z
     TRINITY_AUTH_AUDIENCE: z.string().trim().min(1).default("trinity-api"),
     OMNIROUTE_BASE_URL: OptionalNonEmptyStringSchema,
     OMNIROUTE_API_KEY: OptionalNonEmptyStringSchema,
+    TRINITY_API_BASE_URL: OptionalNonEmptyStringSchema,
+    APEX_EXTERNAL_PLANNING_WORKSPACE_SLUG: OptionalNonEmptyStringSchema,
+    OMNIROUTE_FREE_MODEL_POLICY_JSON: OptionalNonEmptyStringSchema,
+    OMNIROUTE_FREE_DAILY_REQUESTS: z.coerce.number().int().min(0).max(10000).default(100),
+    OMNIROUTE_FREE_DAILY_TOKENS: z.coerce.number().int().min(0).max(100000000).default(100000),
+    OMNIROUTE_FREE_MAX_IN_FLIGHT: z.coerce.number().int().min(1).max(10).default(2),
     NEOKENS_BASE_URL: OptionalNonEmptyStringSchema,
+    NEOKENS_MODEL_POLICY_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_VERIFIED_BALANCE_CENTS: z.coerce.number().int().min(0).optional(),
+    NEOKENS_BALANCE_VERIFIED_AT: OptionalNonEmptyStringSchema,
     NEOKENS_API_KEY: OptionalNonEmptyStringSchema,
-    NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("anthropic"),
+    NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("openai_compatible"),
     OPENAI_API_KEY: OptionalNonEmptyStringSchema,
     LTX_API_KEY: OptionalNonEmptyStringSchema,
     PROVIDER_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
     GHL_API_KEY: OptionalNonEmptyStringSchema,
     GHL_LOCATION_ID: OptionalNonEmptyStringSchema,
+    GHL_WORKSPACE_ID: OptionalNonEmptyStringSchema,
     GHL_WEBHOOK_PUBLIC_KEY: OptionalNonEmptyStringSchema,
     STRIPE_SECRET_KEY: OptionalNonEmptyStringSchema,
     STRIPE_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,
@@ -77,12 +87,17 @@ export const EnvSchema = z
     RENDER_API_BASE_URL: OptionalNonEmptyStringSchema,
     RENDER_API_KEY: OptionalNonEmptyStringSchema,
     RENDER_WORKFLOW_SERVICE_ID: OptionalNonEmptyStringSchema,
+    RENDER_WORKFLOW_SLUG: OptionalNonEmptyStringSchema,
+    RENDER_ACTIVE_ACCOUNT: z.enum(["primary", "secondary"]).default("primary"),
+    RENDER_SECONDARY_API_KEY: OptionalNonEmptyStringSchema,
+    RENDER_SECONDARY_WORKFLOW_SLUG: OptionalNonEmptyStringSchema,
     // Strictly opt-in emergency failover backup to Render (disabled by default; Render is always primary)
     N8N_BACKUP_ENABLED: BooleanEnvSchema.default(false),
     N8N_BACKUP_WEBHOOK_URL: OptionalNonEmptyStringSchema,
     N8N_BACKUP_SIGNING_SECRET: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
+    if (!env.TRINITY_PREPAID_ONLY) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["TRINITY_PREPAID_ONLY"], message: "Prepaid-only mode cannot be disabled" });
     if (env.DATABASE_URL !== undefined) {
       const lower = env.DATABASE_URL.toLowerCase();
       if (!lower.startsWith("postgres://") && !lower.startsWith("postgresql://")) {

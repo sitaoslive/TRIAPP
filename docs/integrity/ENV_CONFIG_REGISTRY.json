@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T17:34:36.166Z",
-  "headSha": "5d6b7ef",
-  "variableCount": 77,
+  "generatedAt": "2026-12-19T22:57:46.793Z",
+  "headSha": "54dbb3d",
+  "variableCount": 91,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -207,8 +207,50 @@
       "layer": "backend_api"
     },
     {
-      "name": "NEOKENS_BASE_URL",
+      "name": "OMNIROUTE_FREE_MODEL_POLICY_JSON",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_API_BASE_URL",
       "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "APEX_EXTERNAL_PLANNING_WORKSPACE_SLUG",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "OMNIROUTE_FREE_DAILY_REQUESTS",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "OMNIROUTE_FREE_DAILY_TOKENS",
+      "hasDefault": true,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "OMNIROUTE_FREE_MAX_IN_FLIGHT",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_BASE_URL",
+      "hasDefault": true,
       "secret": false,
       "failClosedWhenMissing": false,
       "layer": "backend_api"
@@ -223,6 +265,27 @@
     {
       "name": "NEOKENS_PROTOCOL",
       "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_MODEL_POLICY_JSON",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_VERIFIED_BALANCE_CENTS",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_BALANCE_VERIFIED_AT",
+      "hasDefault": false,
       "secret": false,
       "failClosedWhenMissing": false,
       "layer": "backend_api"
@@ -375,6 +438,13 @@
       "layer": "backend_api"
     },
     {
+      "name": "GHL_WORKSPACE_ID",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
       "name": "GHL_WEBHOOK_PUBLIC_KEY",
       "hasDefault": false,
       "secret": true,
@@ -418,6 +488,34 @@
     },
     {
       "name": "RENDER_WORKFLOW_SERVICE_ID",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "RENDER_WORKFLOW_SLUG",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "RENDER_ACTIVE_ACCOUNT",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "RENDER_SECONDARY_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "RENDER_SECONDARY_WORKFLOW_SLUG",
       "hasDefault": false,
       "secret": false,
       "failClosedWhenMissing": false,

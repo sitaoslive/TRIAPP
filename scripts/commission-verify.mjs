@@ -49,16 +49,20 @@ const GROUPS = {
     "INTERNAL_WORKER_SECRET",
   ],
   commerce_stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-  commercial_ghl: ["GHL_API_KEY", "GHL_LOCATION_ID", "GHL_WEBHOOK_PUBLIC_KEY"],
+  commercial_ghl: ["GHL_API_KEY", "GHL_LOCATION_ID", "GHL_WORKSPACE_ID", "GHL_WEBHOOK_PUBLIC_KEY"],
   prepaid_ai_providers: [
     "OMNIROUTE_BASE_URL",
+    "OMNIROUTE_API_KEY",
+    "NEOKENS_BASE_URL",
     "NEOKENS_API_KEY",
     "OPENAI_API_KEY",
     "LTX_API_KEY",
     "ELEVENLABS_API_KEY",
+    "ELEVENLABS_VOICE_ID",
   ],
-  fulfillment_telegram: ["TELEGRAM_BOT_TOKEN"],
-  render_primary_cloud: ["RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID"],
+  fulfillment_telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_ACADEMY_CHANNEL_ID"],
+  research_apify: ["APIFY_API_TOKEN"],
+  render_primary_cloud: ["RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID", "RENDER_WORKFLOW_SLUG"],
 };
 
 const report = {};
@@ -79,7 +83,7 @@ for (const [groupName, keys] of Object.entries(GROUPS)) {
     }
   }
   report[groupName] = {
-    status: missing.length === 0 ? "READY_FOR_LIVE_VERIFY" : "BLOCKED_MISSING_SECRETS",
+    status: missing.length === 0 ? "CONFIGURED_UNVERIFIED" : "BLOCKED_MISSING_SECRETS",
     configuredCount: configured.length,
     totalCount: keys.length,
     missingKeys: missing,
@@ -88,12 +92,12 @@ for (const [groupName, keys] of Object.entries(GROUPS)) {
 
 const maxDailyCents = Number(env.TRINITY_MAX_DAILY_BUDGET_CENTS ?? env.TRINITY_DAILY_CEILING_CENTS ?? "500");
 const prepaidOnly = (env.TRINITY_PREPAID_ONLY ?? "true").toLowerCase() === "true";
-const ceilingCompliant = prepaidOnly && Number.isFinite(maxDailyCents) && maxDailyCents > 0 && maxDailyCents <= 500;
+const ceilingCompliant = prepaidOnly && Number.isInteger(maxDailyCents) && maxDailyCents > 0 && maxDailyCents <= 500;
 const n8nBackupEnabled = (env.N8N_BACKUP_ENABLED ?? "false").toLowerCase() === "true";
 const n8nBackupUrlConfigured = Boolean(env.N8N_BACKUP_WEBHOOK_URL?.trim());
 
 const output = {
-  status: totalConfigured === totalRequired && ceilingCompliant ? "ready_to_commission" : "owner_secrets_required",
+  status: totalConfigured === totalRequired && ceilingCompliant ? "configured_unverified" : "owner_secrets_required",
   configuredSecrets: totalConfigured,
   totalSecretsChecked: totalRequired,
   financialCeilingCompliant: ceilingCompliant,
@@ -109,4 +113,4 @@ const output = {
 };
 
 process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
-process.exit(0);
+process.exit(output.status === "configured_unverified" ? 0 : 1);

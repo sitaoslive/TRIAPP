@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as RawTestClient
 
 from triapp_worker.app import create_app
 from triapp_worker.config import WorkerConfig
@@ -12,6 +12,23 @@ from triapp_worker.db import SqliteDatabase
 from triapp_worker.logging_utils import StructuredRedactingLogger
 from triapp_worker.nexus_worker import LeasedNexusJob, NexusWorkerRuntime
 from triapp_worker.outbox import OutboxConsumer
+
+
+# Use the same service boundary as production for functional worker probes.
+TEST_WORKER_SECRET = "test-only-worker-service-auth-fixture"
+def TestClient(app):
+    return RawTestClient(app, headers={"Authorization": f"Bearer {TEST_WORKER_SECRET}"})
+
+def test_worker_authentication_rejects_missing_wrong_and_unconfigured_credentials() -> None:
+    unsecured = RawTestClient(create_app(config=WorkerConfig()))
+    assert unsecured.get("/health/live").status_code == 200
+    assert unsecured.get("/v1/worker/metrics").status_code == 503
+    secured = RawTestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET)))
+    for path in ("/v1/worker/metrics", "/v1/worker/integrity", "/v1/worker/handlers"):
+        assert secured.get(path).status_code == 401
+        assert secured.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert secured.post("/v1/hermes/execute", json={}).status_code == 401
+    assert secured.get("/v1/worker/metrics", headers={"Authorization": f"Bearer {TEST_WORKER_SECRET}"}).status_code == 503
 
 
 def _make_seeded_db() -> SqliteDatabase:
@@ -30,7 +47,7 @@ def _make_seeded_db() -> SqliteDatabase:
 
 
 def test_health_live_and_unconfigured_readiness() -> None:
-    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, database_url=None)))
     live = client.get("/health/live")
     assert live.status_code == 200
     assert live.json()["status"] == "ok"
@@ -45,7 +62,7 @@ def test_health_live_and_unconfigured_readiness() -> None:
 def test_health_ready_with_connected_database() -> None:
     db = _make_seeded_db()
     try:
-        client = TestClient(create_app(config=WorkerConfig(), db=db))
+        client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET), db=db))
         ready = client.get("/health/ready")
         assert ready.status_code == 200
         body = ready.json()
@@ -88,7 +105,7 @@ def test_logger_redacts_secrets_and_connection_strings() -> None:
 
 
 def test_hermes_blocks_paid_without_reservation() -> None:
-    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, database_url=None)))
     res = client.post(
         "/v1/hermes/execute",
         json={
@@ -106,7 +123,7 @@ def test_hermes_blocks_paid_without_reservation() -> None:
 
 
 def test_hermes_blocks_above_daily_ceiling() -> None:
-    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, database_url=None)))
     res = client.post(
         "/v1/hermes/execute",
         json={
@@ -136,7 +153,7 @@ def test_hermes_verifies_db_reservation_and_emergency_controls() -> None:
             """,
             ("res-ws2", "ws-2", "idem-1", "openai", 100, now, now),
         )
-        client = TestClient(create_app(config=WorkerConfig(), db=db))
+        client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET), db=db))
 
         # Cross-workspace reservation must be denied
         cross = client.post(
@@ -182,7 +199,7 @@ def test_hermes_verifies_db_reservation_and_emergency_controls() -> None:
 
 
 def test_hermes_fails_closed_when_unconfigured() -> None:
-    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, database_url=None)))
     res = client.post(
         "/v1/hermes/execute",
         json={
@@ -237,7 +254,7 @@ def test_nexus_worker_heartbeat_and_job_lifecycle_with_budget_commit() -> None:
 
         client = TestClient(
             create_app(
-                config=WorkerConfig(worker_id="worker-alpha"),
+                config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="worker-alpha"),
                 db=db,
                 handlers={"analysis.summary": summary_handler},
             )
@@ -285,7 +302,7 @@ def test_nexus_worker_heartbeat_and_job_lifecycle_with_budget_commit() -> None:
         db.close()
 
 
-def test_nexus_worker_failure_releases_budget_and_expired_lease_takeover() -> None:
+def test_nexus_worker_ambiguous_paid_failure_retains_budget_and_prevents_expired_lease_takeover() -> None:
     db = _make_seeded_db()
     try:
         t0 = datetime(2026, 12, 18, 12, 0, 0, tzinfo=timezone.utc)
@@ -316,6 +333,14 @@ def test_nexus_worker_failure_releases_budget_and_expired_lease_takeover() -> No
 
         runtime = NexusWorkerRuntime(db, worker_id="recovery-worker")
         outcome = runtime.process_next_job("ws-1", {"broken.job": exploding_handler}, now=t0)
+        assert outcome["outcome"] == "idle"
+        stale = db.fetchone("SELECT status, leased_by FROM nexus_jobs WHERE id = $1", ("job-fail",))
+        assert stale is not None and stale["status"] == "leased" and stale["leased_by"] == "stale-worker"
+        assert db.fetchone("SELECT status FROM budget_reservations WHERE id = $1", ("res-fail",))["status"] == "held"
+        # Explicit fixture-only reset simulates independently proving that no dispatch
+        # occurred. A new attempt which itself times out must retain the hold.
+        db.execute("UPDATE nexus_jobs SET status='pending', leased_by=NULL, lease_expires_at=NULL WHERE id=$1", ("job-fail",))
+        outcome = runtime.process_next_job("ws-1", {"broken.job": exploding_handler}, now=t0)
         assert outcome["outcome"] == "failed"
         assert outcome["reason"] == "HANDLER_ERROR"
 
@@ -327,7 +352,7 @@ def test_nexus_worker_failure_releases_budget_and_expired_lease_takeover() -> No
 
         res_row = db.fetchone("SELECT status FROM budget_reservations WHERE id = $1", ("res-fail",))
         assert res_row is not None
-        assert res_row["status"] == "released"
+        assert res_row["status"] == "held"
     finally:
         db.close()
 
@@ -391,7 +416,7 @@ def test_outbox_drain_endpoint_fail_closed_and_audit_logged() -> None:
         )
 
         # Without a configured sink, drain must fail closed with 503
-        unconfigured = TestClient(create_app(config=WorkerConfig(), db=db))
+        unconfigured = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET), db=db))
         res_unconfigured = unconfigured.post(
             "/v1/outbox/drain",
             json={"workspace_id": "ws-1", "limit": 10},
@@ -403,7 +428,7 @@ def test_outbox_drain_endpoint_fail_closed_and_audit_logged() -> None:
         delivered: list[str] = []
         configured = TestClient(
             create_app(
-                config=WorkerConfig(worker_id="worker-drain"),
+                config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="worker-drain"),
                 db=db,
                 outbox_sink=lambda event: delivered.append(event.event_id),
             )
@@ -470,7 +495,7 @@ def test_python_schema_forbids_fal_provider_in_media_jobs() -> None:
 
 
 def test_worker_metrics_and_tracing_headers() -> None:
-    unconf = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    unconf = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, database_url=None)))
     r503 = unconf.get("/v1/worker/metrics")
     assert r503.status_code == 503
     assert "x-request-id" in r503.headers
@@ -478,7 +503,7 @@ def test_worker_metrics_and_tracing_headers() -> None:
 
     db = _make_seeded_db()
     try:
-        client = TestClient(create_app(config=WorkerConfig(worker_id="metrics-worker"), db=db))
+        client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="metrics-worker"), db=db))
         res = client.get("/v1/worker/metrics", headers={"x-request-id": "trace-xyz"})
         assert res.status_code == 200
         assert res.headers["x-request-id"] == "trace-xyz"
@@ -488,27 +513,27 @@ def test_worker_metrics_and_tracing_headers() -> None:
         db.close()
 
 
-def test_worker_integrity_endpoint_reports_48_tables_and_halt_state() -> None:
-    unconf = TestClient(create_app(config=WorkerConfig(database_url=None)))
+def test_worker_integrity_endpoint_reports_88_tables_and_halt_state() -> None:
+    unconf = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, database_url=None)))
     r503 = unconf.get("/v1/worker/integrity")
     assert r503.status_code == 503
     assert r503.json()["health_state"] == "unavailable"
 
     db = _make_seeded_db()
     try:
-        client = TestClient(create_app(config=WorkerConfig(worker_id="integrity-worker"), db=db))
+        client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="integrity-worker"), db=db))
         r200 = client.get("/v1/worker/integrity")
         assert r200.status_code == 200
         body = r200.json()
         assert body["health_state"] == "verified_operational"
-        assert body["table_count"] == 86
+        assert body["table_count"] == 88
         assert body["global_paid_halted"] is False
     finally:
         db.close()
 
 
 def test_python_worker_protocol_handoff_blocks_loops_and_untracked_spend() -> None:
-    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, database_url=None)))
 
     # 1. Valid orchestrated handoff
     ok = client.post(
@@ -559,7 +584,7 @@ def test_python_worker_protocol_execute_enforces_all_5_authorities() -> None:
     try:
         client = TestClient(
             create_app(
-                config=WorkerConfig(worker_id="proto-worker"),
+                config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="proto-worker"),
                 db=db,
                 handlers={"cap:echo": lambda data: {"echoed": data}},
             )
@@ -613,7 +638,7 @@ def test_python_worker_protocol_execute_enforces_all_5_authorities() -> None:
 
 
 def test_skill_factory_package_validation_and_dag_cycle_guard() -> None:
-    client = TestClient(create_app(config=WorkerConfig()))
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET)))
 
     # 1. Valid SKILL.md and acyclic DAG pass
     ok = client.post(
@@ -656,7 +681,7 @@ def test_skill_factory_package_validation_and_dag_cycle_guard() -> None:
 
 
 def test_python_independent_sentinel_artifact_evaluator() -> None:
-    client = TestClient(create_app(config=WorkerConfig()))
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET)))
 
     # 1. Valid original artifact passes with real SHA-256 hash
     ok = client.post(
@@ -725,7 +750,7 @@ def test_python_worker_executes_autonomous_autopilot_job_types() -> None:
                 (job_id, ws_id, job_type, idemp, payload_json, now, now),
             )
 
-        client = TestClient(create_app(config=WorkerConfig(worker_id="autopilot-worker"), db=db))
+        client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="autopilot-worker"), db=db))
         completed_types: list[str] = []
         for _ in range(3):
             tick = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
@@ -746,7 +771,7 @@ def test_python_worker_executes_autonomous_autopilot_job_types() -> None:
         db.close()
 
 
-def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
+def test_hermes_enable_flag_cannot_fabricate_completion() -> None:
     db = _make_seeded_db()
     try:
         now = datetime.now(timezone.utc).isoformat()
@@ -769,7 +794,7 @@ def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
 
         client = TestClient(
             create_app(
-                config=WorkerConfig(worker_id="hermes-worker", hermes_upstream_enabled=True),
+                config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="hermes-worker", hermes_upstream_enabled=True),
                 db=db,
             )
         )
@@ -785,19 +810,10 @@ def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
                 "prompt": "Prepare commercial launch plan using approved offers",
             },
         )
-        assert res.status_code == 200
-        body = res.json()
-        assert body["status"] == "completed"
-        assert body["retrieved_memory_count"] == 1
-        assert len(body["evidence_hash"]) == 64
-
-        trace = db.fetchone(
-            "SELECT capability_id, status FROM execution_traces WHERE id = $1",
-            (body["execution_id"],),
-        )
-        assert trace is not None
-        assert trace["capability_id"] == "hermes.governed_execute"
-        assert trace["status"] == "completed"
+        assert res.status_code == 503
+        assert res.json()["error"]["code"] == "TRANSPORT_UNCONFIGURED"
+        trace = db.fetchone("SELECT COUNT(*) AS c FROM execution_traces WHERE capability_id = 'hermes.governed_execute'")
+        assert trace["c"] == 0
     finally:
         db.close()
 
@@ -805,11 +821,12 @@ def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
 def test_worker_expanded_10_handler_registry_and_fail_closed_guards() -> None:
     db = _make_seeded_db()
     try:
-        client = TestClient(create_app(config=WorkerConfig(worker_id="nexus-10-worker"), db=db))
+        client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="nexus-10-worker"), db=db))
         res = client.get("/v1/worker/handlers")
         assert res.status_code == 200
         body = res.json()
-        assert body["handler_count"] == 10
+        assert body["handler_count"] == 11
+        assert "apex.reasoning_plan" in body["handlers"]
         for expected in [
             "finance.daily_reconciliation",
             "sentinel.integrity_audit",
@@ -858,7 +875,7 @@ def test_worker_expanded_10_handler_registry_and_fail_closed_guards() -> None:
 def test_worker_all_remaining_handlers_positive_and_negative_paths() -> None:
     db = _make_seeded_db()
     try:
-        client = TestClient(create_app(config=WorkerConfig(worker_id="nexus-full-worker"), db=db))
+        client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="nexus-full-worker"), db=db))
         now = datetime.now(timezone.utc).isoformat()
         jobs = [
             ("job-fin-1", "finance.daily_reconciliation", "fin-1", '{"date":"2026-12-19"}'),
@@ -900,3 +917,12 @@ def test_worker_all_remaining_handlers_positive_and_negative_paths() -> None:
         assert "verified_published" in str(pub_row["result_json"])
     finally:
         db.close()
+
+
+def test_worker_internal_auth_blocks_unauthorized_requests() -> None:
+    secret = "sandbox-worker-auth-" * 3
+    client = RawTestClient(create_app(config=WorkerConfig(internal_worker_secret=secret, require_internal_auth=True)))
+    assert client.get("/health/live").status_code == 200
+    assert client.get("/v1/worker/handlers").status_code == 401
+    assert client.get("/v1/worker/handlers", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/v1/worker/handlers", headers={"Authorization": f"Bearer {secret}"}).status_code == 200

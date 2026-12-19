@@ -137,6 +137,27 @@ export class CommerceAndFinancialLedger {
     });
   }
 
+  public async createCheckoutForOrder(params: {
+    workspaceId: string; orderId: string; successUrl: string; cancelUrl: string; stripeAdapter: StripeHttpAdapter;
+  }): Promise<{ sessionId: string; checkoutUrl: string }> {
+    const result = await this.db.query<{ status: string; stripe_price_id: string | null; checkout_enabled: boolean | number; amount_cents: number | string; price_cents: number | string }>(
+      `SELECT o.status, o.amount_cents, p.price_cents, p.stripe_price_id, p.checkout_enabled
+       FROM orders o JOIN products p ON p.id = o.product_id AND p.workspace_id = o.workspace_id
+       WHERE o.id = $1 AND o.workspace_id = $2`, [params.orderId, params.workspaceId],
+    );
+    const order = result.rows[0];
+    if (!order) throw new NotFoundError("Order not found in workspace");
+    if (order.status !== "pending_payment" || !order.checkout_enabled || !order.stripe_price_id ||
+        Number(order.amount_cents) !== Number(order.price_cents)) {
+      throw new ConflictError("Order is not eligible for checkout at its recorded price");
+    }
+    return params.stripeAdapter.createCheckoutSession({
+      stripePriceId: order.stripe_price_id, successUrl: params.successUrl, cancelUrl: params.cancelUrl,
+      clientReferenceId: params.orderId, workspaceId: params.workspaceId,
+      idempotencyKey: `checkout:${params.orderId}`,
+    });
+  }
+
   /**
    * Verifies a payment event and grants entitlement atomically.
    * Never grants access when paymentSignatureVerified is false.
@@ -178,7 +199,7 @@ export class CommerceAndFinancialLedger {
         created_at: string;
       }>(
         `SELECT id, workspace_id, product_id, customer_ref, amount_cents, status, external_payment_id, created_at
-         FROM orders WHERE id = $1 AND workspace_id = $2`,
+         FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
         [params.orderId, params.workspaceId],
       );
       const orderRow = orderRes.rows[0];
@@ -337,7 +358,7 @@ export class CommerceAndFinancialLedger {
     stripeAdapter: StripeHttpAdapter;
     now?: Date;
   }): Promise<
-    | { eventType: "checkout.session.completed"; orderId: string; entitlementId: string; deduplicated: boolean }
+    | { eventType: "checkout.session.completed" | "checkout.session.async_payment_succeeded"; orderId: string; entitlementId: string; deduplicated: boolean }
     | { eventType: "charge.refunded"; orderId: string; refundAmountCents: number }
     | { eventType: "charge.dispute.created"; orderId: string; disputeAmountCents: number }
   > {
@@ -345,6 +366,7 @@ export class CommerceAndFinancialLedger {
     const verified = params.stripeAdapter.verifyWebhookSignature(
       params.rawBody,
       params.stripeSignatureHeader,
+      300,
       Math.floor(now.getTime() / 1000),
     );
     if (!verified) {
@@ -360,6 +382,10 @@ export class CommerceAndFinancialLedger {
         object?: {
           id?: string;
           amount_total?: number;
+          currency?: string;
+          payment_status?: string;
+          payment_intent?: string;
+          client_reference_id?: string;
           amount_refunded?: number;
           amount?: number;
           payment_fee_cents?: number;
@@ -374,13 +400,18 @@ export class CommerceAndFinancialLedger {
     }
 
     const obj = parsed.data?.object;
-    const workspaceId = obj?.metadata?.workspaceId?.trim();
-    const orderId = obj?.metadata?.orderId?.trim();
+    let workspaceId = obj?.metadata?.workspaceId?.trim();
+    let orderId = obj?.metadata?.orderId?.trim();
+    if (obj?.payment_intent && (parsed.type === "charge.refunded" || parsed.type === "charge.dispute.created")) {
+      const capture = await params.stripeAdapter.getCapturedPayment(obj.payment_intent);
+      workspaceId = capture.workspaceId;
+      orderId = capture.orderId;
+    }
     if (!workspaceId || !orderId || !obj?.id) {
       throw new ValidationError("Signed Stripe event missing metadata.workspaceId, metadata.orderId, or object.id");
     }
 
-    if (parsed.type === "checkout.session.completed") {
+    if (parsed.type === "checkout.session.completed" || parsed.type === "checkout.session.async_payment_succeeded") {
       const orderRes = await this.db.query<{ amount_cents: number | string }>(
         "SELECT amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
         [orderId, workspaceId],
@@ -390,37 +421,53 @@ export class CommerceAndFinancialLedger {
         throw new NotFoundError("Order not found in workspace");
       }
       const paidCents = obj.amount_total ?? 0;
-      if (paidCents < expectedAmountCents) {
+      if (!Number.isSafeInteger(paidCents) || paidCents !== expectedAmountCents) {
         throw new ConflictError(
-          `Partial payment detected (${paidCents}¢ < ${expectedAmountCents}¢); entitlement grant blocked`,
+          `Payment amount mismatch (${paidCents}¢ vs ${expectedAmountCents}¢); entitlement grant blocked`,
         );
+      }
+      if (obj.payment_status !== "paid" || obj.currency !== "usd" ||
+          obj.client_reference_id !== orderId || !obj.payment_intent) {
+        throw new ConflictError("Checkout is not a paid, USD, order-matched payment");
+      }
+      const capture = await params.stripeAdapter.getCapturedPayment(obj.payment_intent);
+      if (capture.workspaceId !== workspaceId || capture.orderId !== orderId ||
+          capture.amountCents !== expectedAmountCents || capture.currency !== "usd") {
+        throw new ConflictError("Processor payment evidence does not match order");
       }
       const result = await this.verifyPaymentAndGrantEntitlement({
         workspaceId,
         orderId,
-        externalPaymentId: obj.id,
-        paymentFeeCents: obj.payment_fee_cents ?? 0,
+        externalPaymentId: obj.payment_intent,
+        paymentFeeCents: capture.feeCents,
         paymentSignatureVerified: true,
         now,
       });
       return {
-        eventType: "checkout.session.completed",
+        eventType: parsed.type,
         orderId: result.order.id,
         entitlementId: result.entitlement.id,
         deduplicated: result.deduplicated,
       };
     }
 
+    if (parsed.type === "charge.refunded" || parsed.type === "charge.dispute.created") {
+      const original = await this.db.query<{ external_payment_id: string; amount_cents: number | string }>(
+        "SELECT external_payment_id, amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
+        [orderId, workspaceId],
+      );
+      if (!obj.payment_intent || obj.currency !== "usd" ||
+          original.rows[0]?.external_payment_id !== obj.payment_intent) {
+        throw new ConflictError("Refund or dispute is not linked to a verified USD payment");
+      }
+    }
+
     if (parsed.type === "charge.refunded") {
-      const refundAmountCents = obj.amount_refunded ?? obj.amount ?? 0;
-      await this.processRefund({
-        workspaceId,
-        orderId,
-        refundRef: obj.id,
-        refundAmountCents,
-        now,
+      const refundAmountCents = obj.amount_refunded ?? 0;
+      const delta = await this.processCumulativeStripeRefund({
+        workspaceId, orderId, chargeId: obj.id, cumulativeRefundCents: refundAmountCents, now,
       });
-      return { eventType: "charge.refunded", orderId, refundAmountCents };
+      return { eventType: "charge.refunded", orderId, refundAmountCents: delta };
     }
 
     if (parsed.type === "charge.dispute.created") {
@@ -438,6 +485,51 @@ export class CommerceAndFinancialLedger {
     throw new ValidationError(`Unsupported Stripe payment webhook event type "${parsed.type ?? "unknown"}"`);
   }
 
+  /** Stripe charge.refunded events expose a cumulative total. Atomically book only new
+   * amounts, tolerate out-of-order notifications, and revoke access only on full refund. */
+  private async processCumulativeStripeRefund(params: {
+    workspaceId: string; orderId: string; chargeId: string; cumulativeRefundCents: number; now: Date;
+  }): Promise<number> {
+    if (!/^ch_[a-zA-Z0-9_]+$/.test(params.chargeId) || !Number.isSafeInteger(params.cumulativeRefundCents) ||
+        params.cumulativeRefundCents <= 0) throw new ValidationError("Invalid signed Stripe cumulative refund");
+    return this.db.withTransaction(async tx => {
+      const res = await tx.query<{ amount_cents: number | string; status: string; external_payment_id: string | null }>(
+        `SELECT amount_cents, status, external_payment_id FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
+        [params.orderId, params.workspaceId],
+      );
+      const order = res.rows[0];
+      if (!order || !order.external_payment_id || !["payment_verified", "fulfilled", "refunded"].includes(order.status) ||
+          params.cumulativeRefundCents > Number(order.amount_cents)) throw new ConflictError("Refund is not linked to a verified order or exceeds its payment");
+      // Restrict each adjustment to the original order and charge. Account for all
+      // previously booked amounts on this order, including manual ledger adjustments.
+      const existing = await tx.query<{ total: number | string }>(
+        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM financial_transactions WHERE workspace_id = $1 AND category = 'refund' AND external_ref LIKE $2",
+        [params.workspaceId, `${params.orderId}:%`],
+      );
+      const prior = Number(existing.rows[0]?.total ?? 0);
+      const delta = params.cumulativeRefundCents - prior;
+      if (delta <= 0) return 0;
+      if (order.status === "refunded") throw new ConflictError("Refunded order has inconsistent recorded refund total");
+      const ref = `${params.orderId}:${params.chargeId}:${params.cumulativeRefundCents}`;
+      const nowIso = params.now.toISOString();
+      await tx.query(
+        `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
+         VALUES ($1, $2, NULL, 'refund', $3, 'USD', $4, $5, $6)`,
+        [randomUUID(), params.workspaceId, delta, ref, true, nowIso],
+      );
+      if (params.cumulativeRefundCents === Number(order.amount_cents)) {
+        await tx.query("UPDATE orders SET status = 'refunded', updated_at = $1 WHERE id = $2 AND workspace_id = $3", [nowIso, params.orderId, params.workspaceId]);
+        await tx.query("UPDATE entitlements SET status = 'revoked', updated_at = $1 WHERE order_id = $2 AND workspace_id = $3", [nowIso, params.orderId, params.workspaceId]);
+      }
+      await this.outbox.enqueue({
+        eventId: `payment.refunded:${ref}`, workspaceId: params.workspaceId, eventType: "payment.refunded",
+        payload: { orderId: params.orderId, refundAmountCents: delta, cumulativeRefundCents: params.cumulativeRefundCents },
+        now: params.now,
+      }, tx);
+      return delta;
+    });
+  }
+
   public async processDisputeOrChargeback(params: {
     workspaceId: string;
     orderId: string;
@@ -445,16 +537,34 @@ export class CommerceAndFinancialLedger {
     disputeAmountCents: number;
     now?: Date;
   }): Promise<void> {
+    if (!params.disputeRef.trim() || !Number.isSafeInteger(params.disputeAmountCents) || params.disputeAmountCents <= 0) {
+      throw new ValidationError("Positive integer amount and processor reference required");
+    }
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
     await this.db.withTransaction(async (tx) => {
-      const orderRes = await tx.query<{ id: string }>(
-        "SELECT id FROM orders WHERE id = $1 AND workspace_id = $2",
+      const orderRes = await tx.query<{ id: string; status: string; amount_cents: number | string; external_payment_id: string | null }>(
+        `SELECT id, status, amount_cents, external_payment_id FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
         [params.orderId, params.workspaceId],
       );
       if (orderRes.rows.length === 0) {
         throw new NotFoundError("Order not found in workspace");
+      }
+
+      const order = orderRes.rows[0]!;
+      const ref = `${params.orderId}:${params.disputeRef}`;
+      const prior = await tx.query<{ amount_cents: number | string }>(
+        "SELECT amount_cents FROM financial_transactions WHERE workspace_id = $1 AND category = 'chargeback' AND external_ref = $2",
+        [params.workspaceId, ref],
+      );
+      if (prior.rows[0]) {
+        if (Number(prior.rows[0].amount_cents) !== params.disputeAmountCents) throw new ConflictError("Processor reference amount changed");
+        return;
+      }
+      if (!order.external_payment_id || !["payment_verified", "fulfilled"].includes(order.status) ||
+          params.disputeAmountCents > Number(order.amount_cents)) {
+        throw new ConflictError("Adjustment exceeds or does not reference an active verified payment");
       }
 
       await tx.query(
@@ -468,7 +578,7 @@ export class CommerceAndFinancialLedger {
       await tx.query(
         `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
          VALUES ($1, $2, NULL, 'chargeback', $3, 'USD', $4, $5, $6)`,
-        [randomUUID(), params.workspaceId, params.disputeAmountCents, params.disputeRef, true, nowIso],
+        [randomUUID(), params.workspaceId, params.disputeAmountCents, ref, true, nowIso],
       );
       await this.outbox.enqueue(
         {
@@ -490,16 +600,34 @@ export class CommerceAndFinancialLedger {
     refundAmountCents: number;
     now?: Date;
   }): Promise<void> {
+    if (!params.refundRef.trim() || !Number.isSafeInteger(params.refundAmountCents) || params.refundAmountCents <= 0) {
+      throw new ValidationError("Positive integer amount and processor reference required");
+    }
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
     await this.db.withTransaction(async (tx) => {
-      const orderRes = await tx.query<{ id: string }>(
-        "SELECT id FROM orders WHERE id = $1 AND workspace_id = $2",
+      const orderRes = await tx.query<{ id: string; status: string; amount_cents: number | string; external_payment_id: string | null }>(
+        `SELECT id, status, amount_cents, external_payment_id FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
         [params.orderId, params.workspaceId],
       );
       if (orderRes.rows.length === 0) {
         throw new NotFoundError("Order not found in workspace");
+      }
+
+      const order = orderRes.rows[0]!;
+      const ref = `${params.orderId}:${params.refundRef}`;
+      const prior = await tx.query<{ amount_cents: number | string }>(
+        "SELECT amount_cents FROM financial_transactions WHERE workspace_id = $1 AND category = 'refund' AND external_ref = $2",
+        [params.workspaceId, ref],
+      );
+      if (prior.rows[0]) {
+        if (Number(prior.rows[0].amount_cents) !== params.refundAmountCents) throw new ConflictError("Processor reference amount changed");
+        return;
+      }
+      if (!order.external_payment_id || !["payment_verified", "fulfilled"].includes(order.status) ||
+          params.refundAmountCents > Number(order.amount_cents)) {
+        throw new ConflictError("Adjustment exceeds or does not reference an active verified payment");
       }
 
       await tx.query(
@@ -513,7 +641,7 @@ export class CommerceAndFinancialLedger {
       await tx.query(
         `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
          VALUES ($1, $2, NULL, 'refund', $3, 'USD', $4, $5, $6)`,
-        [randomUUID(), params.workspaceId, params.refundAmountCents, params.refundRef, true, nowIso],
+        [randomUUID(), params.workspaceId, params.refundAmountCents, ref, true, nowIso],
       );
       await this.outbox.enqueue(
         {
@@ -528,13 +656,17 @@ export class CommerceAndFinancialLedger {
     });
   }
 
-  public async computeVerifiedProfitLoss(workspaceId: string): Promise<VerifiedProfitLossSummary> {
+  public async computeVerifiedProfitLoss(workspaceId: string, period?: { start: Date; end: Date }): Promise<VerifiedProfitLossSummary> {
+    if (period && (!Number.isFinite(period.start.getTime()) || !Number.isFinite(period.end.getTime()) || period.start >= period.end)) {
+      throw new ValidationError("Invalid financial reporting period");
+    }
     const res = await this.db.query<{ category: string; total: number | string }>(
       `SELECT category, COALESCE(SUM(amount_cents), 0) AS total
        FROM financial_transactions
        WHERE workspace_id = $1 AND verified = $2
+       ${period ? "AND occurred_at >= $3 AND occurred_at < $4" : ""}
        GROUP BY category`,
-      [workspaceId, true],
+      [workspaceId, true, ...(period ? [period.start.toISOString(), period.end.toISOString()] : [])],
     );
 
     const byCategory = new Map<string, number>();

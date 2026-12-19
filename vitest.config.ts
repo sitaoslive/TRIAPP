@@ -6,5 +6,6 @@ export default defineConfig({
     include: ["apps/**/test/**/*.test.ts", "packages/**/test/**/*.test.ts"],
     clearMocks: true,
     restoreMocks: true,
+    coverage: { reporter: ["text", "json", "json-summary", "html"], reportOnFailure: true },
   },
 });

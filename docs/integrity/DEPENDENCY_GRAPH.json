@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T17:34:36.166Z",
-  "headSha": "5d6b7ef",
-  "nodeCount": 87,
-  "edgeCount": 317,
+  "generatedAt": "2026-12-19T22:57:46.793Z",
+  "headSha": "54dbb3d",
+  "nodeCount": 92,
+  "edgeCount": 345,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -13,6 +13,7 @@
     "apps/api/src/db/sqlite.ts",
     "apps/api/src/db/types.ts",
     "apps/api/src/errors/app-error.ts",
+    "apps/api/src/http/optimizer-routes.ts",
     "apps/api/src/http/routes.ts",
     "apps/api/src/http/server.ts",
     "apps/api/src/index.ts",
@@ -42,6 +43,7 @@
     "apps/api/src/modules/hermes/hermes-session-service.ts",
     "apps/api/src/modules/integrations/external-adapters.ts",
     "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+    "apps/api/src/modules/integrations/render-workflows-transport.test.ts",
     "apps/api/src/modules/integrity/integrity-engine.ts",
     "apps/api/src/modules/intelligence/business-digital-twin.ts",
     "apps/api/src/modules/intelligence/context-compiler.ts",
@@ -60,6 +62,9 @@
     "apps/api/src/modules/protocol/execution-protocol.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
+    "apps/api/src/modules/providers/neokens-catalogue.ts",
+    "apps/api/src/modules/providers/omniroute-free-policy.ts",
+    "apps/api/src/modules/providers/optimizer-dispatch-gate.ts",
     "apps/api/src/modules/revenue/acquisition-factory.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
     "apps/api/src/modules/skills/skill-factory.ts",
@@ -108,6 +113,26 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/http/optimizer-routes.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/providers/optimizer-dispatch-gate.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/providers/omniroute-free-policy.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/providers/neokens-catalogue.ts",
       "relation": "imports"
     },
     {
@@ -383,6 +408,46 @@
     {
       "from": "apps/api/src/db/sqlite.ts",
       "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/modules/auth/token-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/modules/agent-manager/cache-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/modules/providers/http-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/http/server.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
       "relation": "imports"
     },
     {
@@ -852,6 +917,21 @@
     },
     {
       "from": "apps/api/src/modules/capabilities/capability-store.ts",
+      "to": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/capability-store.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/capability-store.ts",
+      "to": "apps/api/src/modules/workflows/native-workflow-catalog.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/capability-store.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
     },
@@ -888,6 +968,16 @@
     {
       "from": "apps/api/src/modules/cinema/cinema-service.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/modules/integrations/external-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/modules/assets/asset-service.ts",
       "relation": "imports"
     },
     {
@@ -1071,6 +1161,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/integrations/render-workflows-transport.test.ts",
+      "to": "apps/api/src/modules/integrations/external-adapters.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/integrity/integrity-engine.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1128,6 +1223,11 @@
     {
       "from": "apps/api/src/modules/intelligence/state-transition-guard.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
       "relation": "imports"
     },
     {
@@ -1367,6 +1467,21 @@
     },
     {
       "from": "apps/api/src/modules/providers/http-adapters.ts",
+      "to": "apps/api/src/modules/providers/neokens-catalogue.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/http-adapters.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/http-adapters.ts",
+      "to": "apps/api/src/modules/providers/omniroute-free-policy.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/http-adapters.ts",
       "to": "apps/api/src/modules/providers/model-gateway.ts",
       "relation": "imports"
     },
@@ -1383,6 +1498,36 @@
     {
       "from": "apps/api/src/modules/providers/model-gateway.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/model-gateway.ts",
+      "to": "apps/api/src/modules/providers/optimizer-dispatch-gate.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/neokens-catalogue.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/neokens-catalogue.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/omniroute-free-policy.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/optimizer-dispatch-gate.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/optimizer-dispatch-gate.ts",
+      "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
     {

@@ -1,14 +1,18 @@
 {
-  "generatedAt": "2026-12-19T17:34:36.166Z",
-  "headSha": "5d6b7ef",
+  "generatedAt": "2026-12-19T22:57:46.793Z",
+  "headSha": "54dbb3d",
   "totals": {
-    "exportedSymbols": 154,
-    "httpRoutes": 233,
+    "exportedSymbols": 161,
+    "httpRoutes": 240,
     "duplicateRoutes": 0,
-    "databaseTables": 86,
+    "databaseTables": 88,
     "registeredUiActions": 68
   },
   "routes": [
+    {
+      "method": "GET",
+      "path": "/v1/auth/owner-session"
+    },
     {
       "method": "POST",
       "path": "/v1/workspaces"
@@ -20,6 +24,14 @@
     {
       "method": "POST",
       "path": "/v1/financial/policies"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/internal/apex/plan"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/nexus/jobs"
     },
     {
       "method": "POST",
@@ -79,6 +91,10 @@
     },
     {
       "method": "POST",
+      "path": "/v1/commerce/orders/checkout"
+    },
+    {
+      "method": "POST",
       "path": "/v1/commerce/orders/verify-payment"
     },
     {
@@ -132,6 +148,10 @@
     {
       "method": "GET",
       "path": "/v1/assets"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/assets/content"
     },
     {
       "method": "POST",
@@ -240,6 +260,10 @@
     {
       "method": "POST",
       "path": "/v1/cinema/carousels/regenerate-slide"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/schedules/submit"
     },
     {
       "method": "POST",
@@ -610,6 +634,10 @@
       "path": "/v1/ghl/capabilities"
     },
     {
+      "method": "GET",
+      "path": "/v1/ghl/discover"
+    },
+    {
       "method": "POST",
       "path": "/v1/ghl/sync"
     },
@@ -968,6 +996,7 @@
     "feature_flags",
     "webhook_receipts",
     "private_assets",
+    "private_asset_payloads",
     "hermes_sessions",
     "skills_registry",
     "mcp_servers",
@@ -1028,7 +1057,8 @@
     "compute_benchmarks",
     "voice_sessions",
     "design_showroom_sessions",
-    "design_showroom_shares"
+    "design_showroom_shares",
+    "ai_optimizer_dispatches"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -1232,6 +1262,20 @@
       "file": "apps/api/src/errors/app-error.ts",
       "kind": "function",
       "symbol": "normalizeUnknownError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/optimizer-routes.ts",
+      "kind": "function",
+      "symbol": "resolveOptimizerTier",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/optimizer-routes.ts",
+      "kind": "function",
+      "symbol": "createOptimizerRoutes",
       "classification": "verified"
     },
     {
@@ -1693,7 +1737,42 @@
       "language": "typescript",
       "file": "apps/api/src/modules/providers/model-gateway.ts",
       "kind": "class",
+      "symbol": "UnexpectedFreeChargeError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/model-gateway.ts",
+      "kind": "class",
       "symbol": "CanonicalModelGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/neokens-catalogue.ts",
+      "kind": "function",
+      "symbol": "parseNeokensPolicy",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/neokens-catalogue.ts",
+      "kind": "class",
+      "symbol": "NeokensCatalogue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/omniroute-free-policy.ts",
+      "kind": "function",
+      "symbol": "parseOmniFreePolicy",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/optimizer-dispatch-gate.ts",
+      "kind": "class",
+      "symbol": "OptimizerDispatchGate",
       "classification": "verified"
     },
     {

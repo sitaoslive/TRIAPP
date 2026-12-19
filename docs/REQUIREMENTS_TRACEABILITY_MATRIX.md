@@ -29,3 +29,51 @@
 | `RTM-025` | WP-5B | TRI Native Android Application (`apps/android`, Kotlin + Jetpack Compose) | `apps/android/app/src/main/java/studio/trinityai/tri/` | Source implemented; APK build requires JDK 17 + Android SDK | `IMPLEMENTED_SDK_PENDING` |
 | `RTM-026` | WP-5C | Python 3.12 / FastAPI Persistent Worker, PostgreSQL/Supabase Pool, NEXUS Runtime, Outbox Drain, Audit Logger & Governed Hermes Adapter | `services/python-worker/src/triapp_worker/`, `services/python-worker/tests/test_worker.py` | `pytest -q` (12/12 passed) | `VERIFIED` |
 | `RTM-027` | WP-3B | Live Supabase `triapp` isolated schema (22 tables, 22 RLS policies, `updated_at` triggers, 0 security advisor findings) | `supabase/migrations/20261218000003_triapp_isolated_schema.sql`, `20261218000004_triapp_governance_and_rls.sql` | Live Supabase MCP `list_tables`, `get_advisors`, and role-impersonation RLS SQL test | `LIVE_VERIFIED` |
+
+## Independent audit remediation candidate (2026-12-19)
+
+This supplemental register supersedes earlier completion assertions where the independent audit found defects. Detailed finding-to-source mapping and outstanding acceptance criteria are in [Audit remediation status](AUDIT_REMEDIATION_STATUS.md).
+
+| Finding | Implemented source or regression evidence | Verification status |
+|---|---|---|
+| F01/F02/F12 | Commerce ledger, Stripe HTTP adapter, checkout route, signed webhook tests | Local synthetic provider regression; live payment/settlement/refund commissioning required |
+| F03/F04 | Android API client, native server session check and biometric prompt, Android CI job | Source correction; Android build/device verification outstanding |
+| F05/F06/F07/F14 | Worker service authorization, NEXUS APEX lease, free-only model gateway, SENTINEL plan validation | Local regression; actual reasoning provider and end-to-end execution commissioning outstanding |
+| F08 | Asset payload migration, bounded binary persistence, authenticated content endpoint | Local regression; creative generation and video pipeline outstanding |
+| F11 | Monthly UTC financial period and historical-profit regression | Local regression |
+| F09/F10/F13/F15 | Original audit acceptance criteria | Open |
+| F16/F17 | Added tests/CI/config; actual build, restore and external integration evidence required | Partial; no release certification |
+
+| GHL follow-on F01/F08/F09/F13 | Existing REST adapter, bound discovery, explicit owner media dispatch, read-after-write evidence, false-claim rejection | Synthetic provider regression; actual account credential, format/channel testing, reconciliation, more inventory types and GHL UI funnel activation outstanding |
+
+### Launch remediation candidate (2026-12-19)
+| Requirement | Implementation / verification | State |
+|---|---|---|
+| Global prepaid ceiling under PostgreSQL concurrency | financial-governor; deploy/sandbox/finance-smoke.ts | PARTIAL; sandbox CI pending |
+| No false Hermes completion | Python worker /v1/hermes/execute; regression test | PARTIAL; real upstream BLOCKED |
+| Worker endpoint protection | WorkerConfig and authentication middleware; regression test | PARTIAL; live service commissioning pending |
+| Production configuration vs live evidence | scripts/commission-verify.mjs exits nonzero if missing | PARTIAL; live adapters not verified |
+| Isolated acceptance environment | npm run sandbox:certify; no provider credentials | PARTIAL; CI pending |
+
+| CI 84 regression remediation | Explicit exit-code and configuration checks, internal Docker health checks, wallet exposure and duplicate dispatch regressions | PARTIAL; new CI pending |
+
+| Verified actual provider charges | HTTP adapters require valid nonnegative integer cost headers; regression fixtures cover missing and invalid values | PARTIAL; live provider evidence pending |
+
+### Part IV reconciliation checkpoint
+- Sections 3, 13, 14, 17, 19, 27, 28, 31: combined PR #1 and #5 candidate, 151 local TypeScript and 25 Python tests passed; verified Git bundle on genuine history. Isolated PostgreSQL Docker run, Android device and live provider commissioning still required.
+
+
+## Neokens V2 optimizer — 2026-12-19
+Implemented candidate: authenticated catalogue, reviewed tariff gates, deterministic tier selection, budget-aware output limits, scoped exact cache, owner-only API, reservation/replay controls and synthetic regression tests. Status PARTIAL: CI, backup verification, authenticated wallet/receipt contract, agent/UI integration and production commissioning are not verified.
+
+
+## OmniRoute free-first candidate — 2026-12-19
+Implemented dedicated container installation, authenticated model discovery, reviewed hard-zero-overage policy, free-first canonical selection, owner API, durable admission/replay quotas, explicit paid fallback and regression tests. CI / live container / upstream quota and billing / production migration verification pending. No spend or deployment.
+
+### Part IV integrated review candidate
+| Sections | Evidence | Readiness |
+|---|---|---|
+| 2, 6, 8, 13, 15 | `part4-governed-discovery.test.ts` (scoped MCP, verified NEXUS/SENTINEL receipts, role denial, trace project scope); additive MCP scope migration 000100 | Implemented/tested; external MCP invocation & live RLS pending |
+| 3, 5, 19 | `omniroute-free-first.test.ts`, `master-directive-revenue-apex.test.ts`, `financial.test.ts`, `model-gateway.test.ts` | Reviewed-model admission, explicit private workspace opt-in, zero-cost APEX receipt; live commissioning blocked |
+| 14, 27, 28, 30, 31 | `nexus.test.ts`, Python worker suite, isolated Docker sandbox definition, real local git bundle restore | Paid stale lease blocked, ambiguous cost held; Docker/mobile/database recovery gates pending |
+| 1–34 | `docs/operations/PART_IV_RECONCILIATION_AUDIT_20261219.md` | 166 TypeScript tests, 25 Python worker tests, static 88-table parity, no verified live commercial journey; section and journey-specific gaps disclosed |

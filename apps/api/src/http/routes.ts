@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+import type { CanonicalModelGateway } from "../modules/providers/model-gateway.js";
 import { z } from "zod";
 import {
   AutonomyLevelSchema,
@@ -7,7 +9,7 @@ import {
   MissionContractSchema,
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
-import { AuthorizationError, ValidationError } from "../errors/app-error.js";
+import { AuthenticationError, AuthorizationError, BudgetPolicyError, ConflictError, PolicyBlockedError, ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
 import {
@@ -1100,6 +1102,9 @@ function requireQueryParam(url: URL, name: string): string {
 }
 
 export interface CoreRouteServices {
+  internalWorkerSecret: string | undefined;
+  apexExternalPlanningWorkspaceSlug: string | undefined;
+  modelGateway: CanonicalModelGateway;
   auth: AuthTokenService;
   workspaces: WorkspaceService;
   outbox: EventOutboxService;
@@ -1156,6 +1161,17 @@ export interface CoreRouteServices {
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
   return [
     {
+      method: "GET",
+      path: "/v1/auth/owner-session",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
+        const workspace = await services.workspaces.getWorkspaceForUser(workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { userId: principal.userId, expiresAt: principal.expiresAt, workspace });
+      },
+    },
+    {
       method: "POST",
       path: "/v1/workspaces",
       handler: async (ctx) => {
@@ -1200,10 +1216,75 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     {
       method: "POST",
+      path: "/v1/internal/apex/plan",
+      handler: async (ctx) => {
+        const secret = services.internalWorkerSecret;
+        if (!secret || secret.length < 32) {
+          throw new PolicyBlockedError("Worker transport not configured", "TRANSPORT_UNCONFIGURED", 503);
+        }
+        const expected = Buffer.from(`Bearer ${secret}`);
+        const actual = Buffer.from(ctx.req.headers.authorization ?? "");
+        if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+          throw new AuthenticationError("Worker service authentication required");
+        }
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), jobId: z.string().min(1), workerId: z.string().min(1) }).strict(), await readJsonBody(ctx.req));
+        const job = await services.nexus.getJob(body.workspaceId, body.jobId);
+        if (job.jobType !== "apex.reasoning_plan" || job.status !== "leased" || job.leasedBy !== body.workerId ||
+            job.estimatedCostCents !== 0 || !job.leaseExpiresAt || new Date(job.leaseExpiresAt).getTime() <= Date.now()) {
+          throw new ConflictError("An active, zero-cost APEX planning lease is required");
+        }
+        const payload = parseBody(z.object({ actorUserId: z.string().min(1), prompt: z.string().min(1).max(2000),
+          language: z.enum(["en", "es"]), opportunities: z.array(z.object({ title: z.string(), expectedValueScore: z.number() })).max(10),
+          activeOfferCount: z.number().int().nonnegative() }).strict(), JSON.parse(job.payloadJson));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, payload.actorUserId, "owner");
+        await services.emergency.assertNotHalted([
+          { scopeType: "global_autonomous_missions", scopeId: "global" },
+          { scopeType: "workspace", scopeId: body.workspaceId },
+        ]);
+        // External processing is opt-in for one explicitly commissioned workspace.
+        const workspace = await services.workspaces.getWorkspaceForUser(body.workspaceId, payload.actorUserId);
+        if (workspace.slug !== services.apexExternalPlanningWorkspaceSlug) {
+          throw new PolicyBlockedError("External APEX planning is not authorized for this workspace", "TRANSPORT_UNCONFIGURED", 503);
+        }
+        const capabilitySnapshot = await services.capabilities.getSnapshot(body.workspaceId);
+        const availableCapabilities = capabilitySnapshot.executableCapabilities.map(c => ({ capabilityId: c.capabilityId, description: c.description, requiredPermissions: c.requiredPermissions, costClassification: c.costClassification, requiresApproval: c.requiresApproval, status: c.status }));
+        const result = await services.modelGateway.execute({
+          freeFirst: true, allowFree: true, allowPaidFallback: false, allowedProvider: "omniroute",
+          workspaceId: body.workspaceId, idempotencyKey: job.id, tier: "reasoning", maxCostCents: 0,
+          maxOutputTokens: 1024, prepaidWalletVerified: false,
+          prompt: "Prepare an advisory commercial action plan only, no external actions or promises of revenue. Use " +
+            payload.language + ". Distinguish hypotheses and verified inputs; mark actions requiring owner approval.\n" +
+            JSON.stringify({ prompt: payload.prompt, language: payload.language, opportunities: payload.opportunities, activeOfferCount: payload.activeOfferCount, availableCapabilities }),
+        });
+        if (result.actualCostCents !== 0) throw new BudgetPolicyError("APEX planning requires verified zero-cost receipt", "UNKNOWN_COST_BLOCKED");
+        const evidence = await services.missions.evaluateArtifactIndependently({
+          workspaceId: body.workspaceId, targetType: "mission_output", targetId: job.id,
+          producerAgent: "HERMES", artifactPayload: { plan: result.text, provider: result.provider, modelId: result.modelId },
+        });
+        if (!evidence.inspection.passed) throw new ConflictError("SENTINEL rejected reasoning artifact");
+        sendJson(ctx.res, 200, { plan: result.text, provider: result.provider, modelId: result.modelId,
+          actualCostCents: result.actualCostCents, inspectionId: evidence.inspection.id, artifactHash: evidence.artifactHash,
+          status: "plan_ready_for_owner_review", externalActionsExecuted: false });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/nexus/jobs",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
+        const job = await services.nexus.getJob(workspaceId, requireQueryParam(ctx.url, "jobId"));
+        sendJson(ctx.res, 200, { job });
+      },
+    },
+    {
+      method: "POST",
       path: "/v1/nexus/jobs",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(SubmitJobBodySchema, await readJsonBody(ctx.req));
+        if (body.jobType === "apex.reasoning_plan") throw new AuthorizationError("Use owner APEX command routing to create planning jobs");
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         if (body.estimatedCostCents > 0) {
           await services.emergency.assertNotHalted([
@@ -1455,10 +1536,25 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     {
       method: "POST",
+      path: "/v1/commerce/orders/checkout",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), orderId: z.string().min(1),
+          successUrl: z.string().url().startsWith("https://"),
+          cancelUrl: z.string().url().startsWith("https://"),
+        }), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const checkout = await services.commerce.createCheckoutForOrder({ ...body, stripeAdapter: services.integrations.stripe });
+        sendJson(ctx.res, 201, { checkout });
+      },
+    },
+    {
+      method: "POST",
       path: "/v1/commerce/orders/verify-payment",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
-        if (process.env.NODE_ENV === "production" || services.integrations.stripe.isConfigured()) {
+        if (process.env.NODE_ENV !== "test" || services.integrations.stripe.isConfigured()) {
           throw new AuthorizationError(
             "Caller-supplied payment verification is forbidden in live/configured mode; use cryptographically signed POST /v1/commerce/webhooks/stripe",
             "AUTHORIZATION_DENIED",
@@ -1683,6 +1779,22 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "GET",
+      path: "/v1/assets/content",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const { asset, content } = await services.assets.getAssetContent({
+          workspaceId: requireQueryParam(ctx.url, "workspaceId"),
+          assetId: requireQueryParam(ctx.url, "assetId"), actorUserId: principal.userId,
+        });
+        ctx.res.statusCode = 200;
+        ctx.res.setHeader("Content-Type", "application/octet-stream");
+        ctx.res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(asset.filename)}`);
+        ctx.res.setHeader("Content-Length", content.byteLength);
+        ctx.res.end(content);
+      },
+    },
+    {
       method: "POST",
       path: "/v1/webhooks/ingest",
       handler: async (ctx) => {
@@ -1751,8 +1863,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/mcp/servers",
       handler: async (ctx) => {
-        services.auth.authenticateRequest(ctx.req);
-        const servers = await services.mcpServers.listServers();
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const servers = await services.mcpServers.listServers(workspaceId);
         sendJson(ctx.res, 200, { servers });
       },
     },
@@ -2101,6 +2215,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           ...(body.assetId !== undefined ? { assetId: body.assetId } : {}),
         });
         sendJson(ctx.res, 200, { carousel });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/cinema/schedules/submit",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), scheduleId: z.string().min(1), approvedSha256: z.string().regex(/^[a-f0-9]{64}$/), approveExternalUpload: z.literal(true) }).strict(), await readJsonBody(ctx.req));
+        const result = await services.cinema.submitPublication({ workspaceId: body.workspaceId, scheduleId: body.scheduleId, actorUserId: principal.userId, approvedSha256: body.approvedSha256 });
+        sendJson(ctx.res, 200, result);
       },
     },
     {
@@ -3988,6 +4112,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "GET",
+      path: "/v1/ghl/discover",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
+        sendJson(ctx.res, 200, await services.integrations.ghl.discoverResources(workspaceId));
+      },
+    },
+    {
       method: "POST",
       path: "/v1/ghl/sync",
       handler: async (ctx) => {
@@ -4008,6 +4142,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        if (body.verifiedReadAfterWrite) throw new ConflictError("Caller assertions cannot verify a GHL mapping; independent provider evidence required");
+        services.integrations.ghl.assertWorkspaceBinding(body.workspaceId, body.locationId);
         const record = await services.ghlSync.recordSyncMapping({
           workspaceId: body.workspaceId,
           locationId: body.locationId,
@@ -5332,6 +5468,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             .strict(),
           await readJsonBody(ctx.req),
         );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
         const trace = await services.platformOps.recordExecutionTrace({
           workspaceId: body.workspaceId,
           actorUserId: principal.userId,

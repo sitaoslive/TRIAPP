@@ -463,7 +463,7 @@ const releaseReport = {
   generatedAt,
   headSha,
   scopeDisclaimer:
-    "Static & sandbox verification passed; live external provider & physical Android device verification remain externally blocked until credentials/hardware are supplied.",
+    "Static source inspection only; separate test, live provider, database and physical device acceptance evidence is required.",
   staticIntegrity: {
     passed: circularDependencies.length === 0 && fitnessViolations.length === 0 && duplicateRoutes.length === 0,
     circularDependencies: circularDependencies.length,
@@ -475,7 +475,7 @@ const releaseReport = {
   },
   externalBlockers: [
     "OmniRoute live Linux VPS + Cloudflare Tunnel (ai.trinityai.studio)",
-    "Live provider API keys in .env (Neokens, OpenAI, LTX, ElevenLabs, Stripe, GHL, n8n, Apify)",
+    "Live provider credentials in the authorized secret manager (Neokens, OpenAI, LTX, ElevenLabs, Stripe, GHL, Apify)",
     "JDK 17 + Android SDK + physical Android device for TRI acceptance (J21, J33, J34)",
   ],
 };

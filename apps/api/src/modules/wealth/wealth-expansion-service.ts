@@ -68,6 +68,7 @@ export interface FinancialMilestoneRecord {
 
 export interface WealthCenterReport {
   workspaceId: string;
+  financialPeriod: { start: string; end: string; timezone: "UTC" };
   operatingStage: BusinessOperatingStage;
   verifiedFinancials: {
     grossSalesCents: number;
@@ -365,7 +366,10 @@ export class WealthAndExpansionService {
     referenceUnitContributionCents?: number;
   }): Promise<WealthCenterReport> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
-    const verified = await this.commerce.computeVerifiedProfitLoss(params.workspaceId);
+    const now = new Date();
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const verified = await this.commerce.computeVerifiedProfitLoss(params.workspaceId, { start, end });
 
     const [ventureCountRow, ideaCountRow, artCountRow, playbookCountRow] = await Promise.all([
       this.db.query<{ cnt: number | string }>(
@@ -442,6 +446,7 @@ export class WealthAndExpansionService {
 
     return {
       workspaceId: params.workspaceId,
+      financialPeriod: { start: start.toISOString(), end: end.toISOString(), timezone: "UTC" },
       operatingStage,
       verifiedFinancials: {
         grossSalesCents: verified.grossSalesCents,

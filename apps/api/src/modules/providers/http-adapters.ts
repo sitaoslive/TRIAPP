@@ -5,7 +5,10 @@ import {
   PolicyBlockedError,
   ValidationError,
 } from "../../errors/app-error.js";
+import { NeokensCatalogue, type CatalogueSnapshot, type NeokensModelPolicy } from "./neokens-catalogue.js";
 import type { ModelProviderAdapter, VerifiedModelDescriptor } from "./model-gateway.js";
+import type { OmniFreePolicy } from "./omniroute-free-policy.js";
+import { UnexpectedFreeChargeError } from "./model-gateway.js";
 
 export interface ProviderUsageMetrics {
   promptTokens: number;
@@ -22,6 +25,7 @@ export interface HttpProviderInvocationResult {
 }
 
 export interface OmniRouteAdapterConfig {
+  freePolicies?: readonly OmniFreePolicy[];
   baseUrl?: string;
   apiKey?: string;
   timeoutMs?: number;
@@ -30,6 +34,7 @@ export interface OmniRouteAdapterConfig {
 }
 
 export interface NeokensAdapterConfig {
+  reviewedPolicies?: readonly NeokensModelPolicy[];
   baseUrl?: string;
   apiKey?: string;
   protocol?: "anthropic" | "openai_compatible";
@@ -44,6 +49,17 @@ function normalizeBaseUrl(raw: string): string {
     throw new ValidationError("Provider baseUrl must start with http:// or https://");
   }
   return trimmed;
+}
+
+// Estimated ceilings are not evidence of actual provider charges. Missing or
+// invalid cost data must leave the financial reservation held for reconciliation.
+function requireActualCost(response: Response, header: string): number {
+  const raw = response.headers.get(header)?.trim();
+  const cents = raw && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(cents) || cents < 0) {
+    throw new BudgetPolicyError("Provider actual cost unavailable; reconciliation required", "UNKNOWN_COST_BLOCKED");
+  }
+  return cents;
 }
 
 function classifyHttpFailure(
@@ -80,6 +96,8 @@ function classifyHttpFailure(
  */
 export class OmniRouteHttpAdapter implements ModelProviderAdapter {
   public readonly provider = "omniroute";
+  private readonly freePolicies: readonly OmniFreePolicy[] | undefined;
+  private readonly freeCatalogue: NeokensCatalogue | undefined;
   private readonly baseUrl: string | undefined;
   private readonly apiKey: string | undefined;
   private readonly timeoutMs: number;
@@ -92,6 +110,14 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
     this.timeoutMs = config.timeoutMs ?? 30_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.models = config.verifiedModels ?? [];
+    this.freePolicies = config.freePolicies;
+    if (config.freePolicies) {
+      if (config.freePolicies.length && this.baseUrl) {
+        const url = new URL(this.baseUrl);
+        if (url.username || url.password || url.search || url.hash || url.pathname !== "/v1" || (url.protocol !== "https:" && !["localhost","127.0.0.1","[::1]"].includes(url.hostname))) throw new ValidationError("Free OmniRoute must use HTTPS or a loopback /v1 endpoint");
+      }
+      this.freeCatalogue = new NeokensCatalogue(async () => ({data:(await this.discoverModels()).map(id=>({id}))}), config.freePolicies.map(p=>({...p, maxCostCentsPerCall:0, usdMicrosPerMillionTokens:0, supportsTools:false, supportsStructuredOutput:false})),300000,()=>Date.now(),"omniroute");
+    }
   }
 
   public isConfigured(): boolean {
@@ -99,7 +125,22 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
   }
 
   public listVerifiedModels(): readonly VerifiedModelDescriptor[] {
-    return this.models;
+    return this.freeCatalogue ? this.freeCatalogue.verifiedModels() : this.models;
+  }
+
+  public async refreshModels(): Promise<CatalogueSnapshot | undefined> { return this.freeCatalogue?.refresh(); }
+
+  public async invokeFree(request: {modelId:string;prompt:string;maxOutputTokens:number;idempotencyKey:string}): Promise<{text:string;actualCostCents:number|null}> {
+    const policy=this.freePolicies?.find(p=>p.modelId===request.modelId);
+    if (!this.baseUrl || !this.apiKey || !policy || !this.listVerifiedModels().some(m=>m.modelId===request.modelId && m.freeOnly)) throw new PolicyBlockedError("Free OmniRoute route is not reviewed and available", "TRANSPORT_UNCONFIGURED",503);
+    const response = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {method:"POST",headers:{Authorization:`Bearer ${this.apiKey}`,"Content-Type":"application/json","Idempotency-Key":request.idempotencyKey},body:JSON.stringify({model:request.modelId,max_tokens:request.maxOutputTokens,messages:[{role:"user",content:request.prompt}]}),redirect:"error",signal:AbortSignal.timeout(this.timeoutMs)});
+    const cost=response.headers.get("x-omniroute-cost-cents");
+    if (cost!==null && !/^0+$/.test(cost.trim())) throw new UnexpectedFreeChargeError();
+    if (!response.ok) throw classifyHttpFailure("omniroute",response.status,"Free provider request failed");
+    const payload=await response.json() as {model?:string;choices?:Array<{message?:{content?:string}}>};
+    const text=payload.choices?.[0]?.message?.content;
+    if (payload.model!==policy.responseModelId || typeof text!=="string" || !text.trim()) throw new PolicyBlockedError("Free provider model identity or response not verified", "TRANSPORT_UNCONFIGURED",502);
+    return {text,actualCostCents:cost===null?null:0};
   }
 
   public async healthCheck(): Promise<{ healthy: boolean; reason?: string }> {
@@ -113,7 +154,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
           Authorization: `Bearer ${this.apiKey}`,
           Accept: "application/json",
         },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
         return { healthy: false, reason: `HTTP ${response.status}` };
@@ -141,13 +182,14 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
         Authorization: `Bearer ${this.apiKey}`,
         Accept: "application/json",
       },
-      signal: AbortSignal.timeout(this.timeoutMs),
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      throw classifyHttpFailure("omniroute", response.status, body.slice(0, 200));
+      throw classifyHttpFailure("omniroute", response.status, "Catalogue request failed");
     }
-    const payload = (await response.json()) as { data?: Array<{ id?: string }> };
+    const body = await response.text();
+    if (Buffer.byteLength(body)>2000000) throw new ValidationError("OmniRoute catalogue too large");
+    const payload = JSON.parse(body) as { data?: Array<{ id?: string }> };
     return (payload.data ?? [])
       .map((item) => item.id)
       .filter((id): id is string => typeof id === "string" && id.trim().length > 0);
@@ -159,6 +201,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
     maxOutputTokens: number;
     idempotencyKey: string;
   }): Promise<HttpProviderInvocationResult> {
+    if (this.freePolicies) throw new PolicyBlockedError("Use the governed free-only OmniRoute lane","TRANSPORT_UNCONFIGURED",503);
     if (!this.baseUrl || !this.apiKey) {
       throw new PolicyBlockedError(
         "OmniRoute adapter is not configured (OMNIROUTE_BASE_URL / OMNIROUTE_API_KEY missing)",
@@ -179,7 +222,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
         max_tokens: request.maxOutputTokens,
         messages: [{ role: "user", content: request.prompt }],
       }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
     });
 
     if (!response.ok) {
@@ -206,11 +249,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
       });
     }
 
-    const costHeader = response.headers.get("x-omniroute-cost-cents");
-    const descriptor = this.models.find((m) => m.modelId === request.modelId);
-    const parsedHeaderCost =
-      costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
-    const actualCostCents = parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0;
+    const actualCostCents = requireActualCost(response, "x-omniroute-cost-cents");
 
     return {
       text,
@@ -226,6 +265,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
   }
 
   public async embed(input: string, modelId = "text-embedding-3-small"): Promise<number[]> {
+    if (this.freePolicies) throw new PolicyBlockedError("Embeddings require a separately reviewed policy","TRANSPORT_UNCONFIGURED",503);
     if (!this.baseUrl || !this.apiKey) {
       throw new PolicyBlockedError(
         "OmniRoute embedding transport is not configured",
@@ -244,7 +284,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
         Accept: "application/json",
       },
       body: JSON.stringify({ model: modelId, input: input.trim() }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
@@ -277,6 +317,7 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
   private readonly timeoutMs: number;
   private readonly models: readonly VerifiedModelDescriptor[];
   private readonly fetchImpl: typeof fetch;
+  private readonly catalogue: NeokensCatalogue | undefined;
 
   public constructor(config: NeokensAdapterConfig) {
     this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl) : undefined;
@@ -285,6 +326,7 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
     this.timeoutMs = config.timeoutMs ?? 45_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
     this.models = config.verifiedModels ?? [];
+    if (config.reviewedPolicies) this.catalogue = new NeokensCatalogue(() => this.fetchCatalogue(), config.reviewedPolicies);
   }
 
   public isConfigured(): boolean {
@@ -292,7 +334,23 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
   }
 
   public listVerifiedModels(): readonly VerifiedModelDescriptor[] {
-    return this.models;
+    return this.catalogue ? this.catalogue.verifiedModels() : this.models;
+  }
+
+  public async refreshModels(): Promise<CatalogueSnapshot | undefined> {
+    return this.catalogue?.refresh();
+  }
+
+  private async fetchCatalogue(): Promise<unknown> {
+    if (!this.baseUrl || !this.apiKey) throw new ValidationError("Neokens not configured");
+    const response = await this.fetchImpl(`${this.baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${this.apiKey}` },
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new ValidationError("Neokens catalogue request failed");
+    const body = await response.text();
+    if (Buffer.byteLength(body) > 2000000) throw new ValidationError("Neokens catalogue too large");
+    return JSON.parse(body) as unknown;
   }
 
   public async healthCheck(): Promise<{ healthy: boolean; reason?: string }> {
@@ -306,7 +364,7 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
           this.protocol === "anthropic"
             ? { "x-api-key": this.apiKey, "anthropic-version": "2023-06-01" }
             : { Authorization: `Bearer ${this.apiKey}` },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) {
         return { healthy: false, reason: `HTTP ${response.status}` };
@@ -336,8 +394,9 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
       );
     }
 
-    const descriptor = this.models.find((m) => m.modelId === request.modelId);
-
+    if (this.catalogue && !this.catalogue.verifiedModels().some(m => m.modelId === request.modelId)) {
+      throw new PolicyBlockedError("Neokens model is not currently reviewed and available", "TRANSPORT_UNCONFIGURED", 503);
+    }
     if (this.protocol === "anthropic") {
       const systemBlock = request.systemPrompt
         ? [
@@ -363,12 +422,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
           ...(systemBlock ? { system: systemBlock } : {}),
           messages: [{ role: "user", content: request.prompt }],
         }),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
       });
 
       if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw classifyHttpFailure("neokens", response.status, detail.slice(0, 240));
+        throw classifyHttpFailure("neokens", response.status, "Provider request failed");
       }
 
       const payload = (await response.json()) as {
@@ -395,13 +453,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
         });
       }
 
-      const costHeader = response.headers.get("x-neokens-cost-cents");
-      const parsedHeaderCost =
-        costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
+      const actualCostCents = requireActualCost(response, "x-neokens-cost-cents");
 
       return {
         text,
-        actualCostCents: parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0,
+        actualCostCents,
         usage: {
           promptTokens: Number(payload.usage?.input_tokens ?? 0),
           completionTokens: Number(payload.usage?.output_tokens ?? 0),
@@ -427,12 +483,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
           { role: "user", content: request.prompt },
         ],
       }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
     });
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw classifyHttpFailure("neokens", response.status, detail.slice(0, 240));
+      throw classifyHttpFailure("neokens", response.status, "Provider request failed");
     }
 
     const payload = (await response.json()) as {
@@ -449,13 +504,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
       });
     }
 
-    const costHeader = response.headers.get("x-neokens-cost-cents");
-    const parsedHeaderCost =
-      costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
+    const actualCostCents = requireActualCost(response, "x-neokens-cost-cents");
 
     return {
       text,
-      actualCostCents: parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0,
+      actualCostCents,
       usage: {
         promptTokens: Number(payload.usage?.prompt_tokens ?? 0),
         completionTokens: Number(payload.usage?.completion_tokens ?? 0),

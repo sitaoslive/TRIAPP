@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { ConflictError, NotFoundError, ValidationError } from "../../errors/app-error.js";
+import { ConflictError, NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import type { GhlRestV2Adapter } from "../integrations/external-adapters.js";
+import type { PrivateAssetService } from "../assets/asset-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type CampaignStatus =
@@ -90,14 +92,20 @@ export class CinemaService {
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
   private readonly outbox: EventOutboxService;
+  private readonly ghl: GhlRestV2Adapter;
+  private readonly assets: PrivateAssetService;
 
   public constructor(deps: {
+    ghl: GhlRestV2Adapter;
+    assets: PrivateAssetService;
     db: DatabaseClient;
     workspaces: WorkspaceService;
     financial: FinancialGovernor;
     emergency: EmergencyControlsService;
     outbox: EventOutboxService;
   }) {
+    this.ghl = deps.ghl;
+    this.assets = deps.assets;
     this.db = deps.db;
     this.workspaces = deps.workspaces;
     this.financial = deps.financial;
@@ -783,25 +791,78 @@ export class CinemaService {
     };
   }
 
+  private async getSchedule(workspaceId: string, scheduleId: string) {
+    const res = await this.db.query<{
+      channel: PublicationChannel; ghl_account_ref: string; caption: string; scheduled_for: string;
+      approved_asset_id: string; approved_asset_version: number | string; status: PublicationScheduleRecord["status"];
+      external_post_id: string | null;
+    }>("SELECT channel, ghl_account_ref, caption, scheduled_for, approved_asset_id, approved_asset_version, status, external_post_id FROM publication_schedules WHERE id = $1 AND workspace_id = $2", [scheduleId, workspaceId]);
+    if (!res.rows[0]) throw new NotFoundError("Scheduled publication not found");
+    return res.rows[0];
+  }
+
+  private verifyPostBinding(post: Record<string, unknown>, schedule: Awaited<ReturnType<CinemaService["getSchedule"]>>) {
+    const accounts = Array.isArray(post.accountIds) ? post.accountIds : [post.accountId];
+    if (accounts.length !== 1 || accounts[0] !== schedule.ghl_account_ref || post.summary !== schedule.caption) {
+      throw new ConflictError("GHL account or caption does not match the approved schedule");
+    }
+  }
+
+  /** Explicit owner dispatch only. A lost response leaves a reconciliation lock, never automatic resubmission. */
+  public async submitPublication(params: { workspaceId: string; actorUserId: string; scheduleId: string; approvedSha256: string }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    this.ghl.assertWorkspaceBinding(params.workspaceId);
+    await this.emergency.assertNotHalted([{ scopeType: "global_external_comms", scopeId: "global" }, { scopeType: "provider", scopeId: "ghl" }, { scopeType: "workspace", scopeId: params.workspaceId }]);
+    const schedule = await this.getSchedule(params.workspaceId, params.scheduleId);
+    if (schedule.external_post_id || schedule.status !== "scheduled") throw new ConflictError("Publication already dispatched or requires manual reconciliation");
+    const { asset, content } = await this.assets.getAssetContent({ workspaceId: params.workspaceId, actorUserId: params.actorUserId, assetId: schedule.approved_asset_id });
+    if (asset.version !== Number(schedule.approved_asset_version) || asset.sha256Checksum !== params.approvedSha256) {
+      throw new ConflictError("Explicit owner-approved asset digest/version does not match the stored media");
+    }
+    const platform = ({ instagram_reels: "instagram", facebook: "facebook", linkedin: "linkedin", tiktok: "tiktok" } as Partial<Record<PublicationChannel, string>>)[schedule.channel];
+    if (!platform || (["instagram", "tiktok"].includes(platform) && asset.mimeType !== "video/mp4")) {
+      throw new PolicyBlockedError("Channel requires additional commissioned media format support", "APPROVAL_REQUIRED", 403);
+    }
+    const scheduleDate = new Date(schedule.scheduled_for);
+    if (!Number.isFinite(scheduleDate.getTime()) || scheduleDate.getTime() <= Date.now()) throw new ValidationError("Schedule must be in the future");
+    const claimed = await this.db.query("UPDATE publication_schedules SET status = 'publishing', updated_at = $1 WHERE id = $2 AND workspace_id = $3 AND status = 'scheduled' AND external_post_id IS NULL", [new Date().toISOString(), params.scheduleId, params.workspaceId]);
+    if (claimed.rowCount !== 1) throw new ConflictError("Schedule already claimed");
+    const media = await this.ghl.uploadApprovedMedia(params.workspaceId, { content, mimeType: asset.mimeType, filename: asset.filename });
+    await this.emergency.assertNotHalted([{ scopeType: "global_external_comms", scopeId: "global" }, { scopeType: "provider", scopeId: "ghl" }, { scopeType: "workspace", scopeId: params.workspaceId }]);
+    const { postId } = await this.ghl.submitApprovedSocialPost(params.workspaceId, {
+      accountId: schedule.ghl_account_ref, platform, summary: schedule.caption, mediaUrl: media.url, mimeType: asset.mimeType,
+      scheduleDateIso: scheduleDate.toISOString(), type: platform === "instagram" ? "reel" : "post",
+    });
+    await this.db.query("UPDATE publication_schedules SET external_post_id = $1, updated_at = $2 WHERE id = $3 AND workspace_id = $4 AND status = 'publishing'", [postId, new Date().toISOString(), params.scheduleId, params.workspaceId]);
+    const evidence = await this.ghl.getSocialPost(params.workspaceId, postId);
+    this.verifyPostBinding(evidence, schedule);
+    if (evidence.status !== "scheduled" || typeof evidence.displayDate !== "string" || Date.parse(evidence.displayDate) !== scheduleDate.getTime() || !Array.isArray(evidence.media) || !evidence.media.some(row => row.url === media.url && row.type === asset.mimeType)) {
+      throw new ConflictError("GHL returned a post, but scheduling/media evidence does not match; reconcile before retry");
+    }
+    await this.db.query("UPDATE publication_schedules SET status = 'scheduled', updated_at = $1 WHERE id = $2 AND workspace_id = $3 AND external_post_id = $4 AND status = 'publishing'", [new Date().toISOString(), params.scheduleId, params.workspaceId, postId]);
+    return { status: "scheduled", externalPostId: postId, scheduleId: params.scheduleId };
+  }
+
   public async confirmPublished(params: {
     workspaceId: string;
     scheduleId: string;
     externalPostId: string;
     now?: Date;
   }): Promise<void> {
-    if (!params.externalPostId.trim()) {
-      throw new ValidationError("externalPostId is required to confirm live publication");
+    const schedule = await this.getSchedule(params.workspaceId, params.scheduleId);
+    if (!schedule.external_post_id || schedule.external_post_id !== params.externalPostId || !["scheduled", "published"].includes(schedule.status)) {
+      throw new ConflictError("No matching server-dispatched GHL post exists for this schedule");
     }
-    const nowIso = (params.now ?? new Date()).toISOString();
+    const evidence = await this.ghl.getSocialPost(params.workspaceId, schedule.external_post_id);
+    this.verifyPostBinding(evidence, schedule);
+    if (evidence.status !== "published" || evidence.error) throw new ConflictError("GHL has not independently confirmed publication");
+    if (schedule.status === "published") return;
     const res = await this.db.query(
-      `UPDATE publication_schedules
-       SET status = 'published', external_post_id = $1, updated_at = $2
-       WHERE id = $3 AND workspace_id = $4 AND status IN ('scheduled', 'publishing')`,
-      [params.externalPostId.trim(), nowIso, params.scheduleId, params.workspaceId],
+      `UPDATE publication_schedules SET status = 'published', updated_at = $1
+       WHERE id = $2 AND workspace_id = $3 AND external_post_id = $4 AND status = 'scheduled'`,
+      [(params.now ?? new Date()).toISOString(), params.scheduleId, params.workspaceId, schedule.external_post_id],
     );
-    if (res.rowCount === 0) {
-      throw new NotFoundError(`Scheduled publication not found: ${params.scheduleId}`);
-    }
+    if (res.rowCount !== 1) throw new ConflictError("Publication schedule changed during verification");
   }
 
   /**

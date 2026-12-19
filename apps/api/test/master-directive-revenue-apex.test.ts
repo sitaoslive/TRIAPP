@@ -7,6 +7,7 @@ import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
 
+const WORKER_SECRET = "test-worker-authentication-fixture-32chars";
 const TEST_SECRET = "test-secret-for-trinity-rebirth-master-directive-32chars";
 
 describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Handoff & APEX Briefing", () => {
@@ -28,7 +29,7 @@ describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Hand
     await applyCoreSchema(db);
 
     const app = buildApiApplication({
-      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET, INTERNAL_WORKER_SECRET: WORKER_SECRET, APEX_EXTERNAL_PLANNING_WORKSPACE_SLUG: "trinity-hq-master" }),
       db,
       logger: createLogger("error"),
     });
@@ -228,9 +229,44 @@ describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Hand
       headers,
       body: JSON.stringify({ workspaceId, command: "APEX, generate money." }),
     });
-    expect(((await cmdMoney.json()) as { result: { intent: string } }).result.intent).toBe(
-      "QUERY_TOP_OPPORTUNITIES",
-    );
+    const command = (await cmdMoney.json()) as { result: { intent: string; data: { jobId: string; jobStatus: string } } };
+    expect(command.result.intent).toBe("MISSION_PLANNING_QUEUED");
+    expect(command.result.data.jobStatus).toBe("pending");
+    const job = await app.services.nexus.getJob(workspaceId, command.result.data.jobId);
+    expect(job.jobType).toBe("apex.reasoning_plan");
+    expect(job.estimatedCostCents).toBe(0);
+    const lease = await app.services.nexus.leaseSpecificJob(workspaceId, job.id, "fixture-worker");
+    expect(lease?.status).toBe("leased");
+    const body = JSON.stringify({ workspaceId, jobId: job.id, workerId: "fixture-worker" });
+    const requestPlan = (auth: string) => fetch(`${baseUrl}/v1/internal/apex/plan`, {
+      method: "POST", headers: { Authorization: auth, "Content-Type": "application/json" }, body,
+    });
+    expect((await requestPlan("Bearer wrong")).status).toBe(401);
+    expect((await requestPlan(`Bearer ${WORKER_SECRET}`)).status).toBe(503);
+    let called = 0;
+    app.services.modelGateway.registerAdapter({
+      provider: "omniroute",
+      healthCheck: async () => ({ healthy: true }),
+      listVerifiedModels: () => [{ provider: "omniroute", modelId: "fixture-model",
+        tier: "reasoning", supportsTools: false, supportsStructuredOutput: false, maxCostCentsPerCall: 0,
+        catalogueVerified: true, freeOnly: true }],
+      invoke: async () => { throw new Error("Paid or ungoverned fixture invocation"); },
+      invokeFree: async req => { called++; expect(req.prompt).toContain("generate money");
+        return { text: "Review the verified offer, prepare a proposal, and request owner approval.", actualCostCents: 0 }; },
+    });
+    const planned = await requestPlan(`Bearer ${WORKER_SECRET}`);
+    expect(planned.status).toBe(200);
+    expect(await planned.json()).toMatchObject({ status: "plan_ready_for_owner_review", externalActionsExecuted: false, actualCostCents: 0 });
+    expect(called).toBe(1);
+    expect((await requestPlan(`Bearer ${WORKER_SECRET}`)).status).toBe(409);
+    expect(called).toBe(1);
+
+    const ownerSession = await fetch(`${baseUrl}/v1/auth/owner-session?workspaceId=${workspaceId}`, { headers });
+    expect(ownerSession.status).toBe(200);
+    expect(await ownerSession.json()).toMatchObject({ userId: "owner-daniela", workspace: { id: workspaceId } });
+    const outsider = await fetch(`${baseUrl}/v1/auth/owner-session?workspaceId=${workspaceId}`,
+      { headers: { Authorization: `Bearer ${app.services.auth.signToken("unrelated")}` } });
+    expect(outsider.status).toBe(403);
 
     const cmdEvidence = await fetch(`${baseUrl}/v1/jarvis/command`, {
       method: "POST",

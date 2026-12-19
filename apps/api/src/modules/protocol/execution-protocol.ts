@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { AppError } from "../../errors/app-error.js";
+import { AppError, ConflictError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
@@ -245,7 +245,12 @@ export class GovernedExecutionProtocol {
   }
 
   public registerCapabilityExecutor(descriptor: CapabilityExecutorDescriptor): void {
-    this.capabilityRegistry.set(descriptor.capabilityId.trim(), descriptor);
+    const id = descriptor.capabilityId.trim();
+    if (!id || !Number.isSafeInteger(descriptor.timeoutMs) || descriptor.timeoutMs < 1 || descriptor.timeoutMs > 120000) {
+      throw new ValidationError("Capability ID and timeout between 1 and 120000 ms required");
+    }
+    if (this.capabilityRegistry.has(id)) throw new ConflictError(`Capability already registered: ${id}`);
+    this.capabilityRegistry.set(id, { ...descriptor, capabilityId: id });
   }
 
   public listRegisteredCapabilities(): Array<Omit<CapabilityExecutorDescriptor, "executor">> {
@@ -428,13 +433,25 @@ export class GovernedExecutionProtocol {
         };
       }
 
+      const descriptor = this.capabilityRegistry.get(req.capabilityId.trim());
+      if (descriptor && !req.hermesExecutor) {
+        if (descriptor.workspaceRestrictions === "owner_only") {
+          await this.workspaces.assertWorkspaceAccess(req.workspaceId, req.actorUserId, "owner");
+        }
+        if (descriptor.requiresApproval || descriptor.costClassification === "prepaid_budgeted") {
+          throw new PolicyBlockedError("Capability requires a commissioned durable approval and billing executor", "APPROVAL_REQUIRED", 403);
+        }
+        if (req.estimatedCostCents !== 0) throw new ValidationError("Deterministic capability cannot reserve paid resources");
+      }
       // Emergency Controls Check
       const haltScopes: Array<{
-        scopeType: "global_autonomous_missions" | "global_paid_execution" | "workspace";
+        scopeType: "global_autonomous_missions" | "global_paid_execution" | "workspace" | "agent" | "provider";
         scopeId: string;
       }> = [
         { scopeType: "global_autonomous_missions", scopeId: "global" },
         { scopeType: "workspace", scopeId: req.workspaceId },
+        { scopeType: "agent", scopeId: req.producerAgent.trim() },
+        ...(req.provider ? [{ scopeType: "provider" as const, scopeId: req.provider }] : []),
       ];
       if (req.estimatedCostCents > 0) {
         haltScopes.push({ scopeType: "global_paid_execution", scopeId: "global" });
@@ -749,11 +766,8 @@ export class GovernedExecutionProtocol {
         timestamp: now.toISOString(),
       };
     } catch (err) {
-      if (financeReservationId) {
-        await this.financial
-          .releaseReservation(req.workspaceId, financeReservationId)
-          .catch(() => undefined);
-      }
+      // A failed / interrupted execution is not evidence of zero external cost.
+      // Keep the reservation until independent reconciliation establishes the charge.
       const protocolError = classifyProtocolError(err, "NEXUS");
       return {
         protocolVersion: "1.0.0",

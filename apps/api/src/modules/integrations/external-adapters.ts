@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { AppError, AuthorizationError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { AppError, AuthorizationError, ConflictError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -25,6 +25,7 @@ export class GhlRestV2Adapter {
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly locationId: string | undefined;
+  private readonly workspaceId: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
@@ -32,12 +33,14 @@ export class GhlRestV2Adapter {
     baseUrl?: string;
     apiKey?: string;
     locationId?: string;
+    workspaceId?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
   }) {
     this.baseUrl = normalizeUrl(config.baseUrl ?? "https://services.leadconnectorhq.com");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.locationId = config.locationId?.trim() || undefined;
+    this.workspaceId = config.workspaceId?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
@@ -66,6 +69,109 @@ export class GhlRestV2Adapter {
       );
     }
     return { apiKey: this.apiKey, locationId: this.locationId };
+  }
+
+  /** A single sub-account credential is never shared across TRIAPP workspaces. */
+  public assertWorkspaceBinding(workspaceId: string, locationId?: string): string {
+    const auth = this.requireAuth();
+    if (!this.workspaceId) throw new PolicyBlockedError("GHL_WORKSPACE_ID is not configured", "TRANSPORT_UNCONFIGURED", 503);
+    if (this.workspaceId !== workspaceId || (locationId !== undefined && locationId !== auth.locationId)) {
+      throw new AuthorizationError("GHL location is not authorized for this workspace");
+    }
+    return auth.locationId;
+  }
+
+  private async requestV3(path: string, options: RequestInit = {}): Promise<Record<string, unknown>> {
+    const { apiKey } = this.requireAuth();
+    const response = await this.fetchImpl(this.baseUrl + path, {
+      ...options, headers: { ...options.headers, Authorization: `Bearer ${apiKey}`, Version: "v3", Accept: "application/json" },
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: response.status === 429 ? 429 : 502, message: `GHL API request failed (HTTP ${response.status})` });
+    const body: unknown = await response.json();
+    if (!body || typeof body !== "object" || Array.isArray(body) || (body as Record<string, unknown>).success === false) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "GHL API response invalid or unsuccessful" });
+    }
+    return body as Record<string, unknown>;
+  }
+
+  public async discoverResources(workspaceId: string) {
+    const locationId = this.assertWorkspaceBinding(workspaceId);
+    const query = new URLSearchParams({ locationId }).toString();
+    const clean = (item: unknown) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw new ValidationError("Invalid GHL resource");
+      const row = item as Record<string, unknown>;
+      if (row.locationId !== undefined && row.locationId !== locationId) throw new AuthorizationError("GHL returned a mismatched location");
+      const id = row.id ?? row._id;
+      if (typeof id !== "string" || !id) throw new ValidationError("GHL resource has no identifier");
+      return { id, name: typeof row.name === "string" ? row.name : null,
+        status: typeof row.status === "string" ? row.status : null,
+        platform: typeof row.platform === "string" ? row.platform : null,
+        active: typeof row.active === "boolean" ? row.active : null,
+        isExpired: typeof row.isExpired === "boolean" ? row.isExpired : null,
+        stages: Array.isArray(row.stages) ? row.stages.map(stage => {
+          const st = stage as Record<string, unknown>;
+          if (typeof st.id !== "string") throw new ValidationError("GHL pipeline stage has no identifier");
+          return { id: st.id, name: typeof st.name === "string" ? st.name : null };
+        }) : undefined };
+    };
+    const select = (items: unknown) => { if (!Array.isArray(items)) throw new ValidationError("GHL resource collection missing"); return items.map(clean); };
+    const tasks = [
+      ["pipelines", `/opportunities/pipelines?${query}`, (data: Record<string, unknown>) => select(data.pipelines)],
+      ["workflows", `/workflows?${query}`, (data: Record<string, unknown>) => select(data.workflows)],
+      ["socialAccounts", `/social-media-posting/${encodeURIComponent(locationId)}/accounts`, (data: Record<string, unknown>) => select((data.results as Record<string, unknown> | undefined)?.accounts)],
+      ["funnels", `/funnels/funnel/list?${query}&limit=50&offset=0`, (data: Record<string, unknown>) => select(Array.isArray(data.funnels) ? data.funnels : data.funnels && typeof data.funnels === "object" ? [data.funnels] : undefined)],
+    ] as const;
+    const groups = await Promise.all(tasks.map(async ([kind, path, parse]) => {
+      try { return { kind, status: "verified" as const, resources: parse(await this.requestV3(path)) }; }
+      catch { return { kind, status: "unavailable" as const, resources: null }; }
+    }));
+    return { locationId, checkedAt: new Date().toISOString(), complete: false, groups,
+      note: "Bounded read-only inventory; funnels are first page only; unavailable groups are not empty inventories." };
+  }
+
+  public async getSocialPost(workspaceId: string, postId: string) {
+    const locationId = this.assertWorkspaceBinding(workspaceId);
+    if (!postId.trim()) throw new ValidationError("GHL post identifier required");
+    const data = await this.requestV3(`/social-media-posting/${encodeURIComponent(locationId)}/posts/${encodeURIComponent(postId)}`);
+    const post = (data.results as Record<string, unknown> | undefined)?.post as Record<string, unknown> | undefined;
+    if (data.success !== true || !post || post._id !== postId || post.locationId !== locationId || typeof post.status !== "string") {
+      throw new ConflictError("GHL post identity or provider status could not be verified");
+    }
+    return post;
+  }
+
+  public async uploadApprovedMedia(workspaceId: string, file: { content: Uint8Array; mimeType: string; filename: string }) {
+    this.assertWorkspaceBinding(workspaceId);
+    if (!["image/jpeg", "image/png", "video/mp4"].includes(file.mimeType) || file.content.byteLength === 0 || file.content.byteLength > 16 * 1024 * 1024) {
+      throw new ValidationError("Unsupported or oversized approved social media");
+    }
+    const data = new FormData();
+    data.append("file", new Blob([new Uint8Array(file.content)], { type: file.mimeType }), file.filename);
+    data.append("hosted", "false");
+    const result = await this.requestV3("/medias/upload-file", { method: "POST", body: data });
+    if (typeof result.fileId !== "string" || typeof result.url !== "string" || !result.url.startsWith("https://")) {
+      throw new ConflictError("GHL media upload did not return an HTTPS media identifier");
+    }
+    return { fileId: result.fileId, url: result.url };
+  }
+
+  public async submitApprovedSocialPost(workspaceId: string, input: { accountId: string; platform: string; summary: string; mediaUrl: string; mimeType: string; scheduleDateIso: string; type: "post" | "reel" }) {
+    const locationId = this.assertWorkspaceBinding(workspaceId);
+    const accounts = await this.requestV3(`/social-media-posting/${encodeURIComponent(locationId)}/accounts`);
+    const rows = (accounts.results as Record<string, unknown> | undefined)?.accounts;
+    if (!Array.isArray(rows) || !rows.some(row => row.id === input.accountId && row.locationId === locationId && row.platform === input.platform && row.active === true && row.isExpired === false)) {
+      throw new AuthorizationError("Social account is not active and authorized in the bound GHL location");
+    }
+    const response = await this.requestV3(`/social-media-posting/${encodeURIComponent(locationId)}/posts`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountIds: [input.accountId], summary: input.summary, media: [{ url: input.mediaUrl, type: input.mimeType }], scheduleDate: input.scheduleDateIso, status: "scheduled", type: input.type }),
+    });
+    const post = (response.results as Record<string, unknown> | undefined)?.post as Record<string, unknown> | undefined;
+    if (response.success !== true || !post || typeof post._id !== "string" || !post._id) {
+      throw new ConflictError("GHL submission has no confirmed post identifier; reconcile manually before retrying");
+    }
+    return { postId: post._id };
   }
 
   public async upsertContact(input: {
@@ -230,12 +336,51 @@ export class StripeHttpAdapter {
     return true;
   }
 
+  /** Retrieve processor-authoritative evidence; a signed notification alone is not settlement proof. */
+  public async getCapturedPayment(paymentIntentId: string): Promise<{
+    amountCents: number; currency: string; feeCents: number; workspaceId: string; orderId: string;
+  }> {
+    if (!this.secretKey) {
+      throw new PolicyBlockedError("Stripe payment reconciliation is not configured", "TRANSPORT_UNCONFIGURED", 503);
+    }
+    if (!/^pi_[a-zA-Z0-9_]+$/.test(paymentIntentId)) {
+      throw new ValidationError("Invalid Stripe payment intent ID");
+    }
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/payment_intents/${encodeURIComponent(paymentIntentId)}?expand[]=latest_charge.balance_transaction`,
+      { headers: { Authorization: `Bearer ${this.secretKey}` }, signal: AbortSignal.timeout(this.timeoutMs) },
+    );
+    if (!res.ok) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "Stripe payment reconciliation failed" });
+    }
+    const payment = (await res.json()) as {
+      id?: string; status?: string; amount_received?: number; currency?: string;
+      metadata?: { workspaceId?: string; orderId?: string };
+      latest_charge?: { paid?: boolean; captured?: boolean; amount_captured?: number; currency?: string;
+        balance_transaction?: { fee?: number; currency?: string } };
+    };
+    const charge = payment.latest_charge;
+    const fee = charge?.balance_transaction?.fee;
+    if (payment.id !== paymentIntentId || payment.status !== "succeeded" ||
+        charge?.paid !== true || charge.captured !== true ||
+        !Number.isSafeInteger(payment.amount_received) || !payment.amount_received ||
+        charge.amount_captured !== payment.amount_received || charge.currency !== payment.currency ||
+        charge.balance_transaction?.currency !== payment.currency ||
+        typeof fee !== "number" || !Number.isSafeInteger(fee) || fee < 0 ||
+        !payment.currency || !payment.metadata?.workspaceId || !payment.metadata.orderId) {
+      throw new ConflictError("Stripe capture, fee or order evidence is not yet verified");
+    }
+    return { amountCents: payment.amount_received, currency: payment.currency, feeCents: fee,
+      workspaceId: payment.metadata.workspaceId, orderId: payment.metadata.orderId };
+  }
+
   public async createCheckoutSession(input: {
     stripePriceId: string;
     successUrl: string;
     cancelUrl: string;
     clientReferenceId: string;
     idempotencyKey: string;
+    workspaceId?: string;
   }): Promise<{ sessionId: string; checkoutUrl: string }> {
     if (!this.secretKey) {
       throw new PolicyBlockedError(
@@ -252,6 +397,12 @@ export class StripeHttpAdapter {
       cancel_url: input.cancelUrl,
       client_reference_id: input.clientReferenceId,
     });
+    if (input.workspaceId) {
+      for (const prefix of ["metadata", "payment_intent_data[metadata]"]) {
+        form.set(`${prefix}[workspaceId]`, input.workspaceId);
+        form.set(`${prefix}[orderId]`, input.clientReferenceId);
+      }
+    }
     const res = await this.fetchImpl(`${this.baseUrl}/checkout/sessions`, {
       method: "POST",
       headers: {
@@ -526,13 +677,17 @@ export class ApifyHttpAdapter {
 /**
  * Render Native Cloud OS (Section 11): Primary Render Workflows Execution Adapter
  * with strictly opt-in emergency n8n webhook failover backup (disabled by default).
- * Render is ALWAYS attempted first; backup failover executes ONLY when Render fails
- * or is unconfigured AND N8N_BACKUP_ENABLED=true with N8N_BACKUP_WEBHOOK_URL configured.
+ * The selected Render account is primary; an ambiguous submission is never
+ * automatically retried across accounts. n8n is allowed only before any Render submission.
  */
 export class RenderWorkflowsAdapter {
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly serviceId: string | undefined;
+  private readonly workflowSlug: string | undefined;
+  private readonly secondaryApiKey: string | undefined;
+  private readonly secondaryWorkflowSlug: string | undefined;
+  private readonly activeAccount: "primary" | "secondary";
   private readonly backupEnabled: boolean;
   private readonly backupWebhookUrl: string | undefined;
   private readonly backupSigningSecret: string | undefined;
@@ -540,18 +695,18 @@ export class RenderWorkflowsAdapter {
   private readonly fetchImpl: typeof fetch;
 
   public constructor(config: {
-    baseUrl?: string;
-    apiKey?: string;
-    serviceId?: string;
-    backupEnabled?: boolean;
-    backupWebhookUrl?: string;
-    backupSigningSecret?: string;
-    timeoutMs?: number;
-    fetchImpl?: typeof fetch;
+    baseUrl?: string; apiKey?: string; serviceId?: string; workflowSlug?: string;
+    secondaryApiKey?: string; secondaryWorkflowSlug?: string; activeAccount?: "primary" | "secondary";
+    backupEnabled?: boolean; backupWebhookUrl?: string; backupSigningSecret?: string;
+    timeoutMs?: number; fetchImpl?: typeof fetch;
   }) {
     this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.render.com/v1");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.serviceId = config.serviceId?.trim() || undefined;
+    this.workflowSlug = config.workflowSlug?.trim() || undefined;
+    this.secondaryApiKey = config.secondaryApiKey?.trim() || undefined;
+    this.secondaryWorkflowSlug = config.secondaryWorkflowSlug?.trim() || undefined;
+    this.activeAccount = config.activeAccount ?? "primary";
     this.backupEnabled = config.backupEnabled ?? false;
     this.backupWebhookUrl = config.backupWebhookUrl?.trim() || undefined;
     this.backupSigningSecret = config.backupSigningSecret?.trim() || undefined;
@@ -559,156 +714,94 @@ export class RenderWorkflowsAdapter {
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 
+  private selectedAccount(): { key?: string; slug?: string } {
+    const key = this.activeAccount === "secondary" ? this.secondaryApiKey : this.apiKey;
+    const slug = this.activeAccount === "secondary" ? this.secondaryWorkflowSlug : this.workflowSlug;
+    return { ...(key ? { key } : {}), ...(slug ? { slug } : {}) };
+  }
+
   public isConfigured(): boolean {
-    return Boolean(this.apiKey && this.serviceId);
+    const {key, slug} = this.selectedAccount();
+    return Boolean(key && slug && /^[a-zA-Z0-9][a-zA-Z0-9-]{0,127}$/.test(slug) && !slug.startsWith("wfl-"));
   }
 
   public isBackupConfigured(): boolean {
-    return Boolean(this.backupEnabled && this.backupWebhookUrl);
+    return Boolean(this.backupEnabled && this.backupWebhookUrl?.startsWith("https://") && this.backupSigningSecret && this.backupSigningSecret.length >= 32);
   }
 
   public getHealth(): IntegrationHealthSnapshot {
-    const backupNote = this.isBackupConfigured()
-      ? " (emergency n8n failover backup armed)"
-      : " (n8n backup disabled)";
     return {
       id: "render_workflows",
       configured: this.isConfigured(),
       healthState: this.isConfigured() ? "unverified" : "authentication_required",
-      detail: this.isConfigured()
-        ? `Render Workflows API key and service ID configured; Render is primary${backupNote}`
-        : `RENDER_API_KEY or RENDER_WORKFLOW_SERVICE_ID missing (falls back cleanly to persistent NEXUS worker)${backupNote}`,
-    };
-  }
-
-  private async dispatchEmergencyBackup(
-    input: {
-      missionId: string;
-      taskId: string;
-      workspaceId: string;
-      idempotencyKey: string;
-      taskName: string;
-      artifactRefs: string[];
-    },
-    primaryFailureReason: string,
-  ): Promise<{ renderRunId: string; status: string; executionBackend: "n8n_emergency_backup" }> {
-    if (!this.backupEnabled || !this.backupWebhookUrl) {
-      throw new PolicyBlockedError(
-        "Emergency backup webhook is disabled; Render/NEXUS remains primary",
-        "TRANSPORT_UNCONFIGURED",
-        503,
-      );
-    }
-    const body = JSON.stringify({
-      failoverReason: primaryFailureReason,
-      missionId: input.missionId,
-      taskId: input.taskId,
-      workspaceId: input.workspaceId,
-      taskName: input.taskName,
-      artifactRefs: input.artifactRefs,
-    });
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      "X-Trinity-Backup-Origin": "render_failover",
-      "Idempotency-Key": input.idempotencyKey,
-    };
-    if (this.backupSigningSecret) {
-      headers["X-Trinity-Signature"] = createHmac("sha256", this.backupSigningSecret)
-        .update(body)
-        .digest("hex");
-    }
-    const res = await this.fetchImpl(this.backupWebhookUrl, {
-      method: "POST",
-      headers,
-      body,
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
-    if (!res.ok) {
-      throw new AppError({
-        code: "INTERNAL_ERROR",
-        statusCode: 502,
-        message: `Emergency failover backup dispatch also failed (HTTP ${res.status})`,
-      });
-    }
-    let payload: { id?: string; executionId?: string; status?: string } = {};
-    try {
-      payload = (await res.json()) as { id?: string; executionId?: string; status?: string };
-    } catch {
-      payload = {};
-    }
-    return {
-      renderRunId: payload.executionId ?? payload.id ?? `bkp-${input.taskId}`,
-      status: payload.status ?? "queued_via_emergency_backup",
-      executionBackend: "n8n_emergency_backup",
+      detail: `Render account: ${this.activeAccount}; workflow slug ${this.isConfigured() ? "configured" : "missing"}; service ID ${this.serviceId ? "set" : "missing"}; n8n emergency backup ${this.isBackupConfigured() ? "armed" : "disabled"}`,
     };
   }
 
   public async dispatchTask(input: {
-    missionId: string;
-    taskId: string;
-    workspaceId: string;
-    idempotencyKey: string;
-    taskName: string;
-    artifactRefs: string[];
-  }): Promise<{ renderRunId: string; status: string; executionBackend?: "render_primary" | "n8n_emergency_backup" }> {
-    if (!this.apiKey || !this.serviceId) {
-      if (this.isBackupConfigured()) {
-        return this.dispatchEmergencyBackup(input, "render_unconfigured");
-      }
-      throw new PolicyBlockedError(
-        "Render Workflows adapter is not configured (RENDER_API_KEY / RENDER_WORKFLOW_SERVICE_ID missing); use persistent NEXUS worker fallback",
-        "TRANSPORT_UNCONFIGURED",
-        503,
-      );
+    missionId: string; taskId: string; workspaceId: string; idempotencyKey: string;
+    taskName: string; artifactRefs: string[];
+  }): Promise<{ renderRunId: string; status: string; executionBackend?: "render_primary" | "render_secondary" | "n8n_emergency_backup" }> {
+    // Only the actual registered, bounded diagnostic is supported until further
+    // handlers receive their own approval, typed contract and runtime proof.
+    if (input.taskName !== "system.diagnostic.ping" || input.artifactRefs.length !== 0 ||
+        ![input.missionId, input.taskId, input.workspaceId, input.idempotencyKey]
+          .every(v => /^[A-Za-z0-9_.:-]{1,128}$/.test(v))) {
+      throw new PolicyBlockedError("Render dispatch requires a registered zero-cost diagnostic and opaque IDs", "TOOL_NOT_REGISTERED", 403);
     }
-    const body = JSON.stringify({
-      serviceId: this.serviceId,
-      missionId: input.missionId,
-      taskId: input.taskId,
-      workspaceId: input.workspaceId,
-      taskName: input.taskName,
-      artifactRefs: input.artifactRefs,
-    });
-    const signature = createHmac("sha256", this.apiKey).update(body).digest("hex");
-
-    let res: Response;
-    try {
-      res = await this.fetchImpl(`${this.baseUrl}/workflows/${encodeURIComponent(this.serviceId)}/runs`, {
-        method: "POST",
+    const envelope = {
+      missionId: input.missionId, taskId: input.taskId, workspaceId: input.workspaceId,
+      idempotencyKey: input.idempotencyKey, taskName: input.taskName, artifactRefs: [] as string[],
+    };
+    const account = this.selectedAccount();
+    if (!this.isConfigured() || !account.key || !account.slug) {
+      // No submission attempted, so this is the only automatic n8n branch.
+      // The owner must explicitly configure and arm the emergency webhook.
+      if (!this.isBackupConfigured() || !this.backupWebhookUrl || !this.backupSigningSecret) {
+        throw new PolicyBlockedError("Render workflow credentials/slug not configured; backup disabled", "TRANSPORT_UNCONFIGURED", 503);
+      }
+      const body = JSON.stringify(envelope);
+      const res = await this.fetchImpl(this.backupWebhookUrl, {
+        method: "POST", redirect: "error",
         headers: {
-          Authorization: `Bearer ${this.apiKey}`,
           "Content-Type": "application/json",
-          "X-Trinity-Signature": signature,
+          Authorization: `Bearer ${this.backupSigningSecret}`,
+          "X-Trinity-Signature": createHmac("sha256", this.backupSigningSecret).update(body).digest("hex"),
           "Idempotency-Key": input.idempotencyKey,
         },
-        body,
+        body, signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      if (!res.ok) throw new AppError({code:"INTERNAL_ERROR",statusCode:502,message:`n8n backup dispatch failed (HTTP ${res.status})`});
+      const receipt = await res.json() as {jobId?: unknown; status?: unknown};
+      if (typeof receipt.jobId !== "string" || !receipt.jobId || receipt.status !== "submitted") {
+        throw new AppError({code:"INTERNAL_ERROR",statusCode:502,message:"n8n did not return a NEXUS submission receipt"});
+      }
+      return {renderRunId:receipt.jobId,status:"submitted",executionBackend:"n8n_emergency_backup"};
+    }
+    // Render's idempotency is scoped to a workflow and lasts 24 hours.
+    // Use the canonical workspace/mission/task key; never silently change account
+    // after possible acceptance. NEXUS also deduplicates independently.
+    const renderKey = createHmac("sha256", "triapp-render-dispatch-v1")
+      .update(JSON.stringify([input.workspaceId,input.missionId,input.taskId,input.idempotencyKey])).digest("hex");
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`${this.baseUrl}/task-runs`, {
+        method: "POST", redirect: "error",
+        headers: {Authorization:`Bearer ${account.key}`,"Content-Type":"application/json"},
+        body: JSON.stringify({task:`${account.slug}/triapp_dispatch`,input:[envelope],idempotencyKey:renderKey}),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-    } catch (err) {
-      if (this.isBackupConfigured()) {
-        return this.dispatchEmergencyBackup(
-          input,
-          err instanceof Error ? err.message : "render_network_error",
-        );
-      }
-      throw err;
+    } catch {
+      throw new AppError({code:"INTERNAL_ERROR",statusCode:503,message:"Render outcome unknown; reconcile run before any retry or failover"});
     }
-
     if (!res.ok) {
-      if (res.status >= 500 && this.isBackupConfigured()) {
-        return this.dispatchEmergencyBackup(input, `render_http_${res.status}`);
-      }
-      throw new AppError({
-        code: "INTERNAL_ERROR",
-        statusCode: res.status === 429 ? 429 : 502,
-        message: `Render Workflows dispatch failed (HTTP ${res.status})`,
-      });
+      throw new AppError({code:"INTERNAL_ERROR",statusCode:res.status===429?429:502,
+        message:`Render dispatch rejected (HTTP ${res.status}); reconcile before changing account or activating backup`});
     }
-    const payload = (await res.json()) as { id?: string; status?: string };
-    return {
-      renderRunId: payload.id ?? `rnd-${input.taskId}`,
-      status: payload.status ?? "queued",
-      executionBackend: "render_primary",
-    };
+    const payload = await res.json() as {id?:unknown;status?:unknown};
+    if (typeof payload.id !== "string" || !payload.id || typeof payload.status !== "string" || !payload.status) {
+      throw new AppError({code:"INTERNAL_ERROR",statusCode:502,message:"Render response missing run receipt; reconcile before retry"});
+    }
+    return {renderRunId:payload.id,status:payload.status,executionBackend:this.activeAccount==="secondary"?"render_secondary":"render_primary"};
   }
 }

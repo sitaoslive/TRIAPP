@@ -29,7 +29,7 @@ describe("WP-2E: NexusOrchestrator", () => {
     const governor = new FinancialGovernor(db, true);
     const outbox = new EventOutboxService(db);
     const nexus = new NexusOrchestrator(db, governor, outbox);
-    return { workspace, governor, outbox, nexus };
+    return { db, workspace, governor, outbox, nexus };
   }
 
   it("blocks paid jobs without budget policy and settles budget on complete/fail", async () => {
@@ -86,6 +86,25 @@ describe("WP-2E: NexusOrchestrator", () => {
       "nexus.job.submitted",
       "nexus.job.completed",
     ]);
+  });
+
+  it("retains uncertain paid reservations and prevents expired paid dispatch replay", async () => {
+    const { db, workspace, governor, nexus } = await setup();
+    await governor.setPolicy({workspaceId:workspace.id,prepaidOnly:true,dailyCapCents:50,weeklyCapCents:100,monthlyCapCents:200});
+    const now = new Date();
+    const paid = await nexus.submitJob({workspaceId:workspace.id,jobType:"paid.fixture",idempotencyKey:"uncertain",payload:{},estimatedCostCents:10,provider:"neokens",prepaidWalletVerified:true,now});
+    await nexus.leaseSpecificJob(workspace.id,paid.id,"worker-a",5,now);
+    const later = new Date(now.getTime()+10000);
+    expect((await nexus.recoverStaleLeases(later)).recoveredCount).toBe(0);
+    expect(await nexus.leaseNextJob(workspace.id,"worker-b",60,later)).toBeNull();
+    expect(await nexus.leaseSpecificJob(workspace.id,paid.id,"worker-b",60,later)).toBeNull();
+    await expect(nexus.cancelJob({workspaceId:workspace.id,jobId:paid.id})).rejects.toThrow(/reconciliation/);
+    await expect(nexus.completeJob({workspaceId:workspace.id,jobId:paid.id,workerId:"worker-a",result:{}})).rejects.toThrow(/actual cost evidence/);
+    await nexus.failJob({workspaceId:workspace.id,jobId:paid.id,workerId:"worker-a",errorMessage:"Provider timeout"});
+    expect((await db.query("SELECT status FROM budget_reservations WHERE id=$1",[paid.reservationId])).rows[0]).toMatchObject({status:"held"});
+    const pending = await nexus.submitJob({workspaceId:workspace.id,jobType:"paid.fixture",idempotencyKey:"never-dispatched",payload:{},estimatedCostCents:10,provider:"neokens",prepaidWalletVerified:true});
+    expect((await nexus.cancelJob({workspaceId:workspace.id,jobId:pending.id}))?.status).toBe("cancelled");
+    expect((await db.query("SELECT status FROM budget_reservations WHERE id=$1",[pending.reservationId])).rows[0]).toMatchObject({status:"released"});
   });
 
   it("tracks real worker heartbeats and filters stale workers", async () => {

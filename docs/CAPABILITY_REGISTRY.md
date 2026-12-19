@@ -25,7 +25,7 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-EXT-SUPABASE` | External DB | Live Supabase `triapp` isolated schema (22 tables, 22 RLS policies, 0 security advisor findings) on `Trinityai` (`fboljvcgbtoijbfbojjs`) | `ACTIVE_LOCAL` | Live-verified via Supabase MCP (`WP-3B`) |
 | `CAP-EXT-STRIPE` | Commerce | Live checkout & webhook settlement | `BLOCKED_EXTERNAL` | Requires tax confirmation & Stripe keys |
 | `CAP-EXT-GHL` | CRM | Outbound GoHighLevel messaging & booking relay | `BLOCKED_EXTERNAL` | Requires verified sender, address, unsubscribe & HMAC |
-| `CAP-EXT-AI-MEDIA` | AI Providers | Neokens, Apify, fal.ai, LTX, ElevenLabs execution | `BLOCKED_EXTERNAL` | Requires owner budget policy & prepaid verification |
+| `CAP-EXT-AI-MEDIA` | AI Providers | Neokens, Apify, LTX, ElevenLabs execution | `BLOCKED_EXTERNAL` | Requires owner budget policy & prepaid verification |
 | `CAP-EXT-PUSH` | Mobile | Native Android/FCM or iOS/APNs push notifications | `BLOCKED_EXTERNAL` | Requires Firebase/APNs commissioning & device tests |
 | `CAP-TOOL-GATEWAY` | Security | Deterministic Tool Gateway (schema, RBAC, approval, budget, halt gates) | `ACTIVE_LOCAL` | WP-2H verified |
 | `CAP-EMERGENCY-CONTROLS` | Governance | Owner emergency halts (global paid, comms, missions, workspace, agent, provider) | `ACTIVE_LOCAL` | WP-2H verified |
@@ -39,3 +39,6 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-TRI-ANDROID` | Mobile | TRI Native Android Kotlin/Compose shell (Trinity theme, 5 destinations, fail-closed) | `PLANNED` | Source implemented; APK build requires JDK 17 + Android SDK + physical device |
 | `CAP-PYTHON-WORKER` | Worker | Python 3.12 FastAPI + psycopg pool + NEXUS/Outbox/Audit/Hermes worker | `ACTIVE_LOCAL` | WP-5C verified (`pytest` 12/12 passed) |
 | `CAP-GOVERNANCE-AUDIT` | Governance | Immutable `audit_logs` trail & owner `approval_requests` workflow (API + Worker + Supabase RLS) | `ACTIVE_LOCAL` | Live-verified DB + E2E HTTP + Pytest |
+
+## Part IV runtime discovery (reconciliation candidate)
+`GET /v1/capabilities?workspaceId=...` now aggregates the existing execution protocol descriptors, reviewed model catalogue, workspace skills and MCP registrations, and native workflow catalogue. Only a completed scoped NEXUS job with a matching successful SENTINEL inspection is returned as a recorded capability execution. Registration, configuration, or DB health alone is not live capability evidence. MCP registration is metadata-only; an enabled entry is not a commissioned transport. Use `GET /v1/mcp/servers?workspaceId=...` and re-register legacy global entries in their authorized workspace rather than inferring scope. APEX advisory planning retrieves available descriptors dynamically.

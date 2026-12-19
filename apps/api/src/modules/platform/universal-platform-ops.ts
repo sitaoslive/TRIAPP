@@ -105,6 +105,10 @@ export class UniversalPlatformOpsService {
     evidenceRef: string;
   }): Promise<ExecutionTraceRecord> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    if (params.projectId) {
+      const project = await this.db.query("SELECT id FROM projects WHERE id = $1 AND workspace_id = $2", [params.projectId, params.workspaceId]);
+      if (!project.rowCount) throw new AuthorizationError("Trace project is not in this workspace", "WORKSPACE_ACCESS_DENIED");
+    }
     if (!params.agentId.trim() || !params.capabilityId.trim() || !params.evidenceRef.trim()) {
       throw new ValidationError("agentId, capabilityId, and evidenceRef are required");
     }
@@ -206,11 +210,11 @@ export class UniversalPlatformOpsService {
     decision: OssDecision;
     rationale: string;
   }): Promise<OssEvaluationRecord> {
-    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
     const normalizedLicense = params.license.trim().toUpperCase();
 
     if (params.decision === "approved_pinned") {
-      if (!params.pinnedVersion || !params.pinnedVersion.trim()) {
+      if (!params.pinnedVersion || !/^(?:v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|[a-f0-9]{40})$/.test(params.pinnedVersion.trim())) {
         throw new ValidationError(
           "Part IV Section 26: approved_pinned open-source dependencies must specify an exact pinnedVersion",
         );
@@ -340,7 +344,7 @@ export class UniversalPlatformOpsService {
     ownerGpuApproved: boolean;
     approvedForRouting: boolean;
   }): Promise<ComputeBenchmarkRecord> {
-    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
 
     // Part IV Section 4: Never provision or approve paid GPU inference without explicit owner approval
     if (params.paidGpuRequired && !params.ownerGpuApproved && params.approvedForRouting) {
@@ -474,7 +478,7 @@ export class UniversalPlatformOpsService {
       workspaceId: params.workspaceId,
       rpoTargetMinutes: 15,
       rtoTargetMinutes: 30,
-      backupMechanism: "Offline verified git bundle + SHA-256 manifest + Supabase automated WAL/PITR",
+      backupMechanism: "Git bundle and SHA-256 supported; database PITR and artifact restoration require separate verification",
       restoreDrillCommand: "npm run backup:verify && git clone <bundle> <isolated-restore-dir>",
       tracesRecorded: Number(tracesRes.rows[0]?.cnt ?? 0),
       ossEvaluationsRecorded: Number(ossRes.rows[0]?.cnt ?? 0),
@@ -690,7 +694,7 @@ export class UniversalPlatformOpsService {
     receiptSha256: string;
     traceId: string;
   }> {
-    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
     const now = params.now ?? new Date();
     const expiresAt = Date.parse(params.sessionExpiresAt);
     if (!Number.isFinite(expiresAt) || expiresAt <= now.getTime()) {

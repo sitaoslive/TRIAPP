@@ -334,6 +334,11 @@ CREATE TABLE IF NOT EXISTS private_assets (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS private_asset_payloads (
+  asset_id TEXT PRIMARY KEY REFERENCES private_assets(id) ON DELETE CASCADE,
+  payload BLOB NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS hermes_sessions (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -366,6 +371,7 @@ CREATE TABLE IF NOT EXISTS skills_registry (
 
 CREATE TABLE IF NOT EXISTS mcp_servers (
   server_id TEXT PRIMARY KEY,
+  workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   source_repo TEXT NOT NULL,
   pinned_version TEXT NOT NULL,
@@ -1300,6 +1306,19 @@ CREATE TABLE IF NOT EXISTS design_showroom_shares (
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ai_optimizer_dispatches (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  idempotency_key TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  planned_tokens INTEGER NOT NULL CHECK (planned_tokens > 0),
+  status TEXT NOT NULL CHECK (status IN ('held','completed','ambiguous','unexpected_charge')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS ai_optimizer_dispatches_provider_time ON ai_optimizer_dispatches(provider, created_at);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

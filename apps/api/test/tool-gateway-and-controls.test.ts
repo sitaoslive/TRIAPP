@@ -4,6 +4,7 @@ import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import {
   AuthorizationError,
+  ConflictError,
   PolicyBlockedError,
   ValidationError,
 } from "../src/errors/app-error.js";
@@ -55,6 +56,7 @@ describe("Section 20 ToolGateway & Section 84 EmergencyControls", () => {
   it("enforces registration, RBAC, approval, emergency halts, and budget reservation", async () => {
     const { workspace, emergency, gateway } = await setup();
 
+    let dispatches = 0;
     gateway.register({
       toolId: "research.scan",
       description: "Governed market scan",
@@ -65,6 +67,7 @@ describe("Section 20 ToolGateway & Section 84 EmergencyControls", () => {
       inputSchema: z.object({ topic: z.string().min(1) }).strict(),
       outputSchema: z.object({ count: z.number().int().nonnegative() }),
       async execute() {
+        dispatches++;
         return { output: { count: 3 }, actualCostCents: 12 };
       },
     });
@@ -160,5 +163,7 @@ describe("Section 20 ToolGateway & Section 84 EmergencyControls", () => {
     });
     expect(result.output.count).toBe(3);
     expect(result.reservationId).toBeTruthy();
+    await expect(gateway.invoke({ toolId: "research.scan", workspaceId: workspace.id, actorUserId: "owner-daniela", idempotencyKey: "k-5", approvedByOwner: true, prepaidWalletVerified: true, input: { topic: "art" } })).rejects.toThrow(ConflictError);
+    expect(dispatches).toBe(1);
   });
 });

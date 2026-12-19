@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-19T17:34:36.166Z",
-  "headSha": "5d6b7ef",
-  "scopeDisclaimer": "Static & sandbox verification passed; live external provider & physical Android device verification remain externally blocked until credentials/hardware are supplied.",
+  "generatedAt": "2026-12-19T22:57:46.793Z",
+  "headSha": "54dbb3d",
+  "scopeDisclaimer": "Static source inspection only; separate test, live provider, database and physical device acceptance evidence is required.",
   "staticIntegrity": {
     "passed": true,
     "circularDependencies": 0,
     "fitnessViolations": 0,
     "duplicateRoutes": 0,
-    "databaseTables": 86,
-    "httpRoutes": 233,
-    "exportedSymbols": 154
+    "databaseTables": 88,
+    "httpRoutes": 240,
+    "exportedSymbols": 161
   },
   "externalBlockers": [
     "OmniRoute live Linux VPS + Cloudflare Tunnel (ai.trinityai.studio)",
-    "Live provider API keys in .env (Neokens, OpenAI, LTX, ElevenLabs, Stripe, GHL, n8n, Apify)",
+    "Live provider credentials in the authorized secret manager (Neokens, OpenAI, LTX, ElevenLabs, Stripe, GHL, Apify)",
     "JDK 17 + Android SDK + physical Android device for TRI acceptance (J21, J33, J34)"
   ]
 }

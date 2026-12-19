@@ -535,9 +535,9 @@ export class SystemIntegrityEngine {
       {
         capabilityId: "core.supabase.schema_rls",
         domain: "Database & Isolation",
-        lifecycle: dbHealth.status === "up" ? "LIVE_VERIFIED" : "DEGRADED",
-        evidenceBasis: "64/64 triapp tables & 64/64 RLS policies verified on live Supabase Trinityai",
-        blocker: null,
+        lifecycle: dbHealth.status === "up" ? "INTEGRATED" : "DEGRADED",
+        evidenceBasis: `Runtime database health: ${dbHealth.engine}/${dbHealth.status}. Connectivity does not prove live RLS or migration parity.`,
+        blocker: "Independent live Supabase schema/RLS and tenant-isolation evidence required",
       },
       {
         capabilityId: "core.finance.global_governor",

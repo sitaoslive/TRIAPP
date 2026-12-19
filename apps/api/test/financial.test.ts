@@ -84,6 +84,30 @@ describe("WP-2C: FinancialGovernor (Prepaid-Only Controls)", () => {
     ).rejects.toThrow(BudgetPolicyError);
   });
 
+  it("keeps an over-limit settlement held for reconciliation", async () => {
+    const { workspace, governor } = await setup();
+    await governor.setPolicy({ workspaceId: workspace.id, prepaidOnly: true, dailyCapCents: 50, weeklyCapCents: 50, monthlyCapCents: 50 });
+    const input = { workspaceId: workspace.id, idempotencyKey: "overage", provider: "synthetic", estimatedCostCents: 10, prepaidWalletVerified: true };
+    const reservation = await governor.reserveBudget(input);
+    await expect(governor.commitReservation(workspace.id, reservation.id, 11)).rejects.toThrow(BudgetPolicyError);
+    const replay = await governor.reserveBudget(input);
+    expect(replay.status).toBe("held");
+  });
+
+  it("does not reuse verified prepaid balance for multiple reservations", async () => {
+    const { workspace, governor } = await setup();
+    await governor.setPolicy({ workspaceId: workspace.id, prepaidOnly: true, dailyCapCents: 500, weeklyCapCents: 500, monthlyCapCents: 500 });
+    governor.registerVerifiedPrepaidWallet("synthetic", 100);
+    const input = { workspaceId: workspace.id, provider: "synthetic", estimatedCostCents: 60, prepaidWalletVerified: true };
+    const first = await governor.reserveBudget({ ...input, idempotencyKey: "wallet-first" });
+    await expect(governor.reserveBudget({ ...input, provider: "SYNTHETIC", idempotencyKey: "wallet-over" })).rejects.toThrow(BudgetPolicyError);
+    await governor.commitReservation(workspace.id, first.id, 50);
+    await expect(governor.reserveBudget({ ...input, idempotencyKey: "wallet-after-settlement" })).rejects.toThrow(BudgetPolicyError);
+    const remaining = await governor.reserveBudget({ ...input, estimatedCostCents: 50, idempotencyKey: "wallet-remainder", rejectReplay: true });
+    await expect(governor.reserveBudget({ ...input, estimatedCostCents: 50, idempotencyKey: "wallet-remainder", rejectReplay: true })).rejects.toThrow(ConflictError);
+    await governor.releaseReservation(workspace.id, remaining.id);
+  });
+
   it("enforces caps, idempotency, commit, and release atomically", async () => {
     const { workspace, governor } = await setup();
     await governor.setPolicy({

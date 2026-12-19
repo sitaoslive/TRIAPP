@@ -2,12 +2,17 @@ name: TRINITY REBIRTH — System Integrity CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'apex/**']
+  workflow_dispatch:
   pull_request:
     branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: integrity-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   typescript-integrity:
@@ -15,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -25,8 +32,14 @@ jobs:
       - run: npm run integrity:audit
       - run: npm run build
       - run: npm run typecheck
-      - run: npm run test
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-coverage
+          path: coverage/
       - run: npm run deploy:preflight
+      - run: npm run backup:verify
       - run: npm run commission:verify
 
   python-worker-integrity:
@@ -42,3 +55,60 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           pytest -q tests
+
+  android-integrity:
+    name: Android Compile, Lint and Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: gradle -p apps/android :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+
+  isolated-postgres-sandbox:
+    name: Isolated full-stack PostgreSQL smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm run sandbox:certify
+      - if: always()
+        run: docker compose --env-file deploy/sandbox/.env.local -p triapp-sandbox -f deploy/sandbox/compose.yml logs --no-color
+      - if: always()
+        run: npm run sandbox:down
+
+  omniroute-installation:
+    name: OmniRoute container installation and authentication boundary
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and start isolated gateway
+        run: |
+          bash -n infra/omniroute/install.sh
+          bash -n infra/omniroute/verify.sh
+          bash infra/omniroute/install.sh
+      - name: Verify gateway rejects unauthenticated catalogue access
+        run: |
+          for i in $(seq 1 60); do
+            status=$(curl --silent --max-time 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:20128/v1/models || true)
+            if [[ "$status" == 401 || "$status" == 403 ]]; then exit 0; fi
+            if [[ "$status" == 200 ]]; then echo "Unauthenticated API unexpectedly available"; exit 1; fi
+            sleep 3
+          done
+          echo "Gateway did not demonstrate its authentication boundary"
+          exit 1
+      - name: Stop sandbox containers
+        if: always()
+        working-directory: infra/omniroute
+        run: docker compose down --volumes
