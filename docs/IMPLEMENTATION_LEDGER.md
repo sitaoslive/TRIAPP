@@ -813,3 +813,5 @@ Append-only engineering evidence log. Every phase and work package records exact
 - Observed run 50508940320: build, typecheck, guards and Python suite passed; 142/143 Vitest tests passed; commissioning test used obsolete 18-key contract; sandbox host readiness probe failed. Replaced stale test with explicit 22-key exit/status assertions and internal network readiness checks; added coverage on failure and wallet exposure/replay tests. New CI pending. No live provider activation.
 
 - Provider adapters now reject missing, malformed or unsafe actual cost headers instead of settling estimates as real cost. Contract tests cover each protocol; live support for these headers still requires commissioning.
+
+- Run 50514988731: build/typecheck/guards and Python passed; 143/144 Vitest tests passed. Corrected the historical cron test to verify its synthetic wallet at the simulated start time, preserving rejection of future-dated wallet evidence. Follow-up CI pending.

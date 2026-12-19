@@ -135,7 +135,7 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
         weeklyCapCents: 2000,
         monthlyCapCents: 5000,
       });
-      app.services.financial.registerVerifiedPrepaidWallet("openai", 1000);
+      app.services.financial.registerVerifiedPrepaidWallet("openai", 1000, 3600, tStart);
       await app.services.financial.reserveBudget({
         workspaceId: ws.id,
         idempotencyKey: "abandoned-res-1",
