@@ -555,3 +555,23 @@ Append-only engineering evidence log. Every phase and work package records exact
 - **Status:** Implemented, Integrated, Tested (`148` HTTP routes, `68/68` live Supabase `triapp` tables & RLS policies, `0` `anon` grants, `118/118` automated tests).
 - **SkillFactoryEngine (`apps/api/src/modules/skills/skill-factory.ts`):**
   - Added `exportPortableSkillPackage` (`GET /v1/skill-factory/packages/export`), `compareSkillVersions` (`POST /v1/skill-factory/packages/compare`), `runSkillTestLab` (`POST /v1/skill-factory/test-lab/run`, `$0` isolated dry-run with `externalSideEffectsBlocked: true`), and `analyzeSkillDependencies` (`GET /v1/skill-factory/dependencies/impact`).
+
+## Milestone 31 — Complete Migration RLS Parity (Migration 000017), Render Env Schema Parity, NEXUS Stale Lease Recovery & Automated Schema/Resilience Suites
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema on `Trinityai`: **`68/68` tables**, **`68/68` RLS enabled**, **`68/68` RLS policies**, **`0` `anon` grants**, `7` commissioned workspaces, `0` fake orders, `98` legacy `public.*` tables untouched; **`123/123` automated tests passing**).
+- **Idempotent Migration 000017 (`supabase/migrations/20261219000017_triapp_complete_rls_parity.sql`):**
+  - Codified and applied live RLS enablement, authenticated policies, and explicit `REVOKE ALL ... FROM anon` for all 14 Cinema & AI Agent tables (`brand_profiles`, `product_references`, `creative_campaigns`, `creative_scenes`, `media_generation_jobs`, `editable_timelines`, `carousel_compositions`, `publication_schedules`, `model_registry`, `prompt_registry`, `knowledge_packs`, `inference_cache`, `routing_decisions`, `subscription_entitlements`), guaranteeing fresh-database migration replay matches live Supabase 100%.
+- **Render Blueprint & EnvSchema Parity (`apps/api/src/config/env.ts`):**
+  - Declared `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OPENAI_API_KEY`, `LTX_API_KEY`, and `GHL_WEBHOOK_PUBLIC_KEY` in `EnvSchema` so every `trinity-core-secrets` key in `render.yaml` is schema-validated.
+- **NEXUS Stale Lease Recovery & Render Cron Dispatcher (`apps/api/src/modules/nexus/nexus-orchestrator.ts`, `apps/api/src/workers/render-cron-dispatcher.ts`):**
+  - Added transactional `NexusOrchestrator.recoverStaleLeases()` (re-queues expired `leased` jobs to `pending` and emits `nexus.lease.recovered` outbox events) and wired it into `runCentralScheduleDispatcher()` alongside expired budget reservation recovery and idempotent due schedule execution.
+- **New Automated Verification Suites:**
+  - `apps/api/test/database-schema-parity.test.ts`: Permanently enforces 68-table 3-way parity (`supabase/migrations/*.sql` == `apps/api/src/db/schema.ts` == `services/python-worker/src/triapp_worker/db.py`), zero duplicate definitions, 68/68 RLS + authenticated policies, and zero `anon` grants.
+  - `apps/api/test/render-native-resilience.test.ts`: Verifies `render.yaml` ↔ `EnvSchema` parity (zero n8n/FAL), `recoverStaleLeases()` crash recovery, and idempotent `runCentralScheduleDispatcher()` execution.
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS (`4` services, `zeroN8nDependencies: true`, `secretHygienePassed: true`).
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`81` nodes, `281` edges, `0` cycles, `0` fitness violations, `148` routes, `68/68` tables).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors across all workspaces).
+  - `npm.cmd run test`: PASS (**40/40 files, 104/104 tests**) + `pytest`: PASS (**19/19 tests**) = **123/123 automated tests passing**.
+  - `npm.cmd run deploy:preflight`: PASS (`apps/api/dist/index.js` live boot + fail-closed prod DB + `401`/`503` + security headers).

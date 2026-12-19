@@ -6,6 +6,7 @@ import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "../db/postgr
 import type { DatabaseClient } from "../db/types.js";
 import { createLogger, type Logger } from "../logging/logger.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
+import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 
 export interface CronDispatchSummary {
@@ -14,6 +15,7 @@ export interface CronDispatchSummary {
   totalExecuted: number;
   recoveredReservations: number;
   releasedReservationCents: number;
+  recoveredStaleLeases: number;
   errors: Array<{ workspaceId: string; message: string }>;
   dispatchedAtUtc: string;
 }
@@ -21,13 +23,15 @@ export interface CronDispatchSummary {
 /**
  * Render Native Cloud OS (Section 16): Central Scheduler Dispatcher.
  * Replaces all legacy external cron bridges. Runs as a single Render Cron Job,
- * scans active workspaces, invokes SkillFactoryEngine.runDueSchedules once per
+ * recovers expired budget reservations and stale NEXUS worker leases, scans
+ * active workspaces, invokes SkillFactoryEngine.runDueSchedules once per
  * due occurrence, respects emergency pauses and maxExecutions, and exits cleanly.
  */
 export async function runCentralScheduleDispatcher(deps: {
   db: DatabaseClient;
   skillFactory: SkillFactoryEngine;
   financial?: FinancialGovernor;
+  nexus?: NexusOrchestrator;
   logger: Logger;
   now?: Date;
 }): Promise<CronDispatchSummary> {
@@ -35,6 +39,9 @@ export async function runCentralScheduleDispatcher(deps: {
   const recovered = deps.financial
     ? await deps.financial.recoverExpiredReservations(900, nowDate)
     : { recoveredCount: 0, releasedCents: 0 };
+  const recoveredLeases = deps.nexus
+    ? await deps.nexus.recoverStaleLeases(nowDate)
+    : { recoveredCount: 0, jobIds: [] };
   const wsRes = await deps.db.query<{ id: string; owner_user_id: string }>(
     `SELECT w.id, COALESCE(wm.user_id, 'system-scheduler') AS owner_user_id
      FROM workspaces w
@@ -71,6 +78,7 @@ export async function runCentralScheduleDispatcher(deps: {
     totalExecuted,
     recoveredReservations: recovered.recoveredCount,
     releasedReservationCents: recovered.releasedCents,
+    recoveredStaleLeases: recoveredLeases.recoveredCount,
     errors,
     dispatchedAtUtc: nowDate.toISOString(),
   };
@@ -96,6 +104,7 @@ async function runCli(): Promise<void> {
       db,
       skillFactory: app.services.skillFactory,
       financial: app.services.financial,
+      nexus: app.services.nexus,
       logger,
     });
     logger.info("Render central schedule dispatcher completed", { summary });

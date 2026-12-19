@@ -333,6 +333,50 @@ export class NexusOrchestrator {
     );
   }
 
+  public async recoverStaleLeases(
+    now = new Date(),
+  ): Promise<{ recoveredCount: number; jobIds: string[] }> {
+    const nowIso = now.toISOString();
+    return this.db.withTransaction(async (tx) => {
+      const stale = await tx.query<{ id: string; workspace_id: string; leased_by: string | null }>(
+        `SELECT id, workspace_id, leased_by
+         FROM nexus_jobs
+         WHERE status = 'leased' AND lease_expires_at IS NOT NULL AND lease_expires_at <= $1`,
+        [nowIso],
+      );
+      if (stale.rows.length === 0) {
+        return { recoveredCount: 0, jobIds: [] };
+      }
+
+      const jobIds: string[] = [];
+      for (const row of stale.rows) {
+        await tx.query(
+          `UPDATE nexus_jobs
+           SET status = 'pending', leased_by = NULL, lease_expires_at = NULL, updated_at = $1
+           WHERE id = $2 AND workspace_id = $3 AND status = 'leased'`,
+          [nowIso, row.id, row.workspace_id],
+        );
+        await this.outbox.enqueue(
+          {
+            eventId: `nexus.lease.recovered:${row.id}:${nowIso}`,
+            workspaceId: row.workspace_id,
+            eventType: "nexus.lease.recovered",
+            payload: {
+              jobId: row.id,
+              previousWorkerId: row.leased_by,
+              recoveredAtUtc: nowIso,
+            },
+            now,
+          },
+          tx,
+        );
+        jobIds.push(row.id);
+      }
+
+      return { recoveredCount: jobIds.length, jobIds };
+    });
+  }
+
   public async getJob(workspaceId: string, jobId: string): Promise<NexusJob> {
     const res = await this.db.query<NexusJobRow>(
       `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,

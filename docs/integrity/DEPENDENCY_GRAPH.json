@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T06:55:17.875Z",
-  "headSha": "4abb31b",
+  "generatedAt": "2026-12-19T07:00:54.000Z",
+  "headSha": "3ac6d89",
   "nodeCount": 81,
-  "edgeCount": 280,
+  "edgeCount": 281,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1472,6 +1472,11 @@
     {
       "from": "apps/api/src/workers/render-cron-dispatcher.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
       "relation": "imports"
     },
     {

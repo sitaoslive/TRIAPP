@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T06:55:17.875Z",
-  "headSha": "4abb31b",
-  "eventCount": 24,
+  "generatedAt": "2026-12-19T07:00:54.000Z",
+  "headSha": "3ac6d89",
+  "eventCount": 25,
   "events": [
     {
       "eventType": "approval.requested",
@@ -77,6 +77,14 @@
     },
     {
       "eventType": "nexus.job.submitted",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/nexus/nexus-orchestrator.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "nexus.lease.recovered",
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/nexus/nexus-orchestrator.ts"
