@@ -274,4 +274,162 @@ describe("White-Label AI Design Showroom Engine (integrated from prompt-design-s
     expect(conversion.status).toBe("lead_and_order_created");
     expect(conversion.orderId).toBeTruthy();
   });
+
+  it("exhaustively covers every room category, concept tier, revision update, duplicate/unknown room guards, empty share guard, expired share, and flexible budget mode", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    openDbs.push(db);
+    await applyCoreSchema(db);
+
+    const app = buildApiApplication({
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      db,
+      logger: createLogger("error"),
+    });
+    const ws = (
+      await app.services.workspaces.createWorkspace({
+        slug: "showroom-exhaustive",
+        name: "Showroom Exhaustive",
+        ownerUserId: "owner-1",
+      })
+    ).workspace;
+
+    // Every room category & concept tier across both presets
+    const allRooms = ["Sala", "Comedor", "Dormitorio", "Kids", "Babies", "Estudio", "Garden", "Combos"] as const;
+    const allConcepts = ["Esencial", "Equilibrio", "Signature"] as const;
+    for (const room of allRooms) {
+      const analysis = app.services.designShowroom.analyzeRoom({
+        currentRoom: room,
+        notes: room === "Garden" ? "terraza orgánica" : room === "Estudio" ? "oficina minimalista" : "",
+      });
+      expect(analysis.detectedRoom).toBeTruthy();
+      for (const tier of allConcepts) {
+        const recUsd = app.services.designShowroom.recommendLayout({
+          brandPreset: "atome_design",
+          roomCategory: room,
+          style: "Orgánico moderno",
+          conceptTier: tier,
+          budgetAmount: 10000,
+          strictBudget: true,
+        });
+        expect(recUsd.withinBudget).toBe(true);
+        expect(recUsd.layoutZones.some((z) => z.category === "Circulación")).toBe(true);
+
+        const recCop = app.services.designShowroom.recommendLayout({
+          brandPreset: "only_home_demo",
+          roomCategory: room,
+          style: "Minimalista",
+          conceptTier: tier,
+          budgetAmount: 500000,
+          strictBudget: false,
+        });
+        expect(recCop.currency).toBe("COP");
+        expect(recCop.withinBudget).toBe(true);
+      }
+    }
+
+    // Duplicate room IDs & unknown roomId rejected (ValidationError)
+    await expect(
+      app.services.designShowroom.saveSession({
+        workspaceId: ws.id,
+        actorUserId: "owner-1",
+        brandPreset: "atome_design",
+        style: "Orgánico moderno",
+        paletteIndex: 0,
+        budgetAmount: 5000,
+        strictBudget: true,
+        conceptTier: "Esencial",
+        rooms: [
+          { id: "dup", category: "Sala" },
+          { id: "dup", category: "Comedor" },
+        ],
+        items: [],
+      }),
+    ).rejects.toThrow(/unique/i);
+
+    await expect(
+      app.services.designShowroom.saveSession({
+        workspaceId: ws.id,
+        actorUserId: "owner-1",
+        brandPreset: "atome_design",
+        style: "Orgánico moderno",
+        paletteIndex: 0,
+        budgetAmount: 5000,
+        strictBudget: true,
+        conceptTier: "Esencial",
+        rooms: [{ id: "r1", category: "Sala" }],
+        items: [{ id: "atome-sofa-nuvola", roomId: "missing-room", quantity: 1, selected: true }],
+      }),
+    ).rejects.toThrow(/unknown roomId/i);
+
+    // Save empty session -> sharing empty selection blocked
+    const emptySess = await app.services.designShowroom.saveSession({
+      workspaceId: ws.id,
+      actorUserId: "owner-1",
+      brandPreset: "atome_design",
+      style: "Minimalista",
+      paletteIndex: 1,
+      budgetAmount: 5000,
+      strictBudget: true,
+      conceptTier: "Esencial",
+      rooms: [{ id: "r1", category: "Sala" }],
+      items: [],
+    });
+    await expect(
+      app.services.designShowroom.createImmutableShareLink({
+        workspaceId: ws.id,
+        actorUserId: "owner-1",
+        sessionId: emptySess.id,
+      }),
+    ).rejects.toThrow(/at least one selected item/i);
+
+    // Update revision v1 -> v2 with valid item, create share, and test expiry check
+    const updatedSess = await app.services.designShowroom.saveSession({
+      workspaceId: ws.id,
+      actorUserId: "owner-1",
+      sessionId: emptySess.id,
+      brandPreset: "atome_design",
+      style: "Minimalista",
+      paletteIndex: 2,
+      budgetAmount: 5000,
+      strictBudget: true,
+      conceptTier: "Equilibrio",
+      rooms: [{ id: "r1", category: "Sala" }],
+      items: [{ id: "atome-sofa-calma", roomId: "r1", quantity: 1, selected: true }],
+    });
+    expect(updatedSess.revision).toBe(2);
+
+    const createdNow = new Date("2026-12-19T00:00:00Z");
+    const share = await app.services.designShowroom.createImmutableShareLink({
+      workspaceId: ws.id,
+      actorUserId: "owner-1",
+      sessionId: emptySess.id,
+      ttlHours: 1,
+      now: createdNow,
+    });
+    await expect(
+      app.services.designShowroom.resolveShareToken({
+        workspaceId: ws.id,
+        actorUserId: "owner-1",
+        shareToken: share.shareToken,
+        now: new Date("2026-12-19T02:00:00Z"),
+      }),
+    ).rejects.toThrow(/expired/i);
+
+    // Non-existent session update throws NotFoundError
+    await expect(
+      app.services.designShowroom.saveSession({
+        workspaceId: ws.id,
+        actorUserId: "owner-1",
+        sessionId: "non-existent-session",
+        brandPreset: "atome_design",
+        style: "Minimalista",
+        paletteIndex: 0,
+        budgetAmount: 5000,
+        strictBudget: true,
+        conceptTier: "Esencial",
+        rooms: [{ id: "r1", category: "Sala" }],
+        items: [],
+      }),
+    ).rejects.toThrow(/not found/i);
+  });
 });

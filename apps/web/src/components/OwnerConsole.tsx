@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DesignShowroomStudio } from "./DesignShowroomStudio";
 import {
   autoBuildSkillFromRequest,
   captureOwnerIdea,
@@ -773,6 +774,13 @@ export function OwnerConsole() {
                 ))}
               </div>
             )}
+            <div style={{ marginTop: 18 }}>
+              <DesignShowroomStudio
+                apiBaseUrl={API_BASE_URL}
+                workspaceId={workspaceId.trim()}
+                bearerToken={bearerToken.trim()}
+              />
+            </div>
           </>
         )}
 

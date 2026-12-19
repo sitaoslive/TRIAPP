@@ -322,5 +322,38 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     expect(backupSignatureHeader).toMatch(/^[0-9a-f]{64}$/);
     expect(failoverResult.executionBackend).toBe("n8n_emergency_backup");
     expect(failoverResult.renderRunId).toBe("bkp_exec_77");
+
+    // 3. Armed backup also covers unconfigured Render cleanly
+    const unconfiguredWithBackup = new RenderWorkflowsAdapter({
+      backupEnabled: true,
+      backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
+      backupSigningSecret: "backup-hmac-secret",
+    });
+    const unconfFailover = await unconfiguredWithBackup.dispatchTask({
+      missionId: "m-unconf",
+      taskId: "t-unconf-1",
+      workspaceId: "ws-1",
+      idempotencyKey: "idem-unconf-1",
+      taskName: "batch.research",
+      artifactRefs: [],
+    });
+    expect(unconfFailover.executionBackend).toBe("n8n_emergency_backup");
+    expect(backupCalled).toBe(2);
+
+    // 4. When armed backup itself returns 404/500, fails closed cleanly (502)
+    const brokenBackup = new RenderWorkflowsAdapter({
+      backupEnabled: true,
+      backupWebhookUrl: `${baseUrl}/missing-backup-endpoint`,
+    });
+    await expect(
+      brokenBackup.dispatchTask({
+        missionId: "m-bkp-err",
+        taskId: "t-bkp-err",
+        workspaceId: "ws-1",
+        idempotencyKey: "idem-bkp-err",
+        taskName: "batch.research",
+        artifactRefs: [],
+      }),
+    ).rejects.toThrow(/Emergency failover backup dispatch also failed/i);
   });
 });

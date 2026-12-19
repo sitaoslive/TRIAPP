@@ -480,5 +480,30 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
     expect(
       ((await cleanGraphRes.json()) as { analysis: { safeToActivate: boolean } }).analysis.safeToActivate,
     ).toBe(true);
+
+    // 9. Edge-case 3-node circular loop (A -> B -> C -> A) & same-system duplicate trigger
+    const threeCycleRes = await fetch(`${baseUrl}/v1/ghl/workflows/analyze`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsA.id,
+        workflows: [
+          { id: "wf-a", name: "A", source: "ghl", triggerEvent: "deal.won", outboundChannels: [], nextWorkflowIds: ["wf-b", "unknown-ext"] },
+          { id: "wf-b", name: "B", source: "ghl", triggerEvent: "deal.won", outboundChannels: [], nextWorkflowIds: ["wf-c"] },
+          { id: "wf-c", name: "C", source: "ghl", triggerEvent: "invoice.paid", outboundChannels: [], nextWorkflowIds: ["wf-a"] },
+        ],
+      }),
+    });
+    expect(threeCycleRes.status).toBe(200);
+    const threeCycle = (await threeCycleRes.json()) as {
+      analysis: {
+        safeToActivate: boolean;
+        duplicateTriggers: Array<{ crossSystemConflict: boolean }>;
+        circularLoops: string[][];
+      };
+    };
+    expect(threeCycle.analysis.safeToActivate).toBe(false);
+    expect(threeCycle.analysis.duplicateTriggers[0]?.crossSystemConflict).toBe(false);
+    expect(threeCycle.analysis.circularLoops[0]).toHaveLength(4);
   });
 });
