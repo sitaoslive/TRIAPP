@@ -7,13 +7,19 @@ docker compose version >/dev/null
 umask 077
 if [ ! -e .env ]; then
   (set -o noclobber; {
-    printf 'OMNIROUTE_VERSION=3.8.56\n'
     printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 48)"
     printf 'API_KEY_SECRET=%s\n' "$(openssl rand -hex 48)"
     printf 'INITIAL_PASSWORD=%s\n' "$(openssl rand -hex 24)"
   } > .env)
 fi
 chmod 600 .env
+# Resolve the upstream stable tag once, then pin the immutable image digest.
+if ! grep -q '^OMNIROUTE_IMAGE=' .env; then
+  docker pull cheaperinference/omniroute:latest
+  image=$(docker image inspect --format '{{index .RepoDigests 0}}' cheaperinference/omniroute:latest)
+  [[ "$image" == *@sha256:* ]] || { echo 'Unable to resolve image digest'; exit 1; }
+  printf 'OMNIROUTE_IMAGE=%s\n' "$image" >> .env
+fi
 docker compose --env-file .env config --quiet
 docker compose --env-file .env up -d
 echo "OmniRoute started (readiness not yet verified). Dashboard: http://127.0.0.1:20128."

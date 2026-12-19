@@ -488,7 +488,7 @@ def test_worker_metrics_and_tracing_headers() -> None:
         db.close()
 
 
-def test_worker_integrity_endpoint_reports_48_tables_and_halt_state() -> None:
+def test_worker_integrity_endpoint_reports_87_tables_and_halt_state() -> None:
     unconf = TestClient(create_app(config=WorkerConfig(database_url=None)))
     r503 = unconf.get("/v1/worker/integrity")
     assert r503.status_code == 503
@@ -501,7 +501,7 @@ def test_worker_integrity_endpoint_reports_48_tables_and_halt_state() -> None:
         assert r200.status_code == 200
         body = r200.json()
         assert body["health_state"] == "verified_operational"
-        assert body["table_count"] == 86
+        assert body["table_count"] == 87
         assert body["global_paid_halted"] is False
     finally:
         db.close()
