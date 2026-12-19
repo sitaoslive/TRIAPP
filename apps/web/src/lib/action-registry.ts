@@ -501,4 +501,12 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Rejects defective media (422) and caps regeneration loops at 3 attempts",
     testReference: "apps/api/test/part4-universal-platform-ops.test.ts",
   },
+  {
+    actionId: "PROVISION_TELEGRAM_ENTITLEMENT",
+    intent: "Provision single-use expiring Telegram Academy course entitlement strictly after verified payment",
+    requiredPermission: "owner",
+    target: "POST /v1/commerce/telegram/provision",
+    errorBehavior: "Blocks unpaid orders (403) and never exposes permanent unrestricted invite links",
+    testReference: "apps/api/test/autonomous-company-os-12.test.ts",
+  },
 ] as const;

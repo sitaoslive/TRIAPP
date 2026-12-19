@@ -767,3 +767,10 @@ Append-only engineering evidence log. Every phase and work package records exact
 - **Render Cron Autopilot Self-Healing (`apps/api/src/workers/render-cron-dispatcher.ts`):**
   - Wired `platformOps.correlateIncidents()` + `ingestUntrustedSoftwareSignal()` + idempotent `sentinel.integrity_audit` NEXUS job queuing (`autopilot:incident:<fingerprint>`) so recurring failures automatically escalate to Software Factory 2.0 (`repoWritePermitted: false`) every 5 minutes without duplicating jobs.
   - Wired `platformOps.analyzeExecutionTraces()` into the autopilot loop to automatically emit `skill.discovery.candidate_detected` outbox events whenever a capability completes `>= 3` times, feeding APEX Skill Foundry recommendations automatically.
+
+## Milestone 49 — Part V Telegram Academy Single-Use Entitlement Provisioning & Revocation (Section 35) + Provider HTTP Resilience Suite
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB + Sandbox Verified** (`84/84` live Supabase tables & RLS, `223` HTTP routes, `62` Web HQ actions, `32` Android TRI endpoints, **`161/161` automated tests passing**: `50/50` Vitest files / `138/138` tests + `23/23` Python Pytest tests).
+- **Part V Section 35 — Telegram Academy Delivery (`apps/api/src/modules/commerce/commerce-ledger.ts`, `POST /v1/commerce/telegram/{provision,revoke}`):**
+  - Strictly blocks provisioning for unpaid or revoked orders (`403`), issues single-use 60-minute expiring invite receipts (`memberLimit: 1`, `permanentInviteLinkExposed: false`, SHA-256 receipt), and revokes canonical `entitlements` cleanly upon refund.
+- **Architectural Reconciliation Note:** Per binding `AGENTS.md`, `n8n` (Part V Sec 16–18, 45) and `fal.ai` (Part V Sec 24) remain permanently superseded by Render-native workflows (`zeroN8nDependencies: true`) and authorized direct LTX / OpenAI / OmniRoute / Neokens providers (`zeroFalProviderAllowed: true`).

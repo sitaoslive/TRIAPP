@@ -5834,5 +5834,53 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, inspection.passed ? 200 : 422, { inspection });
       },
     },
+    {
+      method: "POST",
+      path: "/v1/commerce/telegram/provision",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              orderId: z.string().min(1),
+              telegramChannelRef: z.string().min(1),
+              customerTelegramHandle: z.string().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const provisioned = await services.commerce.provisionTelegramCourseEntitlement({
+          workspaceId: body.workspaceId,
+          orderId: body.orderId,
+          telegramChannelRef: body.telegramChannelRef,
+          ...(body.customerTelegramHandle !== undefined
+            ? { customerTelegramHandle: body.customerTelegramHandle }
+            : {}),
+        });
+        sendJson(ctx.res, 201, { telegramEntitlement: provisioned });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/telegram/revoke",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              orderId: z.string().min(1),
+              reason: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const revocation = await services.commerce.revokeTelegramCourseEntitlement(body);
+        sendJson(ctx.res, 200, { revocation });
+      },
+    },
   ];
 }

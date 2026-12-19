@@ -757,4 +757,89 @@ describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () 
     });
     expect(tick2.autopilotIncidentsEscalated).toBe(0);
   });
+
+  it("enforces Part V Section 35 Telegram Academy single-use entitlement provisioning & revocation", async () => {
+    const { app, baseUrl, headers, workspaceId } = await bootServer();
+    const product = await app.services.commerce.registerProduct({
+      workspaceId,
+      code: "TELEGRAM_ACADEMY_01",
+      name: "Telegram Academy Course",
+      priceCents: 9700,
+      stripePriceId: "price_sandbox_tg_97",
+      checkoutEnabled: true,
+    });
+    const order = await app.services.commerce.createOrder({
+      workspaceId,
+      productId: product.id,
+      customerRef: "student@example.com",
+    });
+
+    // 1. Unpaid order MUST be blocked (403)
+    const unpaidRes = await fetch(`${baseUrl}/v1/commerce/telegram/provision`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        orderId: order.id,
+        telegramChannelRef: "tg-academy-private-cohort-1",
+      }),
+    });
+    expect(unpaidRes.status).toBe(403);
+
+    // 2. Verify payment -> now single-use expiring Telegram entitlement provisions cleanly (201)
+    await app.services.commerce.verifyPaymentAndGrantEntitlement({
+      workspaceId,
+      orderId: order.id,
+      externalPaymentId: "pi_sandbox_tg_001",
+      paymentFeeCents: 311,
+      paymentSignatureVerified: true,
+    });
+    const okRes = await fetch(`${baseUrl}/v1/commerce/telegram/provision`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        orderId: order.id,
+        telegramChannelRef: "tg-academy-private-cohort-1",
+        customerTelegramHandle: "@verified_student",
+      }),
+    });
+    expect(okRes.status).toBe(201);
+    const okJson = (await okRes.json()) as {
+      telegramEntitlement: {
+        memberLimit: number;
+        permanentInviteLinkExposed: boolean;
+        inviteReceiptSha256: string;
+      };
+    };
+    expect(okJson.telegramEntitlement.memberLimit).toBe(1);
+    expect(okJson.telegramEntitlement.permanentInviteLinkExposed).toBe(false);
+    expect(okJson.telegramEntitlement.inviteReceiptSha256).toMatch(/^[a-f0-9]{64}$/);
+
+    // 3. Revoke entitlement -> revokes active entitlement & blocks subsequent re-provisioning (403)
+    const revRes = await fetch(`${baseUrl}/v1/commerce/telegram/revoke`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        orderId: order.id,
+        reason: "Customer refund processed",
+      }),
+    });
+    expect(revRes.status).toBe(200);
+    const revJson = (await revRes.json()) as { revocation: { revokedCount: number; status: string } };
+    expect(revJson.revocation.revokedCount).toBe(1);
+    expect(revJson.revocation.status).toBe("revoked");
+
+    const reProv = await fetch(`${baseUrl}/v1/commerce/telegram/provision`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        orderId: order.id,
+        telegramChannelRef: "tg-academy-private-cohort-1",
+      }),
+    });
+    expect(reProv.status).toBe(403);
+  });
 });

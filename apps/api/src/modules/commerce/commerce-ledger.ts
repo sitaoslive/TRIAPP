@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   EntitlementContractSchema,
   OrderContractSchema,
@@ -729,6 +729,118 @@ export class CommerceAndFinancialLedger {
       order,
       buyerAgentId: params.buyerAgentId.trim(),
       checkoutMode: "canonical_order_pending_payment",
+    };
+  }
+
+  /**
+   * Part V Section 35: Telegram Academy Course Single-Use Entitlement Provisioning.
+   * Strictly requires a verified paid order (`payment_verified`), issues a single-use
+   * time-bounded invite receipt (`memberLimit: 1`, expires in 60 min), and NEVER exposes
+   * permanent unrestricted invitation links.
+   */
+  public async provisionTelegramCourseEntitlement(params: {
+    workspaceId: string;
+    orderId: string;
+    telegramChannelRef: string;
+    customerTelegramHandle?: string;
+    now?: Date;
+  }): Promise<{
+    orderId: string;
+    entitlementId: string;
+    telegramChannelRef: string;
+    memberLimit: 1;
+    permanentInviteLinkExposed: false;
+    inviteExpiresAt: string;
+    inviteReceiptSha256: string;
+    status: "provisioned_pending_bot_dispatch";
+  }> {
+    if (!params.telegramChannelRef.trim()) {
+      throw new ValidationError("telegramChannelRef is required");
+    }
+    const orderRes = await this.db.query<{ id: string; status: string; customer_ref: string }>(
+      `SELECT id, status, customer_ref FROM orders WHERE id = $1 AND workspace_id = $2`,
+      [params.orderId, params.workspaceId],
+    );
+    const order = orderRes.rows[0];
+    if (!order) {
+      throw new NotFoundError(`Order not found in workspace: ${params.orderId}`);
+    }
+    if (order.status !== "payment_verified" && order.status !== "fulfilled") {
+      throw new AuthorizationError(
+        `Telegram course entitlement blocked: order "${params.orderId}" status is "${order.status}" (verified payment required, Part V Section 35)`,
+        "AUTHORIZATION_DENIED",
+      );
+    }
+
+    const entRes = await this.db.query<{ id: string; status: string }>(
+      `SELECT id, status FROM entitlements WHERE order_id = $1 AND workspace_id = $2 LIMIT 1`,
+      [params.orderId, params.workspaceId],
+    );
+    const entitlement = entRes.rows[0];
+    if (!entitlement || entitlement.status !== "active") {
+      throw new AuthorizationError(
+        `Telegram course entitlement blocked: no active entitlement exists for order "${params.orderId}"`,
+        "AUTHORIZATION_DENIED",
+      );
+    }
+
+    const now = params.now ?? new Date();
+    const inviteExpiresAt = new Date(now.getTime() + 60 * 60_000).toISOString();
+    const inviteReceiptSha256 = createHash("sha256")
+      .update(
+        JSON.stringify({
+          workspaceId: params.workspaceId,
+          orderId: params.orderId,
+          entitlementId: entitlement.id,
+          telegramChannelRef: params.telegramChannelRef.trim(),
+          customerTelegramHandle: params.customerTelegramHandle?.trim() ?? null,
+          memberLimit: 1,
+          inviteExpiresAt,
+        }),
+      )
+      .digest("hex");
+
+    return {
+      orderId: params.orderId,
+      entitlementId: entitlement.id,
+      telegramChannelRef: params.telegramChannelRef.trim(),
+      memberLimit: 1,
+      permanentInviteLinkExposed: false,
+      inviteExpiresAt,
+      inviteReceiptSha256,
+      status: "provisioned_pending_bot_dispatch",
+    };
+  }
+
+  /**
+   * Part V Section 35: Revoke Telegram Academy Course entitlement upon refund or policy action.
+   */
+  public async revokeTelegramCourseEntitlement(params: {
+    workspaceId: string;
+    orderId: string;
+    reason: string;
+    now?: Date;
+  }): Promise<{
+    orderId: string;
+    revokedCount: number;
+    status: "revoked";
+    revokedAt: string;
+  }> {
+    if (!params.reason.trim()) {
+      throw new ValidationError("Revocation reason is required");
+    }
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const res = await this.db.query(
+      `UPDATE entitlements
+       SET status = 'revoked', updated_at = $1
+       WHERE order_id = $2 AND workspace_id = $3 AND status = 'active'`,
+      [nowIso, params.orderId, params.workspaceId],
+    );
+    return {
+      orderId: params.orderId,
+      revokedCount: res.rowCount,
+      status: "revoked",
+      revokedAt: nowIso,
     };
   }
 }

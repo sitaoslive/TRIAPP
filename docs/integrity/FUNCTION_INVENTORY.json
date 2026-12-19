@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T14:45:18.640Z",
-  "headSha": "84d0812",
+  "generatedAt": "2026-12-19T14:50:13.300Z",
+  "headSha": "7c64348",
   "totals": {
     "exportedSymbols": 144,
-    "httpRoutes": 221,
+    "httpRoutes": 223,
     "duplicateRoutes": 0,
     "databaseTables": 84,
-    "registeredUiActions": 61
+    "registeredUiActions": 62
   },
   "routes": [
     {
@@ -892,6 +892,14 @@
     {
       "method": "POST",
       "path": "/v1/cinema/inspect-quality"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/telegram/provision"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/telegram/revoke"
     }
   ],
   "databaseTables": [
@@ -1041,7 +1049,8 @@
     "NEGOTIATE_APEX_LIVE_MODE",
     "LOAD_SECURITY_POSTURE",
     "INGEST_SECURE_DOCUMENT",
-    "INSPECT_CREATIVE_QUALITY"
+    "INSPECT_CREATIVE_QUALITY",
+    "PROVISION_TELEGRAM_ENTITLEMENT"
   ],
   "symbols": [
     {
