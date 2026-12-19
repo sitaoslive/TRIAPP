@@ -16,7 +16,7 @@
     "integrity:audit": "node scripts/integrity-engine.mjs",
     "integrity:impact": "node scripts/impact-analysis.mjs",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "vitest run",
+    "test": "npm run build --workspace=@triapp/contracts && vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "build": "npm run build --workspaces",

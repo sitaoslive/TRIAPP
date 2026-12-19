@@ -405,7 +405,15 @@ export function buildApiApplication(deps: {
     config: deps.config,
     db: deps.db,
     logger: deps.logger,
-    routes: [...routes, ...createOptimizerRoutes({ auth, workspaces, modelGateway, neokensAdapter, omnirouteAdapter, cache: agentManager.cache })],
+    routes: [...routes, ...createOptimizerRoutes({
+      auth,
+      workspaces,
+      modelGateway,
+      neokensAdapter,
+      omnirouteAdapter,
+      cache: agentManager.cache,
+      logger: deps.logger,
+    })],
   });
 
   return {

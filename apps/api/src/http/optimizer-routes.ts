@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ValidationError } from "../errors/app-error.js";
+import type { Logger } from "../logging/logger.js";
 import type { AuthTokenService } from "../modules/auth/token-service.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import { InferenceCacheEngine } from "../modules/agent-manager/cache-engine.js";
@@ -40,6 +41,7 @@ export function resolveOptimizerTier(tier: z.output<typeof PlanSchema>["tier"], 
 export function createOptimizerRoutes(deps: {
   auth: AuthTokenService; workspaces: WorkspaceService; modelGateway: CanonicalModelGateway;
   neokensAdapter: NeokensHttpAdapter; omnirouteAdapter: OmniRouteHttpAdapter; cache: InferenceCacheEngine;
+  logger: Logger;
 }): RouteDefinition[] {
   return [
     { method: "GET", path: "/v1/ai-optimizer/omniroute/catalogue", handler: async ctx => {
@@ -94,6 +96,7 @@ export function createOptimizerRoutes(deps: {
           freeFirst: true, allowFree: body.privacyTier==="public", allowPaidFallback: body.allowPaidFallback, optimizeOutput: true, prepaidWalletVerified: false,
         });
         let cacheStored = false;
+        let cacheWriteFailed = false;
         if (useCache && result.modelId === plan.model.modelId && result.provider === plan.model.provider) {
           try {
             cacheStored = await deps.cache.put({
@@ -101,9 +104,23 @@ export function createOptimizerRoutes(deps: {
               privacyTier: "public", response: { text: result.text, provider: result.provider, modelId: result.modelId },
               tokensSaved: 0, ttlSeconds: 300,
             });
-          } catch { cacheStored = false; }
+          } catch (error) {
+            cacheWriteFailed = true;
+            deps.logger.warn("Optimizer execution succeeded but response caching failed", {
+              workspaceId: body.workspaceId,
+              idempotencyKey: body.idempotencyKey,
+              provider: result.provider,
+              modelId: result.modelId,
+              errorName: error instanceof Error ? error.name : "UnknownError",
+            });
+          }
         }
-        return { ...result, cacheHit: false, cacheStored };
+        return {
+          ...result,
+          cacheHit: false,
+          cacheStored,
+          ...(cacheWriteFailed ? { cacheWriteErrorCode: "CACHE_WRITE_FAILED" } : {}),
+        };
       };
       if (useCache) {
         const execution = await deps.cache.coalesce(body.workspaceId, cacheKey, execute);

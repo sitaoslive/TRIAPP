@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
@@ -247,11 +247,30 @@ describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Hand
     app.services.modelGateway.registerAdapter({
       provider: "omniroute",
       healthCheck: async () => ({ healthy: true }),
-      listVerifiedModels: () => [{ provider: "omniroute", modelId: "fixture-model",
-        tier: "reasoning", supportsTools: false, supportsStructuredOutput: false, maxCostCentsPerCall: 0,
-        catalogueVerified: true, freeOnly: true }],
+      listVerifiedModels: () => [
+        {
+          provider: "omniroute",
+          modelId: "fixture-model",
+          tier: "reasoning",
+          supportsTools: false,
+          supportsStructuredOutput: false,
+          maxCostCentsPerCall: 0,
+          catalogueVerified: true,
+          freeOnly: true,
+        },
+        {
+          provider: "omniroute",
+          modelId: "fixture-routine-model",
+          tier: "routine",
+          supportsTools: false,
+          supportsStructuredOutput: false,
+          maxCostCentsPerCall: 0,
+          catalogueVerified: true,
+          freeOnly: true,
+        },
+      ],
       invoke: async () => { throw new Error("Paid or ungoverned fixture invocation"); },
-      invokeFree: async req => { called++; expect(req.prompt).toContain("generate money");
+      invokeFree: async req => { called++; if (req.modelId === "fixture-model") expect(req.prompt).toContain("generate money");
         return { text: "Review the verified offer, prepare a proposal, and request owner approval.", actualCostCents: 0 }; },
     });
     const planned = await requestPlan(`Bearer ${WORKER_SECRET}`);
@@ -260,6 +279,47 @@ describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Hand
     expect(called).toBe(1);
     expect((await requestPlan(`Bearer ${WORKER_SECRET}`)).status).toBe(409);
     expect(called).toBe(1);
+
+    const optimizerPlan = await app.services.modelGateway.planOptimized({
+      workspaceId,
+      tier: "routine",
+      maxCostCents: 0,
+      maxOutputTokens: 64,
+      prompt: "Summarize this public example.",
+      allowFree: true,
+      allowPaidFallback: false,
+    });
+    expect(optimizerPlan.model.modelId).toBe("fixture-routine-model");
+
+    vi.spyOn(app.services.agentManager.cache, "put").mockRejectedValueOnce(
+      new Error("synthetic cache persistence failure"),
+    );
+    const optimizerExecution = await fetch(`${baseUrl}/v1/ai-optimizer/execute`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        idempotencyKey: "optimizer-cache-write-failure",
+        tier: "routine",
+        taskKind: "summary",
+        prompt: "Summarize this public example.",
+        maxOutputTokens: 64,
+        maxCostCents: 0,
+        allowPaidFallback: false,
+        privacyTier: "public",
+        authorizeExternalProcessing: true,
+        cacheable: true,
+      }),
+    });
+    expect(optimizerExecution.status).toBe(200);
+    expect(await optimizerExecution.json()).toMatchObject({
+      provider: "omniroute",
+      actualCostCents: 0,
+      cacheHit: false,
+      cacheStored: false,
+      cacheWriteErrorCode: "CACHE_WRITE_FAILED",
+    });
+    expect(called).toBe(2);
 
     const ownerSession = await fetch(`${baseUrl}/v1/auth/owner-session?workspaceId=${workspaceId}`, { headers });
     expect(ownerSession.status).toBe(200);

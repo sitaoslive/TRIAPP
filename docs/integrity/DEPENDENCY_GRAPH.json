@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T22:57:46.793Z",
-  "headSha": "54dbb3d",
+  "generatedAt": "2026-12-19T23:54:53.671Z",
+  "headSha": "93ad2b3",
   "nodeCount": 92,
-  "edgeCount": 345,
+  "edgeCount": 346,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -413,6 +413,11 @@
     {
       "from": "apps/api/src/http/optimizer-routes.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/logging/logger.ts",
       "relation": "imports"
     },
     {
