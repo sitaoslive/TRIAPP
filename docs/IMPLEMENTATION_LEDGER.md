@@ -744,3 +744,11 @@ Append-only engineering evidence log. Every phase and work package records exact
 - **Live Database Certification:** Applied `supabase/migrations/20261219000022_triapp_voice_sessions.sql` live to Supabase `Trinityai`, achieving exact 4-way `84/84` parity (`Supabase Migrations == TS schema.ts == Python db.py == Live Supabase`).
 - **Section 15 — SENTINEL Defensive Security Posture (`apps/api/src/modules/platform/universal-platform-ops.ts`, `GET /v1/sentinel/security-posture`):**
   - Aggregates workspace blocked/quarantined execution traces, rejected OSS dependencies, and constitutional safeguards (`prepaidOnlyDailyCeilingCents: 500`, `zeroN8nRuntimeDependency: true`, `zeroFalProviderAllowed: true`, `serverSideWalletVerificationInProduction: true`, `crossTenantRlsEnforced: true`), wired into Web HQ (`LOAD_SECURITY_POSTURE`) and Android TRI (`fetchSecurityPosture`) with negative cross-workspace `403` verification.
+
+## Milestone 45 — Forensic Edge-Case Hardening, Live Security Posture UI Wiring & Full Handler Negative/Positive Test Coverage
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB + Sandbox Verified** (`84/84` live Supabase tables & RLS, `219` HTTP routes, `59` Web HQ actions, `31` Android TRI endpoints, `10/10` Python NEXUS handlers fully tested, **`155/155` automated tests passing**: `49/49` Vitest files / `132/132` tests + `23/23` Python Pytest tests).
+- **Web HQ Live Security Posture Wiring (`apps/web/src/lib/api-client.ts`, `apps/web/src/components/OwnerConsole.tsx`, `apps/web/test/web-client-and-registry.test.ts`):**
+  - Wired `fetchSecurityPosture()` directly into `OwnerConsole.tsx`'s live `APEX OMNI 12.0 Pulse` chip and end-to-end Web HQ test suite.
+- **Exhaustive Negative & Edge-Case Coverage (`apps/api/test/autonomous-company-os-12.test.ts`, `services/python-worker/tests/test_worker.py`):**
+  - Added tests for Computer Control expired sessions (`403`), unpermitted apps (`403`), API-first denial (`202`), clean approval (`200`), World Intelligence unlicensed datasets (`403`), Agentic Commerce disabled (`409`) & unknown (`404`) products, non-owner `owner_private` memory protection (`403`), and all 10 Python NEXUS handlers (positive + fail-closed paths).

@@ -1326,3 +1326,43 @@ export async function fetchCorrelatedIncidents(
     };
   };
 }
+
+export async function fetchSecurityPosture(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  posture: {
+    workspaceId: string;
+    releaseBlockedByCriticalFindings: boolean;
+    blockedOrQuarantinedEvents: number;
+    rejectedOssDependencies: number;
+    constitutionalGuards: {
+      prepaidOnlyDailyCeilingCents: number;
+      zeroN8nRuntimeDependency: boolean;
+      zeroFalProviderAllowed: boolean;
+    };
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/sentinel/security-posture?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Security posture request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    posture: {
+      workspaceId: string;
+      releaseBlockedByCriticalFindings: boolean;
+      blockedOrQuarantinedEvents: number;
+      rejectedOssDependencies: number;
+      constitutionalGuards: {
+        prepaidOnlyDailyCeilingCents: number;
+        zeroN8nRuntimeDependency: boolean;
+        zeroFalProviderAllowed: boolean;
+      };
+    };
+  };
+}

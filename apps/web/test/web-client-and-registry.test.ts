@@ -19,6 +19,7 @@ import {
   fetchApexBriefing,
   fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
+  fetchCorrelatedIncidents,
   fetchCreativeTasteProfile,
   fetchGhlCapabilityMatrix,
   fetchIntegrationsHealth,
@@ -28,6 +29,7 @@ import {
   fetchRenderReadiness,
   fetchRevenueOffers,
   fetchRoutingDashboard,
+  fetchSecurityPosture,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
   fetchTraceIntelligenceAnalysis,
@@ -251,5 +253,11 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
 
     const tasteProfile = await fetchCreativeTasteProfile(baseUrl, workspaceId, "TrinityCinema", token);
     expect(tasteProfile.profile.brandProfile).toBe("TrinityCinema");
+
+    const incidents = await fetchCorrelatedIncidents(baseUrl, workspaceId, token);
+    expect(incidents.incidents.workspaceId).toBe(workspaceId);
+
+    const securityPosture = await fetchSecurityPosture(baseUrl, workspaceId, token);
+    expect(securityPosture.posture.constitutionalGuards.prepaidOnlyDailyCeilingCents).toBe(500);
   });
 });

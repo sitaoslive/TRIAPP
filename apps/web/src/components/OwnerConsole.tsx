@@ -24,6 +24,7 @@ import {
   fetchRenderReadiness,
   fetchRevenueOffers,
   fetchRoutingDashboard,
+  fetchSecurityPosture,
   fetchSevenDayPilotReport,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
@@ -158,6 +159,7 @@ export function OwnerConsole() {
     repeatedErrors: number;
     agenticOffers: number;
     confirmedIncidents: number;
+    blockedSecurityEvents: number;
   } | null>(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
@@ -313,6 +315,7 @@ export function OwnerConsole() {
         traceIntelData,
         agenticCatData,
         incidentsData,
+        securityData,
       ] = await Promise.all([
         fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
@@ -328,6 +331,7 @@ export function OwnerConsole() {
         fetchTraceIntelligenceAnalysis(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchAgenticCommerceCatalog(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchCorrelatedIncidents(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchSecurityPosture(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
       ]);
       setCapabilities(capData.capabilities);
       setRoutingDashboard(dashData.dashboard);
@@ -348,6 +352,7 @@ export function OwnerConsole() {
         repeatedErrors: traceIntelData.analysis.repeatedErrors.length,
         agenticOffers: agenticCatData.catalog.offers.length,
         confirmedIncidents: incidentsData.incidents.confirmedIncidents.length,
+        blockedSecurityEvents: securityData.posture.blockedOrQuarantinedEvents,
       });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
@@ -978,7 +983,8 @@ export function OwnerConsole() {
                   <div className="status-chip">
                     APEX OMNI 12.0 Pulse: {autonomousOsPulse.agenticOffers} agentic offers ·{" "}
                     {autonomousOsPulse.skillCandidates} skill candidates ·{" "}
-                    {autonomousOsPulse.confirmedIncidents} incidents
+                    {autonomousOsPulse.confirmedIncidents} incidents ·{" "}
+                    {autonomousOsPulse.blockedSecurityEvents} security blocks
                   </div>
                 )}
               </div>

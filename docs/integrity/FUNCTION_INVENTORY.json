@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T13:42:05.850Z",
-  "headSha": "a45cc26",
+  "generatedAt": "2026-12-19T13:44:15.539Z",
+  "headSha": "14743a4",
   "totals": {
-    "exportedSymbols": 143,
+    "exportedSymbols": 144,
     "httpRoutes": 219,
     "duplicateRoutes": 0,
     "databaseTables": 84,
@@ -2012,6 +2012,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchCorrelatedIncidents",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchSecurityPosture",
       "classification": "verified"
     },
     {

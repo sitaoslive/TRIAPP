@@ -853,3 +853,50 @@ def test_worker_expanded_10_handler_registry_and_fail_closed_guards() -> None:
         assert "scheduled_unverified" in str(row["result_json"])
     finally:
         db.close()
+
+
+def test_worker_all_remaining_handlers_positive_and_negative_paths() -> None:
+    db = _make_seeded_db()
+    try:
+        client = TestClient(create_app(config=WorkerConfig(worker_id="nexus-full-worker"), db=db))
+        now = datetime.now(timezone.utc).isoformat()
+        jobs = [
+            ("job-fin-1", "finance.daily_reconciliation", "fin-1", '{"date":"2026-12-19"}'),
+            ("job-sen-1", "sentinel.integrity_audit", "sen-1", '{"targetRef":"release-acf126b"}'),
+            ("job-mem-ok", "memory.hygiene_sweep", "mem-1", '{"retentionDays":60}'),
+            ("job-rev-1", "revenue.pipeline_health_check", "rev-1", "{}"),
+            ("job-yt-ok", "youtube.production_pipeline_tick", "yt-ok-1", '{"planId":"plan-9","rightsValidated":true}'),
+            ("job-soc-pub", "social.distribution_reconcile", "soc-pub-1", '{"postId":"post-2","platformReceiptId":"ghl_pub_99"}'),
+            ("job-mem-bad", "memory.hygiene_sweep", "mem-bad-1", '{"retentionDays":0}'),
+        ]
+        for jid, jtype, idemp, pjson in jobs:
+            db.execute(
+                """
+                INSERT INTO nexus_jobs (
+                  id, workspace_id, job_type, idempotency_key, status,
+                  estimated_cost_cents, payload_json, created_at, updated_at
+                ) VALUES ($1, 'ws-1', $2, $3, 'pending', 0, $4, $5, $6)
+                """,
+                (jid, jtype, idemp, pjson, now, now),
+            )
+
+        outcomes: dict[str, str] = {}
+        for _ in range(len(jobs)):
+            tick = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+            assert tick.status_code == 200
+            body = tick.json()
+            outcomes[body["job_id"]] = body["outcome"]
+
+        assert outcomes["job-fin-1"] == "completed"
+        assert outcomes["job-sen-1"] == "completed"
+        assert outcomes["job-mem-ok"] == "completed"
+        assert outcomes["job-rev-1"] == "completed"
+        assert outcomes["job-yt-ok"] == "completed"
+        assert outcomes["job-soc-pub"] == "completed"
+        assert outcomes["job-mem-bad"] == "failed"
+
+        pub_row = db.fetchone("SELECT result_json FROM nexus_jobs WHERE id = 'job-soc-pub'")
+        assert pub_row is not None
+        assert "verified_published" in str(pub_row["result_json"])
+    finally:
+        db.close()

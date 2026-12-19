@@ -535,4 +535,164 @@ describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () 
     });
     expect(deniedRes.status).toBe(403);
   });
+
+  it("enforces negative & edge-case guards across Computer Control, World Intelligence, Agentic Commerce & Founder Memory", async () => {
+    const { app, baseUrl, headers, workspaceId } = await bootServer();
+    const pastIso = new Date(Date.now() - 60_000).toISOString();
+    const futureIso = new Date(Date.now() + 30 * 60_000).toISOString();
+
+    // 1. Computer Control Bridge: expired session (403)
+    const expCc = await fetch(`${baseUrl}/v1/computer-control/authorize`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        sessionExpiresAt: pastIso,
+        targetApplication: "chrome",
+        permittedApplications: ["chrome"],
+        actionCategory: "read_ui_tree",
+        actionDescription: "Read visible DOM tree",
+        structuredApiAvailable: false,
+        ownerApproved: true,
+      }),
+    });
+    expect(expCc.status).toBe(403);
+
+    // 2. Computer Control Bridge: unpermitted application (403)
+    const appCc = await fetch(`${baseUrl}/v1/computer-control/authorize`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        sessionExpiresAt: futureIso,
+        targetApplication: "powershell",
+        permittedApplications: ["chrome"],
+        actionCategory: "read_ui_tree",
+        actionDescription: "Inspect window",
+        structuredApiAvailable: false,
+        ownerApproved: true,
+      }),
+    });
+    expect(appCc.status).toBe(403);
+
+    // 3. Computer Control Bridge: API-first denial when structured API exists (202 denied)
+    const apiFirst = await fetch(`${baseUrl}/v1/computer-control/authorize`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        sessionExpiresAt: futureIso,
+        targetApplication: "chrome",
+        permittedApplications: ["chrome"],
+        actionCategory: "navigate_browser",
+        actionDescription: "Create GHL contact via browser UI",
+        structuredApiAvailable: true,
+        ownerApproved: true,
+      }),
+    });
+    expect(apiFirst.status).toBe(202);
+    const apiFirstJson = (await apiFirst.json()) as { authorization: { decision: string; apiFirstRecommended: boolean } };
+    expect(apiFirstJson.authorization.decision).toBe("denied");
+    expect(apiFirstJson.authorization.apiFirstRecommended).toBe(true);
+
+    // 4. Computer Control Bridge: clean approved low-risk desktop action (200 approved)
+    const okCc = await fetch(`${baseUrl}/v1/computer-control/authorize`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        sessionExpiresAt: futureIso,
+        targetApplication: "chrome",
+        permittedApplications: ["chrome"],
+        actionCategory: "read_ui_tree",
+        actionDescription: "Read accessible form labels on local dashboard",
+        structuredApiAvailable: false,
+        ownerApproved: true,
+      }),
+    });
+    expect(okCc.status).toBe(200);
+    const okCcJson = (await okCc.json()) as { authorization: { decision: string; receiptSha256: string } };
+    expect(okCcJson.authorization.decision).toBe("approved");
+    expect(okCcJson.authorization.receiptSha256).toMatch(/^[a-f0-9]{64}$/);
+
+    // 5. World Intelligence: unlicensed non-invasive dataset (commercialUsePermitted=false) MUST fail (403)
+    const unlicGeo = await fetch(`${baseUrl}/v1/wealth/world-intelligence/analyze`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        layers: [
+          {
+            layerId: "nc-dataset",
+            source: "Academic Map",
+            license: "CC-BY-NC-4.0",
+            commercialUsePermitted: false,
+            category: "market_demand",
+            freshnessIso: "2026-12-19T00:00:00Z",
+            region: "Bogota",
+            demandScore: 85,
+            operatingCostIndex: 1.0,
+          },
+        ],
+      }),
+    });
+    expect(unlicGeo.status).toBe(403);
+
+    // 6. Agentic Commerce: disabled checkout product returns 409 Conflict; unknown code returns 404
+    await app.services.commerce.registerProduct({
+      workspaceId,
+      code: "DRAFT_OFFER_01",
+      name: "Draft Disabled Offer",
+      priceCents: 9900,
+      checkoutEnabled: false,
+    });
+    const disabledQuote = await fetch(`${baseUrl}/v1/agentic-commerce/quote`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        productCode: "DRAFT_OFFER_01",
+        quantity: 1,
+        buyerAgentId: "agent-1",
+      }),
+    });
+    expect(disabledQuote.status).toBe(409);
+
+    const missingQuote = await fetch(`${baseUrl}/v1/agentic-commerce/quote`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        productCode: "NON_EXISTENT_CODE",
+        quantity: 1,
+        buyerAgentId: "agent-1",
+      }),
+    });
+    expect(missingQuote.status).toBe(404);
+
+    // 7. Founder Memory: non-owner member CANNOT correct or forget owner_private memory (403)
+    await app.services.workspaces.addMember({
+      workspaceId,
+      actorUserId: "daniela-owner",
+      targetUserId: "team-member-1",
+      role: "member",
+    });
+    const privMem = await app.services.memory.store({
+      workspaceId,
+      actorUserId: "daniela-owner",
+      category: "personal",
+      epistemicType: "verified_fact",
+      provenance: "owner-private-note",
+      confidence: 1.0,
+      sensitivity: "owner_private",
+      content: "Private founder schedule preference",
+    });
+    const memberToken = app.services.auth.signToken("team-member-1");
+    const memberForget = await fetch(`${baseUrl}/v1/memory/forget`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${memberToken}` },
+      body: JSON.stringify({ workspaceId, memoryId: privMem.id }),
+    });
+    expect(memberForget.status).toBe(403);
+  });
 });
