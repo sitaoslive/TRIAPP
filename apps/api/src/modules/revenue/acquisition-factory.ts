@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { PrivateAssetService } from "../assets/asset-service.js";
@@ -7,6 +7,123 @@ import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type QualificationTier = "A" | "B" | "C" | "DISQUALIFIED";
+
+export type CommercialPipelineStage =
+  | "Discovered"
+  | "Qualified"
+  | "Preview Approved"
+  | "Contact Authorized"
+  | "Contacted"
+  | "Responded"
+  | "Interested"
+  | "Discovery Scheduled"
+  | "Proposal Prepared"
+  | "Proposal Sent"
+  | "Negotiation"
+  | "Payment Pending"
+  | "Paid"
+  | "Production"
+  | "Quality Review"
+  | "Delivered"
+  | "Repeat Opportunity"
+  | "Recurring Customer"
+  | "Closed Lost"
+  | "Suppressed";
+
+export const CANONICAL_COMMERCIAL_STAGES: readonly CommercialPipelineStage[] = [
+  "Discovered",
+  "Qualified",
+  "Preview Approved",
+  "Contact Authorized",
+  "Contacted",
+  "Responded",
+  "Interested",
+  "Discovery Scheduled",
+  "Proposal Prepared",
+  "Proposal Sent",
+  "Negotiation",
+  "Payment Pending",
+  "Paid",
+  "Production",
+  "Quality Review",
+  "Delivered",
+  "Repeat Opportunity",
+  "Recurring Customer",
+  "Closed Lost",
+  "Suppressed",
+];
+
+export interface MarketProfile {
+  readonly countryCode: "CO" | "US" | "GB" | "ES" | "EU";
+  readonly marketName: string;
+  readonly language: "es" | "en";
+  readonly currency: "USD" | "COP" | "GBP" | "EUR";
+  readonly timezone: string;
+  readonly permittedContactChannels: readonly string[];
+  readonly regulatoryFramework: string;
+  readonly priorityCategories: readonly string[];
+  readonly commercialRestrictions: readonly string[];
+}
+
+export const CONFIGURABLE_MARKET_PROFILES: readonly MarketProfile[] = [
+  {
+    countryCode: "CO",
+    marketName: "Colombia",
+    language: "es",
+    currency: "USD",
+    timezone: "America/Bogota",
+    permittedContactChannels: ["email_b2b", "whatsapp_authorized", "inbound_form", "referral"],
+    regulatoryFramework: "Ley 1581 de 2012 (Habeas Data)",
+    priorityCategories: ["beauty", "restaurants", "real_estate", "fashion", "hospitality"],
+    commercialRestrictions: ["explicit_opt_in_for_whatsapp", "no_unsolicited_mass_blast"],
+  },
+  {
+    countryCode: "US",
+    marketName: "United States",
+    language: "en",
+    currency: "USD",
+    timezone: "America/New_York",
+    permittedContactChannels: ["email_b2b", "inbound_form", "referral", "youtube_lead"],
+    regulatoryFramework: "CAN-SPAM & CCPA",
+    priorityCategories: ["cpg", "beauty", "ecommerce", "fitness", "luxury", "real_estate"],
+    commercialRestrictions: ["physical_address_and_opt_out_required", "no_sms_without_tcpa_consent"],
+  },
+  {
+    countryCode: "GB",
+    marketName: "United Kingdom",
+    language: "en",
+    currency: "GBP",
+    timezone: "Europe/London",
+    permittedContactChannels: ["email_b2b_corporate", "inbound_form", "referral"],
+    regulatoryFramework: "UK GDPR & PECR",
+    priorityCategories: ["luxury", "hospitality", "interior_design", "jewelry", "fashion"],
+    commercialRestrictions: ["corporate_subscribers_only", "immediate_opt_out_honoring"],
+  },
+  {
+    countryCode: "ES",
+    marketName: "Spain",
+    language: "es",
+    currency: "EUR",
+    timezone: "Europe/Madrid",
+    permittedContactChannels: ["inbound_form", "referral", "authorized_b2b_inquiry"],
+    regulatoryFramework: "EU GDPR & LSSI-CE",
+    priorityCategories: ["hospitality", "fashion", "beauty", "gastronomy", "real_estate"],
+    commercialRestrictions: ["prior_consent_or_existing_relationship_required"],
+  },
+  {
+    countryCode: "EU",
+    marketName: "European Markets",
+    language: "en",
+    currency: "EUR",
+    timezone: "Europe/Berlin",
+    permittedContactChannels: ["inbound_form", "referral", "authorized_b2b_inquiry"],
+    regulatoryFramework: "EU GDPR & ePrivacy",
+    priorityCategories: ["ecommerce", "home_furnishings", "art_and_design", "manufacturers"],
+    commercialRestrictions: ["strict_data_minimization", "documented_lawful_basis_required"],
+  },
+];
+
+const SENSITIVE_CATEGORIES = new Set(["real_estate", "beauty", "food", "fitness", "health", "cosmetics"]);
 
 export type ResponseClassification =
   | "interested"
@@ -682,6 +799,627 @@ export class ClientAcquisitionFactory {
       affectedSceneIds: params.affectedSceneIds,
       estimatedDirectCostCents: totalDirectCost,
       quotedAdditionalPriceCents: inScope ? 0 : params.affectedSceneIds.length * quoteRate,
+    };
+  }
+
+  /**
+   * Section 08: Configurable Geographical & Market Segmentation Profiles.
+   */
+  public listMarketProfiles(): readonly MarketProfile[] {
+    return CONFIGURABLE_MARKET_PROFILES;
+  }
+
+  /**
+   * Sections 58–59: List workspace prospects for TRI Revenue Command Center.
+   */
+  public async listProspects(
+    workspaceId: string,
+    actorUserId: string,
+    filters?: { tier?: QualificationTier; stage?: string; includeSuppressed?: boolean },
+  ) {
+    await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
+    const res = await this.db.query<{
+      id: string;
+      business_name: string;
+      canonical_domain: string;
+      country: string;
+      market_category: string;
+      contact_channel: string | null;
+      source_provenance: string;
+      qualification_score: number;
+      qualification_tier: string;
+      suppressed: boolean | number;
+      stage: string;
+      updated_at: string;
+    }>(
+      `SELECT id, business_name, canonical_domain, country, market_category, contact_channel,
+              source_provenance, qualification_score, qualification_tier, suppressed, stage, updated_at
+       FROM prospect_businesses
+       WHERE workspace_id = $1
+       ORDER BY qualification_score DESC, updated_at DESC`,
+      [workspaceId],
+    );
+
+    return res.rows
+      .filter((r) => {
+        if (filters?.tier && r.qualification_tier !== filters.tier) return false;
+        if (filters?.stage && r.stage !== filters.stage) return false;
+        if (filters?.includeSuppressed === false && Boolean(r.suppressed)) return false;
+        return true;
+      })
+      .map((r) => ({
+        id: r.id,
+        businessName: r.business_name,
+        canonicalDomain: r.canonical_domain,
+        country: r.country,
+        marketCategory: r.market_category,
+        contactChannel: r.contact_channel,
+        sourceProvenance: r.source_provenance,
+        qualificationScore: Number(r.qualification_score),
+        qualificationTier: r.qualification_tier as QualificationTier,
+        suppressed: Boolean(r.suppressed),
+        stage: r.stage,
+        updatedAt: r.updated_at,
+      }));
+  }
+
+  /**
+   * Section 59: Full Prospect Detail Experience for TRI & Trinity HQ.
+   */
+  public async getProspectDetail(workspaceId: string, actorUserId: string, prospectId: string) {
+    await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
+    const prospectRes = await this.db.query<{
+      id: string;
+      business_name: string;
+      canonical_domain: string;
+      country: string;
+      market_category: string;
+      contact_channel: string | null;
+      source_provenance: string;
+      qualification_score: number;
+      qualification_tier: string;
+      score_breakdown_json: string;
+      suppressed: boolean | number;
+      stage: string;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT id, business_name, canonical_domain, country, market_category, contact_channel,
+              source_provenance, qualification_score, qualification_tier, score_breakdown_json,
+              suppressed, stage, created_at, updated_at
+       FROM prospect_businesses
+       WHERE id = $1 AND workspace_id = $2`,
+      [prospectId, workspaceId],
+    );
+    const p = prospectRes.rows[0];
+    if (!p) {
+      throw new NotFoundError(`Prospect not found: ${prospectId}`);
+    }
+
+    const previewsRes = await this.db.query<{
+      id: string;
+      preview_type: string;
+      estimated_cost_cents: number;
+      sentinel_score: number;
+      sentinel_certified: boolean | number;
+      private_asset_id: string | null;
+      created_at: string;
+    }>(
+      `SELECT id, preview_type, estimated_cost_cents, sentinel_score, sentinel_certified, private_asset_id, created_at
+       FROM creative_previews
+       WHERE workspace_id = $1 AND prospect_id = $2
+       ORDER BY created_at DESC`,
+      [workspaceId, prospectId],
+    );
+
+    const suppressed = Boolean(p.suppressed);
+    const eligibility = this.computeEligibilityStatus({
+      suppressed,
+      contactChannel: p.contact_channel,
+      country: p.country,
+      priorOutboundCount: 0,
+      hasAuthorizedBasis: Boolean(p.contact_channel),
+    });
+
+    const nextRecommendedAction = suppressed
+      ? "Do not contact (suppressed)"
+      : p.qualification_tier === "A" && previewsRes.rows.length === 0
+        ? "Evaluate cost-first business case & generate controlled still-image preview"
+        : p.qualification_tier === "A"
+          ? "Submit preview & personalized outreach for owner approval"
+          : p.qualification_tier === "B"
+            ? "Run low-cost research before spending creative budget"
+            : "Do not allocate paid creative credits";
+
+    return {
+      prospect: {
+        id: p.id,
+        businessName: p.business_name,
+        canonicalDomain: p.canonical_domain,
+        country: p.country,
+        marketCategory: p.market_category,
+        contactChannel: p.contact_channel,
+        sourceProvenance: p.source_provenance,
+        qualificationScore: Number(p.qualification_score),
+        qualificationTier: p.qualification_tier as QualificationTier,
+        scoreBreakdown: JSON.parse(p.score_breakdown_json || "{}") as Record<string, unknown>,
+        suppressed,
+        stage: p.stage,
+        createdAt: p.created_at,
+        updatedAt: p.updated_at,
+      },
+      marketProfile:
+        CONFIGURABLE_MARKET_PROFILES.find((m) => m.countryCode === p.country) ??
+        CONFIGURABLE_MARKET_PROFILES[0]!,
+      communicationEligibility: eligibility,
+      previews: previewsRes.rows.map((pr) => ({
+        id: pr.id,
+        previewType: pr.preview_type,
+        estimatedCostCents: Number(pr.estimated_cost_cents),
+        sentinelScore: Number(pr.sentinel_score),
+        sentinelCertified: Boolean(pr.sentinel_certified),
+        privateAssetId: pr.private_asset_id,
+        createdAt: pr.created_at,
+      })),
+      nextRecommendedAction,
+    };
+  }
+
+  /**
+   * Section 28 & 06: Evidence-Gated 20-Stage Commercial Pipeline Transition.
+   * Never marks Paid without a verified payment ID, Proposal Sent without a proposal ID,
+   * or Contacted when suppressed.
+   */
+  public async transitionProspectStage(params: {
+    workspaceId: string;
+    actorUserId: string;
+    prospectId: string;
+    targetStage: CommercialPipelineStage;
+    evidenceNote: string;
+    verifiedPaymentId?: string;
+    proposalId?: string;
+    now?: Date;
+  }): Promise<{ prospectId: string; previousStage: string; newStage: CommercialPipelineStage }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    if (!CANONICAL_COMMERCIAL_STAGES.includes(params.targetStage)) {
+      throw new ValidationError(`Invalid commercial stage: ${params.targetStage}`);
+    }
+    if (!params.evidenceNote.trim()) {
+      throw new ValidationError("Supporting evidenceNote is required for every pipeline stage transition");
+    }
+
+    const res = await this.db.query<{ stage: string; suppressed: boolean | number }>(
+      "SELECT stage, suppressed FROM prospect_businesses WHERE id = $1 AND workspace_id = $2",
+      [params.prospectId, params.workspaceId],
+    );
+    const row = res.rows[0];
+    if (!row) {
+      throw new NotFoundError(`Prospect not found: ${params.prospectId}`);
+    }
+
+    const suppressed = Boolean(row.suppressed);
+    if (
+      suppressed &&
+      !["Suppressed", "Closed Lost"].includes(params.targetStage)
+    ) {
+      throw new PolicyBlockedError(
+        `Cannot advance suppressed prospect to "${params.targetStage}"`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    if (params.targetStage === "Paid" && !params.verifiedPaymentId?.trim()) {
+      throw new PolicyBlockedError(
+        "Cannot transition prospect to Paid without verifiedPaymentId from payment processor",
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    if (params.targetStage === "Proposal Sent" && !params.proposalId?.trim()) {
+      throw new PolicyBlockedError(
+        "Cannot transition prospect to Proposal Sent without an approved proposalId",
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const shouldSuppress = params.targetStage === "Suppressed";
+    await this.db.query(
+      `UPDATE prospect_businesses
+       SET stage = $1, suppressed = CASE WHEN $2 THEN TRUE ELSE suppressed END, updated_at = $3
+       WHERE id = $4 AND workspace_id = $5`,
+      [params.targetStage, shouldSuppress, nowIso, params.prospectId, params.workspaceId],
+    );
+
+    await this.outbox.enqueue({
+      workspaceId: params.workspaceId,
+      eventType:
+        params.targetStage === "Paid"
+          ? "payment.verified"
+          : params.targetStage === "Suppressed"
+            ? "prospect.opted_out"
+            : "commercial.stage.transitioned",
+      payload: {
+        prospectId: params.prospectId,
+        previousStage: row.stage,
+        newStage: params.targetStage,
+        evidenceNote: params.evidenceNote.trim(),
+        verifiedPaymentId: params.verifiedPaymentId ?? null,
+        proposalId: params.proposalId ?? null,
+      },
+    });
+
+    return {
+      prospectId: params.prospectId,
+      previousStage: row.stage,
+      newStage: params.targetStage,
+    };
+  }
+
+  /**
+   * Sections 12, 16 & 26: Brand Intelligence Pack & Sensitive-Category Accuracy Guard.
+   * Separates verified facts from hypotheses; forbids unauthorized logo/artwork reuse
+   * and sensitive-category claims (real_estate, beauty, food, fitness).
+   */
+  public async generateBrandIntelligencePack(params: {
+    workspaceId: string;
+    actorUserId: string;
+    prospectId: string;
+    verifiedProducts: string[];
+    observedBrandColors: string[];
+    verifiedFacts: string[];
+    hypotheses: string[];
+    assetAuthorizationStatus: "authorized" | "unverified" | "prohibited";
+    sourceReferences: string[];
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    if (params.sourceReferences.length === 0) {
+      throw new ValidationError("At least one sourceReference is required for Brand Intelligence Pack");
+    }
+    const prospect = await this.getProspectDetail(
+      params.workspaceId,
+      params.actorUserId,
+      params.prospectId,
+    );
+    const categoryLower = prospect.prospect.marketCategory.toLowerCase();
+    const isSensitiveCategory = [...SENSITIVE_CATEGORIES].some((cat) => categoryLower.includes(cat));
+    const useOriginalGenericConceptOnly = params.assetAuthorizationStatus !== "authorized";
+
+    const prohibitedClaims: string[] = [
+      "No implied endorsement or prior client relationship",
+      "No fabricated performance metrics or guaranteed ROI",
+    ];
+    if (isSensitiveCategory) {
+      prohibitedClaims.push(
+        "Sensitive category guard (Section 26): do not invent room dimensions, amenities, clinical/health efficacy, or unverified product specifications; label conceptual visuals clearly",
+      );
+    }
+
+    return {
+      packId: randomUUID(),
+      prospectId: params.prospectId,
+      businessName: prospect.prospect.businessName,
+      canonicalDomain: prospect.prospect.canonicalDomain,
+      marketCategory: prospect.prospect.marketCategory,
+      sensitiveCategoryGuardActive: isSensitiveCategory,
+      assetAuthorizationStatus: params.assetAuthorizationStatus,
+      useOriginalGenericConceptOnly,
+      verifiedProducts: params.verifiedProducts,
+      observedBrandColors: params.observedBrandColors,
+      verifiedFacts: params.verifiedFacts,
+      hypotheses: params.hypotheses,
+      prohibitedClaims,
+      sourceReferences: params.sourceReferences,
+      generatedAtUtc: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Section 15 & 18: Cost-First Commercial Business Case.
+   * Expected acquisition contribution = (conservativeSaleProbability * estimatedContribution) - expectedAcquisitionExpenditure.
+   * Never invents historical conversion probabilities when historicalSalesCount === 0.
+   */
+  public evaluateAcquisitionBusinessCase(params: {
+    estimatedSellingPriceCents: number;
+    estimatedProductionCostCents: number;
+    estimatedRevisionCostCents: number;
+    paymentFeeBps?: number;
+    researchCostCents: number;
+    previewCostCents: number;
+    communicationCostCents: number;
+    historicalSalesCount: number;
+    historicalWinRate?: number;
+    maxExploratoryBudgetCents?: number;
+    approvedLearningBudget?: boolean;
+  }) {
+    const feeBps = params.paymentFeeBps ?? 290;
+    const paymentFeeCents = Math.round((params.estimatedSellingPriceCents * feeBps) / 10000);
+    const estimatedContributionCents =
+      params.estimatedSellingPriceCents -
+      paymentFeeCents -
+      params.estimatedProductionCostCents -
+      params.estimatedRevisionCostCents;
+
+    const expectedAcquisitionExpenditureCents =
+      params.researchCostCents + params.previewCostCents + params.communicationCostCents;
+
+    // Section 15: Never invent historical probabilities when there are 0 verified sales
+    const conservativeSaleProbability =
+      params.historicalSalesCount >= 10 && params.historicalWinRate !== undefined
+        ? Math.max(0.01, Math.min(0.5, params.historicalWinRate))
+        : 0.05; // conservative 5% learning baseline
+    const probabilitySource =
+      params.historicalSalesCount >= 10 && params.historicalWinRate !== undefined
+        ? "verified_historical_sample"
+        : "conservative_baseline_zero_sales";
+
+    const expectedAcquisitionContributionCents =
+      Math.round(conservativeSaleProbability * estimatedContributionCents) -
+      expectedAcquisitionExpenditureCents;
+
+    const maxExploratory = params.maxExploratoryBudgetCents ?? 250; // $2.50 default per-opportunity cap
+    const exceedsCap = expectedAcquisitionExpenditureCents > maxExploratory;
+    const positiveExpectedValue = expectedAcquisitionContributionCents > 0;
+    const recommendPreview =
+      !exceedsCap && (positiveExpectedValue || Boolean(params.approvedLearningBudget));
+
+    return {
+      estimatedContributionCents,
+      expectedAcquisitionExpenditureCents,
+      conservativeSaleProbability,
+      probabilitySource,
+      uncertaintyLevel: params.historicalSalesCount < 10 ? "high_zero_or_small_sample" : "calibrated",
+      expectedAcquisitionContributionCents,
+      exceedsExploratoryCap: exceedsCap,
+      recommendPreview,
+      rationale: exceedsCap
+        ? `Blocked: exploratory expenditure (${expectedAcquisitionExpenditureCents}¢) exceeds per-opportunity cap (${maxExploratory}¢)`
+        : recommendPreview
+          ? "Approved for single controlled still-image preview under budget ceiling"
+          : "Hold: negative expected acquisition contribution without approved learning budget",
+    };
+  }
+
+  /**
+   * Sections 29 & 32: Communication Eligibility & Suppression Gate.
+   */
+  public async evaluateCommunicationEligibility(params: {
+    workspaceId: string;
+    actorUserId: string;
+    prospectId: string;
+    proposedChannel: string;
+    priorOutboundCount: number;
+    hasAuthorizedBasis: boolean;
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const detail = await this.getProspectDetail(
+      params.workspaceId,
+      params.actorUserId,
+      params.prospectId,
+    );
+    return this.computeEligibilityStatus({
+      suppressed: detail.prospect.suppressed,
+      contactChannel: params.proposedChannel || detail.prospect.contactChannel,
+      country: detail.prospect.country,
+      priorOutboundCount: params.priorOutboundCount,
+      hasAuthorizedBasis: params.hasAuthorizedBasis,
+    });
+  }
+
+  private computeEligibilityStatus(params: {
+    suppressed: boolean;
+    contactChannel: string | null;
+    country: string;
+    priorOutboundCount: number;
+    hasAuthorizedBasis: boolean;
+  }) {
+    const reasons: string[] = [];
+    if (params.suppressed) {
+      reasons.push("Prospect is suppressed / opted out");
+    }
+    if (!params.contactChannel?.trim()) {
+      reasons.push("No verified contact channel available");
+    }
+    if (!params.hasAuthorizedBasis) {
+      reasons.push("Missing authorized B2B or consent basis");
+    }
+    if (params.priorOutboundCount >= 3) {
+      reasons.push("Maximum unanswered follow-up frequency cap (3) reached");
+    }
+    const profile = CONFIGURABLE_MARKET_PROFILES.find((m) => m.countryCode === params.country);
+    return {
+      eligible: reasons.length === 0,
+      blockedBySuppression: params.suppressed,
+      regulatoryFramework: profile?.regulatoryFramework ?? "Applicable local privacy & anti-spam law",
+      reasons,
+    };
+  }
+
+  /**
+   * Section 33: Discovery Call Preparation & Authorized Transcript Analysis.
+   */
+  public async prepareDiscoveryCallBriefing(params: {
+    workspaceId: string;
+    actorUserId: string;
+    prospectId: string;
+  }) {
+    const detail = await this.getProspectDetail(
+      params.workspaceId,
+      params.actorUserId,
+      params.prospectId,
+    );
+    return {
+      prospectId: detail.prospect.id,
+      businessName: detail.prospect.businessName,
+      marketProfile: detail.marketProfile,
+      qualificationScore: detail.prospect.qualificationScore,
+      qualificationTier: detail.prospect.qualificationTier,
+      discoveryChecklist: [
+        "Confirm explicit authorization before recording or transcribing the call",
+        "Verify primary commercial objective and target launch timeline",
+        "Confirm brand assets, product packaging references, and licensing rights",
+        "Validate decision maker, approval workflow, and realistic budget range",
+      ],
+      recommendedQuestions: [
+        `Which specific products or offers in ${detail.prospect.marketCategory} have the highest margin right now?`,
+        "What creative or content bottleneck is slowing down customer acquisition today?",
+        "Do you need a one-time launch asset (WOW Reel / Campaign Pack) or recurring monthly content (Content Engine)?",
+      ],
+      potentialObjections: [
+        "Internal team bandwidth -> Trinity delivers turnkey creative with defined revision limits",
+        "Brand accuracy concerns -> SENTINEL independent rubric (>= 90/100) + owner approval before release",
+      ],
+    };
+  }
+
+  public async analyzeDiscoveryTranscript(params: {
+    workspaceId: string;
+    actorUserId: string;
+    prospectId: string;
+    recordingConsentVerified: boolean;
+    transcriptText: string;
+    requestedDeliverables: string[];
+    targetTimelineDays: number;
+    needType: "single_video" | "product_launch" | "recurring_content" | "ai_automation" | "brand_relaunch";
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    if (!params.recordingConsentVerified) {
+      throw new PolicyBlockedError(
+        "Discovery transcript rejected: recordingConsentVerified must be true (Section 33)",
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+    if (params.transcriptText.trim().length < 20) {
+      throw new ValidationError("Discovery transcript is too short for structured extraction");
+    }
+
+    const catalogPricing: Record<
+      typeof params.needType,
+      { basePriceCents: number; directAiCostCents: number; allocatedLaborCents: number }
+    > = {
+      single_video: { basePriceCents: 49700, directAiCostCents: 1500, allocatedLaborCents: 8000 },
+      product_launch: { basePriceCents: 149000, directAiCostCents: 4500, allocatedLaborCents: 25000 },
+      recurring_content: { basePriceCents: 119000, directAiCostCents: 3500, allocatedLaborCents: 22000 },
+      ai_automation: { basePriceCents: 150000, directAiCostCents: 2500, allocatedLaborCents: 30000 },
+      brand_relaunch: { basePriceCents: 750000, directAiCostCents: 12000, allocatedLaborCents: 120000 },
+    };
+    const preset = catalogPricing[params.needType];
+    const recommendation = await this.recommendOfferAndPrice({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      needType: params.needType,
+      basePriceCents: preset.basePriceCents,
+      requestedDiscountCents: 0,
+      directAiCostCents: preset.directAiCostCents,
+      allocatedLaborCents: preset.allocatedLaborCents,
+    });
+
+    return {
+      prospectId: params.prospectId,
+      recordingConsentVerified: true,
+      requestedDeliverables: params.requestedDeliverables,
+      targetTimelineDays: params.targetTimelineDays,
+      recommendedOffer: recommendation,
+      proposalReadyForOwnerReview: true,
+      analyzedAtUtc: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Section 40: Automated Final Delivery Package Manifest with SHA-256 Checksums.
+   * Strictly requires a verified paid order in the ledger before generating customer delivery links.
+   */
+  public async generateDeliveryManifest(params: {
+    workspaceId: string;
+    actorUserId: string;
+    orderId: string;
+    contractedDeliverables: string[];
+    artifacts: Array<{ name: string; mimeType: string; content: string; privatePath: string }>;
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const orderRes = await this.db.query<{ id: string; status: string }>(
+      "SELECT id, status FROM orders WHERE id = $1 AND workspace_id = $2",
+      [params.orderId, params.workspaceId],
+    );
+    const order = orderRes.rows[0];
+    if (!order) {
+      throw new NotFoundError(`Order not found: ${params.orderId}`);
+    }
+    if (!["payment_verified", "fulfilled"].includes(order.status)) {
+      throw new PolicyBlockedError(
+        `Delivery manifest blocked: order "${params.orderId}" status is "${order.status}" (verified payment required)`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    const artifactNames = new Set(params.artifacts.map((a) => a.name.toLowerCase()));
+    const missingDeliverables = params.contractedDeliverables.filter(
+      (d) => !artifactNames.has(d.toLowerCase()),
+    );
+    if (missingDeliverables.length > 0) {
+      throw new ValidationError(
+        `Delivery package incomplete; missing contracted deliverables: ${missingDeliverables.join(", ")}`,
+      );
+    }
+
+    const manifestItems = params.artifacts.map((a) => ({
+      name: a.name,
+      mimeType: a.mimeType,
+      privatePath: a.privatePath,
+      sizeBytes: Buffer.byteLength(a.content, "utf8"),
+      sha256: createHash("sha256").update(a.content, "utf8").digest("hex"),
+      accessScope: "private_customer_only" as const,
+    }));
+
+    await this.outbox.enqueue({
+      workspaceId: params.workspaceId,
+      eventType: "delivery.verified",
+      payload: {
+        orderId: params.orderId,
+        artifactCount: manifestItems.length,
+      },
+    });
+
+    return {
+      manifestId: randomUUID(),
+      orderId: params.orderId,
+      orderStatus: order.status,
+      contractCompletenessVerified: true,
+      items: manifestItems,
+      generatedAtUtc: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Section 53: Seven-Day Commercial Pilot Live Reconciliation Report.
+   * Never declares pilotSucceeded: true unless at least one real qualifying sale is verified.
+   */
+  public async getSevenDayPilotReport(workspaceId: string, actorUserId: string) {
+    const dashboard = await this.getAcquisitionDashboard(workspaceId, actorUserId);
+    const pilotSucceeded = dashboard.unitEconomics.payingCustomersCount > 0;
+    return {
+      pilotName: "Trinity Ad — 7-Day First-Sale Commercial Pilot",
+      baselineCurrency: "USD",
+      prospectsResearched: dashboard.totalProspects,
+      qualifiedTierA: dashboard.tierAProspects,
+      suppressedContacts: dashboard.suppressedProspects,
+      certifiedPreviews: dashboard.certifiedPreviews,
+      verifiedPaidSales: dashboard.unitEconomics.payingCustomersCount,
+      verifiedRevenueCents: dashboard.unitEconomics.verifiedCollectedRevenueCents,
+      totalAcquisitionExpenseCents: dashboard.unitEconomics.totalAcquisitionCostCents,
+      verifiedNetProfitCents: dashboard.unitEconomics.verifiedNetProfitCents,
+      cacCents: dashboard.unitEconomics.cacCents,
+      cacStatus: dashboard.unitEconomics.cacStatus,
+      pilotSucceeded,
+      honestStatus: pilotSucceeded
+        ? "FIRST_QUALIFYING_SALE_VERIFIED"
+        : "IN_PROGRESS_ZERO_VERIFIED_SALES",
+      reportedAtUtc: new Date().toISOString(),
     };
   }
 }

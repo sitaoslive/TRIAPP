@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T07:00:54.000Z",
-  "headSha": "3ac6d89",
-  "eventCount": 25,
+  "generatedAt": "2026-12-19T07:07:48.432Z",
+  "headSha": "a2d49cd",
+  "eventCount": 26,
   "events": [
     {
       "eventType": "approval.requested",
@@ -48,6 +48,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/cinema/cinema-service.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "delivery.verified",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/revenue/acquisition-factory.ts"
       ],
       "transport": "transactional_outbox"
     },

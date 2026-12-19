@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T07:00:54.000Z",
-  "headSha": "3ac6d89",
+  "generatedAt": "2026-12-19T07:07:48.432Z",
+  "headSha": "a2d49cd",
   "totals": {
-    "exportedSymbols": 122,
-    "httpRoutes": 148,
+    "exportedSymbols": 124,
+    "httpRoutes": 159,
     "duplicateRoutes": 0,
     "databaseTables": 68,
-    "registeredUiActions": 33
+    "registeredUiActions": 37
   },
   "routes": [
     {
@@ -523,6 +523,50 @@
     },
     {
       "method": "GET",
+      "path": "/v1/acquisition/markets"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/prospects"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/prospects/detail"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/prospects/stage"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/prospects/brand-pack"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/business-case"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/communication/eligibility"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/discovery/briefing"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/discovery/analyze"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/acquisition/delivery/manifest"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/acquisition/pilot/report"
+    },
+    {
+      "method": "GET",
       "path": "/v1/events/stream"
     },
     {
@@ -705,7 +749,11 @@
     "CREATE_YOUTUBE_PLAN",
     "EXPORT_SKILL_PACKAGE",
     "RUN_SKILL_TEST_LAB",
-    "ANALYZE_SKILL_DEPENDENCIES"
+    "ANALYZE_SKILL_DEPENDENCIES",
+    "LOAD_ACQUISITION_PROSPECTS",
+    "LOAD_PROSPECT_DETAIL",
+    "LOAD_SEVEN_DAY_PILOT",
+    "EVALUATE_BUSINESS_CASE"
   ],
   "symbols": [
     {
@@ -1539,6 +1587,20 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "analyzeSkillDependencyImpact",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchAcquisitionProspects",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchSevenDayPilotReport",
       "classification": "verified"
     },
     {

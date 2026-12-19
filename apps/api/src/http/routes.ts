@@ -3416,6 +3416,296 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     {
       method: "GET",
+      path: "/v1/acquisition/markets",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, { markets: services.acquisition.listMarketProfiles() });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/prospects",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        if (!workspaceId) {
+          throw new ValidationError("workspaceId query parameter is required");
+        }
+        const tier = ctx.url.searchParams.get("tier") as "A" | "B" | "C" | "DISQUALIFIED" | null;
+        const stage = ctx.url.searchParams.get("stage");
+        const includeSuppressed = ctx.url.searchParams.get("includeSuppressed") !== "false";
+        const prospects = await services.acquisition.listProspects(workspaceId, principal.userId, {
+          ...(tier ? { tier } : {}),
+          ...(stage ? { stage } : {}),
+          includeSuppressed,
+        });
+        sendJson(ctx.res, 200, { prospects });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/prospects/detail",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        const prospectId = ctx.url.searchParams.get("prospectId")?.trim();
+        if (!workspaceId || !prospectId) {
+          throw new ValidationError("workspaceId and prospectId query parameters are required");
+        }
+        const detail = await services.acquisition.getProspectDetail(
+          workspaceId,
+          principal.userId,
+          prospectId,
+        );
+        sendJson(ctx.res, 200, { detail });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/prospects/stage",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              prospectId: z.string().min(1),
+              targetStage: z.enum([
+                "Discovered",
+                "Qualified",
+                "Preview Approved",
+                "Contact Authorized",
+                "Contacted",
+                "Responded",
+                "Interested",
+                "Discovery Scheduled",
+                "Proposal Prepared",
+                "Proposal Sent",
+                "Negotiation",
+                "Payment Pending",
+                "Paid",
+                "Production",
+                "Quality Review",
+                "Delivered",
+                "Repeat Opportunity",
+                "Recurring Customer",
+                "Closed Lost",
+                "Suppressed",
+              ]),
+              evidenceNote: z.string().min(3),
+              verifiedPaymentId: z.string().min(1).optional(),
+              proposalId: z.string().min(1).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const transition = await services.acquisition.transitionProspectStage({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          prospectId: body.prospectId,
+          targetStage: body.targetStage,
+          evidenceNote: body.evidenceNote,
+          ...(body.verifiedPaymentId !== undefined ? { verifiedPaymentId: body.verifiedPaymentId } : {}),
+          ...(body.proposalId !== undefined ? { proposalId: body.proposalId } : {}),
+        });
+        sendJson(ctx.res, 200, { transition });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/prospects/brand-pack",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              prospectId: z.string().min(1),
+              verifiedProducts: z.array(z.string().min(1)).min(1),
+              observedBrandColors: z.array(z.string().min(1)),
+              verifiedFacts: z.array(z.string().min(1)).min(1),
+              hypotheses: z.array(z.string().min(1)),
+              assetAuthorizationStatus: z.enum(["authorized", "unverified", "prohibited"]),
+              sourceReferences: z.array(z.string().min(1)).min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const brandPack = await services.acquisition.generateBrandIntelligencePack({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { brandPack });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/business-case",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              estimatedSellingPriceCents: z.number().int().min(1),
+              estimatedProductionCostCents: z.number().int().min(0),
+              estimatedRevisionCostCents: z.number().int().min(0),
+              paymentFeeBps: z.number().int().min(0).max(2000).optional(),
+              researchCostCents: z.number().int().min(0),
+              previewCostCents: z.number().int().min(0),
+              communicationCostCents: z.number().int().min(0),
+              historicalSalesCount: z.number().int().min(0),
+              historicalWinRate: z.number().min(0).max(1).optional(),
+              maxExploratoryBudgetCents: z.number().int().min(0).optional(),
+              approvedLearningBudget: z.boolean().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const businessCase = services.acquisition.evaluateAcquisitionBusinessCase({
+          estimatedSellingPriceCents: body.estimatedSellingPriceCents,
+          estimatedProductionCostCents: body.estimatedProductionCostCents,
+          estimatedRevisionCostCents: body.estimatedRevisionCostCents,
+          researchCostCents: body.researchCostCents,
+          previewCostCents: body.previewCostCents,
+          communicationCostCents: body.communicationCostCents,
+          historicalSalesCount: body.historicalSalesCount,
+          ...(body.paymentFeeBps !== undefined ? { paymentFeeBps: body.paymentFeeBps } : {}),
+          ...(body.historicalWinRate !== undefined ? { historicalWinRate: body.historicalWinRate } : {}),
+          ...(body.maxExploratoryBudgetCents !== undefined
+            ? { maxExploratoryBudgetCents: body.maxExploratoryBudgetCents }
+            : {}),
+          ...(body.approvedLearningBudget !== undefined
+            ? { approvedLearningBudget: body.approvedLearningBudget }
+            : {}),
+        });
+        sendJson(ctx.res, 200, { businessCase });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/communication/eligibility",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              prospectId: z.string().min(1),
+              proposedChannel: z.string().min(1),
+              priorOutboundCount: z.number().int().min(0),
+              hasAuthorizedBasis: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const eligibility = await services.acquisition.evaluateCommunicationEligibility({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { eligibility });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/discovery/briefing",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({ workspaceId: z.string().min(1), prospectId: z.string().min(1) }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const briefing = await services.acquisition.prepareDiscoveryCallBriefing({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          prospectId: body.prospectId,
+        });
+        sendJson(ctx.res, 200, { briefing });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/discovery/analyze",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              prospectId: z.string().min(1),
+              recordingConsentVerified: z.boolean(),
+              transcriptText: z.string().min(1),
+              requestedDeliverables: z.array(z.string().min(1)).min(1),
+              targetTimelineDays: z.number().int().min(1),
+              needType: z.enum([
+                "single_video",
+                "product_launch",
+                "recurring_content",
+                "ai_automation",
+                "brand_relaunch",
+              ]),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const analysis = await services.acquisition.analyzeDiscoveryTranscript({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { analysis });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/acquisition/delivery/manifest",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              orderId: z.string().min(1),
+              contractedDeliverables: z.array(z.string().min(1)).min(1),
+              artifacts: z
+                .array(
+                  z
+                    .object({
+                      name: z.string().min(1),
+                      mimeType: z.string().min(1),
+                      content: z.string().min(1),
+                      privatePath: z.string().min(1),
+                    })
+                    .strict(),
+                )
+                .min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const manifest = await services.acquisition.generateDeliveryManifest({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { manifest });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/acquisition/pilot/report",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        if (!workspaceId) {
+          throw new ValidationError("workspaceId query parameter is required");
+        }
+        const report = await services.acquisition.getSevenDayPilotReport(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { report });
+      },
+    },
+    {
+      method: "GET",
       path: "/v1/events/stream",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);

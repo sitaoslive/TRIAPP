@@ -119,6 +119,30 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
+    fun fetchAcquisitionProspects(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/acquisition/prospects?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchProspectDetail(workspaceId: String, prospectId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/acquisition/prospects/detail?workspaceId=$workspaceId&prospectId=$prospectId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchSevenDayPilotReport(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/acquisition/pilot/report?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
     private fun request(
         method: String,
         path: String,

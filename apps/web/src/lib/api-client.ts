@@ -835,3 +835,73 @@ export async function analyzeSkillDependencyImpact(
     };
   };
 }
+
+export async function fetchAcquisitionProspects(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  prospects: Array<{
+    id: string;
+    businessName: string;
+    canonicalDomain: string;
+    qualificationScore: number;
+    qualificationTier: string;
+    stage: string;
+    suppressed: boolean;
+  }>;
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/acquisition/prospects?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Acquisition prospects request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    prospects: Array<{
+      id: string;
+      businessName: string;
+      canonicalDomain: string;
+      qualificationScore: number;
+      qualificationTier: string;
+      stage: string;
+      suppressed: boolean;
+    }>;
+  };
+}
+
+export async function fetchSevenDayPilotReport(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  report: {
+    prospectsResearched: number;
+    qualifiedTierA: number;
+    verifiedPaidSales: number;
+    verifiedRevenueCents: number;
+    pilotSucceeded: boolean;
+    honestStatus: string;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/acquisition/pilot/report?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`7-day pilot report request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    report: {
+      prospectsResearched: number;
+      qualifiedTierA: number;
+      verifiedPaidSales: number;
+      verifiedRevenueCents: number;
+      pilotSucceeded: boolean;
+      honestStatus: string;
+    };
+  };
+}

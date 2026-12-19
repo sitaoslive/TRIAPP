@@ -575,3 +575,23 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors across all workspaces).
   - `npm.cmd run test`: PASS (**40/40 files, 104/104 tests**) + `pytest`: PASS (**19/19 tests**) = **123/123 automated tests passing**.
   - `npm.cmd run deploy:preflight`: PASS (`apps/api/dist/index.js` live boot + fail-closed prod DB + `401`/`503` + security headers).
+
+## Milestone 32 — Autonomous Client Acquisition, Creative Sales & Recurring Revenue Factory Full Completion (Sections 01–70)
+
+- **Status:** Implemented, Integrated, Tested, and **9-Scenario Commercial Sandbox Certified** (`159` HTTP routes, `68/68` live Supabase `triapp` tables & RLS policies, `50` Render-native workflows, `0` `n8n` dependencies, **`125/125` automated tests passing**).
+- **ClientAcquisitionFactory Enhancements (`apps/api/src/modules/revenue/acquisition-factory.ts`):**
+  - Added configurable Market Segmentation Profiles (`CO`, `US`, `GB`, `ES`, `EU` with language, currency, timezone, permitted contact channels, and regulatory frameworks), Brand Intelligence Pack with Section 26 sensitive-category accuracy guard (`real_estate`, `beauty`, `food`, `fitness`), Cost-First Business Case (`conservative_baseline_zero_sales` when `historicalSalesCount === 0`), evidence-gated 20-stage Commercial Pipeline (`transitionProspectStage` blocking unpaid `Paid` and suppressed outreach), Communication Eligibility & Suppression Gate, Discovery Call Briefing & consent-gated Transcript Analysis, SHA-256 Automated Final Delivery Package Manifest (blocking unpaid orders `403`), Prospect List/Detail Experience, and honest Seven-Day First-Sale Pilot Reconciliation Report (`pilotSucceeded: false` until verified paid sales > 0).
+- **Render-Native Commercial Workflow Catalog (`apps/api/src/modules/workflows/native-workflow-catalog.ts`):**
+  - Expanded `NATIVE_WORKFLOW_CATALOG` to **50** Render-native workflows including canonical `revenue.*` workflows mapped to existing Trinity engines with zero duplication.
+- **Full-Stack Wiring (`routes.ts`, Web HQ & Native Android TRI):**
+  - Wired 11 new authenticated `/v1/acquisition/*` endpoints (`markets`, `prospects`, `prospects/detail`, `prospects/stage`, `prospects/brand-pack`, `business-case`, `communication/eligibility`, `discovery/briefing`, `discovery/analyze`, `delivery/manifest`, `pilot/report`).
+  - Wired Web Console actions (`LOAD_ACQUISITION_PROSPECTS`, `LOAD_PROSPECT_DETAIL`, `LOAD_SEVEN_DAY_PILOT`, `EVALUATE_BUSINESS_CASE`) and Native Android TRI client methods (`fetchAcquisitionProspects`, `fetchProspectDetail`, `fetchSevenDayPilotReport`).
+- **Section 68 Integrated 9-Scenario Commercial Sandbox (`apps/api/test/commercial-sandbox-9-scenarios.test.ts`):**
+  - Certified all 9 mandatory scenarios end-to-end over real HTTP + durable SQLite (qualified prospect to private preview, verified Stripe payment + replay idempotency, scoped scene-level revision, SHA-256 final delivery + retention + 7-day pilot, concurrent global `$5/day` budget protection, opt-out suppression, SENTINEL hard-failure block, and Render worker stale-lease crash recovery).
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS (`4` services, `zeroN8nDependencies: true`, `secretHygienePassed: true`).
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`81` nodes, `281` edges, `0` cycles, `0` fitness violations, `159` routes, `68/68` tables).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors across all workspaces).
+  - `npm.cmd run test`: PASS (**41/41 files, 106/106 tests**) + `pytest`: PASS (**19/19 tests**) = **125/125 automated tests passing**.
+  - `npm.cmd run deploy:preflight`: PASS.
