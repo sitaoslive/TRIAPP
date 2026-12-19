@@ -47,6 +47,14 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
+    fun fetchAcquisitionDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/acquisition/dashboard?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
     fun emergencyPauseWorkspaceSkills(
         workspaceId: String,
         reason: String,

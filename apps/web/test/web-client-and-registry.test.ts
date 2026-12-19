@@ -10,6 +10,7 @@ import { FRONTEND_ACTION_REGISTRY } from "../src/lib/action-registry.js";
 import {
   autoBuildSkillFromRequest,
   emergencyPauseWorkspaceSkills,
+  fetchAcquisitionDashboard,
   fetchApexBriefing,
   fetchCapabilitySnapshot,
   fetchIntegrationsHealth,
@@ -138,5 +139,16 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
     const wfCatalog = await fetchWorkflowCatalog(baseUrl, token);
     expect(wfCatalog.n8nDependencyRemoved).toBe(true);
     expect(wfCatalog.totalWorkflows).toBeGreaterThanOrEqual(20);
+
+    // 8. Autonomous Client Acquisition Dashboard & Section 60 Voice Command
+    const acq = await fetchAcquisitionDashboard(baseUrl, workspaceId, token);
+    expect(acq.dashboard.unitEconomics.cacStatus).toBe("undefined_zero_paying_customers");
+    const voiceAcq = await sendJarvisCommand(
+      baseUrl,
+      workspaceId,
+      "APEX, find the most promising beauty brands for Trinity",
+      token,
+    );
+    expect(voiceAcq.result.intent).toBe("COMMERCIAL_ACQUISITION_COMMAND");
   });
 });

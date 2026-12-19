@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T01:57:13.156Z",
-  "headSha": "b59b374",
+  "generatedAt": "2026-12-19T02:01:56.505Z",
+  "headSha": "cd7ced0",
   "totals": {
-    "exportedSymbols": 101,
+    "exportedSymbols": 102,
     "httpRoutes": 122,
     "duplicateRoutes": 0,
     "databaseTables": 64,
-    "registeredUiActions": 22
+    "registeredUiActions": 23
   },
   "routes": [
     {
@@ -586,7 +586,8 @@
     "AUTO_BUILD_SKILL",
     "RUN_DUE_SCHEDULES",
     "LOAD_RENDER_READINESS",
-    "LOAD_WORKFLOW_CATALOG"
+    "LOAD_WORKFLOW_CATALOG",
+    "LOAD_ACQUISITION_DASHBOARD"
   ],
   "symbols": [
     {
@@ -1273,6 +1274,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchWorkflowCatalog",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchAcquisitionDashboard",
       "classification": "verified"
     },
     {

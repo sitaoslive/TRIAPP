@@ -189,4 +189,12 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Fails closed without displaying disconnected workflows",
     testReference: "apps/api/test/render-native-cloud-os.test.ts",
   },
+  {
+    actionId: "LOAD_ACQUISITION_DASHBOARD",
+    intent: "Fetch live Autonomous Client Acquisition, Creative Previews, Recurring MRR & honest CAC telemetry",
+    requiredPermission: "authenticated",
+    target: "GET /v1/acquisition/dashboard",
+    errorBehavior: "Reports $0 baseline and undefined CAC honestly when zero verified sales exist",
+    testReference: "apps/api/test/client-acquisition-factory.test.ts",
+  },
 ] as const;

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T01:57:13.156Z",
-  "headSha": "b59b374",
+  "generatedAt": "2026-12-19T02:01:56.505Z",
+  "headSha": "cd7ced0",
   "nodeCount": 73,
-  "edgeCount": 253,
+  "edgeCount": 254,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -939,6 +939,11 @@
     {
       "from": "apps/api/src/modules/jarvis/command-router.ts",
       "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/revenue/acquisition-factory.ts",
       "relation": "imports"
     },
     {

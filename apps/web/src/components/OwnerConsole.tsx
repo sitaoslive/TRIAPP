@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   autoBuildSkillFromRequest,
   emergencyPauseWorkspaceSkills,
+  fetchAcquisitionDashboard,
   fetchApexBriefing,
   fetchCapabilitySnapshot,
   fetchIntegrationsHealth,
@@ -20,6 +21,7 @@ import {
   runGovernedProtocolCheck,
   sendJarvisCommand,
   triggerSyntheticProbes,
+  type AcquisitionDashboardApiResponse,
   type ApexBriefingApiResponse,
   type AutoBuildSkillApiResponse,
   type AutomationTemplateApiResponse,
@@ -97,6 +99,9 @@ export function OwnerConsole() {
   const [workflowCatalog, setWorkflowCatalog] = useState<NativeWorkflowCatalogApiResponse | null>(
     null,
   );
+  const [acquisitionDash, setAcquisitionDash] = useState<
+    AcquisitionDashboardApiResponse["dashboard"] | null
+  >(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -197,6 +202,14 @@ export function OwnerConsole() {
       ]);
       setRenderReadiness(readiness);
       setWorkflowCatalog(catalog);
+      if (workspaceId.trim()) {
+        const acq = await fetchAcquisitionDashboard(
+          API_BASE_URL,
+          workspaceId.trim(),
+          bearerToken.trim(),
+        );
+        setAcquisitionDash(acq.dashboard);
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load Render readiness");
     }
@@ -611,6 +624,24 @@ export function OwnerConsole() {
                     Native Workflows: {workflowCatalog.totalWorkflows}
                   </div>
                 )}
+              </div>
+            )}
+            {acquisitionDash && (
+              <div className="status-row">
+                <div className="status-chip">
+                  Acquisition: {acquisitionDash.tierAProspects} Tier A / {acquisitionDash.totalProspects}{" "}
+                  total ({acquisitionDash.suppressedProspects} suppressed)
+                </div>
+                <div className="status-chip">
+                  Certified Previews: {acquisitionDash.certifiedPreviews} | CAC:{" "}
+                  {acquisitionDash.unitEconomics.cacCents !== null
+                    ? `${acquisitionDash.unitEconomics.cacCents}¢`
+                    : acquisitionDash.unitEconomics.cacStatus}
+                </div>
+                <div className="status-chip">
+                  Verified Revenue: {acquisitionDash.unitEconomics.verifiedCollectedRevenueCents}¢ | MRR:{" "}
+                  {acquisitionDash.unitEconomics.activeMrrCents}¢
+                </div>
               </div>
             )}
             {protocolEnvelope && (

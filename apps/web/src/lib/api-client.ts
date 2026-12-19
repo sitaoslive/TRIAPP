@@ -532,3 +532,40 @@ export async function fetchWorkflowCatalog(
   }
   return (await res.json()) as NativeWorkflowCatalogApiResponse;
 }
+
+export interface AcquisitionDashboardApiResponse {
+  dashboard: {
+    totalProspects: number;
+    tierAProspects: number;
+    suppressedProspects: number;
+    certifiedPreviews: number;
+    totalReferrals: number;
+    unitEconomics: {
+      verifiedCollectedRevenueCents: number;
+      verifiedNetProfitCents: number;
+      cacCents: number | null;
+      cacStatus: string;
+      activeSubscriptionsCount: number;
+      activeMrrCents: number;
+    };
+  };
+}
+
+export async function fetchAcquisitionDashboard(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<AcquisitionDashboardApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/acquisition/dashboard?workspaceId=${encodeURIComponent(workspaceId)}`,
+    {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${bearerToken}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Acquisition dashboard request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as AcquisitionDashboardApiResponse;
+}

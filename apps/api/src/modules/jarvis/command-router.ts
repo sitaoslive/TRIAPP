@@ -5,6 +5,7 @@ import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js"
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { SystemIntegrityEngine } from "../integrity/integrity-engine.js";
 import type { ScopedMemoryService } from "../memory/memory-service.js";
+import type { ClientAcquisitionFactory } from "../revenue/acquisition-factory.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
 import type { SkillFactoryEngine } from "../skills/skill-factory.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -17,6 +18,7 @@ export type JarvisIntent =
   | "EXECUTIVE_BRIEFING"
   | "QUERY_TOP_OPPORTUNITIES"
   | "QUERY_SYSTEM_EVIDENCE"
+  | "COMMERCIAL_ACQUISITION_COMMAND"
   | "SKILL_FACTORY_COMMAND"
   | "SLASH_COMMAND"
   | "REQUIRES_LLM_PLANNING";
@@ -46,6 +48,7 @@ export class JarvisCommandRouter {
   private readonly revenue: RevenueIntelligenceEngine | undefined;
   private readonly integrity: SystemIntegrityEngine | undefined;
   private readonly skillFactory: SkillFactoryEngine | undefined;
+  private readonly acquisition: ClientAcquisitionFactory | undefined;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
@@ -58,6 +61,7 @@ export class JarvisCommandRouter {
     revenue?: RevenueIntelligenceEngine;
     integrity?: SystemIntegrityEngine;
     skillFactory?: SkillFactoryEngine;
+    acquisition?: ClientAcquisitionFactory;
   }) {
     this.workspaces = deps.workspaces;
     this.emergency = deps.emergency;
@@ -69,6 +73,7 @@ export class JarvisCommandRouter {
     this.revenue = deps.revenue;
     this.integrity = deps.integrity;
     this.skillFactory = deps.skillFactory;
+    this.acquisition = deps.acquisition;
   }
 
   public async execute(params: {
@@ -200,6 +205,7 @@ export class JarvisCommandRouter {
 
     if (
       normalized.includes("pause all paid") ||
+      normalized.includes("stop all paid image") ||
       normalized.includes("pausa todas las operaciones pagadas") ||
       normalized.includes("deten todas las operaciones pagadas")
     ) {
@@ -341,6 +347,33 @@ export class JarvisCommandRouter {
               ? `Top verified opportunity: "${top.title}" (EV=${top.expectedValueScore}). Active offers: ${offers.length}.`
               : `No evaluated opportunities yet; ${offers.length} verified offers registered.`,
         data: { opportunities, offers },
+      };
+    }
+
+    // Section 60: Voice-First Commercial Acquisition Management
+    if (
+      this.acquisition &&
+      (normalized.includes("beauty brands") ||
+        normalized.includes("creative opportunities") ||
+        normalized.includes("monthly content production") ||
+        normalized.includes("waiting for delivery") ||
+        normalized.includes("marcas de belleza") ||
+        normalized.includes("oportunidades creativas"))
+    ) {
+      const dashboard = await this.acquisition.getAcquisitionDashboard(
+        params.workspaceId,
+        params.actorUserId,
+      );
+      return {
+        intent: "COMMERCIAL_ACQUISITION_COMMAND",
+        language,
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary:
+          language === "es"
+            ? `Fábrica Comercial: ${dashboard.tierAProspects} prospectos Tier A, ${dashboard.certifiedPreviews} previews certificados, ingresos verificados ${dashboard.unitEconomics.verifiedCollectedRevenueCents}¢ (CAC: ${dashboard.unitEconomics.cacStatus}).`
+            : `Acquisition Factory: ${dashboard.tierAProspects} Tier A prospects, ${dashboard.certifiedPreviews} certified previews, verified revenue ${dashboard.unitEconomics.verifiedCollectedRevenueCents}¢ (CAC: ${dashboard.unitEconomics.cacStatus}).`,
+        data: { dashboard },
       };
     }
 
