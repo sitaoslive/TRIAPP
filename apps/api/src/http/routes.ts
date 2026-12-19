@@ -15,6 +15,7 @@ import {
   SPECIALIST_TEAMS,
   type SpecialistDelegationService,
 } from "../modules/agents/team-delegation.js";
+import type { ApexExecutiveEngine } from "../modules/apex/apex-executive-engine.js";
 import type { PrivateAssetService } from "../modules/assets/asset-service.js";
 import type { AuthTokenService } from "../modules/auth/token-service.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
@@ -35,6 +36,7 @@ import type { MissionAndSentinelEngine } from "../modules/missions/mission-engin
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-evaluator.js";
 import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
+import type { RevenueIntelligenceEngine } from "../modules/revenue/revenue-engine.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
 import type { VoiceSessionService } from "../modules/voice/voice-session-service.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
@@ -785,6 +787,87 @@ const RecordRepairBodySchema = z
   })
   .strict();
 
+const RegisterOfferBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    offerCode: z.string().min(1).max(64),
+    name: z.string().min(1).max(160),
+    category: z.enum(["high_ticket_service", "digital_product", "subscription", "custom_automation"]),
+    activePriceCents: z.number().int().min(0),
+    estimatedMarginBps: z.number().int().min(0).max(10000),
+    turnaroundDays: z.number().int().min(0),
+    deliverables: z.array(z.string().min(1)).min(1),
+    active: z.boolean().default(true),
+  })
+  .strict();
+
+const EvaluateOpportunityBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    title: z.string().min(1).max(180),
+    category: z.string().min(1),
+    estimatedRevenueCents: z.number().int().min(0),
+    expectedMarginBps: z.number().int().min(0).max(10000),
+    startupCostCents: z.number().int().min(0),
+    timeToFirstSaleDays: z.number().int().min(1),
+    riskScore: z.number().int().min(1).max(10),
+    complianceVerified: z.boolean(),
+    evidenceSummary: z.string().min(1),
+  })
+  .strict();
+
+const CreateLeadBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    companyName: z.string().min(1),
+    contactName: z.string().min(1),
+    contactChannel: z.enum(["email", "instagram", "linkedin", "whatsapp", "ghl_form"]),
+    contactHandle: z.string().min(1),
+    qualificationScore: z.number().int().min(0).max(100),
+    consentVerified: z.boolean().default(false),
+    notes: z.string().optional(),
+  })
+  .strict();
+
+const AdvanceLeadBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    leadId: z.string().min(1),
+    nextStage: z.enum([
+      "discovered",
+      "qualified",
+      "proposal_prepared",
+      "contacted",
+      "booked",
+      "closed_won",
+      "closed_lost",
+    ]),
+  })
+  .strict();
+
+const PrepareProposalBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    leadId: z.string().min(1),
+    offerId: z.string().min(1),
+    proposalSummary: z.string().min(1),
+  })
+  .strict();
+
+const LexHandoffBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    anonymousMatterRef: z.string().min(1),
+    status: z.string().min(1),
+    urgency: z.enum(["low", "normal", "high", "critical"]),
+    verifiedDeadline: z.string().nullable().optional(),
+    requiredAction: z.string().min(1),
+    estimatedMinutes: z.number().int().min(0),
+    confidenceLevel: z.number().min(0).max(1),
+    uncertainties: z.string().optional(),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -833,6 +916,8 @@ export interface CoreRouteServices {
   omnirouteAdapter: OmniRouteHttpAdapter;
   neokensAdapter: NeokensHttpAdapter;
   integrity: SystemIntegrityEngine;
+  revenue: RevenueIntelligenceEngine;
+  apex: ApexExecutiveEngine;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -2102,6 +2187,141 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           touchesGovernanceOrFinance: body.touchesGovernanceOrFinance,
         });
         sendJson(ctx.res, 201, { repair });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/offers",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterOfferBodySchema, await readJsonBody(ctx.req));
+        const offer = await services.revenue.registerOffer({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { offer });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/offers",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const offers = await services.revenue.listOffers(workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { offers });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/opportunities",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(EvaluateOpportunityBodySchema, await readJsonBody(ctx.req));
+        const opportunity = await services.revenue.evaluateOpportunity({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { opportunity });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/opportunities",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const opportunities = await services.revenue.rankOpportunities(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { opportunities });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/leads",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CreateLeadBodySchema, await readJsonBody(ctx.req));
+        const lead = await services.revenue.createLead({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          companyName: body.companyName,
+          contactName: body.contactName,
+          contactChannel: body.contactChannel,
+          contactHandle: body.contactHandle,
+          qualificationScore: body.qualificationScore,
+          consentVerified: body.consentVerified,
+          ...(body.notes !== undefined ? { notes: body.notes } : {}),
+        });
+        sendJson(ctx.res, 201, { lead });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/leads/advance",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(AdvanceLeadBodySchema, await readJsonBody(ctx.req));
+        const result = await services.revenue.advanceLeadStage({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { lead: result });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/proposals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(PrepareProposalBodySchema, await readJsonBody(ctx.req));
+        const proposal = await services.revenue.prepareProposal({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { proposal });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/apex/lex-handoffs",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(LexHandoffBodySchema, await readJsonBody(ctx.req));
+        const handoff = await services.apex.recordLexExecutiveHandoff({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          anonymousMatterRef: body.anonymousMatterRef,
+          status: body.status,
+          urgency: body.urgency,
+          ...(body.verifiedDeadline !== undefined ? { verifiedDeadline: body.verifiedDeadline } : {}),
+          requiredAction: body.requiredAction,
+          estimatedMinutes: body.estimatedMinutes,
+          confidenceLevel: body.confidenceLevel,
+          ...(body.uncertainties !== undefined ? { uncertainties: body.uncertainties } : {}),
+        });
+        sendJson(ctx.res, 201, { handoff });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/apex/briefing",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const rawType = ctx.url.searchParams.get("type");
+        const briefingType = rawType === "end_of_day" ? "end_of_day" : "morning";
+        const rawLang = ctx.url.searchParams.get("lang");
+        const language = rawLang === "en" ? "en" : "es";
+        const briefing = await services.apex.generateBriefing({
+          workspaceId,
+          actorUserId: principal.userId,
+          briefingType,
+          language,
+        });
+        sendJson(ctx.res, 200, { briefing });
       },
     },
   ];

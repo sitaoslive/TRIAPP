@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  fetchApexBriefing,
   fetchCapabilitySnapshot,
   fetchIntegrityDashboard,
   fetchRoutingDashboard,
@@ -9,6 +10,7 @@ import {
   probeBackendHealth,
   sendJarvisCommand,
   triggerSyntheticProbes,
+  type ApexBriefingApiResponse,
   type CapabilitySnapshotResponse,
   type IntegrityDashboardResponse,
   type JarvisCommandApiResponse,
@@ -51,6 +53,9 @@ export function OwnerConsole() {
   const [integrityDashboard, setIntegrityDashboard] = useState<
     IntegrityDashboardResponse["dashboard"] | null
   >(null);
+  const [apexBriefing, setApexBriefing] = useState<ApexBriefingApiResponse["briefing"] | null>(
+    null,
+  );
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -121,6 +126,25 @@ export function OwnerConsole() {
       setIntegrityDashboard(intData.dashboard);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to run synthetic probes");
+    }
+  };
+
+  const handleLoadApexBriefing = async () => {
+    setActionError(null);
+    if (!bearerToken.trim() || !workspaceId.trim()) {
+      setActionError("Owner bearer token and workspaceId are required.");
+      return;
+    }
+    try {
+      const res = await fetchApexBriefing(
+        API_BASE_URL,
+        workspaceId.trim(),
+        bearerToken.trim(),
+        "es",
+      );
+      setApexBriefing(res.briefing);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to load APEX briefing");
     }
   };
 
@@ -201,6 +225,24 @@ export function OwnerConsole() {
             >
               {loading ? "Verifying..." : "Verify Backend Health"}
             </button>
+            <button
+              type="button"
+              className="action-btn"
+              onClick={() => void handleLoadApexBriefing()}
+            >
+              Load APEX Briefing (ES)
+            </button>
+            {apexBriefing && (
+              <div className="status-row">
+                <div className="status-chip">{apexBriefing.executiveSummary}</div>
+                <div className="status-chip">
+                  Active Offers: {apexBriefing.commercialPipeline.activeOffers}
+                </div>
+                <div className="status-chip">
+                  Qualified Leads: {apexBriefing.commercialPipeline.qualifiedLeadsCount}
+                </div>
+              </div>
+            )}
           </>
         )}
 

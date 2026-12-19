@@ -218,3 +218,46 @@ export async function triggerSyntheticProbes(
     throw new Error(`Synthetic probe failed with HTTP ${res.status}`);
   }
 }
+
+export interface ApexBriefingApiResponse {
+  briefing: {
+    briefingType: "morning" | "end_of_day";
+    language: "es" | "en";
+    executiveSummary: string;
+    verifiedFinancials: {
+      collectedRevenueCents: number;
+      netProfitCents: number;
+      estimatedAiSpendCents: number;
+    };
+    commercialPipeline: {
+      activeOffers: number;
+      topOpportunityTitle: string | null;
+      qualifiedLeadsCount: number;
+    };
+    governanceAndIntegrity: {
+      pendingApprovals: number;
+      releaseGateApproved: boolean;
+      externallyBlockedJourneys: number;
+    };
+  };
+}
+
+export async function fetchApexBriefing(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+  language: "es" | "en" = "es",
+): Promise<ApexBriefingApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/apex/briefing?workspaceId=${encodeURIComponent(workspaceId)}&type=morning&lang=${language}`,
+    {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${bearerToken}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`APEX briefing request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as ApexBriefingApiResponse;
+}

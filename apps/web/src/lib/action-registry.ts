@@ -101,4 +101,12 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Reports real component health taxonomy without masking missing credentials",
     testReference: "apps/api/test/part06-integrity-engine.test.ts",
   },
+  {
+    actionId: "LOAD_APEX_BRIEFING",
+    intent: "Fetch live bilingual (ES/EN) APEX Executive Briefing with verified financials",
+    requiredPermission: "owner",
+    target: "GET /v1/apex/briefing",
+    errorBehavior: "Fails closed and reports zero verified revenue honestly when no sales exist",
+    testReference: "apps/api/test/master-directive-revenue-apex.test.ts",
+  },
 ] as const;

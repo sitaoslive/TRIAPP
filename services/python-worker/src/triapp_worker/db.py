@@ -916,4 +916,80 @@ CREATE TABLE IF NOT EXISTS repair_incidents (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS commercial_offers (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  offer_code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('high_ticket_service', 'digital_product', 'subscription', 'custom_automation')),
+  active_price_cents INTEGER NOT NULL CHECK (active_price_cents >= 0),
+  estimated_margin_bps INTEGER NOT NULL CHECK (estimated_margin_bps BETWEEN 0 AND 10000),
+  turnaround_days INTEGER NOT NULL CHECK (turnaround_days >= 0),
+  deliverables_json TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, offer_code)
+);
+
+CREATE TABLE IF NOT EXISTS commercial_opportunities (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  estimated_revenue_cents INTEGER NOT NULL CHECK (estimated_revenue_cents >= 0),
+  expected_margin_bps INTEGER NOT NULL CHECK (expected_margin_bps BETWEEN 0 AND 10000),
+  startup_cost_cents INTEGER NOT NULL CHECK (startup_cost_cents >= 0),
+  time_to_first_sale_days INTEGER NOT NULL CHECK (time_to_first_sale_days >= 1),
+  risk_score INTEGER NOT NULL CHECK (risk_score BETWEEN 1 AND 10),
+  compliance_verified INTEGER NOT NULL DEFAULT 0,
+  expected_value_score INTEGER NOT NULL,
+  evidence_summary TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('evaluated', 'experimenting', 'approved', 'rejected')),
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sales_leads (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  company_name TEXT NOT NULL,
+  contact_name TEXT NOT NULL,
+  contact_channel TEXT NOT NULL CHECK (contact_channel IN ('email', 'instagram', 'linkedin', 'whatsapp', 'ghl_form')),
+  contact_handle TEXT NOT NULL,
+  qualification_score INTEGER NOT NULL CHECK (qualification_score BETWEEN 0 AND 100),
+  consent_verified INTEGER NOT NULL DEFAULT 0,
+  opted_out INTEGER NOT NULL DEFAULT 0,
+  stage TEXT NOT NULL CHECK (stage IN ('discovered', 'qualified', 'proposal_prepared', 'contacted', 'booked', 'closed_won', 'closed_lost')),
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sales_proposals (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  lead_id TEXT NOT NULL REFERENCES sales_leads(id) ON DELETE CASCADE,
+  offer_id TEXT NOT NULL REFERENCES commercial_offers(id) ON DELETE RESTRICT,
+  quoted_price_cents INTEGER NOT NULL CHECK (quoted_price_cents >= 0),
+  proposal_summary TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'sent', 'accepted', 'declined')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS lex_executive_handoffs (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  anonymous_matter_ref TEXT NOT NULL,
+  status TEXT NOT NULL,
+  urgency TEXT NOT NULL CHECK (urgency IN ('low', 'normal', 'high', 'critical')),
+  verified_deadline TEXT,
+  required_action TEXT NOT NULL,
+  estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes >= 0),
+  confidence_level REAL NOT NULL CHECK (confidence_level >= 0 AND confidence_level <= 1),
+  uncertainties TEXT NOT NULL DEFAULT '',
+  authorized_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 """

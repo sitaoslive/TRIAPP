@@ -1,0 +1,213 @@
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildApiApplication } from "../src/app.js";
+import { loadConfig } from "../src/config/env.js";
+import { applyCoreSchema } from "../src/db/schema.js";
+import { SqliteDatabaseClient } from "../src/db/sqlite.js";
+import { createLogger } from "../src/logging/logger.js";
+
+const TEST_SECRET = "test-secret-for-trinity-rebirth-master-directive-32chars";
+
+describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Handoff & APEX Briefing", () => {
+  const openServers: Server[] = [];
+  const openDbs: SqliteDatabaseClient[] = [];
+
+  afterEach(async () => {
+    for (const s of openServers.splice(0)) {
+      await new Promise<void>((resolve) => s.close(() => resolve()));
+    }
+    for (const db of openDbs.splice(0)) {
+      await db.close();
+    }
+  });
+
+  it("verifies Offer Registry, Opportunity Ranking, Consent-Aware Sales Pipeline, LEX PII Guard, and Bilingual APEX Briefing", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    openDbs.push(db);
+    await applyCoreSchema(db);
+
+    const app = buildApiApplication({
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      db,
+      logger: createLogger("error"),
+    });
+    await new Promise<void>((resolve) => app.server.listen(0, "127.0.0.1", () => resolve()));
+    openServers.push(app.server);
+    const { port } = app.server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const token = app.services.auth.signToken("owner-daniela");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+    const wsRes = await fetch(`${baseUrl}/v1/workspaces`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ slug: "trinity-hq-master", name: "TRINITY HQ" }),
+    });
+    const workspaceId = ((await wsRes.json()) as { workspace: { id: string } }).workspace.id;
+
+    // 1. Register verified commercial offer (WOW Reel)
+    const offerRes = await fetch(`${baseUrl}/v1/revenue/offers`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        offerCode: "WOW_REEL",
+        name: "WOW Reel Luxury Launch Package",
+        category: "high_ticket_service",
+        activePriceCents: 150000,
+        estimatedMarginBps: 8500,
+        turnaroundDays: 5,
+        deliverables: ["30s cinematic commercial reel", "3 vertical cutdowns", "Brand visual bible"],
+      }),
+    });
+    expect(offerRes.status).toBe(201);
+    const offerId = ((await offerRes.json()) as { offer: { id: string } }).offer.id;
+
+    // 2. Evaluate compliant vs. non-compliant opportunities -> non-compliant rejected & ranked last
+    const oppGood = await fetch(`${baseUrl}/v1/revenue/opportunities`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        title: "Luxury Boutique AI Content Engine Retainer",
+        category: "high_ticket_creative",
+        estimatedRevenueCents: 500000,
+        expectedMarginBps: 8000,
+        startupCostCents: 5000,
+        timeToFirstSaleDays: 7,
+        riskScore: 2,
+        complianceVerified: true,
+        evidenceSummary: "Validated demand across 12 local luxury brands",
+      }),
+    });
+    expect(oppGood.status).toBe(201);
+
+    const oppBad = await fetch(`${baseUrl}/v1/revenue/opportunities`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        title: "Unverified Cold Spam Blast",
+        category: "spam",
+        estimatedRevenueCents: 900000,
+        expectedMarginBps: 9000,
+        startupCostCents: 0,
+        timeToFirstSaleDays: 1,
+        riskScore: 9,
+        complianceVerified: false,
+        evidenceSummary: "Violates platform consent rules",
+      }),
+    });
+    expect(oppBad.status).toBe(201);
+    expect(((await oppBad.json()) as { opportunity: { status: string } }).opportunity.status).toBe(
+      "rejected",
+    );
+
+    const rankedRes = await fetch(`${baseUrl}/v1/revenue/opportunities?workspaceId=${workspaceId}`, {
+      headers,
+    });
+    const ranked = (await rankedRes.json()) as { opportunities: Array<{ title: string }> };
+    expect(ranked.opportunities[0]?.title).toBe("Luxury Boutique AI Content Engine Retainer");
+
+    // 3. Consent-aware high-ticket lead & proposal anchored to verified offer price
+    const leadNoConsentRes = await fetch(`${baseUrl}/v1/revenue/leads`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        companyName: "Atelier Lumiere",
+        contactName: "Camila R.",
+        contactChannel: "instagram",
+        contactHandle: "@atelierlumiere",
+        qualificationScore: 88,
+        consentVerified: false,
+      }),
+    });
+    expect(leadNoConsentRes.status).toBe(201);
+    const leadId = ((await leadNoConsentRes.json()) as { lead: { id: string } }).lead.id;
+
+    // Outreach without consent strictly blocked (403)
+    const blockedContact = await fetch(`${baseUrl}/v1/revenue/leads/advance`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId, leadId, nextStage: "contacted" }),
+    });
+    expect(blockedContact.status).toBe(403);
+
+    // Prepare proposal anchored to verified offer price (150000¢)
+    const propRes = await fetch(`${baseUrl}/v1/revenue/proposals`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        leadId,
+        offerId,
+        proposalSummary: "Custom WOW Reel campaign for summer capsule launch",
+      }),
+    });
+    expect(propRes.status).toBe(201);
+    expect(
+      ((await propRes.json()) as { proposal: { quotedPriceCents: number } }).proposal
+        .quotedPriceCents,
+    ).toBe(150000);
+
+    // 4. LEX Supreme Colombia sanitized executive handoff boundary (blocks PII!)
+    const lexLeakRes = await fetch(`${baseUrl}/v1/apex/lex-handoffs`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        anonymousMatterRef: "LEX-2026-009",
+        status: "urgent_filing",
+        urgency: "critical",
+        requiredAction: "Contact client@example.com about cédula 10203040",
+        estimatedMinutes: 30,
+        confidenceLevel: 0.95,
+      }),
+    });
+    expect(lexLeakRes.status).toBe(403);
+
+    const lexOkRes = await fetch(`${baseUrl}/v1/apex/lex-handoffs`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        anonymousMatterRef: "LEX-2026-009",
+        status: "deadline_approaching",
+        urgency: "critical",
+        verifiedDeadline: "2026-12-22T17:00:00.000Z",
+        requiredAction: "Approve protective procedural filing window",
+        estimatedMinutes: 25,
+        confidenceLevel: 0.96,
+      }),
+    });
+    expect(lexOkRes.status).toBe(201);
+
+    // 5. Bilingual APEX Morning Briefing (Spanish default + English)
+    const briefEsRes = await fetch(
+      `${baseUrl}/v1/apex/briefing?workspaceId=${workspaceId}&type=morning&lang=es`,
+      { headers },
+    );
+    expect(briefEsRes.status).toBe(200);
+    const briefEs = (await briefEsRes.json()) as {
+      briefing: {
+        language: string;
+        executiveSummary: string;
+        verifiedFinancials: { collectedRevenueCents: number };
+        commercialPipeline: { activeOffers: number; topOpportunityTitle: string; qualifiedLeadsCount: number };
+        lexSanitizedUrgentHandoffs: Array<{ anonymousMatterRef: string }>;
+      };
+    };
+    expect(briefEs.briefing.language).toBe("es");
+    expect(briefEs.briefing.executiveSummary).toContain("Ingresos verificados: $0.00");
+    expect(briefEs.briefing.verifiedFinancials.collectedRevenueCents).toBe(0);
+    expect(briefEs.briefing.commercialPipeline.activeOffers).toBe(1);
+    expect(briefEs.briefing.commercialPipeline.topOpportunityTitle).toBe(
+      "Luxury Boutique AI Content Engine Retainer",
+    );
+    expect(briefEs.briefing.commercialPipeline.qualifiedLeadsCount).toBe(1);
+    expect(briefEs.briefing.lexSanitizedUrgentHandoffs[0]?.anonymousMatterRef).toBe("LEX-2026-009");
+  });
+});

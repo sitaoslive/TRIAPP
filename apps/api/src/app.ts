@@ -11,6 +11,7 @@ import {
   AgentEvaluationRunner,
   SpecialistDelegationService,
 } from "./modules/agents/team-delegation.js";
+import { ApexExecutiveEngine } from "./modules/apex/apex-executive-engine.js";
 import { PrivateAssetService } from "./modules/assets/asset-service.js";
 import { AuthTokenService } from "./modules/auth/token-service.js";
 import { CapabilityStoreService } from "./modules/capabilities/capability-store.js";
@@ -33,6 +34,7 @@ import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluator.js";
 import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
 import { CanonicalModelGateway } from "./modules/providers/model-gateway.js";
+import { RevenueIntelligenceEngine } from "./modules/revenue/revenue-engine.js";
 import { SkillRegistryService } from "./modules/skills/skill-registry.js";
 import { ToolGateway } from "./modules/tools/tool-gateway.js";
 import { VoiceSessionService } from "./modules/voice/voice-session-service.js";
@@ -75,6 +77,8 @@ export interface BuiltApiApplication {
     omnirouteAdapter: OmniRouteHttpAdapter;
     neokensAdapter: NeokensHttpAdapter;
     integrity: SystemIntegrityEngine;
+    revenue: RevenueIntelligenceEngine;
+    apex: ApexExecutiveEngine;
   };
 }
 
@@ -169,6 +173,19 @@ export function buildApiApplication(deps: {
     omniroute: omnirouteAdapter,
     neokens: neokensAdapter,
   });
+  const revenue = new RevenueIntelligenceEngine({
+    db: deps.db,
+    workspaces,
+    outbox,
+  });
+  const apex = new ApexExecutiveEngine({
+    db: deps.db,
+    workspaces,
+    commerce,
+    agentManager,
+    integrity,
+    revenue,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -200,6 +217,8 @@ export function buildApiApplication(deps: {
     omnirouteAdapter,
     neokensAdapter,
     integrity,
+    revenue,
+    apex,
   });
 
   const server = createApiServer({
@@ -245,6 +264,8 @@ export function buildApiApplication(deps: {
       omnirouteAdapter,
       neokensAdapter,
       integrity,
+      revenue,
+      apex,
     },
   };
 }

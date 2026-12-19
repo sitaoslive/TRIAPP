@@ -293,3 +293,22 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**26/26 files, 73/73 tests**, including `part06-integrity-engine.test.ts` with seeded property-based financial/6-workspace isolation invariants and adversarial security tests).
   - `pytest`: PASS (**14/14 tests**). Total: **87/87 automated tests passing**.
+
+## Milestone 13 — Master Directive Revenue Intelligence, High-Ticket Sales, LEX Boundary & APEX Daily Briefing
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`triapp` schema: **53/53 tables**, **53/53 RLS policies**).
+- **Database Migration (`supabase/migrations/20261218000011_triapp_revenue_and_apex.sql`):**
+  - Applied live to Supabase `Trinityai` (`triapp.commercial_offers`, `triapp.commercial_opportunities`, `triapp.sales_leads`, `triapp.sales_proposals`, `triapp.lex_executive_handoffs`) with RLS (`TO authenticated`) and 53/53 TS↔Python parity.
+- **Revenue Intelligence & High-Ticket Sales Engine (`apps/api/src/modules/revenue/revenue-engine.ts`):**
+  - Verified Commercial Offer Registry (`WOW_REEL`, `AI_AGENTS`, etc.), deterministic expected-value Opportunity Scoring (rejecting non-compliant opportunities), consent-aware Lead Pipeline (strictly blocking outreach without verified consent or after opt-out), and Proposal Preparation anchored to verified offer prices.
+- **APEX Daily Operating Cycle & LEX Supreme Colombia Boundary (`apps/api/src/modules/apex/apex-executive-engine.ts`):**
+  - Spanish-default (`es`) & English (`en`) Morning Briefing & End-of-Day Review (`GET /v1/apex/briefing`) pulling live verified financials (explicitly reporting `$0.00` when no verified sales exist), active offers, ranked top opportunity, qualified leads, pending approvals, integrity release gate, and urgent sanitized LEX handoffs.
+  - Strict LEX PII/identifier filter (`POST /v1/apex/lex-handoffs`) rejecting unredacted emails, phones, or Colombian IDs (`403`).
+- **Owner Web Console (`apps/web/src/components/OwnerConsole.tsx`) & Action Registry (`LOAD_APEX_BRIEFING`):**
+  - Wired live `Load APEX Briefing (ES)` action directly to `GET /v1/apex/briefing` (`0` disconnected UI actions).
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`66` nodes, `206` edges, `0` cycles, `0` fitness violations, `89` routes, `53/53` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**29/29 files, 77/77 tests**, including `master-directive-revenue-apex.test.ts`).
+  - `pytest`: PASS (**15/15 tests**). Total: **92/92 automated tests passing**.

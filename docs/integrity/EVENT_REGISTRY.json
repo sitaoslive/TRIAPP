@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T00:50:19.205Z",
-  "headSha": "c954a7b",
-  "eventCount": 9,
+  "generatedAt": "2026-12-19T00:55:31.843Z",
+  "headSha": "6360975",
+  "eventCount": 10,
   "events": [
     {
       "eventType": "approval.requested",
@@ -72,6 +72,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/missions/mission-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "sales.proposal.prepared",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/revenue/revenue-engine.ts"
       ],
       "transport": "transactional_outbox"
     }

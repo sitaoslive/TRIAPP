@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T00:50:19.205Z",
-  "headSha": "c954a7b",
-  "nodeCount": 64,
-  "edgeCount": 191,
+  "generatedAt": "2026-12-19T00:55:31.843Z",
+  "headSha": "6360975",
+  "nodeCount": 66,
+  "edgeCount": 206,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -24,6 +24,7 @@
     "apps/api/src/modules/agent-manager/slash-commands.ts",
     "apps/api/src/modules/agents/agent-registry.ts",
     "apps/api/src/modules/agents/team-delegation.ts",
+    "apps/api/src/modules/apex/apex-executive-engine.ts",
     "apps/api/src/modules/assets/asset-service.ts",
     "apps/api/src/modules/auth/token-service.ts",
     "apps/api/src/modules/capabilities/capability-store.ts",
@@ -47,6 +48,7 @@
     "apps/api/src/modules/proactive/proactive-evaluator.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
+    "apps/api/src/modules/revenue/revenue-engine.ts",
     "apps/api/src/modules/skills/skill-registry.ts",
     "apps/api/src/modules/tools/tool-gateway.ts",
     "apps/api/src/modules/voice/voice-session-service.ts",
@@ -120,6 +122,11 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/agents/team-delegation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/apex/apex-executive-engine.ts",
       "relation": "imports"
     },
     {
@@ -234,6 +241,11 @@
     },
     {
       "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/skills/skill-registry.ts",
       "relation": "imports"
     },
@@ -310,6 +322,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/agents/team-delegation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/apex/apex-executive-engine.ts",
       "relation": "imports"
     },
     {
@@ -410,6 +427,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/providers/http-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/revenue/revenue-engine.ts",
       "relation": "imports"
     },
     {
@@ -589,6 +611,41 @@
     },
     {
       "from": "apps/api/src/modules/agents/team-delegation.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },
@@ -935,6 +992,26 @@
     {
       "from": "apps/api/src/modules/providers/model-gateway.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },
     {

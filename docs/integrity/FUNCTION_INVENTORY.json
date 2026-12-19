@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T00:50:19.205Z",
-  "headSha": "c954a7b",
+  "generatedAt": "2026-12-19T00:55:31.843Z",
+  "headSha": "6360975",
   "totals": {
-    "exportedSymbols": 77,
-    "httpRoutes": 80,
+    "exportedSymbols": 80,
+    "httpRoutes": 89,
     "duplicateRoutes": 0,
-    "databaseTables": 48,
-    "registeredUiActions": 11
+    "databaseTables": 53,
+    "registeredUiActions": 12
   },
   "routes": [
     {
@@ -328,6 +328,42 @@
     {
       "method": "POST",
       "path": "/v1/integrity/repairs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/offers"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/offers"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/opportunities"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/opportunities"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/leads"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/leads/advance"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/proposals"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apex/lex-handoffs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apex/briefing"
     }
   ],
   "databaseTables": [
@@ -378,7 +414,12 @@
     "certification_evidence",
     "journey_certifications",
     "system_health_probes",
-    "repair_incidents"
+    "repair_incidents",
+    "commercial_offers",
+    "commercial_opportunities",
+    "sales_leads",
+    "sales_proposals",
+    "lex_executive_handoffs"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -391,7 +432,8 @@
     "LOAD_CAPABILITIES",
     "SEND_APEX_COMMAND",
     "LOAD_INTEGRITY_CENTER",
-    "RUN_SYNTHETIC_PROBES"
+    "RUN_SYNTHETIC_PROBES",
+    "LOAD_APEX_BRIEFING"
   ],
   "symbols": [
     {
@@ -620,6 +662,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "kind": "class",
+      "symbol": "ApexExecutiveEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/assets/asset-service.ts",
       "kind": "class",
       "symbol": "PrivateAssetService",
@@ -816,6 +865,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "kind": "class",
+      "symbol": "RevenueIntelligenceEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/skills/skill-registry.ts",
       "kind": "class",
       "symbol": "SkillRegistryService",
@@ -910,6 +966,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "triggerSyntheticProbes",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchApexBriefing",
       "classification": "verified"
     },
     {

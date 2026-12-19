@@ -501,7 +501,7 @@ def test_worker_integrity_endpoint_reports_48_tables_and_halt_state() -> None:
         assert r200.status_code == 200
         body = r200.json()
         assert body["health_state"] == "verified_operational"
-        assert body["table_count"] == 48
+        assert body["table_count"] == 53
         assert body["global_paid_halted"] is False
     finally:
         db.close()
