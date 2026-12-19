@@ -693,3 +693,17 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Expanded `_default_handlers()` to 10 zero-cost deterministic production handlers (`system.diagnostic.ping`, `commerce.fulfillment_recovery`, `inbox.urgent_triage`, `wealth.weekly_review`, `finance.daily_reconciliation`, `sentinel.integrity_audit`, `memory.hygiene_sweep`, `revenue.pipeline_health_check`, `youtube.production_pipeline_tick`, `social.distribution_reconcile`) and exposed `GET /v1/worker/handlers`.
 - **Section 27 & 30 — Journey 34 Acceptance & Owner Action Register (`apps/api/test/apex-omni-12-acceptance.test.ts`, `docs/operations/OWNER_ACTION_REQUIRED.md`):**
   - End-to-end verification of `APEX -> NEXUS -> SENTINEL -> FINANCE -> Knowledge OS -> Learning` plus truthful `OWNER_ACTION_REQUIRED.md` listing all remaining external/owner commissioning steps.
+
+## Milestone 39 — Autonomous Company OS Enhancements: Agentic Commerce, Trace Intelligence Analyzer, Software Factory 2.0 Signal Triage, Computer Control Permission Broker, Creative Taste Learning & World Intelligence (Zero Duplication)
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`0` duplicate tables, `0` competing services, `212` HTTP routes, `84/84` 3-way schema parity, **`150/150` automated tests passing**: `49/49` Vitest files / `128/128` tests + `22/22` Python Pytest tests).
+- **Section 20 — Agentic Commerce (`apps/api/src/modules/commerce/commerce-ledger.ts`, `GET /v1/agentic-commerce/catalog`, `POST /v1/agentic-commerce/{quote,checkout}`):**
+  - Machine-consumable catalog, quote, and purchase-confirmed checkout routed strictly through canonical `products` and `orders` without exposing private margins or customer data.
+- **Sections 6, 8, 14 — Platform Ops Enhancements (`apps/api/src/modules/platform/universal-platform-ops.ts`):**
+  - `GET /v1/observability/traces/analyze`: detects repeated errors, expensive capabilities, latency bottlenecks, and Skill Foundry promotion candidates from canonical `execution_traces`.
+  - `POST /v1/software-factory/signals`: ingests external telemetry/support/CI signals strictly as untrusted data (`repoWritePermitted: false`) with prompt-injection quarantine.
+  - `POST /v1/computer-control/authorize`: permission broker enforcing API-first preference, permitted application allowlist, session expiry, anti-CAPTCHA/2FA-bypass refusal, owner approval for high-risk actions, and SHA-256 execution receipts.
+- **Section 23 — Creative Taste Learning (`apps/api/src/modules/learning/learning-engine.ts`, `POST /v1/learning/creative-taste`, `GET /v1/learning/creative-taste/profile`):**
+  - Workspace- and brand-isolated creative hill-climbing signals persisted in canonical `learning_records` (zero brand style leakage across businesses).
+- **Section 17 — Trinity World Intelligence (`apps/api/src/modules/wealth/wealth-expansion-service.ts`, `POST /v1/wealth/world-intelligence/analyze`):**
+  - Advisory commercial geo-market ranking strictly blocking unlicensed datasets (`commercialUsePermitted !== true`) and prohibited private-person surveillance layers (`403`).

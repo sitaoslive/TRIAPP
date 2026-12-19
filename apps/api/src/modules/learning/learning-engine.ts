@@ -232,4 +232,144 @@ export class ContinuousLearningEngine {
 
     return { experimentId: params.experimentId, winner, status: "concluded" };
   }
+
+  /**
+   * APEX OMNI 12.0 Section 23: Creative Taste Learning & Hill-Climbing (Per-Business Isolated).
+   * Persists brand-isolated creative evaluation signals in canonical `learning_records`
+   * (never leaking Trinity visual style into Atomé Design, PETWISE, or client workspaces).
+   */
+  public async recordCreativeTasteSignal(params: {
+    workspaceId: string;
+    actorUserId: string;
+    brandProfile: string;
+    assetRef: string;
+    decision: "approved" | "rejected";
+    hookStrength: number;
+    visualConsistency: number;
+    productFidelity: number;
+    brandFit: number;
+    audioQuality: number;
+    retentionPct?: number;
+    ownerNote?: string;
+    now?: Date;
+  }): Promise<{
+    id: string;
+    workspaceId: string;
+    brandProfile: string;
+    compositeScore: number;
+    decision: "approved" | "rejected";
+  }> {
+    const scores = [
+      params.hookStrength,
+      params.visualConsistency,
+      params.productFidelity,
+      params.brandFit,
+      params.audioQuality,
+    ];
+    if (scores.some((s) => !Number.isFinite(s) || s < 0 || s > 100)) {
+      throw new ValidationError("Creative taste rubric scores must be between 0 and 100");
+    }
+    const compositeScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+    const payload = {
+      type: "creative_taste_signal",
+      brandProfile: params.brandProfile.trim(),
+      assetRef: params.assetRef.trim(),
+      decision: params.decision,
+      compositeScore,
+      scores: {
+        hookStrength: params.hookStrength,
+        visualConsistency: params.visualConsistency,
+        productFidelity: params.productFidelity,
+        brandFit: params.brandFit,
+        audioQuality: params.audioQuality,
+        retentionPct: params.retentionPct ?? null,
+      },
+      ownerNote: params.ownerNote?.trim() ?? "",
+    };
+
+    const rec = await this.recordLearning({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      sourceDomain: "content",
+      outcome: params.decision === "approved" ? "success" : "failure",
+      observation: JSON.stringify(payload),
+      lessonLearned: `${params.brandProfile.trim()} ${params.decision} creative asset (${compositeScore}/100)`,
+      proposedAction:
+        params.decision === "approved"
+          ? `Reinforce ${params.brandProfile.trim()} taste profile (score=${compositeScore})`
+          : `Avoid rejected pattern in ${params.brandProfile.trim()} (score=${compositeScore})`,
+      touchesGovernanceOrFinance: false,
+      evidenceRef: `creative-taste:${params.assetRef.trim()}`,
+      ...(params.now ? { now: params.now } : {}),
+    });
+
+    return {
+      id: rec.id,
+      workspaceId: params.workspaceId,
+      brandProfile: params.brandProfile.trim(),
+      compositeScore,
+      decision: params.decision,
+    };
+  }
+
+  public async getCreativeTasteProfile(params: {
+    workspaceId: string;
+    actorUserId: string;
+    brandProfile?: string;
+  }): Promise<{
+    workspaceId: string;
+    brandProfile: string;
+    approvedCount: number;
+    rejectedCount: number;
+    avgApprovedScore: number | null;
+    avgRejectedScore: number | null;
+    hillClimbingReady: boolean;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const res = await this.db.query<{ observation: string }>(
+      `SELECT observation FROM learning_records
+       WHERE workspace_id = $1 AND source_domain = 'content'
+       ORDER BY created_at DESC
+       LIMIT 200`,
+      [params.workspaceId],
+    );
+
+    const targetBrand = params.brandProfile?.trim().toLowerCase() || null;
+    let approvedSum = 0;
+    let approvedCount = 0;
+    let rejectedSum = 0;
+    let rejectedCount = 0;
+
+    for (const row of res.rows) {
+      try {
+        const parsed = JSON.parse(row.observation) as {
+          type?: string;
+          brandProfile?: string;
+          decision?: "approved" | "rejected";
+          compositeScore?: number;
+        };
+        if (parsed.type !== "creative_taste_signal") continue;
+        if (targetBrand && parsed.brandProfile?.toLowerCase() !== targetBrand) continue;
+        if (parsed.decision === "approved") {
+          approvedSum += Number(parsed.compositeScore ?? 0);
+          approvedCount += 1;
+        } else if (parsed.decision === "rejected") {
+          rejectedSum += Number(parsed.compositeScore ?? 0);
+          rejectedCount += 1;
+        }
+      } catch {
+        // Ignore non-JSON creative learning rows
+      }
+    }
+
+    return {
+      workspaceId: params.workspaceId,
+      brandProfile: params.brandProfile?.trim() || "workspace_default",
+      approvedCount,
+      rejectedCount,
+      avgApprovedScore: approvedCount > 0 ? Math.round(approvedSum / approvedCount) : null,
+      avgRejectedScore: rejectedCount > 0 ? Math.round(rejectedSum / rejectedCount) : null,
+      hillClimbingReady: approvedCount >= 1 && rejectedCount >= 1,
+    };
+  }
 }

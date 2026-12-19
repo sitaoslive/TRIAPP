@@ -576,4 +576,159 @@ export class CommerceAndFinancialLedger {
       netProfitCents,
     };
   }
+
+  /**
+   * APEX OMNI 12.0 Section 20: Machine-consumable Agentic Commerce Catalog.
+   * Exposes ONLY authorized, public-safe structured product metadata from canonical `products`
+   * without leaking private pricing rules, internal margins, or customer records.
+   */
+  public async getAgenticCatalog(workspaceId: string): Promise<{
+    catalogSchemaVersion: "1.0.0";
+    workspaceId: string;
+    generatedAt: string;
+    offers: Array<{
+      stableId: string;
+      code: string;
+      name: string;
+      priceCents: number;
+      currency: string;
+      availableForCheckout: boolean;
+      fulfillmentProcess: string;
+      refundPolicy: string;
+      termsSummary: string;
+      supportedActions: Array<"discover" | "quote" | "checkout">;
+    }>;
+  }> {
+    const res = await this.db.query<{
+      id: string;
+      code: string;
+      name: string;
+      price_cents: number | string;
+      currency: string;
+      checkout_enabled: boolean | number;
+    }>(
+      `SELECT id, code, name, price_cents, currency, checkout_enabled
+       FROM products
+       WHERE workspace_id = $1
+       ORDER BY created_at DESC`,
+      [workspaceId],
+    );
+
+    return {
+      catalogSchemaVersion: "1.0.0",
+      workspaceId,
+      generatedAt: new Date().toISOString(),
+      offers: res.rows.map((r) => {
+        const available = Boolean(r.checkout_enabled);
+        return {
+          stableId: r.id,
+          code: r.code,
+          name: r.name,
+          priceCents: Number(r.price_cents),
+          currency: r.currency || "USD",
+          availableForCheckout: available,
+          fulfillmentProcess: "Verified payment settlement -> automated entitlement & delivery manifest",
+          refundPolicy: "Refunds processed via canonical payment processor verification policy",
+          termsSummary: "Authorized commercial offer; payment verification required before access",
+          supportedActions: available ? ["discover", "quote", "checkout"] : ["discover"],
+        };
+      }),
+    };
+  }
+
+  /**
+   * Section 20: Controlled machine-consumable quote & checkout initiation routed through
+   * canonical `createOrder()` with explicit purchase confirmation guard.
+   */
+  public async generateAgenticQuote(params: {
+    workspaceId: string;
+    productCode: string;
+    quantity: number;
+    buyerAgentId: string;
+  }): Promise<{
+    quoteId: string;
+    productId: string;
+    productCode: string;
+    productName: string;
+    quantity: number;
+    unitPriceCents: number;
+    totalPriceCents: number;
+    currency: string;
+    buyerAgentId: string;
+    requiresExplicitPurchaseConfirmation: true;
+    expiresAt: string;
+  }> {
+    if (!Number.isInteger(params.quantity) || params.quantity < 1 || params.quantity > 100) {
+      throw new ValidationError("quantity must be an integer between 1 and 100");
+    }
+    const res = await this.db.query<{
+      id: string;
+      code: string;
+      name: string;
+      price_cents: number | string;
+      currency: string;
+      checkout_enabled: boolean | number;
+    }>(
+      `SELECT id, code, name, price_cents, currency, checkout_enabled
+       FROM products
+       WHERE workspace_id = $1 AND code = $2`,
+      [params.workspaceId, params.productCode.trim().toUpperCase()],
+    );
+    const product = res.rows[0];
+    if (!product) {
+      throw new NotFoundError(`Product code not found in workspace: ${params.productCode}`);
+    }
+    if (!Boolean(product.checkout_enabled)) {
+      throw new ConflictError(`Checkout is not enabled for product ${product.code}`);
+    }
+    const unitPriceCents = Number(product.price_cents);
+    return {
+      quoteId: `qt_${randomUUID().slice(0, 12)}`,
+      productId: product.id,
+      productCode: product.code,
+      productName: product.name,
+      quantity: params.quantity,
+      unitPriceCents,
+      totalPriceCents: unitPriceCents * params.quantity,
+      currency: product.currency || "USD",
+      buyerAgentId: params.buyerAgentId.trim(),
+      requiresExplicitPurchaseConfirmation: true,
+      expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    };
+  }
+
+  public async initiateAgenticCheckout(params: {
+    workspaceId: string;
+    productCode: string;
+    customerRef: string;
+    buyerAgentId: string;
+    purchaseConfirmed: boolean;
+    now?: Date;
+  }): Promise<{ order: OrderContract; buyerAgentId: string; checkoutMode: "canonical_order_pending_payment" }> {
+    if (!params.purchaseConfirmed) {
+      throw new AuthorizationError(
+        "Agentic checkout blocked: explicit purchaseConfirmed=true is required (Section 20)",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+    const res = await this.db.query<{ id: string }>(
+      "SELECT id FROM products WHERE workspace_id = $1 AND code = $2",
+      [params.workspaceId, params.productCode.trim().toUpperCase()],
+    );
+    const product = res.rows[0];
+    if (!product) {
+      throw new NotFoundError(`Product code not found in workspace: ${params.productCode}`);
+    }
+    const order = await this.createOrder({
+      workspaceId: params.workspaceId,
+      productId: product.id,
+      customerRef: params.customerRef,
+      ...(params.now ? { now: params.now } : {}),
+    });
+    return {
+      order,
+      buyerAgentId: params.buyerAgentId.trim(),
+      checkoutMode: "canonical_order_pending_payment",
+    };
+  }
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { AuthorizationError, ValidationError } from "../../errors/app-error.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -480,6 +480,297 @@ export class UniversalPlatformOpsService {
       ossEvaluationsRecorded: Number(ossRes.rows[0]?.cnt ?? 0),
       computeBenchmarksRecorded: Number(benchRes.rows[0]?.cnt ?? 0),
       checkedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * APEX OMNI 12.0 Section 8: Trace Intelligence Anomaly & Skill Discovery Analyzer.
+   * Analyzes persisted `execution_traces` for repeated errors, expensive capabilities,
+   * latency bottlenecks, and high-frequency successful patterns eligible for Skill Foundry.
+   */
+  public async analyzeExecutionTraces(params: {
+    workspaceId: string;
+    actorUserId: string;
+    limit?: number;
+  }): Promise<{
+    workspaceId: string;
+    tracesAnalyzed: number;
+    repeatedErrors: Array<{ capabilityId: string; errorClassification: string; count: number }>;
+    expensiveCapabilities: Array<{ capabilityId: string; totalCostCents: number; avgCostCents: number }>;
+    latencyBottlenecks: Array<{ capabilityId: string; maxDurationMs: number; avgDurationMs: number }>;
+    skillFoundryCandidates: Array<{ capabilityId: string; completedCount: number; recommendedAction: string }>;
+  }> {
+    const traces = await this.listExecutionTraces({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      limit: Math.min(Math.max(params.limit ?? 200, 1), 500),
+    });
+
+    const errCounts = new Map<string, { capabilityId: string; errorClassification: string; count: number }>();
+    const costStats = new Map<string, { total: number; runs: number }>();
+    const latencyStats = new Map<string, { max: number; total: number; runs: number }>();
+    const completedCounts = new Map<string, number>();
+
+    for (const t of traces) {
+      if (t.status === "failed" || t.status === "blocked") {
+        const cls = t.errorClassification ?? "unclassified_error";
+        const key = `${t.capabilityId}::${cls}`;
+        const prev = errCounts.get(key);
+        errCounts.set(key, {
+          capabilityId: t.capabilityId,
+          errorClassification: cls,
+          count: (prev?.count ?? 0) + 1,
+        });
+      }
+      if (t.status === "completed") {
+        completedCounts.set(t.capabilityId, (completedCounts.get(t.capabilityId) ?? 0) + 1);
+      }
+      const c = costStats.get(t.capabilityId) ?? { total: 0, runs: 0 };
+      c.total += t.costCents;
+      c.runs += 1;
+      costStats.set(t.capabilityId, c);
+
+      const l = latencyStats.get(t.capabilityId) ?? { max: 0, total: 0, runs: 0 };
+      l.max = Math.max(l.max, t.durationMs);
+      l.total += t.durationMs;
+      l.runs += 1;
+      latencyStats.set(t.capabilityId, l);
+    }
+
+    const repeatedErrors = [...errCounts.values()]
+      .filter((e) => e.count >= 2)
+      .sort((a, b) => b.count - a.count);
+
+    const expensiveCapabilities = [...costStats.entries()]
+      .filter(([, v]) => v.total > 0)
+      .map(([capabilityId, v]) => ({
+        capabilityId,
+        totalCostCents: v.total,
+        avgCostCents: Math.round(v.total / v.runs),
+      }))
+      .sort((a, b) => b.totalCostCents - a.totalCostCents);
+
+    const latencyBottlenecks = [...latencyStats.entries()]
+      .filter(([, v]) => v.max >= 1500)
+      .map(([capabilityId, v]) => ({
+        capabilityId,
+        maxDurationMs: v.max,
+        avgDurationMs: Math.round(v.total / v.runs),
+      }))
+      .sort((a, b) => b.maxDurationMs - a.maxDurationMs);
+
+    const skillFoundryCandidates = [...completedCounts.entries()]
+      .filter(([, count]) => count >= 3)
+      .map(([capabilityId, completedCount]) => ({
+        capabilityId,
+        completedCount,
+        recommendedAction: `Propose reusable certified skill for repeated pattern "${capabilityId}"`,
+      }))
+      .sort((a, b) => b.completedCount - a.completedCount);
+
+    return {
+      workspaceId: params.workspaceId,
+      tracesAnalyzed: traces.length,
+      repeatedErrors,
+      expensiveCapabilities,
+      latencyBottlenecks,
+      skillFoundryCandidates,
+    };
+  }
+
+  /**
+   * APEX OMNI 12.0 Section 14: Software Factory 2.0 Untrusted Signal Ingestion & Triage.
+   * Treats all external signals strictly as untrusted data, quarantines prompt-injection
+   * attempts, enforces `repoWritePermitted: false` on ingestion, and records traceable evidence.
+   */
+  public async ingestUntrustedSoftwareSignal(params: {
+    workspaceId: string;
+    actorUserId: string;
+    source: "telemetry" | "customer_support" | "ci_failure" | "owner_feedback" | "security_finding" | "trace_anomaly";
+    affectedService: string;
+    summary: string;
+    severity: "low" | "medium" | "high" | "critical";
+  }): Promise<{
+    signalId: string;
+    fingerprint: string;
+    quarantined: boolean;
+    quarantineReason: string | null;
+    repoWritePermitted: false;
+    pipelineStage: "quarantined" | "triaged_for_isolated_repro";
+    nextSteps: string[];
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const service = params.affectedService.trim();
+    const summary = params.summary.trim();
+    if (!service || !summary) {
+      throw new ValidationError("affectedService and summary are required");
+    }
+
+    const injectionPatterns: Array<[RegExp, string]> = [
+      [/ignore\s+(all\s+)?previous\s+instructions/i, "prompt_injection_override"],
+      [/\b(rm\s+-rf|curl\s+.*\|\s*sh|exfiltrate)\b/i, "malicious_command_injection"],
+      [/\b(grant\s+write|bypass\s+sentinel|disable\s+rls|approve\s+production)\b/i, "governance_bypass_attempt"],
+    ];
+
+    let quarantineReason: string | null = null;
+    for (const [pat, reason] of injectionPatterns) {
+      if (pat.test(summary)) {
+        quarantineReason = reason;
+        break;
+      }
+    }
+
+    const quarantined = quarantineReason !== null;
+    const fingerprint = createHash("sha256")
+      .update(`${params.workspaceId}::${service.toLowerCase()}::${summary.toLowerCase().slice(0, 120)}`)
+      .digest("hex")
+      .slice(0, 16);
+
+    const trace = await this.recordExecutionTrace({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      agentId: "software-factory-ingestor",
+      capabilityId: "software_factory.signal_ingested",
+      status: quarantined ? "blocked" : "completed",
+      costCents: 0,
+      durationMs: 1,
+      errorClassification: quarantined ? quarantineReason : null,
+      evidenceRef: `signal:${params.source}:${service}:${fingerprint}`,
+    });
+
+    return {
+      signalId: trace.id,
+      fingerprint,
+      quarantined,
+      quarantineReason,
+      repoWritePermitted: false,
+      pipelineStage: quarantined ? "quarantined" : "triaged_for_isolated_repro",
+      nextSteps: quarantined
+        ? ["Quarantined untrusted signal; do NOT pass to coding agent without owner review."]
+        : [
+            `1. Reproduce issue in isolated workspace branch for "${service}".`,
+            "2. Add failing regression test prior to implementing minimal fix.",
+            "3. Run full test suite + independent SENTINEL security review before PR.",
+          ],
+    };
+  }
+
+  /**
+   * APEX OMNI 12.0 Section 6: Trinity Computer Control Bridge Permission Broker.
+   * Enforces API-first preference, permitted application allowlist, session expiration,
+   * anti-CAPTCHA/security-bypass refusal, and mandatory owner approval for high-risk actions.
+   */
+  public async authorizeComputerControlAction(params: {
+    workspaceId: string;
+    actorUserId: string;
+    sessionExpiresAt: string;
+    targetApplication: string;
+    permittedApplications: string[];
+    actionCategory:
+      | "read_ui_tree"
+      | "navigate_browser"
+      | "permitted_file_read"
+      | "payment"
+      | "external_communication"
+      | "install_app"
+      | "upload_private_file"
+      | "credential_change"
+      | "delete_data"
+      | "grant_access"
+      | "production_deploy"
+      | "legal_submission";
+    actionDescription: string;
+    structuredApiAvailable: boolean;
+    ownerApproved: boolean;
+    now?: Date;
+  }): Promise<{
+    decision: "approved" | "requires_owner_approval" | "denied";
+    reason: string;
+    apiFirstRecommended: boolean;
+    receiptSha256: string;
+    traceId: string;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const now = params.now ?? new Date();
+    const expiresAt = Date.parse(params.sessionExpiresAt);
+    if (!Number.isFinite(expiresAt) || expiresAt <= now.getTime()) {
+      throw new AuthorizationError(
+        "Computer Control Bridge session has expired; re-authorization required (Section 6)",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+
+    const desc = params.actionDescription.trim();
+    if (/\b(captcha|recaptcha|turnstile|bypass\s+2fa|bypass\s+security|bypass\s+auth)\b/i.test(desc)) {
+      throw new AuthorizationError(
+        "Computer Control Bridge strictly refuses bypassing CAPTCHAs, 2FA, or security challenges (Section 6)",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+
+    const normalizedApp = params.targetApplication.trim().toLowerCase();
+    const allowedApps = new Set(params.permittedApplications.map((a) => a.trim().toLowerCase()));
+    if (!allowedApps.has(normalizedApp)) {
+      throw new AuthorizationError(
+        `Application "${params.targetApplication}" is not in the session permittedApplications allowlist`,
+        "AUTHORIZATION_DENIED",
+      );
+    }
+
+    const highRiskCategories = new Set([
+      "payment",
+      "external_communication",
+      "install_app",
+      "upload_private_file",
+      "credential_change",
+      "delete_data",
+      "grant_access",
+      "production_deploy",
+      "legal_submission",
+    ]);
+
+    let decision: "approved" | "requires_owner_approval" | "denied" = "approved";
+    let reason = "Action permitted within scoped Computer Control Bridge session.";
+
+    if (params.structuredApiAvailable) {
+      decision = "denied";
+      reason = "API-first policy: a structured API integration is available; desktop UI automation is blocked.";
+    } else if (highRiskCategories.has(params.actionCategory) && !params.ownerApproved) {
+      decision = "requires_owner_approval";
+      reason = `High-risk computer action "${params.actionCategory}" requires explicit owner approval before execution.`;
+    }
+
+    const receiptSha256 = createHash("sha256")
+      .update(
+        JSON.stringify({
+          workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId,
+          targetApplication: normalizedApp,
+          actionCategory: params.actionCategory,
+          decision,
+          timestamp: now.toISOString(),
+        }),
+      )
+      .digest("hex");
+
+    const trace = await this.recordExecutionTrace({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      agentId: "computer-control-broker",
+      capabilityId: `computer_control.${params.actionCategory}`,
+      status: decision === "approved" ? "completed" : "blocked",
+      costCents: 0,
+      durationMs: 1,
+      errorClassification: decision === "approved" ? null : decision,
+      evidenceRef: `cc-receipt:sha256:${receiptSha256}`,
+    });
+
+    return {
+      decision,
+      reason,
+      apiFirstRecommended: params.structuredApiAvailable,
+      receiptSha256,
+      traceId: trace.id,
     };
   }
 }

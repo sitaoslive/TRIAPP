@@ -5403,5 +5403,245 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { drStatus });
       },
     },
+    {
+      method: "GET",
+      path: "/v1/observability/traces/analyze",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const analysis = await services.platformOps.analyzeExecutionTraces({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { analysis });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/software-factory/signals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              source: z.enum([
+                "telemetry",
+                "customer_support",
+                "ci_failure",
+                "owner_feedback",
+                "security_finding",
+                "trace_anomaly",
+              ]),
+              affectedService: z.string().min(1),
+              summary: z.string().min(1),
+              severity: z.enum(["low", "medium", "high", "critical"]),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const triage = await services.platformOps.ingestUntrustedSoftwareSignal({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, triage.quarantined ? 202 : 201, { triage });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/computer-control/authorize",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              sessionExpiresAt: z.string().min(1),
+              targetApplication: z.string().min(1),
+              permittedApplications: z.array(z.string().min(1)).min(1),
+              actionCategory: z.enum([
+                "read_ui_tree",
+                "navigate_browser",
+                "permitted_file_read",
+                "payment",
+                "external_communication",
+                "install_app",
+                "upload_private_file",
+                "credential_change",
+                "delete_data",
+                "grant_access",
+                "production_deploy",
+                "legal_submission",
+              ]),
+              actionDescription: z.string().min(1),
+              structuredApiAvailable: z.boolean(),
+              ownerApproved: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const result = await services.platformOps.authorizeComputerControlAction({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, result.decision === "approved" ? 200 : 202, { authorization: result });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agentic-commerce/catalog",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const catalog = await services.commerce.getAgenticCatalog(workspaceId);
+        sendJson(ctx.res, 200, { catalog });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agentic-commerce/quote",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              productCode: z.string().min(1),
+              quantity: z.number().int().min(1).max(100),
+              buyerAgentId: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const quote = await services.commerce.generateAgenticQuote(body);
+        sendJson(ctx.res, 200, { quote });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agentic-commerce/checkout",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              productCode: z.string().min(1),
+              customerRef: z.string().min(1),
+              buyerAgentId: z.string().min(1),
+              purchaseConfirmed: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
+        const checkout = await services.commerce.initiateAgenticCheckout(body);
+        sendJson(ctx.res, 201, { checkout });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/learning/creative-taste",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              brandProfile: z.string().min(1),
+              assetRef: z.string().min(1),
+              decision: z.enum(["approved", "rejected"]),
+              hookStrength: z.number().min(0).max(100),
+              visualConsistency: z.number().min(0).max(100),
+              productFidelity: z.number().min(0).max(100),
+              brandFit: z.number().min(0).max(100),
+              audioQuality: z.number().min(0).max(100),
+              retentionPct: z.number().min(0).max(100).optional(),
+              ownerNote: z.string().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const signal = await services.learning.recordCreativeTasteSignal({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          brandProfile: body.brandProfile,
+          assetRef: body.assetRef,
+          decision: body.decision,
+          hookStrength: body.hookStrength,
+          visualConsistency: body.visualConsistency,
+          productFidelity: body.productFidelity,
+          brandFit: body.brandFit,
+          audioQuality: body.audioQuality,
+          ...(body.retentionPct !== undefined ? { retentionPct: body.retentionPct } : {}),
+          ...(body.ownerNote !== undefined ? { ownerNote: body.ownerNote } : {}),
+        });
+        sendJson(ctx.res, 201, { signal });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/learning/creative-taste/profile",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const brandProfile = ctx.url.searchParams.get("brandProfile") ?? undefined;
+        const profile = await services.learning.getCreativeTasteProfile({
+          workspaceId,
+          actorUserId: principal.userId,
+          ...(brandProfile ? { brandProfile } : {}),
+        });
+        sendJson(ctx.res, 200, { profile });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/wealth/world-intelligence/analyze",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              layers: z
+                .array(
+                  z
+                    .object({
+                      layerId: z.string().min(1),
+                      source: z.string().min(1),
+                      license: z.string().min(1),
+                      commercialUsePermitted: z.boolean(),
+                      category: z.enum([
+                        "market_demand",
+                        "regional_economics",
+                        "public_logistics",
+                        "public_weather",
+                        "authorized_locations",
+                        "private_person_tracking",
+                        "identity_surveillance",
+                        "unauthorized_camera",
+                      ]),
+                      freshnessIso: z.string().min(1),
+                      region: z.string().min(1),
+                      demandScore: z.number().min(0).max(100),
+                      operatingCostIndex: z.number().positive(),
+                    })
+                    .strict(),
+                )
+                .min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const report = await services.wealthExpansion.analyzeWorldIntelligenceMarkets({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          layers: body.layers,
+        });
+        sendJson(ctx.res, 200, { report });
+      },
+    },
   ];
 }

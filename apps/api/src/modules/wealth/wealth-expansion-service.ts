@@ -4,6 +4,7 @@ import {
   AuthorizationError,
   ConflictError,
   NotFoundError,
+  PolicyBlockedError,
   ValidationError,
 } from "../../errors/app-error.js";
 import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js";
@@ -1558,6 +1559,100 @@ export class WealthAndExpansionService {
       fullyAutonomousReady: readiness.fullyAutonomousReady,
       recommendedPriorityActions,
       generatedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * APEX OMNI 12.0 Section 17: Trinity World Intelligence — Licensed Commercial Geo-Market Advisory.
+   * Evaluates explicitly licensed commercial market layers, strictly blocks unlicensed datasets
+   * and prohibited private-person surveillance layers (403), and ranks markets by demand-to-cost.
+   */
+  public async analyzeWorldIntelligenceMarkets(params: {
+    workspaceId: string;
+    actorUserId: string;
+    layers: Array<{
+      layerId: string;
+      source: string;
+      license: string;
+      commercialUsePermitted: boolean;
+      category:
+        | "market_demand"
+        | "regional_economics"
+        | "public_logistics"
+        | "public_weather"
+        | "authorized_locations"
+        | "private_person_tracking"
+        | "identity_surveillance"
+        | "unauthorized_camera";
+      freshnessIso: string;
+      region: string;
+      demandScore: number;
+      operatingCostIndex: number;
+    }>;
+  }): Promise<{
+    workspaceId: string;
+    advisoryOnly: true;
+    layersEvaluated: number;
+    rankedMarkets: Array<{
+      region: string;
+      layerId: string;
+      source: string;
+      license: string;
+      freshnessIso: string;
+      demandScore: number;
+      operatingCostIndex: number;
+      opportunityRatio: number;
+    }>;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    if (!params.layers || params.layers.length === 0) {
+      throw new ValidationError("At least one licensed commercial geography layer is required");
+    }
+
+    const prohibitedCategories = new Set([
+      "private_person_tracking",
+      "identity_surveillance",
+      "unauthorized_camera",
+    ]);
+
+    for (const layer of params.layers) {
+      if (prohibitedCategories.has(layer.category)) {
+        throw new PolicyBlockedError(
+          `World Intelligence strictly prohibits invasive/surveillance layer category "${layer.category}" (Section 17)`,
+          "APPROVAL_REQUIRED",
+          403,
+        );
+      }
+      if (!layer.commercialUsePermitted) {
+        throw new PolicyBlockedError(
+          `World Intelligence layer "${layer.layerId}" (${layer.license}) does not permit commercial use (Section 17)`,
+          "APPROVAL_REQUIRED",
+          403,
+        );
+      }
+      if (layer.operatingCostIndex <= 0) {
+        throw new ValidationError(`Layer "${layer.layerId}" operatingCostIndex must be > 0`);
+      }
+    }
+
+    const rankedMarkets = params.layers
+      .map((l) => ({
+        region: l.region.trim(),
+        layerId: l.layerId.trim(),
+        source: l.source.trim(),
+        license: l.license.trim(),
+        freshnessIso: l.freshnessIso,
+        demandScore: l.demandScore,
+        operatingCostIndex: l.operatingCostIndex,
+        opportunityRatio: Number((l.demandScore / l.operatingCostIndex).toFixed(2)),
+      }))
+      .sort((a, b) => b.opportunityRatio - a.opportunityRatio);
+
+    return {
+      workspaceId: params.workspaceId,
+      advisoryOnly: true,
+      layersEvaluated: rankedMarkets.length,
+      rankedMarkets,
     };
   }
 }

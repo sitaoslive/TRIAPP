@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T12:28:57.863Z",
-  "headSha": "16c0eb9",
+  "generatedAt": "2026-12-19T12:32:43.678Z",
+  "headSha": "f2e1190",
   "totals": {
     "exportedSymbols": 139,
-    "httpRoutes": 203,
+    "httpRoutes": 212,
     "duplicateRoutes": 0,
     "databaseTables": 84,
     "registeredUiActions": 48
@@ -820,6 +820,42 @@
     {
       "method": "GET",
       "path": "/v1/observability/dr-status"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/observability/traces/analyze"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/software-factory/signals"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/computer-control/authorize"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agentic-commerce/catalog"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agentic-commerce/quote"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agentic-commerce/checkout"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/learning/creative-taste"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/learning/creative-taste/profile"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/wealth/world-intelligence/analyze"
     }
   ],
   "databaseTables": [
