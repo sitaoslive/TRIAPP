@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T14:50:13.300Z",
-  "headSha": "7c64348",
+  "generatedAt": "2026-12-19T15:01:50.410Z",
+  "headSha": "73d0ec0",
   "totals": {
     "exportedSymbols": 144,
-    "httpRoutes": 223,
+    "httpRoutes": 225,
     "duplicateRoutes": 0,
     "databaseTables": 84,
     "registeredUiActions": 62
@@ -236,6 +236,10 @@
     {
       "method": "POST",
       "path": "/v1/cinema/carousels"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/carousels/regenerate-slide"
     },
     {
       "method": "POST",
@@ -608,6 +612,10 @@
     {
       "method": "POST",
       "path": "/v1/ghl/sync"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ghl/workflows/analyze"
     },
     {
       "method": "POST",
