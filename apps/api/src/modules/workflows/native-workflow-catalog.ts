@@ -42,15 +42,21 @@ export const NATIVE_WORKFLOW_CATALOG: readonly NativeWorkflowDefinition[] = [
   { workflowId: "executive.evening-review", family: "executive", owningEngine: "ApexExecutiveEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "executive.approval-escalation", family: "executive", owningEngine: "GovernanceService", executionBackend: "nexus_worker", requiresOwnerApproval: true, replacesLegacyN8n: true },
   // Commercial
+  { workflowId: "commercial.prospect-discovery", family: "commercial", owningEngine: "ClientAcquisitionFactory", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
+  { workflowId: "commercial.prospect-qualification", family: "commercial", owningEngine: "ClientAcquisitionFactory", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
+  { workflowId: "commercial.crm-upsert", family: "commercial", owningEngine: "GhlSyncRegistryService", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "commercial.opportunity-review", family: "commercial", owningEngine: "SkillFactoryEngine", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "commercial.proposal-generation", family: "commercial", owningEngine: "SkillFactoryEngine", executionBackend: "nexus_worker", requiresOwnerApproval: true, replacesLegacyN8n: true },
   { workflowId: "commercial.client-onboarding", family: "commercial", owningEngine: "SkillFactoryEngine", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
   // Payments & Fulfillment
   { workflowId: "payment.webhook-intake", family: "payment", owningEngine: "WebhookGateway", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "payment.verification", family: "payment", owningEngine: "CommerceAndFinancialLedger", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
+  { workflowId: "payment.refund-review", family: "payment", owningEngine: "CommerceAndFinancialLedger", executionBackend: "nexus_worker", requiresOwnerApproval: true, replacesLegacyN8n: true },
+  { workflowId: "payment.dispute-review", family: "payment", owningEngine: "CommerceAndFinancialLedger", executionBackend: "nexus_worker", requiresOwnerApproval: true, replacesLegacyN8n: true },
   { workflowId: "fulfillment.digital-product", family: "fulfillment", owningEngine: "CommerceAndFinancialLedger", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
   // Marketing & YouTube
   { workflowId: "marketing.content-strategy", family: "marketing", owningEngine: "SlashCommandEngine", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
+  { workflowId: "youtube.channel-intelligence", family: "youtube", owningEngine: "YouTubeBusinessEngine", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "youtube.postproduction", family: "youtube", owningEngine: "SkillFactoryEngine", executionBackend: "render_workflows_optional", requiresOwnerApproval: true, replacesLegacyN8n: true },
   { workflowId: "youtube.performance-deep-dive", family: "youtube", owningEngine: "SkillFactoryEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
   // Creative Production
@@ -63,12 +69,16 @@ export const NATIVE_WORKFLOW_CATALOG: readonly NativeWorkflowDefinition[] = [
   // Finance
   { workflowId: "finance.daily-reconciliation", family: "finance", owningEngine: "SkillFactoryEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "finance.budget-monitoring", family: "finance", owningEngine: "FinancialGovernor", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
+  { workflowId: "finance.unknown-cost-recovery", family: "finance", owningEngine: "FinancialGovernor", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
   // Operations
   { workflowId: "operations.inbox-review", family: "operations", owningEngine: "SkillFactoryEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "operations.skill-creation", family: "operations", owningEngine: "SkillFactoryEngine", executionBackend: "nexus_worker", requiresOwnerApproval: true, replacesLegacyN8n: true },
+  { workflowId: "operations.skill-certification", family: "operations", owningEngine: "SkillFactoryEngine", executionBackend: "nexus_worker", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "operations.automation-roi-review", family: "operations", owningEngine: "SkillFactoryEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
   // Engineering & Infrastructure
   { workflowId: "engineering.release-certification", family: "engineering", owningEngine: "SystemIntegrityEngine", executionBackend: "nexus_worker", requiresOwnerApproval: true, replacesLegacyN8n: true },
   { workflowId: "system.health-check", family: "system", owningEngine: "SystemIntegrityEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
+  { workflowId: "system.worker-recovery", family: "system", owningEngine: "NexusOrchestrator", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
   { workflowId: "system.scheduler-recovery", family: "system", owningEngine: "SkillFactoryEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
+  { workflowId: "system.backup-verification", family: "system", owningEngine: "SystemIntegrityEngine", executionBackend: "render_cron", requiresOwnerApproval: false, replacesLegacyN8n: true },
 ];
