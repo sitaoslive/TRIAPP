@@ -22,6 +22,7 @@ import type { CapabilityStoreService } from "../modules/capabilities/capability-
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
+import type { EventOutboxService } from "../modules/events/outbox-service.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
 import type { FeatureFlagService } from "../modules/flags/feature-flags.js";
 import type { GovernanceService } from "../modules/governance/governance-service.js";
@@ -1074,6 +1075,7 @@ function requireQueryParam(url: URL, name: string): string {
 export interface CoreRouteServices {
   auth: AuthTokenService;
   workspaces: WorkspaceService;
+  outbox: EventOutboxService;
   financial: FinancialGovernor;
   nexus: NexusOrchestrator;
   hermes: HermesRouter;
@@ -3322,6 +3324,52 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             : {}),
         });
         sendJson(ctx.res, 200, { revision });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/events/stream",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const once = ctx.url.searchParams.get("once") === "true";
+        const events = await services.outbox.listRecentEvents(workspaceId, 25);
+
+        ctx.res.writeHead(200, {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+          "X-Accel-Buffering": "no",
+        });
+
+        for (const evt of events) {
+          ctx.res.write(
+            `id: ${evt.eventId}\nevent: ${evt.eventType}\ndata: ${evt.payloadJson}\n\n`,
+          );
+        }
+        ctx.res.write(
+          `event: heartbeat\ndata: ${JSON.stringify({ workspaceId, streamedCount: events.length, timestamp: new Date().toISOString() })}\n\n`,
+        );
+
+        if (once) {
+          ctx.res.end();
+          return;
+        }
+
+        const timer = setInterval(() => {
+          if (ctx.res.writableEnded) {
+            clearInterval(timer);
+            return;
+          }
+          ctx.res.write(
+            `event: heartbeat\ndata: ${JSON.stringify({ workspaceId, timestamp: new Date().toISOString() })}\n\n`,
+          );
+        }, 15_000);
+
+        ctx.req.once("close", () => {
+          clearInterval(timer);
+        });
       },
     },
   ];

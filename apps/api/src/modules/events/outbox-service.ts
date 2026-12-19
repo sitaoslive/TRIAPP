@@ -198,6 +198,34 @@ export class EventOutboxService {
     return this.mapRow(row);
   }
 
+  public async listRecentEvents(
+    workspaceId: string,
+    limit = 25,
+  ): Promise<OutboxRecord[]> {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
+    const res = await this.db.query<{
+      event_id: string;
+      workspace_id: string;
+      event_type: string;
+      payload_json: string;
+      status: string;
+      attempts: number;
+      max_attempts: number;
+      next_attempt_at: string;
+      last_error: string | null;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT event_id, workspace_id, event_type, payload_json, status, attempts, max_attempts, next_attempt_at, last_error, created_at, updated_at
+       FROM event_outbox
+       WHERE workspace_id = $1
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [workspaceId, safeLimit],
+    );
+    return res.rows.map((r) => this.mapRow(r));
+  }
+
   private mapRow(row: {
     event_id: string;
     workspace_id: string;

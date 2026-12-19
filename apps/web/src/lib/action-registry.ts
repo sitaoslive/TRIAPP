@@ -197,4 +197,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Reports $0 baseline and undefined CAC honestly when zero verified sales exist",
     testReference: "apps/api/test/client-acquisition-factory.test.ts",
   },
+  {
+    actionId: "UPSERT_PROSPECT",
+    intent: "Register or deduplicate a prospect business by normalized canonical domain",
+    requiredPermission: "authenticated",
+    target: "POST /v1/acquisition/prospects",
+    errorBehavior: "Rejects invalid domains without creating duplicate workspace records",
+    testReference: "apps/web/test/web-client-and-registry.test.ts",
+  },
+  {
+    actionId: "STREAM_REALTIME_EVENTS",
+    intent: "Subscribe to live workspace-scoped Server-Sent Events (SSE) execution stream",
+    requiredPermission: "authenticated",
+    target: "GET /v1/events/stream",
+    errorBehavior: "Enforces workspace viewer auth and falls back cleanly on reconnect",
+    testReference: "apps/web/test/web-client-and-registry.test.ts",
+  },
 ] as const;

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T02:03:16.237Z",
-  "headSha": "f27a674",
+  "generatedAt": "2026-12-19T06:17:24.892Z",
+  "headSha": "15ebc1f",
   "nodeCount": 73,
-  "edgeCount": 254,
+  "edgeCount": 255,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -389,6 +389,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
       "relation": "imports"
     },
     {

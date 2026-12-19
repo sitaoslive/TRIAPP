@@ -453,3 +453,22 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run integrity:audit`: PASS (`73` nodes, `253` edges, `0` cycles, `0` fitness violations, `122` routes, `64/64` TS↔Python table parity).
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**35/35 files, 91/91 tests**, including `client-acquisition-factory.test.ts` & `web-client-and-registry.test.ts`) + `pytest`: PASS (**18/18 tests**) = **109/109 automated tests passing**.
+
+## Milestone 22 — Live SSE Execution Stream (`/v1/events/stream`), 64/64 Live Supabase RLS Verification & Web Prospect/SSE Client Wiring
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema: **64/64 tables**, **64/64 RLS policies**, `125` HTTP routes, `0` n8n runtime dependencies).
+- **Live Supabase RLS Verification (`Trinityai` / `fboljvcgbtoijbfbojjs`):**
+  - Applied and verified the remaining 4 RLS policies + `GRANT`s for Migration `000015` (`triapp.prospect_businesses`, `triapp.creative_previews`, `triapp.recurring_subscriptions`, `triapp.customer_referrals`).
+  - Live verification query confirmed `[{"table_count":64,"rls_policy_count":64}]` across the entire `triapp` schema.
+- **Real-Time SSE Execution Stream (`GET /v1/events/stream`):**
+  - Added `EventOutboxService.listRecentEvents(workspaceId, limit)` in `apps/api/src/modules/events/outbox-service.ts`.
+  - Wired `GET /v1/events/stream` in `apps/api/src/app.ts` and `apps/api/src/http/routes.ts` serving `Content-Type: text/event-stream` with workspace viewer auth, real persisted `event_outbox` frames, `heartbeat` frames, `?once=true` snapshot mode, and clean 15s keep-alive teardown on `req.once("close")`.
+- **Web Client, Action Registry & E2E Tests:**
+  - Added `upsertProspectBusiness` and `fetchRealtimeEventStreamSnapshot` in `apps/web/src/lib/api-client.ts` and registered `UPSERT_PROSPECT` and `STREAM_REALTIME_EVENTS` in `apps/web/src/lib/action-registry.ts`.
+  - Extended `apps/web/test/web-client-and-registry.test.ts` to verify domain deduplication and real `text/event-stream` SSE frame delivery (`event: prospect.discovered`, `event: heartbeat`).
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS (`4` services, `zeroN8nDependencies: true`, `secretHygienePassed: true`).
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`73` nodes, `255` edges, `0` cycles, `0` fitness violations, `125` routes, `64/64` TS↔Python↔Supabase table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**35/35 files, 91/91 tests**) + `pytest`: PASS (**18/18 tests**) = **109/109 automated tests passing**.

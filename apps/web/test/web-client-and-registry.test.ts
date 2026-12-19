@@ -15,6 +15,7 @@ import {
   fetchCapabilitySnapshot,
   fetchIntegrationsHealth,
   fetchIntegrityDashboard,
+  fetchRealtimeEventStreamSnapshot,
   fetchRenderReadiness,
   fetchRevenueOffers,
   fetchRoutingDashboard,
@@ -27,6 +28,7 @@ import {
   runGovernedProtocolCheck,
   sendJarvisCommand,
   triggerSyntheticProbes,
+  upsertProspectBusiness,
 } from "../src/lib/api-client.js";
 
 const TEST_SECRET = "test-secret-for-trinity-web-client-e2e-verification-32chars";
@@ -150,5 +152,25 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
       token,
     );
     expect(voiceAcq.result.intent).toBe("COMMERCIAL_ACQUISITION_COMMAND");
+
+    // 9. Prospect Upsert Deduplication + Live SSE Execution Stream (GET /v1/events/stream)
+    const p1 = await upsertProspectBusiness(
+      baseUrl,
+      {
+        workspaceId,
+        businessName: "Casa Verde Skincare",
+        domain: "https://www.CasaVerde.co/",
+        marketCategory: "beauty_cosmetics",
+        sourceProvenance: "verified_directory",
+      },
+      token,
+    );
+    expect(p1.prospect.canonicalDomain).toBe("casaverde.co");
+    expect(p1.prospect.deduplicated).toBe(false);
+
+    const sse = await fetchRealtimeEventStreamSnapshot(baseUrl, workspaceId, token);
+    expect(sse.contentType).toContain("text/event-stream");
+    expect(sse.rawSsePayload).toContain("event: prospect.discovered");
+    expect(sse.rawSsePayload).toContain("event: heartbeat");
   });
 });

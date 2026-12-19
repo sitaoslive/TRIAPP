@@ -276,6 +276,7 @@ export function buildApiApplication(deps: {
   const routes = createCoreRoutes({
     auth,
     workspaces,
+    outbox,
     financial,
     nexus,
     hermes,

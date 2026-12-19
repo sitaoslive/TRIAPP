@@ -569,3 +569,54 @@ export async function fetchAcquisitionDashboard(
   }
   return (await res.json()) as AcquisitionDashboardApiResponse;
 }
+
+export async function upsertProspectBusiness(
+  apiBaseUrl: string,
+  input: {
+    workspaceId: string;
+    businessName: string;
+    domain: string;
+    marketCategory: string;
+    sourceProvenance: string;
+  },
+  bearerToken: string,
+): Promise<{ prospect: { id: string; canonicalDomain: string; deduplicated: boolean } }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/acquisition/prospects`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`Upsert prospect failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    prospect: { id: string; canonicalDomain: string; deduplicated: boolean };
+  };
+}
+
+export async function fetchRealtimeEventStreamSnapshot(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{ contentType: string; rawSsePayload: string }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/events/stream?workspaceId=${encodeURIComponent(workspaceId)}&once=true`,
+    {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${bearerToken}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Realtime SSE stream failed with HTTP ${res.status}`);
+  }
+  return {
+    contentType: res.headers.get("content-type") ?? "",
+    rawSsePayload: await res.text(),
+  };
+}
