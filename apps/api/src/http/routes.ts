@@ -43,6 +43,7 @@ import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-evaluator.js";
+import type { GovernedExecutionProtocol } from "../modules/protocol/execution-protocol.js";
 import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
 import type { RevenueIntelligenceEngine } from "../modules/revenue/revenue-engine.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
@@ -919,6 +920,35 @@ const EvaluateExperimentBodySchema = z
   })
   .strict();
 
+const ProtocolExecuteBodySchema = z
+  .object({
+    correlationId: z.string().min(1).optional(),
+    workspaceId: z.string().min(1),
+    producerAgent: z.string().min(1),
+    capabilityId: z.string().min(1),
+    idempotencyKey: z.string().min(1),
+    payload: z.record(z.string(), z.unknown()).default({}),
+    estimatedCostCents: z.number().int().min(0).default(0),
+    provider: z.string().min(1).optional(),
+    prepaidWalletVerified: z.boolean().default(false),
+  })
+  .strict();
+
+const ProtocolHandoffBodySchema = z
+  .object({
+    correlationId: z.string().min(1).optional(),
+    workspaceId: z.string().min(1),
+    fromAgent: z.string().min(1),
+    toAgent: z.string().min(1),
+    objective: z.string().min(1),
+    idempotencyKey: z.string().min(1),
+    visitedAgentChain: z.array(z.string().min(1)).default([]),
+    maxHops: z.number().int().min(1).max(4).default(4),
+    estimatedCostCents: z.number().int().min(0).default(0),
+    payload: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -970,6 +1000,7 @@ export interface CoreRouteServices {
   revenue: RevenueIntelligenceEngine;
   apex: ApexExecutiveEngine;
   learning: ContinuousLearningEngine;
+  protocol: GovernedExecutionProtocol;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -2456,6 +2487,49 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             },
           ],
         });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/protocol/execute",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ProtocolExecuteBodySchema, await readJsonBody(ctx.req));
+        const envelope = await services.protocol.executeStep({
+          ...(body.correlationId !== undefined ? { correlationId: body.correlationId } : {}),
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          producerAgent: body.producerAgent,
+          capabilityId: body.capabilityId,
+          idempotencyKey: body.idempotencyKey,
+          payload: body.payload,
+          estimatedCostCents: body.estimatedCostCents,
+          ...(body.provider !== undefined ? { provider: body.provider } : {}),
+          prepaidWalletVerified: body.prepaidWalletVerified,
+        });
+        sendJson(ctx.res, envelope.status === "completed" ? 200 : 422, { envelope });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/protocol/handoff",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ProtocolHandoffBodySchema, await readJsonBody(ctx.req));
+        const envelope = await services.protocol.dispatchOrchestratedHandoff({
+          ...(body.correlationId !== undefined ? { correlationId: body.correlationId } : {}),
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          fromAgent: body.fromAgent,
+          toAgent: body.toAgent,
+          objective: body.objective,
+          idempotencyKey: body.idempotencyKey,
+          visitedAgentChain: body.visitedAgentChain,
+          maxHops: body.maxHops,
+          estimatedCostCents: body.estimatedCostCents,
+          payload: body.payload,
+        });
+        sendJson(ctx.res, envelope.status === "completed" ? 200 : 422, { envelope });
       },
     },
   ];

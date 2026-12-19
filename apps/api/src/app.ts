@@ -40,6 +40,7 @@ import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
 import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluator.js";
+import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol.js";
 import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
 import { CanonicalModelGateway } from "./modules/providers/model-gateway.js";
 import { RevenueIntelligenceEngine } from "./modules/revenue/revenue-engine.js";
@@ -88,6 +89,7 @@ export interface BuiltApiApplication {
     revenue: RevenueIntelligenceEngine;
     apex: ApexExecutiveEngine;
     learning: ContinuousLearningEngine;
+    protocol: GovernedExecutionProtocol;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -180,6 +182,14 @@ export function buildApiApplication(deps: {
     workspaces,
     outbox,
   });
+  const protocol = new GovernedExecutionProtocol({
+    workspaces,
+    nexus,
+    financial,
+    missions,
+    emergency,
+    outbox,
+  });
   const integrations = {
     ghl: new GhlRestV2Adapter({
       ...(deps.config.GHL_API_KEY ? { apiKey: deps.config.GHL_API_KEY } : {}),
@@ -270,6 +280,7 @@ export function buildApiApplication(deps: {
     revenue,
     apex,
     learning,
+    protocol,
     integrations,
   });
 
@@ -319,6 +330,7 @@ export function buildApiApplication(deps: {
       revenue,
       apex,
       learning,
+      protocol,
       integrations,
     },
   };

@@ -101,6 +101,23 @@ for (const file of tsFiles) {
     }
   }
 
+  // Architecture fitness: Agent/domain modules must NOT directly call fetch() outside canonical adapters
+  if (
+    rel.startsWith("apps/api/src/modules/") &&
+    !rel.includes("/providers/") &&
+    !rel.includes("/integrations/") &&
+    !rel.includes("/cinema/")
+  ) {
+    if (/\bfetch\s*\(/.test(content)) {
+      fitnessViolations.push({
+        rule: "NO_UNTRACKED_AGENT_PAID_HTTP_FETCH",
+        file: rel,
+        detail:
+          "Agent/domain module calls fetch() directly outside governed providers/integrations/cinema adapters",
+      });
+    }
+  }
+
   // Extract exported classes & functions
   const exportRe = /export\s+(?:async\s+)?(function|class)\s+([A-Za-z0-9_]+)/g;
   let em;

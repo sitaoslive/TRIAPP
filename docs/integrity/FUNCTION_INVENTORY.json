@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T01:04:34.429Z",
-  "headSha": "7ef9f30",
+  "generatedAt": "2026-12-19T01:07:57.103Z",
+  "headSha": "c4b5ba5",
   "totals": {
-    "exportedSymbols": 88,
-    "httpRoutes": 93,
+    "exportedSymbols": 89,
+    "httpRoutes": 95,
     "duplicateRoutes": 0,
     "databaseTables": 55,
     "registeredUiActions": 14
@@ -380,6 +380,14 @@
     {
       "method": "GET",
       "path": "/v1/integrations/health"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/protocol/execute"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/protocol/handoff"
     }
   ],
   "databaseTables": [
@@ -902,6 +910,13 @@
       "file": "apps/api/src/modules/proactive/proactive-evaluator.ts",
       "kind": "class",
       "symbol": "ProactiveTriggerEvaluator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "kind": "class",
+      "symbol": "GovernedExecutionProtocol",
       "classification": "verified"
     },
     {

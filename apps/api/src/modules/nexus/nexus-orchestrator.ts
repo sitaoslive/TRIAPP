@@ -163,6 +163,41 @@ export class NexusOrchestrator {
     });
   }
 
+  public async leaseSpecificJob(
+    workspaceId: string,
+    jobId: string,
+    workerId: string,
+    leaseSeconds = 60,
+    now = new Date(),
+  ): Promise<NexusJob | null> {
+    if (!workerId.trim()) {
+      throw new ValidationError("workerId is required");
+    }
+    const nowIso = now.toISOString();
+    const leaseExpiresAt = new Date(now.getTime() + leaseSeconds * 1000).toISOString();
+
+    return this.db.withTransaction(async (tx) => {
+      const updated = await tx.query(
+        `UPDATE nexus_jobs
+         SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
+         WHERE id = $4 AND workspace_id = $5
+           AND (status = 'pending' OR (status = 'leased' AND lease_expires_at <= $3))`,
+        [workerId.trim(), leaseExpiresAt, nowIso, jobId, workspaceId],
+      );
+      if (updated.rowCount === 0) {
+        return null;
+      }
+      const loaded = await tx.query<NexusJobRow>(
+        `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+                reservation_id, leased_by, lease_expires_at, payload_json, result_json,
+                last_error, created_at, updated_at
+         FROM nexus_jobs WHERE id = $1 AND workspace_id = $2`,
+        [jobId, workspaceId],
+      );
+      return loaded.rows[0] ? this.mapJobRow(loaded.rows[0]) : null;
+    });
+  }
+
   public async completeJob(params: {
     workspaceId: string;
     jobId: string;

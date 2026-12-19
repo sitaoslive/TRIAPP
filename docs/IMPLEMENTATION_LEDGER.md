@@ -343,3 +343,18 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run integrity:audit`: PASS (`68` nodes, `218` edges, `0` cycles, `0` fitness violations, `93` routes, `55/55` TS↔Python table parity).
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**30/30 files, 79/79 tests**, including `external-integrations-adapters.test.ts` with real local HTTP server tests) + `pytest`: PASS (**15/15 tests**) = **94/94 automated tests passing**.
+
+## Milestone 16 — Governed 5-Authority Execution Protocol (APEX -> NEXUS -> FINANCE -> HERMES -> SENTINEL)
+
+- **Status:** Implemented, Integrated, Tested, and CI-Guarded (`95` HTTP routes, `55/55` live `triapp` tables).
+- **Governed Execution Protocol (`apps/api/src/modules/protocol/execution-protocol.ts`):**
+  - Canonical `ExecutionProtocolEnvelope` (`protocolVersion: "1.0.0"`) returning all errors cleanly through the standard execution protocol (`code`, `category`, `message`, `retryable`, `recoveryAction`, `authority`).
+  - **APEX** enforces workspace & executive authority; **FINANCE** enforces atomic prepaid reservations & blocks untracked paid API calls (`UNTRACKED_PAID_CALL_BLOCKED`); **NEXUS** orchestrates durable jobs via atomic `leaseSpecificJob` and loop-proof agent handoffs (`PROTOCOL_LOOP_DETECTED`, `PROTOCOL_MAX_HOPS_EXCEEDED`); **HERMES** executes scoped capabilities; **SENTINEL** independently verifies outputs (`SELF_CERTIFICATION_FORBIDDEN`, `SENTINEL_VERIFICATION_FAILED`).
+  - Wired HTTP endpoints: `POST /v1/protocol/execute` and `POST /v1/protocol/handoff`.
+- **Static Architecture Fitness Guard (`scripts/integrity-engine.mjs`):**
+  - Added `NO_UNTRACKED_AGENT_PAID_HTTP_FETCH` blocking any agent/domain module from calling `fetch()` directly outside canonical `providers/`, `integrations/`, and `cinema/` adapters.
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`69` nodes, `227` edges, `0` cycles, `0` fitness violations, `95` routes, `55/55` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**31/31 files, 81/81 tests**, including `execution-protocol.test.ts`) + `pytest`: PASS (**15/15 tests**) = **96/96 automated tests passing**.

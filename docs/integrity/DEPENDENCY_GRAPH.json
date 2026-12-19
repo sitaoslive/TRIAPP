@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T01:04:34.429Z",
-  "headSha": "7ef9f30",
-  "nodeCount": 68,
-  "edgeCount": 218,
+  "generatedAt": "2026-12-19T01:07:57.103Z",
+  "headSha": "c4b5ba5",
+  "nodeCount": 69,
+  "edgeCount": 227,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -48,6 +48,7 @@
     "apps/api/src/modules/missions/mission-engine.ts",
     "apps/api/src/modules/nexus/nexus-orchestrator.ts",
     "apps/api/src/modules/proactive/proactive-evaluator.ts",
+    "apps/api/src/modules/protocol/execution-protocol.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
@@ -239,6 +240,11 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/protocol/execution-protocol.ts",
       "relation": "imports"
     },
     {
@@ -444,6 +450,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/protocol/execution-protocol.ts",
       "relation": "imports"
     },
     {
@@ -1028,6 +1039,41 @@
     },
     {
       "from": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/modules/missions/mission-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },

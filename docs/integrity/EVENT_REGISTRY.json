@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T01:04:34.429Z",
-  "headSha": "7ef9f30",
-  "eventCount": 11,
+  "generatedAt": "2026-12-19T01:07:57.103Z",
+  "headSha": "c4b5ba5",
+  "eventCount": 12,
   "events": [
     {
       "eventType": "approval.requested",
@@ -80,6 +80,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/missions/mission-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "protocol.handoff.orchestrated",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/protocol/execution-protocol.ts"
       ],
       "transport": "transactional_outbox"
     },
