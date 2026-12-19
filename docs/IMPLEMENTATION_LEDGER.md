@@ -814,4 +814,4 @@ Append-only engineering evidence log. Every phase and work package records exact
 
 - Provider adapters now reject missing, malformed or unsafe actual cost headers instead of settling estimates as real cost. Contract tests cover each protocol; live support for these headers still requires commissioning.
 
-- Run 50514988731: build/typecheck/guards and Python passed; 143/144 Vitest tests passed. Corrected the historical cron test to verify its synthetic wallet at the simulated start time, preserving rejection of future-dated wallet evidence. Follow-up CI pending.
+- Run 50515238264: all 144 TypeScript tests, 24 Python tests, build, typecheck and guards passed. Backup verification incorrectly rejected sibling directory TRIAPP-backups due to raw string prefix; corrected using path-relative containment and symlink resolution, with detached HEAD included in the bundle and a regression test. Latest CI pending.
