@@ -40,10 +40,14 @@ export interface ApiServerDependencies {
 
 export function setSecurityHeaders(res: ServerResponse, requestId: string): void {
   res.setHeader("X-Request-Id", requestId);
+  res.setHeader("X-Correlation-Id", requestId);
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Access-Control-Allow-Origin", "http://localhost:3000");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
 }
 
 export function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
@@ -93,10 +97,25 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         ? incomingId.trim()
         : randomUUID();
 
+    const reqStartedMs = performance.now();
     setSecurityHeaders(res, requestId);
+
+    const origEnd = res.end.bind(res);
+    res.end = ((...args: Parameters<ServerResponse["end"]>) => {
+      if (!res.headersSent) {
+        const elapsedMs = Math.round((performance.now() - reqStartedMs) * 100) / 100;
+        res.setHeader("X-Response-Time-Ms", String(elapsedMs));
+      }
+      return origEnd(...args);
+    }) as ServerResponse["end"];
 
     const handle = async (): Promise<void> => {
       const method = (req.method ?? "GET").toUpperCase();
+      if (method === "OPTIONS") {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
       const host = req.headers.host ?? `${deps.config.HOST}:${deps.config.PORT}`;
       const url = new URL(req.url ?? "/", `http://${host}`);
       const path = url.pathname;

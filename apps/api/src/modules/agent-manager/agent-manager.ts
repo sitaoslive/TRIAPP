@@ -571,6 +571,71 @@ export class UniversalAgentManager {
     };
   }
 
+  /**
+   * Reconciles actual provider cost, latency, Financial Governor reservation, and Circuit Breaker state.
+   */
+  public async reconcileRoutingOutcome(params: {
+    workspaceId: string;
+    actorUserId: string;
+    decisionId: string;
+    actualCostCents: number;
+    latencyMs: number;
+    outcome: "succeeded" | "failed";
+    reservationId?: string | null;
+  }): Promise<{ decisionId: string; outcome: "succeeded" | "failed"; actualCostCents: number }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    if (!Number.isInteger(params.actualCostCents) || params.actualCostCents < 0) {
+      throw new ValidationError("actualCostCents must be a non-negative integer");
+    }
+
+    const rowRes = await this.db.query<{ selected_provider: string; selected_model_id: string }>(
+      "SELECT selected_provider, selected_model_id FROM routing_decisions WHERE id = $1 AND workspace_id = $2",
+      [params.decisionId, params.workspaceId],
+    );
+    const row = rowRes.rows[0];
+    if (!row) {
+      throw new ValidationError(`Routing decision not found: ${params.decisionId}`);
+    }
+
+    if (params.reservationId) {
+      if (params.outcome === "succeeded") {
+        await this.financial.commitReservation(
+          params.workspaceId,
+          params.reservationId,
+          params.actualCostCents,
+        );
+      } else {
+        await this.financial.releaseReservation(params.workspaceId, params.reservationId);
+      }
+    }
+
+    const cbKey = `${row.selected_provider}:${row.selected_model_id}`;
+    if (params.outcome === "succeeded") {
+      this.circuitBreaker.recordSuccess(cbKey);
+    } else {
+      this.circuitBreaker.recordFailure(cbKey, "unavailable");
+    }
+
+    await this.db.query(
+      `UPDATE routing_decisions
+       SET actual_cost_cents = $1, latency_ms = $2, outcome = $3
+       WHERE id = $4 AND workspace_id = $5`,
+      [
+        params.actualCostCents,
+        Math.max(0, Math.floor(params.latencyMs)),
+        params.outcome,
+        params.decisionId,
+        params.workspaceId,
+      ],
+    );
+
+    return {
+      decisionId: params.decisionId,
+      outcome: params.outcome,
+      actualCostCents: params.actualCostCents,
+    };
+  }
+
   private async recordDecision(p: {
     id: string;
     requestId: string;

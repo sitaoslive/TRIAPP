@@ -662,6 +662,24 @@ const InvalidateCacheBodySchema = z
   })
   .strict();
 
+const ReconcileRoutingBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    decisionId: z.string().min(1),
+    actualCostCents: z.number().int().min(0),
+    latencyMs: z.number().int().min(0),
+    outcome: z.enum(["succeeded", "failed"]),
+    reservationId: z.string().min(1).nullable().optional(),
+  })
+  .strict();
+
+const CloseHermesSessionBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    sessionId: z.string().min(1),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -1729,6 +1747,51 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           body.dependencyVersion,
         );
         sendJson(ctx.res, 200, { invalidatedEntries: removed });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/reconcile",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ReconcileRoutingBodySchema, await readJsonBody(ctx.req));
+        const result = await services.agentManager.reconcileRoutingOutcome({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          decisionId: body.decisionId,
+          actualCostCents: body.actualCostCents,
+          latencyMs: body.latencyMs,
+          outcome: body.outcome,
+          ...(body.reservationId !== undefined ? { reservationId: body.reservationId } : {}),
+        });
+        sendJson(ctx.res, 200, { reconciliation: result });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/hermes/sessions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const sessions = await services.hermesSessions.listWorkspaceSessions(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { sessions });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/hermes/sessions/close",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CloseHermesSessionBodySchema, await readJsonBody(ctx.req));
+        const closed = await services.hermesSessions.closeSession({
+          workspaceId: body.workspaceId,
+          sessionId: body.sessionId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { session: closed });
       },
     },
   ];

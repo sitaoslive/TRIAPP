@@ -467,3 +467,22 @@ def test_python_schema_forbids_fal_provider_in_media_jobs() -> None:
         assert len(tables) == 4
     finally:
         db.close()
+
+
+def test_worker_metrics_and_tracing_headers() -> None:
+    unconf = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    r503 = unconf.get("/v1/worker/metrics")
+    assert r503.status_code == 503
+    assert "x-request-id" in r503.headers
+    assert "x-response-time-ms" in r503.headers
+
+    db = _make_seeded_db()
+    try:
+        client = TestClient(create_app(config=WorkerConfig(worker_id="metrics-worker"), db=db))
+        res = client.get("/v1/worker/metrics", headers={"x-request-id": "trace-xyz"})
+        assert res.status_code == 200
+        assert res.headers["x-request-id"] == "trace-xyz"
+        assert res.json()["pending_jobs"] == 0
+        assert res.json()["dead_letter_events"] == 0
+    finally:
+        db.close()

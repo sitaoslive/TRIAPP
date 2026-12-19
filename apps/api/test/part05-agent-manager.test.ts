@@ -319,6 +319,54 @@ describe("Part 05: Universal AI Agent Manager — Routing, Caching, Circuit Brea
       body: JSON.stringify({ workspaceId }),
     });
     expect(invRes.status).toBe(200);
+
+    // Reconcile paid Claude routing decision & commit actual cost
+    const recRes = await fetch(`${baseUrl}/v1/agent-manager/reconcile`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        decisionId: (claudeBody as unknown as { decision: { decisionId: string } }).decision
+          .decisionId,
+        actualCostCents: 18,
+        latencyMs: 420,
+        outcome: "succeeded",
+        reservationId: claudeBody.decision.reservationId,
+      }),
+    });
+    expect(recRes.status).toBe(200);
+    expect(
+      ((await recRes.json()) as { reconciliation: { actualCostCents: number } }).reconciliation
+        .actualCostCents,
+    ).toBe(18);
+
+    // Hermes session list + close + block resuming closed session (409)
+    const sesCreate = await fetch(`${baseUrl}/v1/hermes/sessions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId, agentRole: "APEX" }),
+    });
+    const { session } = (await sesCreate.json()) as { session: { id: string } };
+
+    const sesList = await fetch(`${baseUrl}/v1/hermes/sessions?workspaceId=${workspaceId}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(sesList.status).toBe(200);
+    expect(((await sesList.json()) as { sessions: unknown[] }).sessions).toHaveLength(1);
+
+    const sesClose = await fetch(`${baseUrl}/v1/hermes/sessions/close`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId, sessionId: session.id }),
+    });
+    expect(sesClose.status).toBe(200);
+
+    const sesResumeClosed = await fetch(`${baseUrl}/v1/hermes/sessions/resume`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ sessionId: session.id, expectedWorkspaceId: workspaceId }),
+    });
+    expect(sesResumeClosed.status).toBe(409);
   });
 
   it("certifies exact cache isolation, dependency invalidation, 5-way request coalescing & break-even math (Section 93)", async () => {

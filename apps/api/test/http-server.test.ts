@@ -108,6 +108,12 @@ describe("HTTP server foundation", () => {
       const body = PublicErrorEnvelopeSchema.parse(await limited.json());
       expect(body.error.code).toBe("RATE_LIMITED");
       expect(body.error.retryable).toBe(true);
+      expect(limited.headers.get("x-correlation-id")).toBeTruthy();
+      expect(limited.headers.get("x-response-time-ms")).toBeTruthy();
+
+      const preflight = await fetch(`${baseUrl}/v1/workspaces`, { method: "OPTIONS" });
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await db.close();

@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import AsyncIterator
+import time
+import uuid
+from typing import AsyncIterator, Awaitable, Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from .audit import WorkerAuditLogger
@@ -99,6 +101,44 @@ def create_app(
         redoc_url=None,
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def add_tracing_headers(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        req_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+        started = time.perf_counter()
+        response = await call_next(request)
+        elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+        response.headers["X-Request-Id"] = req_id
+        response.headers["X-Response-Time-Ms"] = str(elapsed_ms)
+        return response
+
+    @app.get("/v1/worker/metrics")
+    def worker_metrics() -> JSONResponse:
+        if active_db is None:
+            return _error_response(
+                503,
+                "DATABASE_UNCONFIGURED",
+                "DATABASE_URL is required to compute real worker queue metrics.",
+            )
+        pending_jobs = active_db.fetchone("SELECT COUNT(*) AS c FROM nexus_jobs WHERE status = 'pending'")
+        leased_jobs = active_db.fetchone("SELECT COUNT(*) AS c FROM nexus_jobs WHERE status = 'leased'")
+        pending_outbox = active_db.fetchone("SELECT COUNT(*) AS c FROM event_outbox WHERE status = 'pending'")
+        dead_letter = active_db.fetchone("SELECT COUNT(*) AS c FROM event_outbox WHERE status = 'dead_letter'")
+        return JSONResponse(
+            status_code=200,
+            content={
+                "worker_id": cfg.worker_id,
+                "dialect": active_db.dialect,
+                "pending_jobs": int(pending_jobs["c"]) if pending_jobs else 0,
+                "leased_jobs": int(leased_jobs["c"]) if leased_jobs else 0,
+                "pending_outbox_events": int(pending_outbox["c"]) if pending_outbox else 0,
+                "dead_letter_events": int(dead_letter["c"]) if dead_letter else 0,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
 
     @app.get("/health/live", response_model=WorkerHealthResponse)
     def health_live() -> WorkerHealthResponse:

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { AuthorizationError, NotFoundError } from "../../errors/app-error.js";
+import { AuthorizationError, ConflictError, NotFoundError } from "../../errors/app-error.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type HermesAgentRole = "APEX" | "TRINITY" | "NEXUS" | "SENTINEL" | "FINANCE";
@@ -116,6 +116,9 @@ export class HermesSessionService {
         "WORKSPACE_ACCESS_DENIED",
       );
     }
+    if (row.status === "closed") {
+      throw new ConflictError(`Cannot resume closed Hermes session: ${params.sessionId}`);
+    }
 
     return {
       id: row.id,
@@ -130,5 +133,63 @@ export class HermesSessionService {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
+  }
+
+  public async closeSession(params: {
+    sessionId: string;
+    workspaceId: string;
+    actorUserId: string;
+    now?: Date;
+  }): Promise<{ id: string; status: "closed" }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const res = await this.db.query(
+      "UPDATE hermes_sessions SET status = 'closed', updated_at = $1 WHERE id = $2 AND workspace_id = $3",
+      [nowIso, params.sessionId, params.workspaceId],
+    );
+    if (res.rowCount === 0) {
+      throw new NotFoundError(`Hermes session not found: ${params.sessionId}`);
+    }
+    return { id: params.sessionId, status: "closed" };
+  }
+
+  public async listWorkspaceSessions(
+    workspaceId: string,
+    actorUserId: string,
+  ): Promise<HermesSessionRecord[]> {
+    await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
+    const res = await this.db.query<{
+      id: string;
+      workspace_id: string;
+      project_id: string | null;
+      mission_id: string | null;
+      owner_user_id: string;
+      agent_role: HermesAgentRole;
+      hermes_session_ref: string;
+      model_config_json: string;
+      status: HermesSessionStatus;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT id, workspace_id, project_id, mission_id, owner_user_id, agent_role,
+              hermes_session_ref, model_config_json, status, created_at, updated_at
+       FROM hermes_sessions
+       WHERE workspace_id = $1
+       ORDER BY created_at DESC`,
+      [workspaceId],
+    );
+    return res.rows.map((row) => ({
+      id: row.id,
+      workspaceId: row.workspace_id,
+      projectId: row.project_id,
+      missionId: row.mission_id,
+      ownerUserId: row.owner_user_id,
+      agentRole: row.agent_role,
+      hermesSessionRef: row.hermes_session_ref,
+      modelConfig: JSON.parse(row.model_config_json) as Record<string, unknown>,
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
   }
 }
