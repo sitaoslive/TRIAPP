@@ -486,3 +486,22 @@ def test_worker_metrics_and_tracing_headers() -> None:
         assert res.json()["dead_letter_events"] == 0
     finally:
         db.close()
+
+
+def test_worker_integrity_endpoint_reports_48_tables_and_halt_state() -> None:
+    unconf = TestClient(create_app(config=WorkerConfig(database_url=None)))
+    r503 = unconf.get("/v1/worker/integrity")
+    assert r503.status_code == 503
+    assert r503.json()["health_state"] == "unavailable"
+
+    db = _make_seeded_db()
+    try:
+        client = TestClient(create_app(config=WorkerConfig(worker_id="integrity-worker"), db=db))
+        r200 = client.get("/v1/worker/integrity")
+        assert r200.status_code == 200
+        body = r200.json()
+        assert body["health_state"] == "verified_operational"
+        assert body["table_count"] == 48
+        assert body["global_paid_halted"] is False
+    finally:
+        db.close()

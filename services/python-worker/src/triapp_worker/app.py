@@ -344,6 +344,49 @@ def create_app(
             "No verified model provider adapter attached to Hermes worker.",
         )
 
+    @app.get("/v1/worker/integrity")
+    def worker_integrity() -> JSONResponse:
+        if active_db is None:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "worker_id": cfg.worker_id,
+                    "health_state": "unavailable",
+                    "database_connected": False,
+                    "table_count": 0,
+                    "global_paid_halted": False,
+                },
+            )
+        if active_db.dialect == "sqlite":
+            row = active_db.fetchone(
+                "SELECT count(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            )
+        else:
+            row = active_db.fetchone(
+                "SELECT count(*) AS cnt FROM information_schema.tables WHERE table_schema = $1 AND table_type = 'BASE TABLE'",
+                (cfg.database_schema,),
+            )
+        table_count = int(row["cnt"]) if row else 0
+        emergency = EmergencyControlsGuard(active_db)
+        global_paid_halted = False
+        try:
+            emergency.assert_not_halted([("global_paid_execution", "global")])
+        except EmergencyHaltError:
+            global_paid_halted = True
+        return JSONResponse(
+            status_code=200,
+            content={
+                "worker_id": cfg.worker_id,
+                "dialect": active_db.dialect,
+                "schema": cfg.database_schema,
+                "health_state": "budget_blocked" if global_paid_halted else "verified_operational",
+                "database_connected": True,
+                "table_count": table_count,
+                "global_paid_halted": global_paid_halted,
+                "hermes_upstream_enabled": cfg.hermes_upstream_enabled,
+            },
+        )
+
     return app
 
 

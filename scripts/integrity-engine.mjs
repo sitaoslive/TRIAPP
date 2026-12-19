@@ -194,7 +194,7 @@ if (duplicateRoutes.length > 0) {
   });
 }
 
-// 4. Extract SQL tables from schema.ts
+// 4. Extract SQL tables from schema.ts AND verify exact parity with Python worker db.py
 const schemaContent = readFileSync(join(ROOT, "apps", "api", "src", "db", "schema.ts"), "utf8");
 const tableRe = /CREATE TABLE IF NOT EXISTS\s+([a-z0-9_]+)/g;
 const dbTables = [];
@@ -203,7 +203,27 @@ while ((tm = tableRe.exec(schemaContent)) !== null) {
   dbTables.push(tm[1]);
 }
 
-// 5. Extract Frontend Action Registry
+const pyDbPath = join(ROOT, "services", "python-worker", "src", "triapp_worker", "db.py");
+const pyDbContent = existsSync(pyDbPath) ? readFileSync(pyDbPath, "utf8") : "";
+const pyTables = [];
+const pyTableRe = /CREATE TABLE IF NOT EXISTS\s+([a-z0-9_]+)/g;
+let ptm;
+while ((ptm = pyTableRe.exec(pyDbContent)) !== null) {
+  pyTables.push(ptm[1]);
+}
+const tsTableSet = new Set(dbTables);
+const pyTableSet = new Set(pyTables);
+const missingInPython = dbTables.filter((t) => !pyTableSet.has(t));
+const missingInTs = pyTables.filter((t) => !tsTableSet.has(t));
+if (missingInPython.length > 0 || missingInTs.length > 0) {
+  fitnessViolations.push({
+    rule: "TS_PYTHON_SCHEMA_PARITY",
+    file: "services/python-worker/src/triapp_worker/db.py",
+    detail: `Schema drift detected — missingInPython=[${missingInPython.join(",")}], missingInTs=[${missingInTs.join(",")}]`,
+  });
+}
+
+// 5. Extract Frontend Action Registry & verify zero disconnected backend route targets
 const actionRegPath = join(ROOT, "apps", "web", "src", "lib", "action-registry.ts");
 const actionRegContent = existsSync(actionRegPath) ? readFileSync(actionRegPath, "utf8") : "";
 const actionIdRe = /actionId:\s*"([^"]+)"/g;
@@ -211,6 +231,18 @@ const uiActions = [];
 let am;
 while ((am = actionIdRe.exec(actionRegContent)) !== null) {
   uiActions.push(am[1]);
+}
+const targetEndpointRe = /target:\s*"((?:GET|POST|PUT|PATCH|DELETE)\s+\/v1\/[^"]+)"/g;
+let tem;
+while ((tem = targetEndpointRe.exec(actionRegContent)) !== null) {
+  const endpoint = tem[1].trim();
+  if (!routeSeen.has(endpoint)) {
+    fitnessViolations.push({
+      rule: "NO_DISCONNECTED_FRONTEND_ACTIONS",
+      file: "apps/web/src/lib/action-registry.ts",
+      detail: `Frontend action target "${endpoint}" has no matching backend route in routes.ts`,
+    });
+  }
 }
 
 // 6. Parse .env.example into Environment Configuration Registry

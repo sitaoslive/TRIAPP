@@ -291,6 +291,159 @@ CREATE TABLE IF NOT EXISTS worker_heartbeats (
   metadata_json TEXT NOT NULL DEFAULT '{}'
 );
 
+CREATE TABLE IF NOT EXISTS workspace_memberships (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'member', 'viewer')),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS budget_policies (
+  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+  prepaid_only INTEGER NOT NULL DEFAULT 1,
+  daily_cap_cents INTEGER NOT NULL CHECK (daily_cap_cents >= 0),
+  weekly_cap_cents INTEGER NOT NULL CHECK (weekly_cap_cents >= 0),
+  monthly_cap_cents INTEGER NOT NULL CHECK (monthly_cap_cents >= 0),
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hermes_suppressions (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  channel TEXT NOT NULL CHECK (channel IN ('email', 'sms', 'push', 'webhook')),
+  recipient TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, channel, recipient)
+);
+
+CREATE TABLE IF NOT EXISTS hermes_dispatches (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  idempotency_key TEXT NOT NULL,
+  channel TEXT NOT NULL CHECK (channel IN ('email', 'sms', 'push', 'webhook')),
+  recipient TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (
+    status IN ('sent', 'blocked_suppressed', 'blocked_quiet_hours', 'blocked_unconfigured', 'failed')
+  ),
+  reason TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (workspace_id, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  objective TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'active', 'paused', 'completed', 'archived')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS missions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  objective TEXT NOT NULL,
+  priority TEXT NOT NULL CHECK (priority IN ('low', 'normal', 'high', 'critical')),
+  autonomy_level INTEGER NOT NULL CHECK (autonomy_level BETWEEN 0 AND 5),
+  budget_cap_cents INTEGER NOT NULL CHECK (budget_cap_cents >= 0),
+  status TEXT NOT NULL CHECK (status IN ('proposed', 'approved', 'running', 'paused', 'completed', 'failed', 'cancelled')),
+  stop_conditions_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS memory_records (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  category TEXT NOT NULL CHECK (
+    category IN (
+      'executive', 'personal', 'business', 'project', 'episodic',
+      'semantic', 'procedural', 'creative', 'technical', 'commercial', 'financial'
+    )
+  ),
+  epistemic_type TEXT NOT NULL CHECK (epistemic_type IN ('verified_fact', 'hypothesis', 'decision')),
+  provenance TEXT NOT NULL,
+  confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+  sensitivity TEXT NOT NULL CHECK (sensitivity IN ('public', 'internal', 'confidential', 'owner_private')),
+  content TEXT NOT NULL,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS quality_inspections (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (
+    target_type IN ('software', 'creative_asset', 'digital_product', 'mission_output', 'art_3d')
+  ),
+  target_id TEXT NOT NULL,
+  inspector TEXT NOT NULL CHECK (inspector = 'SENTINEL'),
+  passed INTEGER NOT NULL,
+  critical_defects_json TEXT NOT NULL,
+  evidence_summary TEXT NOT NULL,
+  inspected_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+  currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency = 'USD'),
+  checkout_enabled INTEGER NOT NULL DEFAULT 0,
+  stripe_price_id TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (workspace_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+  customer_ref TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+  status TEXT NOT NULL CHECK (
+    status IN ('pending_payment', 'payment_verified', 'fulfilled', 'refunded', 'disputed')
+  ),
+  external_payment_id TEXT UNIQUE,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS entitlements (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+  customer_ref TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('active', 'revoked', 'expired')),
+  granted_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS financial_transactions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  category TEXT NOT NULL CHECK (
+    category IN (
+      'gross_sale', 'collected_revenue', 'settled_cash', 'refund', 'chargeback',
+      'payment_fee', 'fulfillment_cost', 'provider_cost', 'infrastructure_cost',
+      'operating_expense', 'tax_provision'
+    )
+  ),
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency = 'USD'),
+  external_ref TEXT NOT NULL,
+  verified INTEGER NOT NULL DEFAULT 0,
+  occurred_at TEXT NOT NULL,
+  UNIQUE (workspace_id, category, external_ref)
+);
+
 CREATE TABLE IF NOT EXISTS emergency_controls (
   scope_type TEXT NOT NULL CHECK (
     scope_type IN (
