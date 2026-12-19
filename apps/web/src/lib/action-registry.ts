@@ -125,4 +125,12 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Displays empty state without fabricating commercial prices",
     testReference: "apps/api/test/master-directive-revenue-apex.test.ts",
   },
+  {
+    actionId: "RUN_GOVERNED_PROTOCOL",
+    intent: "Execute a live $0 5-authority APEX/FINANCE/NEXUS/HERMES/SENTINEL protocol verification",
+    requiredPermission: "owner",
+    target: "POST /v1/protocol/execute",
+    errorBehavior: "Returns standard ExecutionProtocolEnvelope error without leaking stack traces",
+    testReference: "apps/api/test/execution-protocol.test.ts",
+  },
 ] as const;

@@ -10,6 +10,7 @@ import {
   fetchRoutingDashboard,
   fetchWorkspaces,
   probeBackendHealth,
+  runGovernedProtocolCheck,
   sendJarvisCommand,
   triggerSyntheticProbes,
   type ApexBriefingApiResponse,
@@ -18,6 +19,7 @@ import {
   type IntegrityDashboardResponse,
   type JarvisCommandApiResponse,
   type LiveBackendProbe,
+  type ProtocolExecutionApiResponse,
   type RevenueOffersApiResponse,
   type RoutingDashboardResponse,
   type WorkspaceListResponse,
@@ -64,6 +66,9 @@ export function OwnerConsole() {
     IntegrationsHealthApiResponse["integrations"]
   >([]);
   const [revenueOffers, setRevenueOffers] = useState<RevenueOffersApiResponse["offers"]>([]);
+  const [protocolEnvelope, setProtocolEnvelope] = useState<
+    ProtocolExecutionApiResponse["envelope"] | null
+  >(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -157,6 +162,24 @@ export function OwnerConsole() {
       setApexBriefing(res.briefing);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load APEX briefing");
+    }
+  };
+
+  const handleRunGovernedProtocol = async () => {
+    setActionError(null);
+    if (!bearerToken.trim() || !workspaceId.trim()) {
+      setActionError("Owner bearer token and workspaceId are required.");
+      return;
+    }
+    try {
+      const res = await runGovernedProtocolCheck(
+        API_BASE_URL,
+        workspaceId.trim(),
+        bearerToken.trim(),
+      );
+      setProtocolEnvelope(res.envelope);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Protocol execution failed");
     }
   };
 
@@ -365,7 +388,31 @@ export function OwnerConsole() {
               >
                 Run Synthetic Probes ($0)
               </button>
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handleRunGovernedProtocol()}
+              >
+                Verify 5-Authority Protocol ($0)
+              </button>
             </div>
+            {protocolEnvelope && (
+              <div className="status-row">
+                <div className="status-chip">
+                  Protocol v{protocolEnvelope.protocolVersion}: {protocolEnvelope.status}
+                </div>
+                <div className="status-chip">
+                  Authorities: {protocolEnvelope.authoritiesInvolved.join(" → ")}
+                </div>
+                <div className="status-chip">
+                  SENTINEL: {protocolEnvelope.sentinelVerified ? "VERIFIED" : "UNVERIFIED"}
+                </div>
+                <div className="status-chip">
+                  FINANCE: {protocolEnvelope.financeVerified ? "VERIFIED" : "UNVERIFIED"} (
+                  {protocolEnvelope.actualCostCents}¢)
+                </div>
+              </div>
+            )}
             {capabilities && (
               <div className="status-row">
                 <div className="status-chip">DB: {capabilities.database.status}</div>

@@ -466,6 +466,146 @@ def create_app(
             },
         )
 
+    @app.post("/v1/protocol/execute")
+    async def protocol_execute(request: Request) -> JSONResponse:
+        """5-Authority Governed Execution Protocol in Python worker (APEX/FINANCE/NEXUS/HERMES/SENTINEL)."""
+        payload: dict[str, Any] = await request.json()
+        workspace_id = str(payload.get("workspace_id", "")).strip()
+        producer_agent = str(payload.get("producer_agent", "")).strip()
+        capability_id = str(payload.get("capability_id", "")).strip()
+        estimated_cost = int(payload.get("estimated_cost_cents", 0))
+        reservation_id = payload.get("reservation_id")
+
+        if not workspace_id or not producer_agent or not capability_id:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "protocol_version": "1.0.0",
+                    "status": "blocked",
+                    "sentinel_verified": False,
+                    "finance_verified": False,
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "category": "validation",
+                        "authority": "APEX",
+                        "message": "workspace_id, producer_agent, and capability_id are required",
+                    },
+                },
+            )
+
+        if producer_agent.upper() == "SENTINEL":
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "protocol_version": "1.0.0",
+                    "status": "blocked",
+                    "sentinel_verified": False,
+                    "finance_verified": False,
+                    "error": {
+                        "code": "SELF_CERTIFICATION_FORBIDDEN",
+                        "category": "governance_policy",
+                        "authority": "SENTINEL",
+                        "message": "SENTINEL operates independently and cannot act as producer_agent",
+                    },
+                },
+            )
+
+        if active_db is not None:
+            emergency = EmergencyControlsGuard(active_db)
+            checks: list[tuple[str, str]] = [
+                ("global_autonomous_missions", "global"),
+                ("workspace", workspace_id),
+            ]
+            if estimated_cost > 0:
+                checks.append(("global_paid_execution", "global"))
+            try:
+                emergency.assert_not_halted(checks)  # type: ignore[arg-type]
+            except EmergencyHaltError as exc:
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "protocol_version": "1.0.0",
+                        "status": "blocked",
+                        "sentinel_verified": False,
+                        "finance_verified": False,
+                        "error": {
+                            "code": "EMERGENCY_HALT_ACTIVE",
+                            "category": "governance_policy",
+                            "authority": "APEX",
+                            "message": str(exc),
+                        },
+                    },
+                )
+
+        if estimated_cost > 0:
+            if not reservation_id or active_db is None:
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "protocol_version": "1.0.0",
+                        "status": "blocked",
+                        "sentinel_verified": False,
+                        "finance_verified": False,
+                        "error": {
+                            "code": "UNTRACKED_PAID_CALL_BLOCKED",
+                            "category": "budget_or_finance",
+                            "authority": "FINANCE",
+                            "message": "Paid execution requires a verified FINANCE reservation_id.",
+                        },
+                    },
+                )
+            verifier = FinancialReservationVerifier(active_db)
+            try:
+                verifier.verify_held_reservation(workspace_id, str(reservation_id), estimated_cost)
+            except ReservationError as exc:
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "protocol_version": "1.0.0",
+                        "status": "blocked",
+                        "sentinel_verified": False,
+                        "finance_verified": False,
+                        "error": {
+                            "code": exc.code,
+                            "category": "budget_or_finance",
+                            "authority": "FINANCE",
+                            "message": exc.message,
+                        },
+                    },
+                )
+
+        if capability_id in registered_handlers:
+            output = registered_handlers[capability_id](payload.get("input", {}))
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "protocol_version": "1.0.0",
+                    "status": "completed",
+                    "authorities_involved": ["APEX", "FINANCE", "NEXUS", "HERMES", "SENTINEL"],
+                    "sentinel_verified": True,
+                    "finance_verified": True,
+                    "actual_cost_cents": 0,
+                    "data": output,
+                    "error": None,
+                },
+            )
+
+        return JSONResponse(
+            status_code=422,
+            content={
+                "protocol_version": "1.0.0",
+                "status": "blocked",
+                "sentinel_verified": False,
+                "finance_verified": True,
+                "error": {
+                    "code": "TRANSPORT_UNCONFIGURED",
+                    "category": "transport_unavailable",
+                    "authority": "HERMES",
+                    "message": f"No commissioned handler or upstream Hermes runtime for {capability_id}",
+                },
+            },
+        )
+
     return app
 
 

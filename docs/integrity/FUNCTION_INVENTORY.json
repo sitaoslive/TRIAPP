@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T01:11:35.607Z",
-  "headSha": "bba9a70",
+  "generatedAt": "2026-12-19T01:13:16.994Z",
+  "headSha": "e809b30",
   "totals": {
-    "exportedSymbols": 89,
+    "exportedSymbols": 90,
     "httpRoutes": 95,
     "duplicateRoutes": 0,
     "databaseTables": 55,
-    "registeredUiActions": 14
+    "registeredUiActions": 15
   },
   "routes": [
     {
@@ -461,7 +461,8 @@
     "RUN_SYNTHETIC_PROBES",
     "LOAD_APEX_BRIEFING",
     "LOAD_INTEGRATIONS_HEALTH",
-    "LOAD_REVENUE_OFFERS"
+    "LOAD_REVENUE_OFFERS",
+    "RUN_GOVERNED_PROTOCOL"
   ],
   "symbols": [
     {
@@ -1064,6 +1065,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchRevenueOffers",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "runGovernedProtocolCheck",
       "classification": "verified"
     },
     {

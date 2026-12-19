@@ -314,3 +314,41 @@ export async function fetchRevenueOffers(
   }
   return (await res.json()) as RevenueOffersApiResponse;
 }
+
+export interface ProtocolExecutionApiResponse {
+  envelope: {
+    protocolVersion: string;
+    executionId: string;
+    status: "completed" | "blocked" | "failed";
+    authoritiesInvolved: string[];
+    sentinelVerified: boolean;
+    financeVerified: boolean;
+    actualCostCents: number;
+    error: { code: string; message: string; authority: string } | null;
+  };
+}
+
+export async function runGovernedProtocolCheck(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<ProtocolExecutionApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/protocol/execute`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({
+      workspaceId,
+      producerAgent: "hermes-ops",
+      capabilityId: "cap:owner-protocol-check",
+      idempotencyKey: `ui-proto-${Date.now()}`,
+      payload: { trigger: "owner_console" },
+      estimatedCostCents: 0,
+    }),
+  });
+  return (await res.json()) as ProtocolExecutionApiResponse;
+}

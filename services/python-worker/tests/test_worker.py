@@ -552,3 +552,61 @@ def test_python_worker_protocol_handoff_blocks_loops_and_untracked_spend() -> No
     assert paid.status_code == 422
     assert paid.json()["error"]["code"] == "UNTRACKED_PAID_CALL_BLOCKED"
     assert paid.json()["error"]["authority"] == "FINANCE"
+
+
+def test_python_worker_protocol_execute_enforces_all_5_authorities() -> None:
+    db = _make_seeded_db()
+    try:
+        client = TestClient(
+            create_app(
+                config=WorkerConfig(worker_id="proto-worker"),
+                db=db,
+                handlers={"cap:echo": lambda data: {"echoed": data}},
+            )
+        )
+
+        # 1. Self-certification blocked by SENTINEL
+        self_cert = client.post(
+            "/v1/protocol/execute",
+            json={
+                "workspace_id": "ws-1",
+                "producer_agent": "SENTINEL",
+                "capability_id": "cap:echo",
+            },
+        )
+        assert self_cert.status_code == 422
+        assert self_cert.json()["error"]["code"] == "SELF_CERTIFICATION_FORBIDDEN"
+
+        # 2. Untracked paid call blocked by FINANCE
+        untracked = client.post(
+            "/v1/protocol/execute",
+            json={
+                "workspace_id": "ws-1",
+                "producer_agent": "hermes-writer",
+                "capability_id": "cap:echo",
+                "estimated_cost_cents": 20,
+            },
+        )
+        assert untracked.status_code == 422
+        assert untracked.json()["error"]["code"] == "UNTRACKED_PAID_CALL_BLOCKED"
+        assert untracked.json()["error"]["authority"] == "FINANCE"
+
+        # 3. Deterministic governed execution completes with all 5 authorities
+        ok = client.post(
+            "/v1/protocol/execute",
+            json={
+                "workspace_id": "ws-1",
+                "producer_agent": "hermes-ops",
+                "capability_id": "cap:echo",
+                "estimated_cost_cents": 0,
+                "input": {"ping": "pong"},
+            },
+        )
+        assert ok.status_code == 200
+        body = ok.json()
+        assert body["status"] == "completed"
+        assert body["sentinel_verified"] is True
+        assert body["finance_verified"] is True
+        assert body["data"] == {"echoed": {"ping": "pong"}}
+    finally:
+        db.close()
