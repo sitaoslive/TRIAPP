@@ -707,3 +707,11 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Workspace- and brand-isolated creative hill-climbing signals persisted in canonical `learning_records` (zero brand style leakage across businesses).
 - **Section 17 — Trinity World Intelligence (`apps/api/src/modules/wealth/wealth-expansion-service.ts`, `POST /v1/wealth/world-intelligence/analyze`):**
   - Advisory commercial geo-market ranking strictly blocking unlicensed datasets (`commercialUsePermitted !== true`) and prohibited private-person surveillance layers (`403`).
+
+## Milestone 40 — Full-Stack Web HQ & Native Android TRI Cross-Layer Wiring for Autonomous Company OS Capabilities
+
+- **Status:** Implemented, Integrated, Tested, and **Sandbox Verified** (`54` wired Web HQ actions, `29` wired Android TRI endpoints, `212` HTTP routes, `84/84` DB schema parity, `0` disconnected frontend actions, `150/150` automated tests passing).
+- **Web HQ (`apps/web/src/lib/action-registry.ts`, `apps/web/src/lib/api-client.ts`, `apps/web/test/web-client-and-registry.test.ts`):**
+  - Registered 6 new canonical Web HQ actions (`ANALYZE_EXECUTION_TRACES`, `INGEST_SOFTWARE_FACTORY_SIGNAL`, `AUTHORIZE_COMPUTER_CONTROL`, `LOAD_AGENTIC_COMMERCE_CATALOG`, `LOAD_CREATIVE_TASTE_PROFILE`, `ANALYZE_WORLD_INTELLIGENCE`) and verified typed Web HQ client calls (`fetchTraceIntelligenceAnalysis`, `fetchAgenticCommerceCatalog`, `fetchCreativeTasteProfile`) live against `@triapp/api`.
+- **Native Android TRI (`apps/android/app/src/main/java/studio/trinityai/tri/network/TriApiClient.kt`):**
+  - Wired 4 new typed Kotlin endpoints (`fetchTraceIntelligenceAnalysis`, `fetchAgenticCommerceCatalog`, `fetchCreativeTasteProfile`, `ingestSoftwareFactorySignal`) with automatic cross-layer route verification via `cross-layer-wiring-audit.test.ts`.

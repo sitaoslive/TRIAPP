@@ -235,6 +235,52 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
+    fun fetchTraceIntelligenceAnalysis(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/observability/traces/analyze?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchAgenticCommerceCatalog(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/agentic-commerce/catalog?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchCreativeTasteProfile(
+        workspaceId: String,
+        brandProfile: String,
+        bearerToken: String,
+    ): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/learning/creative-taste/profile?workspaceId=$workspaceId&brandProfile=$brandProfile",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun ingestSoftwareFactorySignal(
+        workspaceId: String,
+        source: String,
+        affectedService: String,
+        summary: String,
+        severity: String,
+        bearerToken: String,
+    ): Pair<Int, String> {
+        val safeSummary = summary.replace("\\", "\\\\").replace("\"", "\\\"")
+        val body = """{"workspaceId":"$workspaceId","source":"$source","affectedService":"$affectedService","summary":"$safeSummary","severity":"$severity"}"""
+        return request(
+            method = "POST",
+            path = "/v1/software-factory/signals",
+            bearerToken = bearerToken,
+            jsonBody = body,
+        )
+    }
+
     private fun request(
         method: String,
         path: String,

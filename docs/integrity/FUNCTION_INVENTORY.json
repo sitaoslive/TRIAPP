@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T12:32:43.678Z",
-  "headSha": "f2e1190",
+  "generatedAt": "2026-12-19T12:35:34.100Z",
+  "headSha": "4be8fc1",
   "totals": {
-    "exportedSymbols": 139,
+    "exportedSymbols": 142,
     "httpRoutes": 212,
     "duplicateRoutes": 0,
     "databaseTables": 84,
-    "registeredUiActions": 48
+    "registeredUiActions": 54
   },
   "routes": [
     {
@@ -992,7 +992,13 @@
     "LOAD_WEEKLY_EXECUTIVE_REVIEW",
     "LOAD_EXECUTION_TRACES",
     "LOAD_OSS_EVALUATIONS",
-    "LOAD_DR_STATUS"
+    "LOAD_DR_STATUS",
+    "ANALYZE_EXECUTION_TRACES",
+    "INGEST_SOFTWARE_FACTORY_SIGNAL",
+    "AUTHORIZE_COMPUTER_CONTROL",
+    "LOAD_AGENTIC_COMMERCE_CATALOG",
+    "LOAD_CREATIVE_TASTE_PROFILE",
+    "ANALYZE_WORLD_INTELLIGENCE"
   ],
   "symbols": [
     {
@@ -1945,6 +1951,27 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchDisasterRecoveryStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchTraceIntelligenceAnalysis",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchAgenticCommerceCatalog",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchCreativeTasteProfile",
       "classification": "verified"
     },
     {

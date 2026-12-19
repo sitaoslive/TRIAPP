@@ -1197,3 +1197,94 @@ export async function fetchDisasterRecoveryStatus(
     };
   };
 }
+
+export async function fetchTraceIntelligenceAnalysis(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  analysis: {
+    workspaceId: string;
+    tracesAnalyzed: number;
+    repeatedErrors: Array<{ capabilityId: string; errorClassification: string; count: number }>;
+    skillFoundryCandidates: Array<{ capabilityId: string; completedCount: number }>;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/observability/traces/analyze?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Trace intelligence analysis failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    analysis: {
+      workspaceId: string;
+      tracesAnalyzed: number;
+      repeatedErrors: Array<{ capabilityId: string; errorClassification: string; count: number }>;
+      skillFoundryCandidates: Array<{ capabilityId: string; completedCount: number }>;
+    };
+  };
+}
+
+export async function fetchAgenticCommerceCatalog(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  catalog: {
+    catalogSchemaVersion: string;
+    workspaceId: string;
+    offers: Array<{ stableId: string; code: string; name: string; priceCents: number; availableForCheckout: boolean }>;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/agentic-commerce/catalog?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Agentic commerce catalog request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    catalog: {
+      catalogSchemaVersion: string;
+      workspaceId: string;
+      offers: Array<{ stableId: string; code: string; name: string; priceCents: number; availableForCheckout: boolean }>;
+    };
+  };
+}
+
+export async function fetchCreativeTasteProfile(
+  apiBaseUrl: string,
+  workspaceId: string,
+  brandProfile: string,
+  bearerToken: string,
+): Promise<{
+  profile: {
+    workspaceId: string;
+    brandProfile: string;
+    approvedCount: number;
+    rejectedCount: number;
+    hillClimbingReady: boolean;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/learning/creative-taste/profile?workspaceId=${encodeURIComponent(workspaceId)}&brandProfile=${encodeURIComponent(brandProfile)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Creative taste profile request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    profile: {
+      workspaceId: string;
+      brandProfile: string;
+      approvedCount: number;
+      rejectedCount: number;
+      hillClimbingReady: boolean;
+    };
+  };
+}

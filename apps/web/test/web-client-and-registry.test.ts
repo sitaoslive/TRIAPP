@@ -15,9 +15,11 @@ import {
   explainWorkspaceKnowledge,
   exportSkillPackage,
   fetchAcquisitionDashboard,
+  fetchAgenticCommerceCatalog,
   fetchApexBriefing,
   fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
+  fetchCreativeTasteProfile,
   fetchGhlCapabilityMatrix,
   fetchIntegrationsHealth,
   fetchIntegrityDashboard,
@@ -28,6 +30,7 @@ import {
   fetchRoutingDashboard,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
+  fetchTraceIntelligenceAnalysis,
   fetchUniversalInbox,
   fetchWorkflowCatalog,
   fetchWorkspaces,
@@ -238,5 +241,15 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
 
     const search = await runGlobalSearch(baseUrl, workspaceId, "trinity", token);
     expect(search.results.workspaceId).toBe(workspaceId);
+
+    // 13. Milestone 40 Autonomous Company OS Web Client Wiring: Trace Analysis, Agentic Commerce & Creative Taste
+    const traceAnalysis = await fetchTraceIntelligenceAnalysis(baseUrl, workspaceId, token);
+    expect(traceAnalysis.analysis.workspaceId).toBe(workspaceId);
+
+    const agenticCatalog = await fetchAgenticCommerceCatalog(baseUrl, workspaceId, token);
+    expect(agenticCatalog.catalog.catalogSchemaVersion).toBe("1.0.0");
+
+    const tasteProfile = await fetchCreativeTasteProfile(baseUrl, workspaceId, "TrinityCinema", token);
+    expect(tasteProfile.profile.brandProfile).toBe("TrinityCinema");
   });
 });
