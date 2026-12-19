@@ -2,6 +2,9 @@ import { BudgetPolicyError, PolicyBlockedError, ValidationError } from "../../er
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
 
+import type { OptimizerDispatchGate } from "./optimizer-dispatch-gate.js";
+export class UnexpectedFreeChargeError extends Error { constructor(){super("Unexpected OmniRoute charge evidence; free lane halted");} }
+
 export type ModelTaskTier = "routine" | "standard" | "reasoning";
 
 export interface VerifiedModelDescriptor {
@@ -12,6 +15,7 @@ export interface VerifiedModelDescriptor {
   supportsStructuredOutput: boolean;
   maxCostCentsPerCall: number;
   catalogueVerified: boolean;
+  freeOnly?: boolean;
   contextWindow?: number;
   maxOutputTokens?: number;
   usdMicrosPerMillionTokens?: number;
@@ -22,6 +26,7 @@ export interface ModelProviderAdapter {
   healthCheck(): Promise<{ healthy: boolean; reason?: string }>;
   listVerifiedModels(): readonly VerifiedModelDescriptor[];
   refreshModels?(): Promise<unknown>;
+  invokeFree?(request: {modelId:string;prompt:string;maxOutputTokens:number;idempotencyKey:string}): Promise<{text:string;actualCostCents:number|null}>;
   invoke(request: {
     modelId: string;
     prompt: string;
@@ -42,19 +47,25 @@ export interface ModelExecutionRequest {
   prepaidWalletVerified: boolean;
   allowedProvider?: string;
   optimizeOutput?: boolean;
+  freeFirst?: boolean;
+  allowFree?: boolean;
+  allowPaidFallback?: boolean;
 }
 
 export class CanonicalModelGateway {
   private readonly adapters = new Map<string, ModelProviderAdapter>();
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
+  private readonly dispatchGate: OptimizerDispatchGate | undefined;
 
   public constructor(deps: {
     financial: FinancialGovernor;
     emergency: EmergencyControlsService;
+    dispatchGate?: OptimizerDispatchGate;
   }) {
     this.financial = deps.financial;
     this.emergency = deps.emergency;
+    this.dispatchGate = deps.dispatchGate;
   }
 
   public registerAdapter(adapter: ModelProviderAdapter): void {
@@ -73,6 +84,7 @@ export class CanonicalModelGateway {
     maxOutputTokens?: number;
     allowedProvider?: string;
     optimizeOutput?: boolean;
+    freeOnly?: boolean;
   }): { adapter: ModelProviderAdapter; model: VerifiedModelDescriptor; outputTokens: number; estimatedTokens: number | null; estimatedCostCents: number } {
     const candidates: Array<{ adapter: ModelProviderAdapter; model: VerifiedModelDescriptor; outputTokens: number; estimatedTokens: number | null; estimatedCostCents: number; costScore: number }> = [];
     // UTF-8 byte count plus envelope allowance is a conservative planning heuristic,
@@ -86,7 +98,7 @@ export class CanonicalModelGateway {
         if (model.tier !== criteria.tier) continue;
         if (criteria.requireTools && !model.supportsTools) continue;
         if (criteria.requireStructuredOutput && !model.supportsStructuredOutput) continue;
-        if (!Number.isSafeInteger(model.maxCostCentsPerCall) || model.maxCostCentsPerCall <= 0 || model.maxCostCentsPerCall > criteria.maxCostCents) continue;
+        if (criteria.freeOnly ? (!model.freeOnly || adapter.provider !== "omniroute" || !adapter.invokeFree || model.maxCostCentsPerCall !== 0) : (model.freeOnly || !Number.isSafeInteger(model.maxCostCentsPerCall) || model.maxCostCentsPerCall <= 0 || model.maxCostCentsPerCall > criteria.maxCostCents)) continue;
         let outputTokens = criteria.maxOutputTokens ?? suggested;
         if (criteria.optimizeOutput) outputTokens = Math.min(outputTokens, suggested);
         if (model.maxOutputTokens !== undefined) outputTokens = Math.min(outputTokens, model.maxOutputTokens);
@@ -96,7 +108,7 @@ export class CanonicalModelGateway {
         if (outputTokens < 1) continue;
         let estimate = model.maxCostCentsPerCall;
         let costScore = estimate;
-        if (inputTokens !== null && model.usdMicrosPerMillionTokens !== undefined) {
+        if (!model.freeOnly && inputTokens !== null && model.usdMicrosPerMillionTokens !== undefined) {
           const rate = model.usdMicrosPerMillionTokens;
           if (!Number.isSafeInteger(rate) || rate <= 0) continue;
           const affordable = Math.floor(model.maxCostCentsPerCall * 10000000000 / rate) - inputTokens;
@@ -126,25 +138,40 @@ export class CanonicalModelGateway {
     await Promise.allSettled(adapters.map(a => a.refreshModels?.()));
   }
 
+  public async planOptimized(criteria: Parameters<CanonicalModelGateway["selectModel"]>[0] & {allowFree:boolean;allowPaidFallback:boolean}) {
+    if (criteria.allowFree && this.dispatchGate && (!criteria.allowedProvider || criteria.allowedProvider === "omniroute")) {
+      await this.refreshModels("omniroute");
+      let free: ReturnType<CanonicalModelGateway["selectModel"]> | undefined;
+      try { free=this.selectModel({...criteria,allowedProvider:"omniroute",freeOnly:true}); } catch(error) { if (!(error instanceof PolicyBlockedError)) throw error; }
+      if (free && await this.dispatchGate.canUseFree((free.estimatedTokens??128)+free.outputTokens)) return free;
+    }
+    if (!criteria.allowPaidFallback || criteria.maxCostCents<=0) throw new PolicyBlockedError("No eligible free model; paid fallback is not authorized","TRANSPORT_UNCONFIGURED",503);
+    if(criteria.allowedProvider && criteria.allowedProvider!=="neokens") throw new PolicyBlockedError("Paid fallback must use Neokens","TRANSPORT_UNCONFIGURED",503);
+    await this.refreshModels("neokens");
+    return this.selectModel({...criteria,allowedProvider:"neokens",freeOnly:false});
+  }
+
   public async execute(request: ModelExecutionRequest): Promise<{
     provider: string;
     modelId: string;
-    reservationId: string;
+    reservationId: string | null;
     text: string;
-    actualCostCents: number;
+    actualCostCents: number | null;
+    authorizedCostCents?: number;
+    dispatchId?: string;
   }> {
     if (!request.prompt.trim() || !Number.isSafeInteger(request.maxOutputTokens) || request.maxOutputTokens <= 0 || request.maxOutputTokens > 65536) {
       throw new ValidationError("prompt and positive maxOutputTokens are required");
     }
-    if (!Number.isInteger(request.maxCostCents) || request.maxCostCents <= 0) {
+    if (!Number.isSafeInteger(request.maxCostCents) || request.maxCostCents < 0 || (!request.freeFirst && request.maxCostCents === 0) || request.maxCostCents>500) {
       throw new BudgetPolicyError(
         "Model execution requires positive integer maxCostCents",
         "UNKNOWN_COST_BLOCKED",
       );
     }
 
-    await this.refreshModels(request.allowedProvider);
-    const { adapter, model, outputTokens } = this.selectModel({
+    if (!request.freeFirst) await this.refreshModels(request.allowedProvider);
+    const criteria = {
       tier: request.tier,
       ...(request.requireTools !== undefined ? { requireTools: request.requireTools } : {}),
       ...(request.requireStructuredOutput !== undefined
@@ -155,7 +182,9 @@ export class CanonicalModelGateway {
       maxOutputTokens: request.maxOutputTokens,
       ...(request.allowedProvider ? { allowedProvider: request.allowedProvider } : {}),
       ...(request.optimizeOutput !== undefined ? { optimizeOutput: request.optimizeOutput } : {}),
-    });
+    };
+    if (request.freeFirst && !this.dispatchGate) throw new PolicyBlockedError("Optimizer dispatch ledger unavailable","TRANSPORT_UNCONFIGURED",503);
+    const {adapter,model,outputTokens,estimatedTokens}=request.freeFirst ? await this.planOptimized({...criteria,allowFree:request.allowFree===true,allowPaidFallback:request.allowPaidFallback===true}) : this.selectModel(criteria);
 
     await this.emergency.assertNotHalted([
       { scopeType: "global_paid_execution", scopeId: "global" },
@@ -163,6 +192,19 @@ export class CanonicalModelGateway {
       { scopeType: "provider", scopeId: adapter.provider },
     ]);
 
+    const dispatchId = request.freeFirst && this.dispatchGate ? await this.dispatchGate.claim({workspaceId:request.workspaceId,idempotencyKey:request.idempotencyKey,provider:adapter.provider,modelId:model.modelId,plannedTokens:(estimatedTokens??128)+outputTokens}) : undefined;
+    if (model.freeOnly) {
+      if (!dispatchId || !this.dispatchGate || !adapter.invokeFree) throw new PolicyBlockedError("Free dispatch not admitted","TRANSPORT_UNCONFIGURED",503);
+      try {
+        const result=await adapter.invokeFree({modelId:model.modelId,prompt:request.prompt,maxOutputTokens:outputTokens,idempotencyKey:request.idempotencyKey});
+        if(result.actualCostCents!==null && result.actualCostCents!==0) throw new UnexpectedFreeChargeError();
+        await this.dispatchGate.finish(dispatchId,"completed");
+        return {provider:adapter.provider,modelId:model.modelId,reservationId:null,dispatchId,text:result.text,actualCostCents:result.actualCostCents,authorizedCostCents:0};
+      } catch(error) {
+        await this.dispatchGate.finish(dispatchId,error instanceof UnexpectedFreeChargeError?"unexpected_charge":"ambiguous");
+        throw error;
+      }
+    }
     const reservation = await this.financial.reserveBudget({
       workspaceId: request.workspaceId,
       idempotencyKey: `model:${request.idempotencyKey}`,
@@ -185,7 +227,9 @@ export class CanonicalModelGateway {
       response.actualCostCents,
     );
 
+    if(dispatchId && this.dispatchGate) await this.dispatchGate.finish(dispatchId,"completed");
     return {
+      ...(dispatchId ? {dispatchId} : {}),
       provider: adapter.provider,
       modelId: model.modelId,
       reservationId: reservation.id,

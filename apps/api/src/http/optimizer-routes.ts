@@ -5,7 +5,7 @@ import type { AuthTokenService } from "../modules/auth/token-service.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import { InferenceCacheEngine } from "../modules/agent-manager/cache-engine.js";
 import type { CanonicalModelGateway } from "../modules/providers/model-gateway.js";
-import type { NeokensHttpAdapter } from "../modules/providers/http-adapters.js";
+import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
 import { readJsonBody, sendJson, type RouteDefinition } from "./server.js";
 
 const PlanSchema = z.object({
@@ -14,7 +14,9 @@ const PlanSchema = z.object({
   taskKind: z.enum(["classification", "summary", "coding", "analysis", "strategy", "general"]).default("general"),
   prompt: z.string().min(1).max(200000),
   maxOutputTokens: z.number().int().min(1).max(65536),
-  maxCostCents: z.number().int().min(1).max(500),
+  maxCostCents: z.number().int().min(0).max(500).default(0),
+  allowPaidFallback: z.boolean().default(false),
+  privacyTier: z.enum(["public","internal"]).default("public"),
 }).strict();
 const ExecuteSchema = PlanSchema.extend({
   idempotencyKey: z.string().min(1).max(128),
@@ -37,9 +39,17 @@ export function resolveOptimizerTier(tier: z.output<typeof PlanSchema>["tier"], 
 
 export function createOptimizerRoutes(deps: {
   auth: AuthTokenService; workspaces: WorkspaceService; modelGateway: CanonicalModelGateway;
-  neokensAdapter: NeokensHttpAdapter; cache: InferenceCacheEngine;
+  neokensAdapter: NeokensHttpAdapter; omnirouteAdapter: OmniRouteHttpAdapter; cache: InferenceCacheEngine;
 }): RouteDefinition[] {
   return [
+    { method: "GET", path: "/v1/ai-optimizer/omniroute/catalogue", handler: async ctx => {
+      const principal=deps.auth.authenticateRequest(ctx.req);
+      const workspaceId=ctx.url.searchParams.get("workspaceId");
+      if(!workspaceId) throw new ValidationError("workspaceId is required");
+      await deps.workspaces.assertWorkspaceAccess(workspaceId,principal.userId,"owner");
+      const catalogue=await deps.omnirouteAdapter.refreshModels();
+      sendJson(ctx.res,200,{catalogue,verifiedModels:deps.omnirouteAdapter.listVerifiedModels()});
+    }},
     { method: "GET", path: "/v1/ai-optimizer/neokens/catalogue", handler: async ctx => {
       const principal = deps.auth.authenticateRequest(ctx.req);
       const workspaceId = ctx.url.searchParams.get("workspaceId");
@@ -52,9 +62,8 @@ export function createOptimizerRoutes(deps: {
       const principal = deps.auth.authenticateRequest(ctx.req);
       const body = parse(PlanSchema, await readJsonBody(ctx.req));
       await deps.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
-      await deps.modelGateway.refreshModels("neokens");
       const tier = resolveOptimizerTier(body.tier, body.taskKind, body.prompt);
-      const plan = deps.modelGateway.selectModel({ ...body, tier, allowedProvider: "neokens", optimizeOutput: true });
+      const plan = await deps.modelGateway.planOptimized({ ...body, tier, allowFree: body.privacyTier==="public", optimizeOutput: true });
       sendJson(ctx.res, 200, { modelId: plan.model.modelId, provider: plan.adapter.provider,
         tier, estimatedInputTokens: plan.estimatedTokens, outputTokenLimit: plan.outputTokens,
         estimatedCostCents: plan.estimatedCostCents, reservationCeilingCents: plan.model.maxCostCentsPerCall,
@@ -64,14 +73,13 @@ export function createOptimizerRoutes(deps: {
       const principal = deps.auth.authenticateRequest(ctx.req);
       const body = parse(ExecuteSchema, await readJsonBody(ctx.req));
       await deps.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
-      await deps.modelGateway.refreshModels("neokens");
       const tier = resolveOptimizerTier(body.tier, body.taskKind, body.prompt);
-      const plan = deps.modelGateway.selectModel({ ...body, tier, allowedProvider: "neokens", optimizeOutput: true });
+      const plan = await deps.modelGateway.planOptimized({ ...body, tier, allowFree: body.privacyTier==="public", optimizeOutput: true });
       const version = createHash("sha256").update(JSON.stringify(plan.model)).digest("hex");
       const cacheKey = InferenceCacheEngine.buildCacheKey({
-        workspaceId: body.workspaceId, actorScope: principal.userId, routeId: "neokens:" + plan.model.modelId,
+        workspaceId: body.workspaceId, actorScope: principal.userId, routeId: plan.model.provider + ":" + plan.model.modelId,
         promptVersion: "optimizer-v1", dependencyVersion: version, privacyTier: body.privacyTier,
-        normalizedInput: JSON.stringify([body.prompt, tier, body.maxCostCents, plan.outputTokens]),
+        normalizedInput: JSON.stringify([body.prompt, tier, body.maxCostCents, body.allowPaidFallback, plan.outputTokens]),
       });
       // Only explicitly reusable public content can be retained. No semantic prompt matching.
       const useCache = body.cacheable && body.privacyTier === "public";
@@ -83,13 +91,13 @@ export function createOptimizerRoutes(deps: {
         const result = await deps.modelGateway.execute({
           workspaceId: body.workspaceId, idempotencyKey: body.idempotencyKey, tier,
           prompt: body.prompt, maxOutputTokens: plan.outputTokens, maxCostCents: body.maxCostCents,
-          allowedProvider: "neokens", optimizeOutput: true, prepaidWalletVerified: false,
+          freeFirst: true, allowFree: body.privacyTier==="public", allowPaidFallback: body.allowPaidFallback, optimizeOutput: true, prepaidWalletVerified: false,
         });
         let cacheStored = false;
-        if (useCache && result.modelId === plan.model.modelId) {
+        if (useCache && result.modelId === plan.model.modelId && result.provider === plan.model.provider) {
           try {
             cacheStored = await deps.cache.put({
-              workspaceId: body.workspaceId, cacheKey, routeId: "neokens:" + result.modelId, dependencyVersion: version,
+              workspaceId: body.workspaceId, cacheKey, routeId: result.provider + ":" + result.modelId, dependencyVersion: version,
               privacyTier: "public", response: { text: result.text, provider: result.provider, modelId: result.modelId },
               tokensSaved: 0, ttlSeconds: 300,
             });

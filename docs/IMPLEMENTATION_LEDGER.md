@@ -833,3 +833,7 @@ Append-only engineering evidence log. Every phase and work package records exact
 
 ## Neokens V2 optimizer — 2026-12-19
 Implemented candidate: authenticated catalogue, reviewed tariff gates, deterministic tier selection, budget-aware output limits, scoped exact cache, owner-only API, reservation/replay controls and synthetic regression tests. Status PARTIAL: CI, backup verification, authenticated wallet/receipt contract, agent/UI integration and production commissioning are not verified.
+
+
+## OmniRoute free-first candidate — 2026-12-19
+Implemented dedicated container installation, authenticated model discovery, reviewed hard-zero-overage policy, free-first canonical selection, owner API, durable admission/replay quotas, explicit paid fallback and regression tests. CI / live container / upstream quota and billing / production migration verification pending. No spend or deployment.

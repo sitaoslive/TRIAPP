@@ -39,7 +39,7 @@ export interface CatalogueSnapshot {
 export class NeokensCatalogue {
   private snapshot: CatalogueSnapshot | undefined;
   private inFlight: Promise<CatalogueSnapshot> | undefined;
-  constructor(private readonly load: () => Promise<unknown>, private readonly policies: readonly NeokensModelPolicy[], private readonly ttlMs = 300000, private readonly clock = () => Date.now()) {}
+  constructor(private readonly load: () => Promise<unknown>, private readonly policies: readonly NeokensModelPolicy[], private readonly ttlMs = 300000, private readonly clock = () => Date.now(), private readonly provider = "neokens") {}
 
   public async refresh(): Promise<CatalogueSnapshot> {
     if (this.snapshot && this.clock() < Date.parse(this.snapshot.expiresAt)) return { ...this.snapshot, models: this.snapshot.models.map(m => m.policyValidUntil && Date.parse(m.policyValidUntil) <= this.clock() ? { ...m, routingStatus: "expired" as const } : m) };
@@ -63,7 +63,7 @@ export class NeokensCatalogue {
     } catch {
       // Never route from an expired catalogue after authentication or network failure.
       this.snapshot = undefined;
-      throw new PolicyBlockedError("Neokens authenticated catalogue unavailable", "TRANSPORT_UNCONFIGURED", 503);
+      throw new PolicyBlockedError("Authenticated model catalogue unavailable", "TRANSPORT_UNCONFIGURED", 503);
     }
   }
 
@@ -71,7 +71,7 @@ export class NeokensCatalogue {
     if (!this.snapshot || this.clock() >= Date.parse(this.snapshot.expiresAt)) return [];
     const ids = new Set(this.snapshot.models.map(m => m.modelId));
     return this.policies.filter(p => ids.has(p.modelId) && this.clock() < Date.parse(p.validUntil)).map(p => ({
-      provider: "neokens", modelId: p.modelId, tier: p.tier, catalogueVerified: true,
+      provider: this.provider, ...(this.provider === "omniroute" ? { freeOnly: true } : {}), modelId: p.modelId, tier: p.tier, catalogueVerified: true,
       supportsTools: p.supportsTools, supportsStructuredOutput: p.supportsStructuredOutput,
       maxCostCentsPerCall: p.maxCostCentsPerCall, contextWindow: p.contextWindow,
       maxOutputTokens: p.maxOutputTokens, usdMicrosPerMillionTokens: p.usdMicrosPerMillionTokens,

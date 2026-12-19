@@ -2,6 +2,8 @@ import type { Server } from "node:http";
 import type { AppConfig } from "./config/env.js";
 import type { DatabaseClient } from "./db/types.js";
 import { createOptimizerRoutes } from "./http/optimizer-routes.js";
+import { OptimizerDispatchGate } from "./modules/providers/optimizer-dispatch-gate.js";
+import { parseOmniFreePolicy } from "./modules/providers/omniroute-free-policy.js";
 import { parseNeokensPolicy } from "./modules/providers/neokens-catalogue.js";
 import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
@@ -167,6 +169,7 @@ export function buildApiApplication(deps: {
     emergency,
   });
   const omnirouteAdapter = new OmniRouteHttpAdapter({
+    freePolicies: parseOmniFreePolicy(deps.config.OMNIROUTE_FREE_MODEL_POLICY_JSON),
     ...(deps.config.OMNIROUTE_BASE_URL ? { baseUrl: deps.config.OMNIROUTE_BASE_URL } : {}),
     ...(deps.config.OMNIROUTE_API_KEY ? { apiKey: deps.config.OMNIROUTE_API_KEY } : {}),
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
@@ -187,7 +190,7 @@ export function buildApiApplication(deps: {
     protocol: deps.config.NEOKENS_PROTOCOL,
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
   });
-  const modelGateway = new CanonicalModelGateway({ financial, emergency });
+  const modelGateway = new CanonicalModelGateway({ financial, emergency, dispatchGate: new OptimizerDispatchGate(deps.db, deps.config.OMNIROUTE_FREE_DAILY_REQUESTS, deps.config.OMNIROUTE_FREE_DAILY_TOKENS, deps.config.OMNIROUTE_FREE_MAX_IN_FLIGHT) });
   if (omnirouteAdapter.isConfigured()) {
     modelGateway.registerAdapter(omnirouteAdapter);
   }
@@ -391,7 +394,7 @@ export function buildApiApplication(deps: {
     config: deps.config,
     db: deps.db,
     logger: deps.logger,
-    routes: [...routes, ...createOptimizerRoutes({ auth, workspaces, modelGateway, neokensAdapter, cache: agentManager.cache })],
+    routes: [...routes, ...createOptimizerRoutes({ auth, workspaces, modelGateway, neokensAdapter, omnirouteAdapter, cache: agentManager.cache })],
   });
 
   return {

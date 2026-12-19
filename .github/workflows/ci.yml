@@ -42,3 +42,28 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           pytest -q tests
+
+  omniroute-installation:
+    name: OmniRoute container installation and authentication boundary
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and start isolated gateway
+        run: |
+          bash -n infra/omniroute/install.sh infra/omniroute/verify.sh
+          bash infra/omniroute/install.sh
+      - name: Verify gateway rejects unauthenticated catalogue access
+        run: |
+          for i in $(seq 1 60); do
+            status=$(curl --silent --max-time 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:20128/v1/models || true)
+            if [[ "$status" == 401 || "$status" == 403 ]]; then exit 0; fi
+            if [[ "$status" == 200 ]]; then echo "Unauthenticated API unexpectedly available"; exit 1; fi
+            sleep 3
+          done
+          echo "Gateway did not demonstrate its authentication boundary"
+          exit 1
+      - name: Stop sandbox containers
+        if: always()
+        working-directory: infra/omniroute
+        run: docker compose down --volumes

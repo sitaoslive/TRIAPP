@@ -23,6 +23,14 @@ envVarGroups:
         sync: false
       - key: OMNIROUTE_API_KEY
         sync: false
+      - key: OMNIROUTE_FREE_MODEL_POLICY_JSON
+        sync: false
+      - key: OMNIROUTE_FREE_DAILY_REQUESTS
+        value: "100"
+      - key: OMNIROUTE_FREE_DAILY_TOKENS
+        value: "100000"
+      - key: OMNIROUTE_FREE_MAX_IN_FLIGHT
+        value: "2"
       - key: NEOKENS_BASE_URL
         value: https://api.v2.neokens.com/v1
       - key: NEOKENS_PROTOCOL
