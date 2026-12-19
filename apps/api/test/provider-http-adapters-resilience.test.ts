@@ -277,7 +277,8 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
       TELEGRAM_BOT_TOKEN: "tg-token",
       TELEGRAM_ACADEMY_CHANNEL_ID: "synthetic-channel",
       RENDER_API_KEY: "rnd_key_example",
-      RENDER_WORKFLOW_SERVICE_ID: "srv_trinity_primary",
+      RENDER_WORKFLOW_SERVICE_ID: "wfl-test-primary",
+      RENDER_WORKFLOW_SLUG: "trinity-workflows",
       TRINITY_PREPAID_ONLY: "true",
       TRINITY_MAX_DAILY_BUDGET_CENTS: "500",
     };
@@ -292,7 +293,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     const ready = run(fullEnv);
     expect(ready.exit).toBe(0);
     expect(ready.report.status).toBe("configured_unverified");
-    expect(ready.report.configuredSecrets).toBe(22);
+    expect(ready.report.configuredSecrets).toBe(23);
     expect(ready.report.financialCeilingCompliant).toBe(true);
     expect(ready.report.renderFailoverBackup.enabled).toBe(false);
     expect(ready.report.renderFailoverBackup.mode).toBe("disabled_render_only");
