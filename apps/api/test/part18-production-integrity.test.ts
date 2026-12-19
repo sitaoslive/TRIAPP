@@ -104,6 +104,74 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
     ).toBe(true);
   });
 
+  it("does not allow the SENTINEL HTTP endpoint to accept producer-asserted passes", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    openDbs.push(db);
+    await applyCoreSchema(db);
+
+    const app = buildApiApplication({
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      db,
+      logger: createLogger("error"),
+    });
+    await new Promise<void>((resolve) => app.server.listen(0, "127.0.0.1", () => resolve()));
+    openServers.push(app.server);
+    const { port } = app.server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const token = app.services.auth.signToken("daniela");
+    const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+    const wsRes = await fetch(`${baseUrl}/v1/workspaces`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ slug: "sentinel-http", name: "Sentinel HTTP" }),
+    });
+    const workspaceId = ((await wsRes.json()) as { workspace: { id: string } }).workspace.id;
+
+    const falsePass = await fetch(`${baseUrl}/v1/sentinel/inspect`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        targetType: "digital_product",
+        targetId: "product-1",
+        producerAgent: "agent-product",
+        artifactPayload: {
+          claim: "Guaranteed revenue and guaranteed profit",
+        },
+        criticalDefects: [],
+        evidenceSummary: "All checks passed",
+      }),
+    });
+    expect(falsePass.status).toBe(400);
+
+    const inspected = await fetch(`${baseUrl}/v1/sentinel/inspect`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        targetType: "digital_product",
+        targetId: "product-1",
+        producerAgent: "agent-product",
+        artifactPayload: {
+          claim: "Guaranteed revenue and guaranteed profit",
+        },
+      }),
+    });
+    expect(inspected.status).toBe(422);
+    const evaluation = (await inspected.json()) as {
+      inspection: { passed: boolean; criticalDefects: string[] };
+      artifactHash: string;
+      evaluatorId: string;
+    };
+    expect(evaluation.inspection.passed).toBe(false);
+    expect(evaluation.inspection.criticalDefects).toContain(
+      "prohibited_unverified_revenue_guarantee",
+    );
+    expect(evaluation.artifactHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(evaluation.evaluatorId).toBe("SENTINEL_INDEPENDENT_V1");
+  });
+
   it("enforces GLOBAL $5/day aggregate ceiling across independent workspaces & recovers expired held reservations", async () => {
     const db = new SqliteDatabaseClient(":memory:");
     openDbs.push(db);

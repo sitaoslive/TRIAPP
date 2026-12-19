@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 function runGit(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -12,8 +12,14 @@ const headSha = runGit(["rev-parse", "--short", "HEAD"], repoRoot);
 const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 const defaultBackupDir = resolve(dirname(repoRoot), "TRIAPP-backups");
 const backupDir = resolve(process.env.TRIAPP_BACKUP_DIR || defaultBackupDir);
+const relativeBackupDir = relative(repoRoot, backupDir);
+const backupInsideRepo =
+  relativeBackupDir === "" ||
+  (relativeBackupDir !== ".." &&
+    !relativeBackupDir.startsWith(`..${sep}`) &&
+    !isAbsolute(relativeBackupDir));
 
-if (backupDir.startsWith(repoRoot)) {
+if (backupInsideRepo) {
   throw new Error(
     `Refusing to write backup inside repository working tree: ${backupDir}`,
   );

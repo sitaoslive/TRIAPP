@@ -280,22 +280,40 @@ export class MissionAndSentinelEngine {
     const passed = defects.length === 0;
     const id = randomUUID();
     const now = params.now ?? new Date();
-    const nowIso = now.toISOString();
-
-    const inspection = QualityInspectionContractSchema.parse({
-      schemaVersion: 1,
-      id,
-      workspaceId: params.workspaceId,
-      targetType: params.targetType,
-      targetId: params.targetId,
-      inspector: "SENTINEL",
-      passed,
-      criticalDefects: defects,
-      evidenceSummary: params.evidenceSummary.trim(),
-      inspectedAt: nowIso,
-    });
+    let inspection!: QualityInspectionContract;
 
     await this.db.withTransaction(async (tx) => {
+      if (params.targetType === "mission_output") {
+        const lockClause = this.db.engine === "postgres" ? " FOR UPDATE" : "";
+        await tx.query<{ id: string }>(
+          `SELECT id FROM missions WHERE id = $1 AND workspace_id = $2${lockClause}`,
+          [params.targetId, params.workspaceId],
+        );
+      }
+
+      const lockClause = this.db.engine === "postgres" ? " FOR UPDATE" : "";
+      const latest = await tx.query<{ inspected_at: string }>(
+        `SELECT inspected_at FROM quality_inspections
+         WHERE workspace_id = $1 AND target_type = $2 AND target_id = $3
+         ORDER BY inspected_at DESC, id DESC
+         LIMIT 1${lockClause}`,
+        [params.workspaceId, params.targetType, params.targetId],
+      );
+      const previousTime = latest.rows[0] ? Date.parse(latest.rows[0].inspected_at) : -Infinity;
+      const inspectedAt = new Date(Math.max(now.getTime(), previousTime + 1)).toISOString();
+      inspection = QualityInspectionContractSchema.parse({
+        schemaVersion: 1,
+        id,
+        workspaceId: params.workspaceId,
+        targetType: params.targetType,
+        targetId: params.targetId,
+        inspector: "SENTINEL",
+        passed,
+        criticalDefects: defects,
+        evidenceSummary: params.evidenceSummary.trim(),
+        inspectedAt,
+      });
+
       await tx.query(
         `INSERT INTO quality_inspections
           (id, workspace_id, target_type, target_id, inspector, passed, critical_defects_json, evidence_summary, inspected_at)
@@ -322,7 +340,7 @@ export class MissionAndSentinelEngine {
             passed,
             defectCount: defects.length,
           },
-          now,
+          now: new Date(inspectedAt),
         },
         tx,
       );
@@ -332,7 +350,7 @@ export class MissionAndSentinelEngine {
   }
 
   /**
-   * Completes a mission ONLY when a passing SENTINEL inspection exists for that mission.
+   * Completes a mission only when its latest SENTINEL inspection passes.
    */
   public async completeMissionWithSentinelEvidence(params: {
     workspaceId: string;
@@ -342,57 +360,60 @@ export class MissionAndSentinelEngine {
   }): Promise<MissionContract> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
 
-    const sentinelCheck = await this.db.query<{ id: string }>(
-      `SELECT id FROM quality_inspections
-       WHERE workspace_id = $1 AND target_type = 'mission_output' AND target_id = $2 AND passed = $3
-       LIMIT 1`,
-      [params.workspaceId, params.missionId, true],
-    );
-    if (sentinelCheck.rows.length === 0) {
-      throw new ConflictError(
-        "Mission cannot be marked completed without a passing SENTINEL verification inspection",
-      );
-    }
-
     const nowIso = (params.now ?? new Date()).toISOString();
-    await this.db.query(
-      "UPDATE missions SET status = 'completed', updated_at = $1 WHERE id = $2 AND workspace_id = $3",
-      [nowIso, params.missionId, params.workspaceId],
-    );
+    return this.db.withTransaction(async (tx) => {
+      const lockClause = this.db.engine === "postgres" ? " FOR UPDATE" : "";
+      const rowRes = await tx.query<{
+        id: string;
+        workspace_id: string;
+        project_id: string;
+        objective: string;
+        priority: string;
+        autonomy_level: number;
+        budget_cap_cents: number | string;
+        stop_conditions_json: string;
+        created_at: string;
+      }>(
+        `SELECT id, workspace_id, project_id, objective, priority, autonomy_level, budget_cap_cents, stop_conditions_json, created_at
+         FROM missions WHERE id = $1 AND workspace_id = $2${lockClause}`,
+        [params.missionId, params.workspaceId],
+      );
+      const row = rowRes.rows[0];
+      if (!row) {
+        throw new NotFoundError("Mission not found");
+      }
 
-    const rowRes = await this.db.query<{
-      id: string;
-      workspace_id: string;
-      project_id: string;
-      objective: string;
-      priority: string;
-      autonomy_level: number;
-      budget_cap_cents: number | string;
-      status: string;
-      stop_conditions_json: string;
-      created_at: string;
-    }>(
-      `SELECT id, workspace_id, project_id, objective, priority, autonomy_level, budget_cap_cents, status, stop_conditions_json, created_at
-       FROM missions WHERE id = $1 AND workspace_id = $2`,
-      [params.missionId, params.workspaceId],
-    );
-    const row = rowRes.rows[0];
-    if (!row) {
-      throw new NotFoundError("Mission not found");
-    }
+      const latestInspection = await tx.query<{ passed: boolean | number }>(
+        `SELECT passed FROM quality_inspections
+         WHERE workspace_id = $1 AND target_type = 'mission_output' AND target_id = $2
+         ORDER BY inspected_at DESC, id DESC
+         LIMIT 1`,
+        [params.workspaceId, params.missionId],
+      );
+      if (latestInspection.rows.length === 0 || !Boolean(latestInspection.rows[0]?.passed)) {
+        throw new ConflictError(
+          "Mission cannot be marked completed unless its latest SENTINEL inspection passes",
+        );
+      }
 
-    return MissionContractSchema.parse({
-      schemaVersion: 1,
-      id: row.id,
-      workspaceId: row.workspace_id,
-      projectId: row.project_id,
-      objective: row.objective,
-      priority: row.priority,
-      autonomyLevel: row.autonomy_level,
-      budgetCapCents: Number(row.budget_cap_cents),
-      status: row.status,
-      stopConditions: JSON.parse(row.stop_conditions_json) as string[],
-      createdAt: row.created_at,
+      await tx.query(
+        "UPDATE missions SET status = 'completed', updated_at = $1 WHERE id = $2 AND workspace_id = $3",
+        [nowIso, params.missionId, params.workspaceId],
+      );
+
+      return MissionContractSchema.parse({
+        schemaVersion: 1,
+        id: row.id,
+        workspaceId: row.workspace_id,
+        projectId: row.project_id,
+        objective: row.objective,
+        priority: row.priority,
+        autonomyLevel: row.autonomy_level,
+        budgetCapCents: Number(row.budget_cap_cents),
+        status: "completed",
+        stopConditions: JSON.parse(row.stop_conditions_json) as string[],
+        createdAt: row.created_at,
+      });
     });
   }
 }

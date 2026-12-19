@@ -242,8 +242,11 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
         workspaceId,
         targetType: "mission_output",
         targetId: mission.id,
-        criticalDefects: [],
-        evidenceSummary: "All automated checks passed",
+        producerAgent: "agent-qa",
+        artifactPayload: {
+          missionId: mission.id,
+          acceptanceEvidence: "payment reconciliation and delivery manifest verified",
+        },
       }),
     });
     expect(sentinelRes.status).toBe(201);

@@ -829,3 +829,12 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Embedded `DesignShowroomStudio` directly inside the main Trinity HQ `STUDIO` tab sharing the live authenticated `workspaceId` and `bearerToken`, in addition to the standalone `/showroom` route.
 - **Exhaustive Function & Branch Coverage (`design-showroom.test.ts`, `external-integrations-adapters.test.ts`, `part2-unified-commercial-journeys.test.ts`):**
   - Covered all 8 Showroom room categories × 3 concept tiers across USD & COP presets, revision updates (`v1 -> v2`), duplicate/unknown room validation, empty-selection share blocking, share TTL expiry (`403`), non-existent session `404`, Render unconfigured + broken backup failover (`502`), and 3-node circular GHL workflow loops.
+
+## Milestone 56 — Part VI SENTINEL Release Gate & Backup Path Correction
+
+- **Date:** 2026-12-19
+- **Status:** Implemented, Tested, and **Sandbox Verified**; production verification remains owner-action dependent.
+- **SENTINEL (`apps/api/src/http/routes.ts`, `apps/api/src/modules/missions/mission-engine.ts`):** The public inspection endpoint now requires an artifact payload and producer identity, runs independent content checks, persists the artifact hash, and returns `422` for detected defects instead of trusting caller-supplied defect lists/evidence summaries. Mission completion checks the latest inspection and performs the check/update transactionally; reinspection timestamps advance beyond an existing inspection to prevent stale passes winning timestamp ties.
+- **Backup recovery (`scripts/backup-repo.mjs`):** Replaced unsafe string-prefix path containment with path-relative containment. The default sibling backup location is now accepted without permitting writes inside the worktree.
+- **Verification:** `npm run build`, `npm run typecheck`, `npm run test` (51 files / 144 tests), `npm run lint:guards`, `npm run deploy:preflight`, and `npm run backup:verify` passed. Gitleaks scanned 98 commits and the current diff; 11 generic-key matches were limited to test files, while the current diff had zero findings. GitHub Secret Scanning is disabled for this public repository.
+- **Limitations:** No live provider credentials, Render deployment, physical Android device, or production Supabase verification were available; this entry makes no live certification claim.

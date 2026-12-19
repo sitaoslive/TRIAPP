@@ -162,6 +162,31 @@ describe("WP-4A: Scoped Memory, APEX Missions & SENTINEL Verification", () => {
     });
     expect(passed.passed).toBe(true);
 
+    const laterFailure = await engine.recordSentinelInspection({
+      workspaceId: workspace.id,
+      targetType: "mission_output",
+      targetId: mission.id,
+      criticalDefects: ["Delivery evidence became invalid"],
+      evidenceSummary: "Reinspection found invalidated delivery evidence",
+    });
+    expect(laterFailure.passed).toBe(false);
+
+    await expect(
+      engine.completeMissionWithSentinelEvidence({
+        workspaceId: workspace.id,
+        missionId: mission.id,
+        actorUserId: "daniela",
+      }),
+    ).rejects.toThrow(ConflictError);
+
+    await engine.recordSentinelInspection({
+      workspaceId: workspace.id,
+      targetType: "mission_output",
+      targetId: mission.id,
+      criticalDefects: [],
+      evidenceSummary: "Reinspection verified corrected delivery evidence",
+    });
+
     const completed = await engine.completeMissionWithSentinelEvidence({
       workspaceId: workspace.id,
       missionId: mission.id,
