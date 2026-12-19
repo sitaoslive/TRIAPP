@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T07:32:11.866Z",
-  "headSha": "e237e70",
+  "generatedAt": "2026-12-19T07:36:50.099Z",
+  "headSha": "bcbd1a6",
   "totals": {
-    "exportedSymbols": 128,
+    "exportedSymbols": 131,
     "httpRoutes": 179,
     "duplicateRoutes": 0,
     "databaseTables": 76,
@@ -1720,6 +1720,27 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchSevenDayPilotReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchUniversalInbox",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchCustomer360",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "runGlobalSearch",
       "classification": "verified"
     },
     {
