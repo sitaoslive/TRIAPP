@@ -1,0 +1,68 @@
+package studio.trinityai.tri.network
+
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Master Directive Part X (Sections 19, 21, 28):
+ * Native Android HTTP client for TRI -> TRINITY HQ Backend API.
+ * Strictly owner-authenticated via ephemeral bearer token; never embeds provider or administrative database keys.
+ */
+class TriApiClient(private val baseUrl: String) {
+    private val normalizedBase = baseUrl.trimEnd('/')
+
+    fun checkLiveness(): Pair<Int, String> = request("GET", "/health/live", null, null)
+
+    fun fetchApexBriefing(workspaceId: String, bearerToken: String, language: String = "es"): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/apex/briefing?workspaceId=$workspaceId&type=morning&lang=$language",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun sendApexCommand(workspaceId: String, command: String, bearerToken: String): Pair<Int, String> {
+        val escaped = command.replace("\\", "\\\\").replace("\"", "\\\"")
+        return request(
+            method = "POST",
+            path = "/v1/jarvis/command",
+            bearerToken = bearerToken,
+            jsonBody = """{"workspaceId":"$workspaceId","command":"$escaped"}""",
+        )
+    }
+
+    fun fetchIntegrityDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/integrity/dashboard?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    private fun request(
+        method: String,
+        path: String,
+        bearerToken: String?,
+        jsonBody: String?,
+    ): Pair<Int, String> {
+        val connection = (URL("$normalizedBase$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            setRequestProperty("Accept", "application/json")
+            if (!bearerToken.isNullOrBlank()) {
+                setRequestProperty("Authorization", "Bearer $bearerToken")
+            }
+            if (jsonBody != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
+            }
+        }
+        val status = connection.responseCode
+        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        return status to body
+    }
+}

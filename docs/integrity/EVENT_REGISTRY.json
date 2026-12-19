@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T00:57:18.720Z",
-  "headSha": "6b5540c",
-  "eventCount": 10,
+  "generatedAt": "2026-12-19T01:01:31.611Z",
+  "headSha": "2f85fc5",
+  "eventCount": 11,
   "events": [
     {
       "eventType": "approval.requested",
@@ -24,6 +24,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/cinema/cinema-service.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "learning.record.created",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/learning/learning-engine.ts"
       ],
       "transport": "transactional_outbox"
     },

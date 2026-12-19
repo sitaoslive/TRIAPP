@@ -769,6 +769,39 @@ CREATE TABLE IF NOT EXISTS lex_executive_handoffs (
   authorized_by TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS learning_records (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  source_domain TEXT NOT NULL CHECK (source_domain IN (
+    'sales', 'content', 'campaign', 'tool_execution', 'regression', 'owner_feedback', 'profitability', 'workflow'
+  )),
+  outcome TEXT NOT NULL CHECK (outcome IN ('success', 'failure', 'mixed')),
+  observation TEXT NOT NULL,
+  lesson_learned TEXT NOT NULL,
+  proposed_action TEXT NOT NULL,
+  touches_governance_or_finance INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('recorded', 'skill_proposed', 'applied', 'rejected_policy')),
+  evidence_ref TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS experiments (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  champion_ref TEXT NOT NULL,
+  challenger_ref TEXT NOT NULL,
+  metric_name TEXT NOT NULL,
+  champion_score REAL NOT NULL DEFAULT 0,
+  challenger_score REAL NOT NULL DEFAULT 0,
+  sample_size INTEGER NOT NULL DEFAULT 0 CHECK (sample_size >= 0),
+  winner TEXT NOT NULL CHECK (winner IN ('pending', 'champion', 'challenger', 'inconclusive')),
+  status TEXT NOT NULL CHECK (status IN ('running', 'concluded', 'rolled_back')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

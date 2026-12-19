@@ -240,5 +240,72 @@ describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Hand
     expect(((await cmdEvidence.json()) as { result: { intent: string } }).result.intent).toBe(
       "QUERY_SYSTEM_EVIDENCE",
     );
+
+    // 7. Continuous Learning & Champion-vs-Challenger Experiments (Section 7)
+    const blockedLearn = await fetch(`${baseUrl}/v1/learning/records`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        sourceDomain: "profitability",
+        outcome: "failure",
+        observation: "Hit $5/day cap",
+        lessonLearned: "Need higher budget",
+        proposedAction: "Auto-raise daily cap to $50",
+        touchesGovernanceOrFinance: true,
+        evidenceRef: "fin-cap-event-1",
+      }),
+    });
+    expect(blockedLearn.status).toBe(403);
+
+    const okLearn = await fetch(`${baseUrl}/v1/learning/records`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        sourceDomain: "content",
+        outcome: "success",
+        observation: "3s product-hero hook achieved 68% retention",
+        lessonLearned: "Open reels with physical product motion",
+        proposedAction: "Promote hook template to reusable skill",
+        touchesGovernanceOrFinance: false,
+        evidenceRef: "reel-analytics-001",
+      }),
+    });
+    expect(okLearn.status).toBe(201);
+    expect(((await okLearn.json()) as { record: { status: string } }).record.status).toBe(
+      "skill_proposed",
+    );
+
+    const expRes = await fetch(`${baseUrl}/v1/learning/experiments`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        name: "Reel Hook A/B",
+        domain: "content",
+        championRef: "hook-v1",
+        challengerRef: "hook-v2",
+        metricName: "3s_retention_rate",
+      }),
+    });
+    expect(expRes.status).toBe(201);
+    const experimentId = ((await expRes.json()) as { experiment: { id: string } }).experiment.id;
+
+    const evalRes = await fetch(`${baseUrl}/v1/learning/experiments/evaluate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        experimentId,
+        championScore: 0.42,
+        challengerScore: 0.64,
+        sampleSize: 40,
+      }),
+    });
+    expect(evalRes.status).toBe(200);
+    expect(
+      ((await evalRes.json()) as { evaluation: { winner: string } }).evaluation.winner,
+    ).toBe("challenger");
   });
 });

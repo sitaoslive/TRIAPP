@@ -30,6 +30,7 @@ import type { HermesSessionService } from "../modules/hermes/hermes-session-serv
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
+import type { ContinuousLearningEngine } from "../modules/learning/learning-engine.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
@@ -868,6 +869,49 @@ const LexHandoffBodySchema = z
   })
   .strict();
 
+const RecordLearningBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    sourceDomain: z.enum([
+      "sales",
+      "content",
+      "campaign",
+      "tool_execution",
+      "regression",
+      "owner_feedback",
+      "profitability",
+      "workflow",
+    ]),
+    outcome: z.enum(["success", "failure", "mixed"]),
+    observation: z.string().min(1),
+    lessonLearned: z.string().min(1),
+    proposedAction: z.string().min(1),
+    touchesGovernanceOrFinance: z.boolean().default(false),
+    evidenceRef: z.string().min(1),
+  })
+  .strict();
+
+const CreateExperimentBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    name: z.string().min(1),
+    domain: z.string().min(1),
+    championRef: z.string().min(1),
+    challengerRef: z.string().min(1),
+    metricName: z.string().min(1),
+  })
+  .strict();
+
+const EvaluateExperimentBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    experimentId: z.string().min(1),
+    championScore: z.number(),
+    challengerScore: z.number(),
+    sampleSize: z.number().int().min(0),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -918,6 +962,7 @@ export interface CoreRouteServices {
   integrity: SystemIntegrityEngine;
   revenue: RevenueIntelligenceEngine;
   apex: ApexExecutiveEngine;
+  learning: ContinuousLearningEngine;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -2322,6 +2367,45 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           language,
         });
         sendJson(ctx.res, 200, { briefing });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/learning/records",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RecordLearningBodySchema, await readJsonBody(ctx.req));
+        const record = await services.learning.recordLearning({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { record });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/learning/experiments",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(CreateExperimentBodySchema, await readJsonBody(ctx.req));
+        const experiment = await services.learning.createExperiment({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { experiment });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/learning/experiments/evaluate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(EvaluateExperimentBodySchema, await readJsonBody(ctx.req));
+        const evaluation = await services.learning.evaluateExperiment({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { evaluation });
       },
     },
   ];

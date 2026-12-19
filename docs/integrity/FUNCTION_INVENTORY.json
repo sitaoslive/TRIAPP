@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-19T00:57:18.720Z",
-  "headSha": "6b5540c",
+  "generatedAt": "2026-12-19T01:01:31.611Z",
+  "headSha": "2f85fc5",
   "totals": {
-    "exportedSymbols": 80,
-    "httpRoutes": 89,
+    "exportedSymbols": 81,
+    "httpRoutes": 92,
     "duplicateRoutes": 0,
-    "databaseTables": 53,
+    "databaseTables": 55,
     "registeredUiActions": 12
   },
   "routes": [
@@ -364,6 +364,18 @@
     {
       "method": "GET",
       "path": "/v1/apex/briefing"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/learning/records"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/learning/experiments"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/learning/experiments/evaluate"
     }
   ],
   "databaseTables": [
@@ -419,7 +431,9 @@
     "commercial_opportunities",
     "sales_leads",
     "sales_proposals",
-    "lex_executive_handoffs"
+    "lex_executive_handoffs",
+    "learning_records",
+    "experiments"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -805,6 +819,13 @@
       "file": "apps/api/src/modules/knowledge/document-ingestion.ts",
       "kind": "class",
       "symbol": "DocumentIngestionService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning/learning-engine.ts",
+      "kind": "class",
+      "symbol": "ContinuousLearningEngine",
       "classification": "verified"
     },
     {

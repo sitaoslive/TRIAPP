@@ -312,3 +312,18 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**29/29 files, 77/77 tests**, including `master-directive-revenue-apex.test.ts`).
   - `pytest`: PASS (**15/15 tests**). Total: **92/92 automated tests passing**.
+
+## Milestone 14 — Continuous Learning, Champion-vs-Challenger Experiments & Native Android API Client
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`triapp` schema: **55/55 tables**, **55/55 RLS policies**).
+- **Database Migration (`supabase/migrations/20261218000012_triapp_learning_and_experiments.sql`):**
+  - Applied live to Supabase `Trinityai` (`triapp.learning_records`, `triapp.experiments`) with RLS (`TO authenticated`) and 55/55 TS↔Python parity.
+- **Continuous Learning & Champion-vs-Challenger Engine (`apps/api/src/modules/learning/learning-engine.ts`):**
+  - Enforces `Observe -> Execute -> Measure -> Evaluate -> Learn -> Improve -> Validate` with `POST /v1/learning/records`, `POST /v1/learning/experiments`, and `POST /v1/learning/experiments/evaluate` (minimum `sampleSize >= 20` and `>= 5%` lift to promote challenger; strictly blocks `403` any learning attempting to mutate permissions, financial limits, or security policies).
+- **Native Android TRI HTTP Client (`apps/android/app/src/main/java/studio/trinityai/tri/network/TriApiClient.kt`):**
+  - Typed Kotlin HTTP client connecting TRI to `/health/live`, `/v1/apex/briefing`, `/v1/jarvis/command`, and `/v1/integrity/dashboard` with ephemeral bearer auth and zero embedded secrets.
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`67` nodes, `215` edges, `0` cycles, `0` fitness violations, `92` routes, `55/55` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**29/29 files, 77/77 tests**) + `pytest`: PASS (**15/15 tests**) = **92/92 automated tests passing**.

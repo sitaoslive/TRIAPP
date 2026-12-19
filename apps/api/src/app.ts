@@ -27,6 +27,7 @@ import { HermesSessionService } from "./modules/hermes/hermes-session-service.js
 import { SystemIntegrityEngine } from "./modules/integrity/integrity-engine.js";
 import { JarvisCommandRouter } from "./modules/jarvis/command-router.js";
 import { DocumentIngestionService } from "./modules/knowledge/document-ingestion.js";
+import { ContinuousLearningEngine } from "./modules/learning/learning-engine.js";
 import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
 import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
@@ -79,6 +80,7 @@ export interface BuiltApiApplication {
     integrity: SystemIntegrityEngine;
     revenue: RevenueIntelligenceEngine;
     apex: ApexExecutiveEngine;
+    learning: ContinuousLearningEngine;
   };
 }
 
@@ -159,6 +161,11 @@ export function buildApiApplication(deps: {
     integrity,
     revenue,
   });
+  const learning = new ContinuousLearningEngine({
+    db: deps.db,
+    workspaces,
+    outbox,
+  });
   const slashCommands = new SlashCommandEngine({
     workspaces,
     agentManager,
@@ -222,6 +229,7 @@ export function buildApiApplication(deps: {
     integrity,
     revenue,
     apex,
+    learning,
   });
 
   const server = createApiServer({
@@ -269,6 +277,7 @@ export function buildApiApplication(deps: {
       integrity,
       revenue,
       apex,
+      learning,
     },
   };
 }
