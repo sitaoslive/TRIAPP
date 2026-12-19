@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import {
   fetchApexBriefing,
   fetchCapabilitySnapshot,
+  fetchIntegrationsHealth,
   fetchIntegrityDashboard,
+  fetchRevenueOffers,
   fetchRoutingDashboard,
   fetchWorkspaces,
   probeBackendHealth,
@@ -12,9 +14,11 @@ import {
   triggerSyntheticProbes,
   type ApexBriefingApiResponse,
   type CapabilitySnapshotResponse,
+  type IntegrationsHealthApiResponse,
   type IntegrityDashboardResponse,
   type JarvisCommandApiResponse,
   type LiveBackendProbe,
+  type RevenueOffersApiResponse,
   type RoutingDashboardResponse,
   type WorkspaceListResponse,
 } from "../lib/api-client";
@@ -56,6 +60,10 @@ export function OwnerConsole() {
   const [apexBriefing, setApexBriefing] = useState<ApexBriefingApiResponse["briefing"] | null>(
     null,
   );
+  const [integrationsHealth, setIntegrationsHealth] = useState<
+    IntegrationsHealthApiResponse["integrations"]
+  >([]);
+  const [revenueOffers, setRevenueOffers] = useState<RevenueOffersApiResponse["offers"]>([]);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -97,14 +105,18 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const [capData, dashData, intData] = await Promise.all([
+      const [capData, dashData, intData, extHealth, offersData] = await Promise.all([
         fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchIntegrityDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchIntegrationsHealth(API_BASE_URL, bearerToken.trim()),
+        fetchRevenueOffers(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
       ]);
       setCapabilities(capData.capabilities);
       setRoutingDashboard(dashData.dashboard);
       setIntegrityDashboard(intData.dashboard);
+      setIntegrationsHealth(extHealth.integrations);
+      setRevenueOffers(offersData.offers);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
     }
@@ -394,6 +406,24 @@ export function OwnerConsole() {
                 <div className="status-chip">
                   Evidence Records: {integrityDashboard.recentEvidenceCount}
                 </div>
+              </div>
+            )}
+            {integrationsHealth.length > 0 && (
+              <div className="status-row">
+                {integrationsHealth.map((item) => (
+                  <div key={item.id} className="status-chip">
+                    {item.id}: {item.healthState}
+                  </div>
+                ))}
+              </div>
+            )}
+            {revenueOffers.length > 0 && (
+              <div className="status-row">
+                {revenueOffers.map((o) => (
+                  <div key={o.id} className="status-chip">
+                    {o.offerCode}: ${(o.activePriceCents / 100).toFixed(2)}
+                  </div>
+                ))}
               </div>
             )}
           </>

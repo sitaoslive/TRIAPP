@@ -24,6 +24,13 @@ import { FeatureFlagService } from "./modules/flags/feature-flags.js";
 import { GovernanceService } from "./modules/governance/governance-service.js";
 import { HermesRouter, type HermesTransportAdapter } from "./modules/hermes/hermes-router.js";
 import { HermesSessionService } from "./modules/hermes/hermes-session-service.js";
+import {
+  ApifyHttpAdapter,
+  ElevenLabsHttpAdapter,
+  GhlRestV2Adapter,
+  N8nWebhookAdapter,
+  StripeHttpAdapter,
+} from "./modules/integrations/external-adapters.js";
 import { SystemIntegrityEngine } from "./modules/integrity/integrity-engine.js";
 import { JarvisCommandRouter } from "./modules/jarvis/command-router.js";
 import { DocumentIngestionService } from "./modules/knowledge/document-ingestion.js";
@@ -81,6 +88,13 @@ export interface BuiltApiApplication {
     revenue: RevenueIntelligenceEngine;
     apex: ApexExecutiveEngine;
     learning: ContinuousLearningEngine;
+    integrations: {
+      ghl: GhlRestV2Adapter;
+      stripe: StripeHttpAdapter;
+      elevenlabs: ElevenLabsHttpAdapter;
+      apify: ApifyHttpAdapter;
+      n8n: N8nWebhookAdapter;
+    };
   };
 }
 
@@ -166,6 +180,32 @@ export function buildApiApplication(deps: {
     workspaces,
     outbox,
   });
+  const integrations = {
+    ghl: new GhlRestV2Adapter({
+      ...(deps.config.GHL_API_KEY ? { apiKey: deps.config.GHL_API_KEY } : {}),
+      ...(deps.config.GHL_LOCATION_ID ? { locationId: deps.config.GHL_LOCATION_ID } : {}),
+      timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    }),
+    stripe: new StripeHttpAdapter({
+      ...(deps.config.STRIPE_SECRET_KEY ? { secretKey: deps.config.STRIPE_SECRET_KEY } : {}),
+      ...(deps.config.STRIPE_WEBHOOK_SECRET ? { webhookSecret: deps.config.STRIPE_WEBHOOK_SECRET } : {}),
+      timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    }),
+    elevenlabs: new ElevenLabsHttpAdapter({
+      ...(deps.config.ELEVENLABS_API_KEY ? { apiKey: deps.config.ELEVENLABS_API_KEY } : {}),
+      ...(deps.config.ELEVENLABS_VOICE_ID ? { defaultVoiceId: deps.config.ELEVENLABS_VOICE_ID } : {}),
+      timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    }),
+    apify: new ApifyHttpAdapter({
+      ...(deps.config.APIFY_API_TOKEN ? { token: deps.config.APIFY_API_TOKEN } : {}),
+      timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    }),
+    n8n: new N8nWebhookAdapter({
+      ...(deps.config.N8N_BASE_URL ? { baseUrl: deps.config.N8N_BASE_URL } : {}),
+      ...(deps.config.N8N_API_KEY ? { apiKey: deps.config.N8N_API_KEY } : {}),
+      timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    }),
+  };
   const slashCommands = new SlashCommandEngine({
     workspaces,
     agentManager,
@@ -230,6 +270,7 @@ export function buildApiApplication(deps: {
     revenue,
     apex,
     learning,
+    integrations,
   });
 
   const server = createApiServer({
@@ -278,6 +319,7 @@ export function buildApiApplication(deps: {
       revenue,
       apex,
       learning,
+      integrations,
     },
   };
 }

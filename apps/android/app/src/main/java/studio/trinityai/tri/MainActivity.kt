@@ -32,6 +32,7 @@ import studio.trinityai.tri.theme.TrinityGraphite
 import studio.trinityai.tri.theme.TrinityOrange
 import studio.trinityai.tri.theme.TrinitySmoke
 import studio.trinityai.tri.theme.TrinityTheme
+import studio.trinityai.tri.ui.TriDestinationContent
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,26 +92,19 @@ fun TriShell() {
             }
             Text(text = contextLabel, color = TrinitySmoke)
 
-            Surface(
-                color = TrinityGraphite,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = state.activeDestination.label,
-                        color = TrinityOrange,
-                        style = MaterialTheme.typography.titleMedium,
+            TriDestinationContent(
+                state = state,
+                onRequestAction = { actionLabel ->
+                    state = state.copy(
+                        statusDetail = when (state.session) {
+                            is TriSessionState.Unauthenticated ->
+                                "Blocked ($actionLabel): Owner biometric authentication required."
+                            is TriSessionState.Authenticated ->
+                                "Dispatched ($actionLabel) to authoritative TRINITY HQ backend."
+                        },
                     )
-                    Text(
-                        text = state.statusDetail,
-                        color = EditorialWhite,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
+                },
+            )
         }
     }
 }

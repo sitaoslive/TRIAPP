@@ -109,4 +109,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Fails closed and reports zero verified revenue honestly when no sales exist",
     testReference: "apps/api/test/master-directive-revenue-apex.test.ts",
   },
+  {
+    actionId: "LOAD_INTEGRATIONS_HEALTH",
+    intent: "Fetch live external integration configuration and health taxonomy",
+    requiredPermission: "authenticated",
+    target: "GET /v1/integrations/health",
+    errorBehavior: "Displays authentication_required honestly when provider credentials are absent",
+    testReference: "apps/api/test/external-integrations-adapters.test.ts",
+  },
+  {
+    actionId: "LOAD_REVENUE_OFFERS",
+    intent: "Fetch verified commercial offer registry for active workspace",
+    requiredPermission: "authenticated",
+    target: "GET /v1/revenue/offers",
+    errorBehavior: "Displays empty state without fabricating commercial prices",
+    testReference: "apps/api/test/master-directive-revenue-apex.test.ts",
+  },
 ] as const;

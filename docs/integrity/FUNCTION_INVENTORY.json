@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T01:01:31.611Z",
-  "headSha": "2f85fc5",
+  "generatedAt": "2026-12-19T01:04:34.429Z",
+  "headSha": "7ef9f30",
   "totals": {
-    "exportedSymbols": 81,
-    "httpRoutes": 92,
+    "exportedSymbols": 88,
+    "httpRoutes": 93,
     "duplicateRoutes": 0,
     "databaseTables": 55,
-    "registeredUiActions": 12
+    "registeredUiActions": 14
   },
   "routes": [
     {
@@ -376,6 +376,10 @@
     {
       "method": "POST",
       "path": "/v1/learning/experiments/evaluate"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/integrations/health"
     }
   ],
   "databaseTables": [
@@ -447,7 +451,9 @@
     "SEND_APEX_COMMAND",
     "LOAD_INTEGRITY_CENTER",
     "RUN_SYNTHETIC_PROBES",
-    "LOAD_APEX_BRIEFING"
+    "LOAD_APEX_BRIEFING",
+    "LOAD_INTEGRATIONS_HEALTH",
+    "LOAD_REVENUE_OFFERS"
   ],
   "symbols": [
     {
@@ -802,6 +808,41 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/integrations/external-adapters.ts",
+      "kind": "class",
+      "symbol": "GhlRestV2Adapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/integrations/external-adapters.ts",
+      "kind": "class",
+      "symbol": "StripeHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/integrations/external-adapters.ts",
+      "kind": "class",
+      "symbol": "ElevenLabsHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/integrations/external-adapters.ts",
+      "kind": "class",
+      "symbol": "ApifyHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/integrations/external-adapters.ts",
+      "kind": "class",
+      "symbol": "N8nWebhookAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/integrity/integrity-engine.ts",
       "kind": "class",
       "symbol": "SystemIntegrityEngine",
@@ -994,6 +1035,20 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchApexBriefing",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchIntegrationsHealth",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchRevenueOffers",
       "classification": "verified"
     },
     {

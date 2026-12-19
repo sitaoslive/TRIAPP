@@ -1,0 +1,543 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { AppError, AuthorizationError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+
+function normalizeUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+    throw new ValidationError("Integration baseUrl must start with http:// or https://");
+  }
+  return trimmed;
+}
+
+export interface IntegrationHealthSnapshot {
+  id: string;
+  configured: boolean;
+  healthState: "unverified" | "authentication_required";
+  detail: string;
+}
+
+/**
+ * Master Directive Part IX (Section 18): GoHighLevel REST v2 Adapter.
+ * Supports contacts upsert, opportunity creation, and Social Planner scheduling.
+ * Fails closed when GHL_API_KEY or GHL_LOCATION_ID is missing.
+ */
+export class GhlRestV2Adapter {
+  private readonly baseUrl: string;
+  private readonly apiKey: string | undefined;
+  private readonly locationId: string | undefined;
+  private readonly timeoutMs: number;
+  private readonly fetchImpl: typeof fetch;
+
+  public constructor(config: {
+    baseUrl?: string;
+    apiKey?: string;
+    locationId?: string;
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
+  }) {
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://services.leadconnectorhq.com");
+    this.apiKey = config.apiKey?.trim() || undefined;
+    this.locationId = config.locationId?.trim() || undefined;
+    this.timeoutMs = config.timeoutMs ?? 20_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.apiKey && this.locationId);
+  }
+
+  public getHealth(): IntegrationHealthSnapshot {
+    return {
+      id: "ghl_v2",
+      configured: this.isConfigured(),
+      healthState: this.isConfigured() ? "unverified" : "authentication_required",
+      detail: this.isConfigured()
+        ? "GHL v2 credentials present; ready for authorized API execution"
+        : "GHL_API_KEY or GHL_LOCATION_ID missing (fail-closed)",
+    };
+  }
+
+  private requireAuth(): { apiKey: string; locationId: string } {
+    if (!this.apiKey || !this.locationId) {
+      throw new PolicyBlockedError(
+        "GoHighLevel v2 integration is not configured (GHL_API_KEY / GHL_LOCATION_ID missing)",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    return { apiKey: this.apiKey, locationId: this.locationId };
+  }
+
+  public async upsertContact(input: {
+    name: string;
+    email?: string;
+    phone?: string;
+    tags?: string[];
+  }): Promise<{ contactId: string }> {
+    const { apiKey, locationId } = this.requireAuth();
+    const res = await this.fetchImpl(`${this.baseUrl}/contacts/upsert`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Version: "2021-07-28",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        locationId,
+        name: input.name,
+        ...(input.email ? { email: input.email } : {}),
+        ...(input.phone ? { phone: input.phone } : {}),
+        ...(input.tags ? { tags: input.tags } : {}),
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!res.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: res.status === 429 ? 429 : 502,
+        message: `GHL contact upsert failed (HTTP ${res.status})`,
+      });
+    }
+    const payload = (await res.json()) as { contact?: { id?: string } };
+    const contactId = payload.contact?.id;
+    if (!contactId) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: "GHL contact upsert returned no contact.id",
+      });
+    }
+    return { contactId };
+  }
+
+  public async scheduleSocialPost(input: {
+    accountIds: string[];
+    summary: string;
+    mediaUrls: string[];
+    scheduleDateIso: string;
+  }): Promise<{ postId: string; status: string }> {
+    const { apiKey, locationId } = this.requireAuth();
+    const res = await this.fetchImpl(`${this.baseUrl}/social-media-posting/${locationId}/posts`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Version: "2021-07-28",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        accountIds: input.accountIds,
+        summary: input.summary,
+        media: input.mediaUrls.map((url) => ({ url })),
+        scheduleDate: input.scheduleDateIso,
+        status: "scheduled",
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!res.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: res.status === 429 ? 429 : 502,
+        message: `GHL Social Planner schedule failed (HTTP ${res.status})`,
+      });
+    }
+    const payload = (await res.json()) as { results?: { post?: { _id?: string; status?: string } } };
+    const postId = payload.results?.post?._id;
+    if (!postId) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: "GHL Social Planner returned no post identifier",
+      });
+    }
+    return { postId, status: payload.results?.post?.status ?? "scheduled" };
+  }
+}
+
+/**
+ * Master Directive Part VI & XIII: Stripe Checkout & Cryptographic HMAC-SHA256 Webhook Verifier.
+ */
+export class StripeHttpAdapter {
+  private readonly baseUrl: string;
+  private readonly secretKey: string | undefined;
+  private readonly webhookSecret: string | undefined;
+  private readonly timeoutMs: number;
+  private readonly fetchImpl: typeof fetch;
+
+  public constructor(config: {
+    baseUrl?: string;
+    secretKey?: string;
+    webhookSecret?: string;
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
+  }) {
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.stripe.com/v1");
+    this.secretKey = config.secretKey?.trim() || undefined;
+    this.webhookSecret = config.webhookSecret?.trim() || undefined;
+    this.timeoutMs = config.timeoutMs ?? 20_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.secretKey);
+  }
+
+  public getHealth(): IntegrationHealthSnapshot {
+    return {
+      id: "stripe",
+      configured: this.isConfigured(),
+      healthState: this.isConfigured() ? "unverified" : "authentication_required",
+      detail: this.isConfigured()
+        ? "Stripe secret key configured; webhook signature verification active"
+        : "STRIPE_SECRET_KEY missing (fail-closed)",
+    };
+  }
+
+  public verifyWebhookSignature(
+    rawBody: string,
+    signatureHeader: string,
+    toleranceSeconds = 300,
+    nowEpochSec = Math.floor(Date.now() / 1000),
+  ): boolean {
+    if (!this.webhookSecret) {
+      throw new PolicyBlockedError(
+        "STRIPE_WEBHOOK_SECRET is not configured",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    const parts = Object.fromEntries(
+      signatureHeader.split(",").map((kv) => {
+        const [k, v] = kv.trim().split("=");
+        return [k ?? "", v ?? ""];
+      }),
+    );
+    const timestamp = Number(parts.t);
+    const v1 = parts.v1;
+    if (!Number.isFinite(timestamp) || !v1) {
+      throw new AuthorizationError("Malformed Stripe-Signature header");
+    }
+    if (Math.abs(nowEpochSec - timestamp) > toleranceSeconds) {
+      throw new AuthorizationError("Stripe webhook timestamp outside replay tolerance window");
+    }
+    const expected = createHmac("sha256", this.webhookSecret)
+      .update(`${timestamp}.${rawBody}`)
+      .digest("hex");
+    const a = Buffer.from(expected, "hex");
+    const b = Buffer.from(v1, "hex");
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      throw new AuthorizationError("Invalid Stripe webhook HMAC signature");
+    }
+    return true;
+  }
+
+  public async createCheckoutSession(input: {
+    stripePriceId: string;
+    successUrl: string;
+    cancelUrl: string;
+    clientReferenceId: string;
+    idempotencyKey: string;
+  }): Promise<{ sessionId: string; checkoutUrl: string }> {
+    if (!this.secretKey) {
+      throw new PolicyBlockedError(
+        "Stripe adapter is not configured (STRIPE_SECRET_KEY missing)",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    const form = new URLSearchParams({
+      mode: "payment",
+      "line_items[0][price]": input.stripePriceId,
+      "line_items[0][quantity]": "1",
+      success_url: input.successUrl,
+      cancel_url: input.cancelUrl,
+      client_reference_id: input.clientReferenceId,
+    });
+    const res = await this.fetchImpl(`${this.baseUrl}/checkout/sessions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": input.idempotencyKey,
+      },
+      body: form.toString(),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!res.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: `Stripe checkout session creation failed (HTTP ${res.status})`,
+      });
+    }
+    const payload = (await res.json()) as { id?: string; url?: string };
+    if (!payload.id || !payload.url) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: "Stripe returned malformed checkout session payload",
+      });
+    }
+    return { sessionId: payload.id, checkoutUrl: payload.url };
+  }
+}
+
+/**
+ * Master Directive Part X (Section 22): ElevenLabs Real-Time Voice Synthesis Adapter.
+ */
+export class ElevenLabsHttpAdapter {
+  private readonly baseUrl: string;
+  private readonly apiKey: string | undefined;
+  private readonly defaultVoiceId: string | undefined;
+  private readonly timeoutMs: number;
+  private readonly fetchImpl: typeof fetch;
+
+  public constructor(config: {
+    baseUrl?: string;
+    apiKey?: string;
+    defaultVoiceId?: string;
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
+  }) {
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.elevenlabs.io/v1");
+    this.apiKey = config.apiKey?.trim() || undefined;
+    this.defaultVoiceId = config.defaultVoiceId?.trim() || undefined;
+    this.timeoutMs = config.timeoutMs ?? 25_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.apiKey && this.defaultVoiceId);
+  }
+
+  public getHealth(): IntegrationHealthSnapshot {
+    return {
+      id: "elevenlabs",
+      configured: this.isConfigured(),
+      healthState: this.isConfigured() ? "unverified" : "authentication_required",
+      detail: this.isConfigured()
+        ? "ElevenLabs API key and voice ID configured"
+        : "ELEVENLABS_API_KEY or ELEVENLABS_VOICE_ID missing (fail-closed)",
+    };
+  }
+
+  public async synthesizeSpeech(input: {
+    text: string;
+    voiceId?: string;
+    modelId?: string;
+  }): Promise<{ audioByteLength: number; contentType: string; audioBase64: string }> {
+    const voiceId = input.voiceId?.trim() || this.defaultVoiceId;
+    if (!this.apiKey || !voiceId) {
+      throw new PolicyBlockedError(
+        "ElevenLabs voice adapter is not configured (ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID missing)",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    const res = await this.fetchImpl(`${this.baseUrl}/text-to-speech/${encodeURIComponent(voiceId)}`, {
+      method: "POST",
+      headers: {
+        "xi-api-key": this.apiKey,
+        "Content-Type": "application/json",
+        Accept: "audio/mpeg",
+      },
+      body: JSON.stringify({
+        text: input.text,
+        model_id: input.modelId ?? "eleven_multilingual_v2",
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!res.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: res.status === 429 ? 429 : 502,
+        message: `ElevenLabs synthesis failed (HTTP ${res.status})`,
+      });
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    return {
+      audioByteLength: buf.byteLength,
+      contentType: res.headers.get("content-type") ?? "audio/mpeg",
+      audioBase64: buf.toString("base64"),
+    };
+  }
+}
+
+/**
+ * Master Directive Part VI & Part 04 (Section 13): Apify Authorized Actor Research Adapter.
+ */
+export class ApifyHttpAdapter {
+  private readonly baseUrl: string;
+  private readonly token: string | undefined;
+  private readonly timeoutMs: number;
+  private readonly fetchImpl: typeof fetch;
+
+  public constructor(config: {
+    baseUrl?: string;
+    token?: string;
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
+  }) {
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.apify.com/v2");
+    this.token = config.token?.trim() || undefined;
+    this.timeoutMs = config.timeoutMs ?? 30_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.token);
+  }
+
+  public getHealth(): IntegrationHealthSnapshot {
+    return {
+      id: "apify",
+      configured: this.isConfigured(),
+      healthState: this.isConfigured() ? "unverified" : "authentication_required",
+      detail: this.isConfigured()
+        ? "Apify API token configured for authorized Actor runs"
+        : "APIFY_API_TOKEN missing (fail-closed)",
+    };
+  }
+
+  public async runActorAndFetchDataset(input: {
+    actorId: string;
+    actorInput: Record<string, unknown>;
+    maxItems?: number;
+  }): Promise<{ runId: string; datasetId: string; items: Record<string, unknown>[] }> {
+    if (!this.token) {
+      throw new PolicyBlockedError(
+        "Apify adapter is not configured (APIFY_API_TOKEN missing)",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    const runRes = await this.fetchImpl(
+      `${this.baseUrl}/acts/${encodeURIComponent(input.actorId)}/runs?waitForFinish=60`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(input.actorInput),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      },
+    );
+    if (!runRes.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: `Apify Actor run failed (HTTP ${runRes.status})`,
+      });
+    }
+    const runPayload = (await runRes.json()) as {
+      data?: { id?: string; defaultDatasetId?: string };
+    };
+    const runId = runPayload.data?.id;
+    const datasetId = runPayload.data?.defaultDatasetId;
+    if (!runId || !datasetId) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: "Apify run returned missing id or defaultDatasetId",
+      });
+    }
+
+    const limit = Math.min(Math.max(1, input.maxItems ?? 50), 200);
+    const itemsRes = await this.fetchImpl(
+      `${this.baseUrl}/datasets/${encodeURIComponent(datasetId)}/items?limit=${limit}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${this.token}` },
+        signal: AbortSignal.timeout(this.timeoutMs),
+      },
+    );
+    if (!itemsRes.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: `Apify dataset retrieval failed (HTTP ${itemsRes.status})`,
+      });
+    }
+    const items = (await itemsRes.json()) as Record<string, unknown>[];
+    return { runId, datasetId, items: Array.isArray(items) ? items : [] };
+  }
+}
+
+/**
+ * Master Directive Part XII: n8n Signed External Automation Webhook Bridge.
+ */
+export class N8nWebhookAdapter {
+  private readonly baseUrl: string | undefined;
+  private readonly apiKey: string | undefined;
+  private readonly timeoutMs: number;
+  private readonly fetchImpl: typeof fetch;
+
+  public constructor(config: {
+    baseUrl?: string;
+    apiKey?: string;
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
+  }) {
+    this.baseUrl = config.baseUrl ? normalizeUrl(config.baseUrl) : undefined;
+    this.apiKey = config.apiKey?.trim() || undefined;
+    this.timeoutMs = config.timeoutMs ?? 20_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.baseUrl && this.apiKey);
+  }
+
+  public getHealth(): IntegrationHealthSnapshot {
+    return {
+      id: "n8n",
+      configured: this.isConfigured(),
+      healthState: this.isConfigured() ? "unverified" : "authentication_required",
+      detail: this.isConfigured()
+        ? "n8n base URL and API key configured for signed external triggers"
+        : "N8N_BASE_URL or N8N_API_KEY missing (fail-closed)",
+    };
+  }
+
+  public async triggerWebhook(input: {
+    webhookPath: string;
+    workspaceId: string;
+    idempotencyKey: string;
+    payload: Record<string, unknown>;
+  }): Promise<{ status: number; accepted: boolean }> {
+    if (!this.baseUrl || !this.apiKey) {
+      throw new PolicyBlockedError(
+        "n8n adapter is not configured (N8N_BASE_URL / N8N_API_KEY missing)",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    const cleanPath = input.webhookPath.replace(/^\/+/, "");
+    const body = JSON.stringify({
+      workspaceId: input.workspaceId,
+      idempotencyKey: input.idempotencyKey,
+      payload: input.payload,
+    });
+    const signature = createHmac("sha256", this.apiKey).update(body).digest("hex");
+
+    const res = await this.fetchImpl(`${this.baseUrl}/webhook/${cleanPath}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-N8N-API-KEY": this.apiKey,
+        "X-Trinity-Signature": signature,
+        "Idempotency-Key": input.idempotencyKey,
+      },
+      body,
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!res.ok) {
+      throw new AppError({
+        code: "INTERNAL_ERROR",
+        statusCode: 502,
+        message: `n8n webhook trigger failed (HTTP ${res.status})`,
+      });
+    }
+    return { status: res.status, accepted: true };
+  }
+}

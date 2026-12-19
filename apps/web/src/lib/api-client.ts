@@ -261,3 +261,56 @@ export async function fetchApexBriefing(
   }
   return (await res.json()) as ApexBriefingApiResponse;
 }
+
+export interface IntegrationsHealthApiResponse {
+  integrations: Array<{
+    id: string;
+    configured: boolean;
+    healthState: string;
+    detail: string;
+  }>;
+}
+
+export async function fetchIntegrationsHealth(
+  apiBaseUrl: string,
+  bearerToken: string,
+): Promise<IntegrationsHealthApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/integrations/health`, {
+    cache: "no-store",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Integrations health request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as IntegrationsHealthApiResponse;
+}
+
+export interface RevenueOffersApiResponse {
+  offers: Array<{
+    id: string;
+    offerCode: string;
+    name: string;
+    activePriceCents: number;
+    active: boolean;
+  }>;
+}
+
+export async function fetchRevenueOffers(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<RevenueOffersApiResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/revenue/offers?workspaceId=${encodeURIComponent(workspaceId)}`,
+    {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${bearerToken}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Revenue offers request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as RevenueOffersApiResponse;
+}

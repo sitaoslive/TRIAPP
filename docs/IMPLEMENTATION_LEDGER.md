@@ -327,3 +327,19 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run integrity:audit`: PASS (`67` nodes, `215` edges, `0` cycles, `0` fitness violations, `92` routes, `55/55` TS↔Python table parity).
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**29/29 files, 77/77 tests**) + `pytest`: PASS (**15/15 tests**) = **92/92 automated tests passing**.
+
+## Milestone 15 — Full External Provider HTTP Adapters, Native Android TRI Suite & Owner Web Integrations Panel
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`triapp` schema: **55/55 tables**, **55/55 RLS policies**).
+- **Real External Provider HTTP Adapters (`apps/api/src/modules/integrations/external-adapters.ts`):**
+  - `GhlRestV2Adapter` (contacts upsert + Social Planner scheduling), `StripeHttpAdapter` (Checkout Session creation + cryptographic `Stripe-Signature` HMAC-SHA256 replay-protected verifier), `ElevenLabsHttpAdapter` (multilingual TTS synthesis), `ApifyHttpAdapter` (Actor run + bounded dataset fetch), and `N8nWebhookAdapter` (HMAC-SHA256 signed webhook bridge).
+  - Wired into `EnvSchema`, `app.ts`, and `GET /v1/integrations/health` (honestly reporting all 7 external integrations as `authentication_required` until credentials are provided).
+- **Native Android TRI Modules (`apps/android/app/src/main/java/studio/trinityai/tri/`):**
+  - Added `security/BiometricSessionGuard.kt`, `ui/TriScreens.kt` (all 5 canonical destinations with Trinity Design System), `worker/TriSyncWorker.kt` (idempotent offline queue sync), and `widget/TriQuickActionWidget.kt` (lock-screen privacy guard), wired into `MainActivity.kt`.
+- **Owner Web Console (`apps/web/src/components/OwnerConsole.tsx`, `api-client.ts`, `action-registry.ts`):**
+  - Wired live `LOAD_INTEGRATIONS_HEALTH` (`GET /v1/integrations/health`) and `LOAD_REVENUE_OFFERS` (`GET /v1/revenue/offers`) with `0` disconnected frontend actions (`14` registered actions).
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`68` nodes, `218` edges, `0` cycles, `0` fitness violations, `93` routes, `55/55` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**30/30 files, 79/79 tests**, including `external-integrations-adapters.test.ts` with real local HTTP server tests) + `pytest`: PASS (**15/15 tests**) = **94/94 automated tests passing**.

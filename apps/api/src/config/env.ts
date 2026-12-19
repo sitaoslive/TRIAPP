@@ -56,6 +56,15 @@ export const EnvSchema = z
     NEOKENS_API_KEY: OptionalNonEmptyStringSchema,
     NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("anthropic"),
     PROVIDER_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+    GHL_API_KEY: OptionalNonEmptyStringSchema,
+    GHL_LOCATION_ID: OptionalNonEmptyStringSchema,
+    STRIPE_SECRET_KEY: OptionalNonEmptyStringSchema,
+    STRIPE_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,
+    ELEVENLABS_API_KEY: OptionalNonEmptyStringSchema,
+    ELEVENLABS_VOICE_ID: OptionalNonEmptyStringSchema,
+    APIFY_API_TOKEN: OptionalNonEmptyStringSchema,
+    N8N_BASE_URL: OptionalNonEmptyStringSchema,
+    N8N_API_KEY: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
     if (env.DATABASE_URL !== undefined) {

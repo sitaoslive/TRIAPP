@@ -27,6 +27,13 @@ import type { FeatureFlagService } from "../modules/flags/feature-flags.js";
 import type { GovernanceService } from "../modules/governance/governance-service.js";
 import type { HermesRouter } from "../modules/hermes/hermes-router.js";
 import type { HermesSessionService } from "../modules/hermes/hermes-session-service.js";
+import type {
+  ApifyHttpAdapter,
+  ElevenLabsHttpAdapter,
+  GhlRestV2Adapter,
+  N8nWebhookAdapter,
+  StripeHttpAdapter,
+} from "../modules/integrations/external-adapters.js";
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
@@ -963,6 +970,13 @@ export interface CoreRouteServices {
   revenue: RevenueIntelligenceEngine;
   apex: ApexExecutiveEngine;
   learning: ContinuousLearningEngine;
+  integrations: {
+    ghl: GhlRestV2Adapter;
+    stripe: StripeHttpAdapter;
+    elevenlabs: ElevenLabsHttpAdapter;
+    apify: ApifyHttpAdapter;
+    n8n: N8nWebhookAdapter;
+  };
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -2406,6 +2420,42 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 200, { evaluation });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/integrations/health",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, {
+          integrations: [
+            services.integrations.ghl.getHealth(),
+            services.integrations.stripe.getHealth(),
+            services.integrations.elevenlabs.getHealth(),
+            services.integrations.apify.getHealth(),
+            services.integrations.n8n.getHealth(),
+            {
+              id: "omniroute",
+              configured: services.omnirouteAdapter.isConfigured(),
+              healthState: services.omnirouteAdapter.isConfigured()
+                ? "unverified"
+                : "authentication_required",
+              detail: services.omnirouteAdapter.isConfigured()
+                ? "OmniRoute endpoint configured"
+                : "OMNIROUTE_BASE_URL or OMNIROUTE_API_KEY missing (fail-closed)",
+            },
+            {
+              id: "neokens",
+              configured: services.neokensAdapter.isConfigured(),
+              healthState: services.neokensAdapter.isConfigured()
+                ? "unverified"
+                : "authentication_required",
+              detail: services.neokensAdapter.isConfigured()
+                ? "Neokens endpoint configured"
+                : "NEOKENS_BASE_URL or NEOKENS_API_KEY missing (fail-closed)",
+            },
+          ],
+        });
       },
     },
   ];
