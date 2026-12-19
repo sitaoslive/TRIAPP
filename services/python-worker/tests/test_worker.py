@@ -746,7 +746,7 @@ def test_python_worker_executes_autonomous_autopilot_job_types() -> None:
         db.close()
 
 
-def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
+def test_hermes_enable_flag_cannot_fabricate_completion() -> None:
     db = _make_seeded_db()
     try:
         now = datetime.now(timezone.utc).isoformat()
@@ -785,19 +785,10 @@ def test_hermes_execute_governed_reasoning_when_upstream_enabled() -> None:
                 "prompt": "Prepare commercial launch plan using approved offers",
             },
         )
-        assert res.status_code == 200
-        body = res.json()
-        assert body["status"] == "completed"
-        assert body["retrieved_memory_count"] == 1
-        assert len(body["evidence_hash"]) == 64
-
-        trace = db.fetchone(
-            "SELECT capability_id, status FROM execution_traces WHERE id = $1",
-            (body["execution_id"],),
-        )
-        assert trace is not None
-        assert trace["capability_id"] == "hermes.governed_execute"
-        assert trace["status"] == "completed"
+        assert res.status_code == 503
+        assert res.json()["error"]["code"] == "TRANSPORT_UNCONFIGURED"
+        trace = db.fetchone("SELECT COUNT(*) AS count FROM execution_traces")
+        assert trace is not None and trace["count"] == 0
     finally:
         db.close()
 
@@ -900,3 +891,12 @@ def test_worker_all_remaining_handlers_positive_and_negative_paths() -> None:
         assert "verified_published" in str(pub_row["result_json"])
     finally:
         db.close()
+
+
+def test_worker_internal_auth_blocks_unauthorized_requests() -> None:
+    secret = "sandbox-worker-auth-" * 3
+    client = TestClient(create_app(config=WorkerConfig(internal_worker_secret=secret, require_internal_auth=True)))
+    assert client.get("/health/live").status_code == 200
+    assert client.get("/v1/worker/handlers").status_code == 401
+    assert client.get("/v1/worker/handlers", headers={"x-internal-worker-secret": "wrong"}).status_code == 401
+    assert client.get("/v1/worker/handlers", headers={"x-internal-worker-secret": secret}).status_code == 200

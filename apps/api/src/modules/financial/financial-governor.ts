@@ -27,6 +27,7 @@ export interface ReserveBudgetInput {
   provider: string;
   estimatedCostCents: number | null | undefined;
   prepaidWalletVerified: boolean;
+  rejectReplay?: boolean;
   now?: Date;
 }
 
@@ -187,6 +188,8 @@ export class FinancialGovernor {
     const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
     return this.db.withTransaction(async (tx) => {
+      // One transaction-scoped lock across every API replica and workspace.
+      if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       // Idempotency check first
       const existingRes = await tx.query<{
         id: string;
@@ -216,6 +219,7 @@ export class FinancialGovernor {
             "IDEMPOTENCY_CONFLICT",
           );
         }
+        if (input.rejectReplay) throw new ConflictError("Paid dispatch already reserved; reconcile before retry", "IDEMPOTENCY_CONFLICT");
         return BudgetReservationSchema.parse({
           id: existing.id,
           workspaceId: existing.workspace_id,
@@ -268,8 +272,7 @@ export class FinancialGovernor {
       const globalDailyRes = await tx.query<{ total: number | string | null }>(
         `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
          FROM budget_reservations
-         WHERE status IN ('held', 'committed')
-           AND created_at >= $1`,
+         WHERE status = 'held' OR (status = 'committed' AND created_at >= $1)`,
         [dayStart],
       );
       const globalDailyUsed = Number(globalDailyRes.rows[0]?.total ?? 0);
@@ -291,8 +294,7 @@ export class FinancialGovernor {
           `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
            FROM budget_reservations
            WHERE workspace_id = $1
-             AND status IN ('held', 'committed')
-             AND created_at >= $2`,
+             AND (status = 'held' OR (status = 'committed' AND created_at >= $2))`,
           [input.workspaceId, sinceIso],
         );
         return Number(res.rows[0]?.total ?? 0);
@@ -372,6 +374,8 @@ export class FinancialGovernor {
     const now = new Date().toISOString();
 
     return this.db.withTransaction(async (tx) => {
+      // One transaction-scoped lock across every API replica and workspace.
+      if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const found = await tx.query<{
         id: string;
         workspace_id: string;
@@ -394,13 +398,17 @@ export class FinancialGovernor {
         throw new ConflictError(`Cannot commit reservation in status "${row.status}"`);
       }
 
-      await tx.query(
+      if (actualCostCents > Number(row.reserved_cents)) {
+        throw new BudgetPolicyError("Actual cost exceeds reserved amount; reconciliation required", "BUDGET_EXCEEDED");
+      }
+      const updated = await tx.query(
         `UPDATE budget_reservations
          SET status = 'committed', settled_cents = $1, updated_at = $2
-         WHERE id = $3 AND workspace_id = $4`,
+         WHERE id = $3 AND workspace_id = $4 AND status = 'held'`,
         [actualCostCents, now, reservationId, workspaceId],
       );
 
+      if (updated.rowCount !== 1) throw new ConflictError("Reservation changed concurrently");
       return BudgetReservationSchema.parse({
         id: row.id,
         workspaceId: row.workspace_id,
@@ -422,6 +430,8 @@ export class FinancialGovernor {
     const now = new Date().toISOString();
 
     return this.db.withTransaction(async (tx) => {
+      // One transaction-scoped lock across every API replica and workspace.
+      if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const found = await tx.query<{
         id: string;
         workspace_id: string;
@@ -444,13 +454,14 @@ export class FinancialGovernor {
         throw new ConflictError(`Cannot release reservation in status "${row.status}"`);
       }
 
-      await tx.query(
+      const updated = await tx.query(
         `UPDATE budget_reservations
          SET status = 'released', settled_cents = 0, updated_at = $1
-         WHERE id = $2 AND workspace_id = $3`,
+         WHERE id = $2 AND workspace_id = $3 AND status = 'held'`,
         [now, reservationId, workspaceId],
       );
 
+      if (updated.rowCount !== 1) throw new ConflictError("Reservation changed concurrently");
       return BudgetReservationSchema.parse({
         id: row.id,
         workspaceId: row.workspace_id,
@@ -475,10 +486,14 @@ export class FinancialGovernor {
     if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds <= 0) {
       throw new ValidationError("maxAgeSeconds must be a positive integer");
     }
+    // A timeout does not prove an external provider never charged the reservation.
+    if (this.requireServerSideWalletVerification) return { recoveredCount: 0, releasedCents: 0 };
     const cutoffIso = new Date(now.getTime() - maxAgeSeconds * 1000).toISOString();
     const nowIso = now.toISOString();
 
     return this.db.withTransaction(async (tx) => {
+      // One transaction-scoped lock across every API replica and workspace.
+      if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const stale = await tx.query<{ id: string; reserved_cents: number | string }>(
         `SELECT id, reserved_cents FROM budget_reservations
          WHERE status = 'held' AND created_at <= $1`,

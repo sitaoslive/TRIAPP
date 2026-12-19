@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: triapp_sandbox
+      POSTGRES_USER: sandbox
+      POSTGRES_PASSWORD: ${SANDBOX_DB_PASSWORD:?generate using sandbox script}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ../../supabase/migrations:/migrations:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sandbox -d triapp_sandbox"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks: [isolated]
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/sandbox/Dockerfile.node
+    command: ["npm", "run", "start:api"]
+    environment:
+      NODE_ENV: staging
+      HOST: 0.0.0.0
+      PORT: "3001"
+      DATABASE_URL: postgresql://sandbox:${SANDBOX_DB_PASSWORD}@db:5432/triapp_sandbox
+      TRINITY_AUTH_TOKEN_SECRET: ${SANDBOX_AUTH_SECRET:?generate using sandbox script}
+      TRINITY_PREPAID_ONLY: "true"
+      TRINITY_MAX_DAILY_BUDGET_CENTS: "1"
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1:18301:3001"]
+    networks: [isolated]
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/sandbox/Dockerfile.node
+    command: ["npm", "run", "start", "--workspace=@triapp/web"]
+    environment:
+      PORT: "3000"
+    ports: ["127.0.0.1:18300:3000"]
+    networks: [isolated]
+  worker:
+    build:
+      context: ../../services/python-worker
+      dockerfile: ../../deploy/sandbox/Dockerfile.worker
+    environment:
+      NODE_ENV: staging
+      DATABASE_URL: postgresql://sandbox:${SANDBOX_DB_PASSWORD}@db:5432/triapp_sandbox
+      INTERNAL_WORKER_SECRET: ${SANDBOX_AUTH_SECRET}
+      TRINITY_PREPAID_ONLY: "true"
+      TRINITY_DAILY_CEILING_CENTS: "0"
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [isolated]
+networks:
+  isolated:
+    internal: true
+volumes:
+  db:

@@ -23,6 +23,10 @@
     "start:api": "node apps/api/dist/index.js",
     "deploy:preflight": "node scripts/deploy-preflight.mjs",
     "commission:verify": "node scripts/commission-verify.mjs",
+    "sandbox:up": "node scripts/sandbox.mjs up",
+    "sandbox:test": "node scripts/sandbox.mjs test",
+    "sandbox:certify": "node scripts/sandbox.mjs certify",
+    "sandbox:down": "node scripts/sandbox.mjs down",
     "backup:verify": "node scripts/backup-repo.mjs"
   },
   "devDependencies": {

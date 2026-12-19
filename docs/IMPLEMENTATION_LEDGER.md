@@ -801,3 +801,10 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Added zero-dependency `parseDotEnvContent()` & `loadLocalDotEnv()` so local development startups automatically pick up `.env` keys without ever overwriting explicit shell environment variables and while remaining strictly disabled (fail-closed) in `production`, `staging`, and `test`.
 - **Integration Health Governance Summary (`apps/api/src/http/routes.ts`, `GET /v1/integrations/health`):**
   - Added a structured `summary` block reporting `configuredCount`, `totalCount`, `renderPrimaryConfigured`, `renderFailoverBackupArmed`, `zeroFalProviderAllowed: true`, `prepaidOnly: true`, and `maxDailyBudgetCents: 500`.
+
+### 2026-12-19 — launch integrity remediation candidate
+- Implemented PostgreSQL transaction-scoped aggregate reservation serialization, configured ceiling propagation, staging wallet verification and rejection of over-reservation settlement. PostgreSQL date outputs normalized to the existing ISO contract.
+- Worker HTTP authentication required for staging/production; removed fabricated Hermes completion, trace and estimated-cost-as-actual output. Upstream Hermes remains BLOCKED until a real governed transport is commissioned.
+- Added isolated Docker Compose sandbox with clean migrations, API, web, Python worker and real PostgreSQL cross-replica budget test. No provider keys or runtime external network access are supplied.
+- Commission checks now distinguish configuration from verification and fail nonzero when required settings are missing.
+- CI now records coverage, verifies backup and runs sandbox smoke. Status: PARTIAL until CI evidence; no production changes or paid provider calls.

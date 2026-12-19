@@ -26,6 +26,8 @@ class WorkerConfig(BaseModel):
         le=MAX_AUTHORIZED_DAILY_CEILING_CENTS,
     )
     hermes_upstream_enabled: bool = False
+    internal_worker_secret: str | None = Field(default=None, min_length=32, repr=False)
+    require_internal_auth: bool = False
     lease_seconds: int = Field(default=60, ge=5, le=600)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
@@ -83,6 +85,8 @@ class WorkerConfig(BaseModel):
             daily_ceiling_cents=parse_int(
                 "TRINITY_DAILY_CEILING_CENTS", MAX_AUTHORIZED_DAILY_CEILING_CENTS
             ),
+            internal_worker_secret=source.get("INTERNAL_WORKER_SECRET") or None,
+            require_internal_auth=source.get("NODE_ENV", "").lower() in {"production", "staging"},
             hermes_upstream_enabled=parse_bool("TRINITY_HERMES_UPSTREAM_ENABLED", False),
             lease_seconds=parse_int("TRINITY_LEASE_SECONDS", 60),
             log_level=log_level_raw,  # type: ignore[arg-type]

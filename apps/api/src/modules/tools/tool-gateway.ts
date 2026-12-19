@@ -125,41 +125,36 @@ export class ToolGateway {
         provider: spec.provider ?? "internal",
         estimatedCostCents: spec.estimatedMaxCostCents,
         prepaidWalletVerified: req.prepaidWalletVerified ?? false,
+        rejectReplay: true,
       });
       reservationId = reservation.id;
     }
 
-    try {
-      const executed = await spec.execute(parsedInput.data, {
-        workspaceId: req.workspaceId,
-        actorUserId: req.actorUserId,
-        idempotencyKey: req.idempotencyKey,
-      });
+    const executed = await spec.execute(parsedInput.data, {
+      workspaceId: req.workspaceId,
+      actorUserId: req.actorUserId,
+      idempotencyKey: req.idempotencyKey,
+    });
 
-      const parsedOutput = spec.outputSchema.safeParse(executed.output);
-      if (!parsedOutput.success) {
-        throw new ValidationError(`Tool "${spec.toolId}" returned invalid output contract`);
-      }
-
-      if (reservationId !== null) {
-        await this.financial.commitReservation(
-          req.workspaceId,
-          reservationId,
-          executed.actualCostCents ?? spec.estimatedMaxCostCents,
-        );
-      }
-
-      return {
-        toolId: spec.toolId,
-        workspaceId: req.workspaceId,
-        reservationId,
-        output: parsedOutput.data as TOutput,
-      };
-    } catch (error) {
-      if (reservationId !== null) {
-        await this.financial.releaseReservation(req.workspaceId, reservationId);
-      }
-      throw error;
+    const parsedOutput = spec.outputSchema.safeParse(executed.output);
+    if (!parsedOutput.success) {
+      throw new ValidationError(`Tool "${spec.toolId}" returned invalid output contract`);
     }
+
+    if (reservationId !== null) {
+      if (executed.actualCostCents === undefined) throw new ValidationError("Paid tool must provide verified actual cost; reservation retained");
+      await this.financial.commitReservation(
+        req.workspaceId,
+        reservationId,
+        executed.actualCostCents,
+      );
+    }
+
+    return {
+      toolId: spec.toolId,
+      workspaceId: req.workspaceId,
+      reservationId,
+      output: parsedOutput.data as TOutput,
+    };
   }
 }

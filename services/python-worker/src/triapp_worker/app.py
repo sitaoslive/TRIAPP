@@ -218,6 +218,8 @@ def create_app(
     outbox_sink: object | None = None,
 ) -> FastAPI:
     cfg = config or WorkerConfig.from_env()
+    if cfg.require_internal_auth and not cfg.internal_worker_secret:
+        raise ValueError("INTERNAL_WORKER_SECRET is required for deployed worker")
     logger = StructuredRedactingLogger(level=cfg.log_level)
     registered_handlers = handlers if handlers is not None else _default_handlers()
 
@@ -261,6 +263,11 @@ def create_app(
     ) -> Response:
         req_id = request.headers.get("x-request-id") or str(uuid.uuid4())
         started = time.perf_counter()
+        if request.url.path.startswith("/v1/") and cfg.internal_worker_secret:
+            import hmac
+            supplied = request.headers.get("x-internal-worker-secret", "")
+            if not hmac.compare_digest(supplied.encode(), cfg.internal_worker_secret.encode()):
+                return _error_response(401, "UNAUTHORIZED", "Worker authentication required.")
         response = await call_next(request)
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         response.headers["X-Request-Id"] = req_id
@@ -462,7 +469,7 @@ def create_app(
                 "Requested task exceeds the USD $5/day (500 cents) prepaid ceiling.",
             )
 
-        if payload.estimated_cost_cents > 0 and not payload.reservation_id:
+        if payload.estimated_cost_cents > 0 and (not payload.reservation_id or active_db is None):
             return _error_response(
                 402,
                 "PREPAID_ONLY_VIOLATION",
@@ -494,90 +501,12 @@ def create_app(
                 except ReservationError as exc:
                     return _error_response(402, exc.code, exc.message)
 
-        # Section 21: Fail closed when no upstream verified Hermes runtime is configured
-        if not cfg.hermes_upstream_enabled:
-            return _error_response(
-                503,
-                "TRANSPORT_UNCONFIGURED",
-                "Upstream Hermes runtime is not commissioned; execution fails closed.",
-            )
-
-        # APEX OMNI 12.0 Section 6: Governed multi-turn reasoning & evidence-linked execution
-        execution_id = str(uuid.uuid4())
-        now_iso = datetime.now(timezone.utc).isoformat()
-        retrieved_memories: list[dict[str, object]] = []
-        if active_db is not None:
-            rows = active_db.fetchall(
-                """
-                SELECT id, category, content, archived
-                FROM memory_records
-                WHERE workspace_id = $1 AND sensitivity <> 'owner_private'
-                ORDER BY created_at DESC
-                LIMIT 10
-                """,
-                (payload.workspace_id,),
-            )
-            retrieved_memories = [
-                {
-                    "id": str(r["id"]),
-                    "category": str(r["category"]),
-                    "content": str(r["content"]),
-                }
-                for r in rows
-                if not bool(r.get("archived", False))
-            ][:5]
-
-        plan_steps = [
-            f"1. Scoped context compiled ({len(retrieved_memories)} authorized workspace memories).",
-            f"2. Governed plan prepared for mission {payload.mission_id} (autonomy={payload.autonomy_level}, max_turns={payload.max_turns}).",
-            "3. Tool & budget boundaries verified prior to external dispatch.",
-        ]
-        evidence_payload = json.dumps(
-            {
-                "execution_id": execution_id,
-                "workspace_id": payload.workspace_id,
-                "mission_id": payload.mission_id,
-                "idempotency_key": payload.idempotency_key,
-                "plan_steps": plan_steps,
-                "retrieved_memory_ids": [m["id"] for m in retrieved_memories],
-            },
-            sort_keys=True,
-        )
-        evidence_hash = hashlib.sha256(evidence_payload.encode("utf-8")).hexdigest()
-
-        if active_db is not None:
-            active_db.execute(
-                """
-                INSERT INTO execution_traces (
-                  id, workspace_id, project_id, agent_id, capability_id,
-                  status, cost_cents, duration_ms, error_classification, evidence_ref, recorded_at
-                ) VALUES ($1, $2, NULL, 'hermes-runtime', 'hermes.governed_execute',
-                          'completed', $3, 1, NULL, $4, $5)
-                """,
-                (
-                    execution_id,
-                    payload.workspace_id,
-                    payload.estimated_cost_cents,
-                    f"sha256:{evidence_hash}",
-                    now_iso,
-                ),
-            )
-
-        return JSONResponse(
-            status_code=200,
-            content={
-                "status": "completed",
-                "execution_id": execution_id,
-                "workspace_id": payload.workspace_id,
-                "mission_id": payload.mission_id,
-                "idempotency_key": payload.idempotency_key,
-                "bounded_turns_used": 1,
-                "retrieved_memory_count": len(retrieved_memories),
-                "plan_steps": plan_steps,
-                "evidence_hash": evidence_hash,
-                "actual_cost_cents": payload.estimated_cost_cents,
-                "completed_at": now_iso,
-            },
+        # An enable flag is not execution evidence. Until an actual governed upstream
+        # transport is commissioned, never create a completed trace or settle an estimate.
+        return _error_response(
+            503,
+            "TRANSPORT_UNCONFIGURED",
+            "A governed upstream Hermes execution transport is not commissioned.",
         )
 
     @app.get("/v1/worker/integrity")
@@ -619,7 +548,7 @@ def create_app(
                 "database_connected": True,
                 "table_count": table_count,
                 "global_paid_halted": global_paid_halted,
-                "hermes_upstream_enabled": cfg.hermes_upstream_enabled,
+                "hermes_upstream_enabled": False,
             },
         )
 

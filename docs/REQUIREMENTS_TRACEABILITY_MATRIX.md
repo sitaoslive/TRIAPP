@@ -29,3 +29,12 @@
 | `RTM-025` | WP-5B | TRI Native Android Application (`apps/android`, Kotlin + Jetpack Compose) | `apps/android/app/src/main/java/studio/trinityai/tri/` | Source implemented; APK build requires JDK 17 + Android SDK | `IMPLEMENTED_SDK_PENDING` |
 | `RTM-026` | WP-5C | Python 3.12 / FastAPI Persistent Worker, PostgreSQL/Supabase Pool, NEXUS Runtime, Outbox Drain, Audit Logger & Governed Hermes Adapter | `services/python-worker/src/triapp_worker/`, `services/python-worker/tests/test_worker.py` | `pytest -q` (12/12 passed) | `VERIFIED` |
 | `RTM-027` | WP-3B | Live Supabase `triapp` isolated schema (22 tables, 22 RLS policies, `updated_at` triggers, 0 security advisor findings) | `supabase/migrations/20261218000003_triapp_isolated_schema.sql`, `20261218000004_triapp_governance_and_rls.sql` | Live Supabase MCP `list_tables`, `get_advisors`, and role-impersonation RLS SQL test | `LIVE_VERIFIED` |
+
+### Launch remediation candidate (2026-12-19)
+| Requirement | Implementation / verification | State |
+|---|---|---|
+| Global prepaid ceiling under PostgreSQL concurrency | financial-governor; deploy/sandbox/finance-smoke.ts | PARTIAL; sandbox CI pending |
+| No false Hermes completion | Python worker /v1/hermes/execute; regression test | PARTIAL; real upstream BLOCKED |
+| Worker endpoint protection | WorkerConfig and authentication middleware; regression test | PARTIAL; live service commissioning pending |
+| Production configuration vs live evidence | scripts/commission-verify.mjs exits nonzero if missing | PARTIAL; live adapters not verified |
+| Isolated acceptance environment | npm run sandbox:certify; no provider credentials | PARTIAL; CI pending |

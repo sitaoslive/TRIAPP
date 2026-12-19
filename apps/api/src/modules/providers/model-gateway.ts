@@ -127,32 +127,28 @@ export class CanonicalModelGateway {
       provider: adapter.provider,
       estimatedCostCents: model.maxCostCentsPerCall,
       prepaidWalletVerified: request.prepaidWalletVerified,
+      rejectReplay: true,
     });
 
-    try {
-      const response = await adapter.invoke({
-        modelId: model.modelId,
-        prompt: request.prompt,
-        maxOutputTokens: request.maxOutputTokens,
-        idempotencyKey: request.idempotencyKey,
-      });
+    const response = await adapter.invoke({
+      modelId: model.modelId,
+      prompt: request.prompt,
+      maxOutputTokens: request.maxOutputTokens,
+      idempotencyKey: request.idempotencyKey,
+    });
 
-      await this.financial.commitReservation(
-        request.workspaceId,
-        reservation.id,
-        response.actualCostCents,
-      );
+    await this.financial.commitReservation(
+      request.workspaceId,
+      reservation.id,
+      response.actualCostCents,
+    );
 
-      return {
-        provider: adapter.provider,
-        modelId: model.modelId,
-        reservationId: reservation.id,
-        text: response.text,
-        actualCostCents: response.actualCostCents,
-      };
-    } catch (error) {
-      await this.financial.releaseReservation(request.workspaceId, reservation.id);
-      throw error;
-    }
+    return {
+      provider: adapter.provider,
+      modelId: model.modelId,
+      reservationId: reservation.id,
+      text: response.text,
+      actualCostCents: response.actualCostCents,
+    };
   }
 }

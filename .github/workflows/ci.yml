@@ -25,7 +25,13 @@ jobs:
       - run: npm run integrity:audit
       - run: npm run build
       - run: npm run typecheck
-      - run: npm run test
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-coverage
+          path: coverage/
+      - run: git fetch --unshallow && npm run backup:verify
       - run: npm run deploy:preflight
 
   python-worker-integrity:
@@ -41,3 +47,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           pytest -q tests
+
+  isolated-postgres-sandbox:
+    name: Isolated full-stack PostgreSQL smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm run sandbox:certify
+      - if: always()
+        run: docker compose --env-file deploy/sandbox/.env.local -p triapp-sandbox -f deploy/sandbox/compose.yml logs --no-color
+      - if: always()
+        run: npm run sandbox:down

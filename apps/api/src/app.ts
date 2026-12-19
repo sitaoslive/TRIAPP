@@ -133,8 +133,8 @@ export function buildApiApplication(deps: {
   const financial = new FinancialGovernor(
     deps.db,
     deps.config.TRINITY_PREPAID_ONLY,
-    undefined,
-    deps.config.NODE_ENV === "production",
+    deps.config.TRINITY_MAX_DAILY_BUDGET_CENTS,
+    deps.config.NODE_ENV === "production" || deps.config.NODE_ENV === "staging",
   );
   const outbox = new EventOutboxService(deps.db);
   const nexus = new NexusOrchestrator(deps.db, financial, outbox);

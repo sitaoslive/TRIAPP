@@ -83,6 +83,9 @@ export const EnvSchema = z
     N8N_BACKUP_SIGNING_SECRET: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
+    if (!env.TRINITY_PREPAID_ONLY) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["TRINITY_PREPAID_ONLY"], message: "Prepaid-only mode cannot be disabled" });
+    }
     if (env.DATABASE_URL !== undefined) {
       const lower = env.DATABASE_URL.toLowerCase();
       if (!lower.startsWith("postgres://") && !lower.startsWith("postgresql://")) {

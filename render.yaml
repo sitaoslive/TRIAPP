@@ -9,6 +9,10 @@ envVarGroups:
         value: production
       - key: TRINITY_PREPAID_ONLY
         value: "true"
+      - key: INTERNAL_WORKER_SECRET
+        sync: false
+      - key: TRINITY_MAX_DAILY_BUDGET_CENTS
+        value: "500"
       - key: DATABASE_SCHEMA
         value: triapp
       - key: DATABASE_URL
@@ -42,6 +46,12 @@ envVarGroups:
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ACADEMY_CHANNEL_ID
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
         sync: false
       - key: APIFY_API_TOKEN
         sync: false
@@ -86,7 +96,7 @@ services:
       - key: NEXT_PUBLIC_TRIAPP_API_URL
         sync: false
 
-  - type: worker
+  - type: pserv
     name: trinity-nexus-worker
     runtime: python
     region: oregon
