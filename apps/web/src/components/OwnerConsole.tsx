@@ -4,11 +4,16 @@ import { useCallback, useEffect, useState } from "react";
 import {
   autoBuildSkillFromRequest,
   emergencyPauseWorkspaceSkills,
+  explainWorkspaceKnowledge,
   fetchAcquisitionDashboard,
   fetchApexBriefing,
+  fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
+  fetchGhlCapabilityMatrix,
   fetchIntegrationsHealth,
   fetchIntegrityDashboard,
+  fetchPlatformCapabilityRegistry,
+  fetchRealtimeEventStreamSnapshot,
   fetchRenderReadiness,
   fetchRevenueOffers,
   fetchRoutingDashboard,
@@ -89,6 +94,13 @@ export function OwnerConsole() {
   const [skillTemplates, setSkillTemplates] = useState<
     AutomationTemplateApiResponse["templates"]
   >([]);
+  const [platformCaps, setPlatformCaps] = useState<
+    Array<{ capabilityId: string; lifecycle: string; blocker: string | null }>
+  >([]);
+  const [scheduleCount, setScheduleCount] = useState<number | null>(null);
+  const [ghlCapCount, setGhlCapCount] = useState<number | null>(null);
+  const [knowledgeSummary, setKnowledgeSummary] = useState<string | null>(null);
+  const [sseSnapshotOk, setSseSnapshotOk] = useState<boolean | null>(null);
   const [pauseStatus, setPauseStatus] = useState<string | null>(null);
   const [autoBuildInput, setAutoBuildInput] = useState("");
   const [autoBuildResult, setAutoBuildResult] = useState<AutoBuildSkillApiResponse["built"] | null>(
@@ -239,13 +251,26 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const [capData, dashData, intData, extHealth, offersData, sfData] = await Promise.all([
+      const [
+        capData,
+        dashData,
+        intData,
+        extHealth,
+        offersData,
+        sfData,
+        platCapData,
+        schedData,
+        ghlData,
+      ] = await Promise.all([
         fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchIntegrityDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchIntegrationsHealth(API_BASE_URL, bearerToken.trim()),
         fetchRevenueOffers(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchSkillFactoryDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchPlatformCapabilityRegistry(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchAutonomousScheduleCatalog(API_BASE_URL, bearerToken.trim()),
+        fetchGhlCapabilityMatrix(API_BASE_URL, bearerToken.trim()),
       ]);
       setCapabilities(capData.capabilities);
       setRoutingDashboard(dashData.dashboard);
@@ -253,6 +278,9 @@ export function OwnerConsole() {
       setIntegrationsHealth(extHealth.integrations);
       setRevenueOffers(offersData.offers);
       setSkillFactoryDash(sfData.dashboard);
+      setPlatformCaps(platCapData.capabilities);
+      setScheduleCount(schedData.totalSchedules);
+      setGhlCapCount(ghlData.capabilities.length);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
     }
@@ -303,12 +331,19 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const res = await runGovernedProtocolCheck(
-        API_BASE_URL,
-        workspaceId.trim(),
-        bearerToken.trim(),
-      );
+      const [res, knowledge, sse] = await Promise.all([
+        runGovernedProtocolCheck(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        explainWorkspaceKnowledge(
+          API_BASE_URL,
+          workspaceId.trim(),
+          "verified execution",
+          bearerToken.trim(),
+        ),
+        fetchRealtimeEventStreamSnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+      ]);
       setProtocolEnvelope(res.envelope);
+      setKnowledgeSummary(knowledge.explanation.explanationSummary);
+      setSseSnapshotOk(sse.contentType.includes("text/event-stream"));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Protocol execution failed");
     }
@@ -731,6 +766,33 @@ export function OwnerConsole() {
                 <div className="status-chip">
                   Est. Monthly Time Saved: {skillFactoryDash.estimatedMonthlyMinutesSaved} min
                 </div>
+              </div>
+            )}
+            {(platformCaps.length > 0 || scheduleCount !== null || knowledgeSummary !== null) && (
+              <div className="status-row">
+                {platformCaps.length > 0 && (
+                  <div className="status-chip">
+                    Platform Capabilities: {platformCaps.length} tracked (
+                    {platformCaps.filter((c) => c.lifecycle === "LIVE_VERIFIED").length} live /{" "}
+                    {platformCaps.filter((c) => c.lifecycle === "SANDBOX_VERIFIED").length} sandbox)
+                  </div>
+                )}
+                {scheduleCount !== null && (
+                  <div className="status-chip">
+                    Autonomous Schedules: {scheduleCount} (America/Bogota)
+                  </div>
+                )}
+                {ghlCapCount !== null && (
+                  <div className="status-chip">GHL Matrix: {ghlCapCount} capabilities</div>
+                )}
+                {sseSnapshotOk !== null && (
+                  <div className="status-chip">
+                    SSE Stream: {sseSnapshotOk ? "VERIFIED" : "UNAVAILABLE"}
+                  </div>
+                )}
+                {knowledgeSummary && (
+                  <div className="status-chip">Knowledge OS: {knowledgeSummary}</div>
+                )}
               </div>
             )}
           </>
