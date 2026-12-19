@@ -1493,4 +1493,71 @@ export class WealthAndExpansionService {
       evaluatedAt: new Date().toISOString(),
     };
   }
+
+  // --------------------------------------------------------------------------
+  // Section 65: Concise Weekly Executive Portfolio Review
+  // --------------------------------------------------------------------------
+
+  public async generateWeeklyExecutiveReview(params: {
+    workspaceId: string;
+    actorUserId: string;
+  }): Promise<{
+    workspaceId: string;
+    operatingStage: BusinessOperatingStage;
+    verifiedNetProfitCents: number;
+    verifiedRevenueCents: number;
+    nextMilestone: string;
+    remainingGapToNextMilestoneCents: number;
+    activeVenturesCount: number;
+    capturedIdeasCount: number;
+    artCollectionsCount: number;
+    validatedPlaybooksCount: number;
+    fullyAutonomousReady: boolean;
+    recommendedPriorityActions: string[];
+    generatedAt: string;
+  }> {
+    const [report, readiness] = await Promise.all([
+      this.getWealthCenterReport(params),
+      this.evaluateCommercialReadiness(params),
+    ]);
+    const nextMs = report.milestones.find((m) => !m.achieved) ?? report.milestones[0]!;
+    const recommendedPriorityActions: string[] = [];
+
+    if (report.verifiedFinancials.netProfitCents <= 0) {
+      recommendedPriorityActions.push(
+        "P0: Close and verify the first profitable sale before expanding new venture spend.",
+      );
+    }
+    if (readiness.dimensions.funnelReadiness !== "VERIFIED") {
+      recommendedPriorityActions.push(
+        "P0: Complete sandbox checkout verification and publish at least one verified commercial funnel.",
+      );
+    }
+    if (readiness.dimensions.fulfillmentReadiness !== "VERIFIED") {
+      recommendedPriorityActions.push(
+        "P1: Record verified delivery manifest evidence for active customer fulfillment.",
+      );
+    }
+    if (recommendedPriorityActions.length === 0) {
+      recommendedPriorityActions.push(
+        `Advance verified profitable operations toward ${nextMs.label} within authorized budget caps.`,
+      );
+    }
+
+    return {
+      workspaceId: params.workspaceId,
+      operatingStage: report.operatingStage,
+      verifiedNetProfitCents: report.verifiedFinancials.netProfitCents,
+      verifiedRevenueCents: report.verifiedFinancials.collectedRevenueCents,
+      nextMilestone: nextMs.label,
+      remainingGapToNextMilestoneCents: nextMs.remainingGapCents,
+      activeVenturesCount: report.activeVenturesCount,
+      capturedIdeasCount: report.capturedIdeasCount,
+      artCollectionsCount: report.artCollectionsCount,
+      validatedPlaybooksCount: report.validatedPlaybooksCount,
+      fullyAutonomousReady: readiness.fullyAutonomousReady,
+      recommendedPriorityActions,
+      generatedAt: new Date().toISOString(),
+    };
+  }
 }

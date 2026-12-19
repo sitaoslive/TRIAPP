@@ -1065,3 +1065,35 @@ export async function fetchCommercialReadiness(
     };
   };
 }
+
+export async function fetchWeeklyExecutiveReview(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  review: {
+    workspaceId: string;
+    operatingStage: string;
+    verifiedNetProfitCents: number;
+    nextMilestone: string;
+    recommendedPriorityActions: string[];
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/wealth/weekly-review?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Weekly executive review request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    review: {
+      workspaceId: string;
+      operatingStage: string;
+      verifiedNetProfitCents: number;
+      nextMilestone: string;
+      recommendedPriorityActions: string[];
+    };
+  };
+}

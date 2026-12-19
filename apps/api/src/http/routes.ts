@@ -5206,5 +5206,18 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { playbooks });
       },
     },
+    {
+      method: "GET",
+      path: "/v1/wealth/weekly-review",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const review = await services.wealthExpansion.generateWeeklyExecutiveReview({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { review });
+      },
+    },
   ];
 }

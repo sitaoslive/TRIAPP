@@ -365,4 +365,12 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Never reports fullyAutonomousReady without verified product, funnel, payment, and fulfillment records",
     testReference: "apps/api/test/part3-wealth-expansion-os.test.ts",
   },
+  {
+    actionId: "LOAD_WEEKLY_EXECUTIVE_REVIEW",
+    intent: "Generate concise weekly executive portfolio review with verified P&L, milestone gap, and priority actions",
+    requiredPermission: "authenticated",
+    target: "GET /v1/wealth/weekly-review",
+    errorBehavior: "Computes exclusively from verified ledger and workspace evidence without fabricated forecasts",
+    testReference: "apps/api/test/part3-wealth-expansion-os.test.ts",
+  },
 ] as const;

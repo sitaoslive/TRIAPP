@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T11:47:30.669Z",
-  "headSha": "8a83356",
+  "generatedAt": "2026-12-19T11:48:56.355Z",
+  "headSha": "60e5e46",
   "totals": {
-    "exportedSymbols": 134,
-    "httpRoutes": 195,
+    "exportedSymbols": 135,
+    "httpRoutes": 196,
     "duplicateRoutes": 0,
     "databaseTables": 80,
-    "registeredUiActions": 44
+    "registeredUiActions": 45
   },
   "routes": [
     {
@@ -788,6 +788,10 @@
     {
       "method": "GET",
       "path": "/v1/wealth/playbooks"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/wealth/weekly-review"
     }
   ],
   "databaseTables": [
@@ -916,7 +920,8 @@
     "LOAD_WEALTH_CENTER",
     "CAPTURE_IDEA",
     "EVALUATE_VENTURE_LAUNCH_GATES",
-    "LOAD_COMMERCIAL_READINESS"
+    "LOAD_COMMERCIAL_READINESS",
+    "LOAD_WEEKLY_EXECUTIVE_REVIEW"
   ],
   "symbols": [
     {
@@ -1834,6 +1839,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchCommercialReadiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchWeeklyExecutiveReview",
       "classification": "verified"
     },
     {

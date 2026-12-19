@@ -503,5 +503,20 @@ describe("Part III — Autonomous Wealth Creation & Business Expansion OS", () =
     expect(voiceJson.result.intent).toBe("WEALTH_CENTER_COMMAND");
     expect(voiceJson.result.executedDeterministically).toBe(true);
     expect(voiceJson.result.summary).toContain("First verified profitable sale");
+
+    // 6. Section 65 Weekly Executive Portfolio Review
+    const weeklyRes = await fetch(`${baseUrl}/v1/wealth/weekly-review?workspaceId=${wsId}`, {
+      headers,
+    });
+    expect(weeklyRes.status).toBe(200);
+    const weeklyJson = (await weeklyRes.json()) as {
+      review: {
+        operatingStage: string;
+        nextMilestone: string;
+        recommendedPriorityActions: string[];
+      };
+    };
+    expect(weeklyJson.review.nextMilestone).toBe("First verified profitable sale");
+    expect(weeklyJson.review.recommendedPriorityActions.length).toBeGreaterThanOrEqual(1);
   });
 });
