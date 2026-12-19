@@ -1,8 +1,11 @@
 import type { SlashCommandEngine } from "../agent-manager/slash-commands.js";
 import type { AgentManifestRegistry } from "../agents/agent-registry.js";
+import type { ApexExecutiveEngine } from "../apex/apex-executive-engine.js";
 import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
+import type { SystemIntegrityEngine } from "../integrity/integrity-engine.js";
 import type { ScopedMemoryService } from "../memory/memory-service.js";
+import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type JarvisIntent =
@@ -10,6 +13,9 @@ export type JarvisIntent =
   | "QUERY_PROFIT_LOSS"
   | "QUERY_ACTIVE_AGENTS"
   | "QUERY_PERSONAL_PRIORITIES"
+  | "EXECUTIVE_BRIEFING"
+  | "QUERY_TOP_OPPORTUNITIES"
+  | "QUERY_SYSTEM_EVIDENCE"
   | "SLASH_COMMAND"
   | "REQUIRES_LLM_PLANNING";
 
@@ -34,6 +40,9 @@ export class JarvisCommandRouter {
   private readonly agents: AgentManifestRegistry;
   private readonly memory: ScopedMemoryService;
   private readonly slashCommands: SlashCommandEngine | undefined;
+  private readonly apex: ApexExecutiveEngine | undefined;
+  private readonly revenue: RevenueIntelligenceEngine | undefined;
+  private readonly integrity: SystemIntegrityEngine | undefined;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
@@ -42,6 +51,9 @@ export class JarvisCommandRouter {
     agents: AgentManifestRegistry;
     memory: ScopedMemoryService;
     slashCommands?: SlashCommandEngine;
+    apex?: ApexExecutiveEngine;
+    revenue?: RevenueIntelligenceEngine;
+    integrity?: SystemIntegrityEngine;
   }) {
     this.workspaces = deps.workspaces;
     this.emergency = deps.emergency;
@@ -49,6 +61,9 @@ export class JarvisCommandRouter {
     this.agents = deps.agents;
     this.memory = deps.memory;
     this.slashCommands = deps.slashCommands;
+    this.apex = deps.apex;
+    this.revenue = deps.revenue;
+    this.integrity = deps.integrity;
   }
 
   public async execute(params: {
@@ -59,7 +74,9 @@ export class JarvisCommandRouter {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
     const normalized = params.command.trim().toLowerCase();
     const isSpanish =
-      /\b(pausa|cuanto|ganancia|agentes|prioridades|gastado|deten|todas|mis)\b/.test(normalized);
+      /\b(pausa|cuanto|cuánto|ganancia|agentes|prioridades|gastado|deten|detén|todas|mis|dinero|oportunidad|evidencia|roto|hoy|dia|día|resumen)\b/.test(
+        normalized,
+      );
     const language: "es" | "en" = isSpanish ? "es" : "en";
 
     if (this.slashCommands && this.slashCommands.isSlashCommand(params.command)) {
@@ -111,8 +128,11 @@ export class JarvisCommandRouter {
 
     if (
       normalized.includes("how much profit") ||
+      normalized.includes("how much money") ||
       normalized.includes("how much have we spent") ||
       normalized.includes("cuanto hemos gastado") ||
+      normalized.includes("cuanto dinero") ||
+      normalized.includes("cuánto dinero") ||
       normalized.includes("ganancia")
     ) {
       await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
@@ -167,6 +187,92 @@ export class JarvisCommandRouter {
             ? `Se recuperaron ${records.length} registros de memoria autorizados para este workspace.`
             : `Retrieved ${records.length} authorized memory records for this workspace.`,
         data: { records },
+      };
+    }
+
+    if (
+      this.apex &&
+      (normalized.includes("most important thing") ||
+        normalized.includes("manage my day") ||
+        normalized.includes("morning briefing") ||
+        normalized.includes("mas importante") ||
+        normalized.includes("más importante") ||
+        normalized.includes("organiza mi dia") ||
+        normalized.includes("organiza mi día") ||
+        normalized.includes("resumen de hoy"))
+    ) {
+      const briefing = await this.apex.generateBriefing({
+        workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId,
+        briefingType: "morning",
+        language,
+      });
+      return {
+        intent: "EXECUTIVE_BRIEFING",
+        language,
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary: briefing.executiveSummary,
+        data: { briefing },
+      };
+    }
+
+    if (
+      this.revenue &&
+      (normalized.includes("business opportunity") ||
+        normalized.includes("generate money") ||
+        normalized.includes("oportunidad de negocio") ||
+        normalized.includes("generar dinero"))
+    ) {
+      const [opportunities, offers] = await Promise.all([
+        this.revenue.rankOpportunities(params.workspaceId, params.actorUserId),
+        this.revenue.listOffers(params.workspaceId, params.actorUserId),
+      ]);
+      const top = opportunities.find((o) => o.complianceVerified);
+      return {
+        intent: "QUERY_TOP_OPPORTUNITIES",
+        language,
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary:
+          language === "es"
+            ? top
+              ? `Principal oportunidad verificada: "${top.title}" (EV=${top.expectedValueScore}). Ofertas activas: ${offers.length}.`
+              : `No hay oportunidades evaluadas aún; ${offers.length} ofertas verificadas registradas.`
+            : top
+              ? `Top verified opportunity: "${top.title}" (EV=${top.expectedValueScore}). Active offers: ${offers.length}.`
+              : `No evaluated opportunities yet; ${offers.length} verified offers registered.`,
+        data: { opportunities, offers },
+      };
+    }
+
+    if (
+      this.integrity &&
+      (normalized.includes("everything that is broken") ||
+        normalized.includes("show me the evidence") ||
+        normalized.includes("esta roto") ||
+        normalized.includes("está roto") ||
+        normalized.includes("muestrame la evidencia") ||
+        normalized.includes("muéstrame la evidencia"))
+    ) {
+      const probes = await this.integrity.runSyntheticProbes(
+        params.workspaceId,
+        params.actorUserId,
+      );
+      const dashboard = await this.integrity.getIntegrityDashboard(
+        params.workspaceId,
+        params.actorUserId,
+      );
+      return {
+        intent: "QUERY_SYSTEM_EVIDENCE",
+        language,
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary:
+          language === "es"
+            ? `Integridad verificada: Release Gate=${dashboard.releaseGate.approvedForProduction ? "APROBADO" : "BLOQUEADO"}, ${dashboard.journeySummary.sandboxVerified} sandbox / ${dashboard.journeySummary.liveVerified} live / ${dashboard.journeySummary.externallyBlocked} bloqueados externamente.`
+            : `Integrity verified: Release Gate=${dashboard.releaseGate.approvedForProduction ? "APPROVED" : "BLOCKED"}, ${dashboard.journeySummary.sandboxVerified} sandbox / ${dashboard.journeySummary.liveVerified} live / ${dashboard.journeySummary.externallyBlocked} externally blocked.`,
+        data: { probes, dashboard },
       };
     }
 

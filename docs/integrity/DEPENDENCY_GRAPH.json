@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T00:55:31.843Z",
-  "headSha": "6360975",
+  "generatedAt": "2026-12-19T00:57:18.720Z",
+  "headSha": "6b5540c",
   "nodeCount": 66,
-  "edgeCount": 206,
+  "edgeCount": 209,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -856,6 +856,11 @@
     },
     {
       "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
       "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "relation": "imports"
     },
@@ -866,7 +871,17 @@
     },
     {
       "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
       "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/revenue/revenue-engine.ts",
       "relation": "imports"
     },
     {

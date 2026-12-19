@@ -209,5 +209,36 @@ describe("Master Directive — Revenue Intelligence, High-Ticket Sales, LEX Hand
     );
     expect(briefEs.briefing.commercialPipeline.qualifiedLeadsCount).toBe(1);
     expect(briefEs.briefing.lexSanitizedUrgentHandoffs[0]?.anonymousMatterRef).toBe("LEX-2026-009");
+
+    // 6. Master Directive Section 2 natural commands via /v1/jarvis/command
+    const cmdBrief = await fetch(`${baseUrl}/v1/jarvis/command`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId,
+        command: "APEX, what is the most important thing I need to do today?",
+      }),
+    });
+    expect(((await cmdBrief.json()) as { result: { intent: string } }).result.intent).toBe(
+      "EXECUTIVE_BRIEFING",
+    );
+
+    const cmdMoney = await fetch(`${baseUrl}/v1/jarvis/command`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId, command: "APEX, generate money." }),
+    });
+    expect(((await cmdMoney.json()) as { result: { intent: string } }).result.intent).toBe(
+      "QUERY_TOP_OPPORTUNITIES",
+    );
+
+    const cmdEvidence = await fetch(`${baseUrl}/v1/jarvis/command`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId, command: "APEX, show me the evidence." }),
+    });
+    expect(((await cmdEvidence.json()) as { result: { intent: string } }).result.intent).toBe(
+      "QUERY_SYSTEM_EVIDENCE",
+    );
   });
 });

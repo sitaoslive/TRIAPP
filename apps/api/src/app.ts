@@ -139,33 +139,6 @@ export function buildApiApplication(deps: {
   if (neokensAdapter.isConfigured()) {
     modelGateway.registerAdapter(neokensAdapter);
   }
-  const slashCommands = new SlashCommandEngine({
-    workspaces,
-    agentManager,
-    commerce,
-    omniroute: omnirouteAdapter,
-    neokens: neokensAdapter,
-  });
-  const jarvis = new JarvisCommandRouter({
-    workspaces,
-    emergency,
-    commerce,
-    agents,
-    memory,
-    slashCommands,
-  });
-  const voice = new VoiceSessionService(workspaces, jarvis);
-  const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
-  const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
-  const delegations = new SpecialistDelegationService(workspaces, emergency);
-  const evaluator = new AgentEvaluationRunner(jarvis);
-  const cinema = new CinemaService({
-    db: deps.db,
-    workspaces,
-    financial,
-    emergency,
-    outbox,
-  });
   const integrity = new SystemIntegrityEngine({
     db: deps.db,
     workspaces,
@@ -185,6 +158,36 @@ export function buildApiApplication(deps: {
     agentManager,
     integrity,
     revenue,
+  });
+  const slashCommands = new SlashCommandEngine({
+    workspaces,
+    agentManager,
+    commerce,
+    omniroute: omnirouteAdapter,
+    neokens: neokensAdapter,
+  });
+  const jarvis = new JarvisCommandRouter({
+    workspaces,
+    emergency,
+    commerce,
+    agents,
+    memory,
+    slashCommands,
+    apex,
+    revenue,
+    integrity,
+  });
+  const voice = new VoiceSessionService(workspaces, jarvis);
+  const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
+  const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers);
+  const delegations = new SpecialistDelegationService(workspaces, emergency);
+  const evaluator = new AgentEvaluationRunner(jarvis);
+  const cinema = new CinemaService({
+    db: deps.db,
+    workspaces,
+    financial,
+    emergency,
+    outbox,
   });
 
   const routes = createCoreRoutes({
