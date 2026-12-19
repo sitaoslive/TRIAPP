@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T06:30:28.517Z",
-  "headSha": "2585909",
+  "generatedAt": "2026-12-19T06:33:14.690Z",
+  "headSha": "2d6a781",
   "totals": {
-    "exportedSymbols": 107,
+    "exportedSymbols": 112,
     "httpRoutes": 136,
     "duplicateRoutes": 0,
     "databaseTables": 64,
-    "registeredUiActions": 25
+    "registeredUiActions": 30
   },
   "routes": [
     {
@@ -645,7 +645,12 @@
     "LOAD_WORKFLOW_CATALOG",
     "LOAD_ACQUISITION_DASHBOARD",
     "UPSERT_PROSPECT",
-    "STREAM_REALTIME_EVENTS"
+    "STREAM_REALTIME_EVENTS",
+    "LOAD_PLATFORM_CAPABILITIES",
+    "EXPLAIN_KNOWLEDGE",
+    "LOAD_GHL_CAPABILITIES",
+    "LOAD_AUTONOMOUS_SCHEDULES",
+    "CREATE_YOUTUBE_PLAN"
   ],
   "symbols": [
     {
@@ -1374,6 +1379,41 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchRealtimeEventStreamSnapshot",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchPlatformCapabilityRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "explainWorkspaceKnowledge",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchGhlCapabilityMatrix",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchAutonomousScheduleCatalog",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "createYouTubeProductionPlan",
       "classification": "verified"
     },
     {

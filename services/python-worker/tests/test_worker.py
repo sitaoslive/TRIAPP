@@ -653,3 +653,35 @@ def test_skill_factory_package_validation_and_dag_cycle_guard() -> None:
     )
     assert cyclic.status_code == 400
     assert cyclic.json()["code"] == "WORKFLOW_DAG_CYCLE"
+
+
+def test_python_independent_sentinel_artifact_evaluator() -> None:
+    client = TestClient(create_app(config=WorkerConfig()))
+
+    # 1. Valid original artifact passes with real SHA-256 hash
+    ok = client.post(
+        "/v1/sentinel/evaluate-artifact",
+        json={
+            "producer_agent": "hermes-strategist",
+            "artifact": {"proposal": "Original creative brand system", "price_cents": 150000},
+        },
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["passed"] is True
+    assert body["evaluator_id"] == "SENTINEL_INDEPENDENT_PYTHON_V1"
+    assert len(body["artifact_hash"]) == 64
+
+    # 2. Prohibited unverified revenue guarantee or self-certification fails closed (422)
+    bad = client.post(
+        "/v1/sentinel/evaluate-artifact",
+        json={
+            "producer_agent": "SENTINEL",
+            "artifact": {"pitch": "We promise 100% guaranteed revenue and guaranteed profit!"},
+        },
+    )
+    assert bad.status_code == 422
+    bad_body = bad.json()
+    assert bad_body["passed"] is False
+    assert "producer_self_certification_forbidden" in bad_body["critical_defects"]
+    assert "prohibited_unverified_revenue_guarantee" in bad_body["critical_defects"]

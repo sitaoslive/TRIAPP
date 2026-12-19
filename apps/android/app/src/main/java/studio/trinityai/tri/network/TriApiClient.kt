@@ -69,6 +69,40 @@ class TriApiClient(private val baseUrl: String) {
         )
     }
 
+    fun fetchPlatformCapabilities(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/integrity/capabilities?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchAcquisitionDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/acquisition/dashboard?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchScheduleCatalog(bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/schedules/catalog",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun explainKnowledge(workspaceId: String, query: String, bearerToken: String): Pair<Int, String> {
+        val escapedQuery = query.replace("\\", "\\\\").replace("\"", "\\\"")
+        return request(
+            method = "POST",
+            path = "/v1/memory/explain",
+            bearerToken = bearerToken,
+            jsonBody = """{"workspaceId":"$workspaceId","query":"$escapedQuery"}""",
+        )
+    }
+
     private fun request(
         method: String,
         path: String,

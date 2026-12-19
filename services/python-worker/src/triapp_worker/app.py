@@ -677,6 +677,53 @@ def create_app(
             content={"valid": True, "nodes_validated": len(node_map)},
         )
 
+    @app.post("/v1/sentinel/evaluate-artifact")
+    async def evaluate_sentinel_artifact(request: Request) -> JSONResponse:
+        """Part 18 Section 5: Independent SHA-256 SENTINEL artifact evaluation (Python parity)."""
+        import hashlib
+        import json as _json
+        import re
+
+        payload = await request.json()
+        producer = str(payload.get("producer_agent", "")).strip()
+        artifact = payload.get("artifact", {})
+        if not isinstance(artifact, dict):
+            artifact = {}
+        serialized = _json.dumps(artifact, sort_keys=True)
+        artifact_hash = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+        defects: list[str] = []
+        if producer.upper() == "SENTINEL":
+            defects.append("producer_self_certification_forbidden")
+        if len(artifact) == 0:
+            defects.append("empty_artifact_output")
+
+        secret_checks = [
+            (r"\bsk-[A-Za-z0-9]{16,}\b", "embedded_openai_secret_detected"),
+            (r"\bghp_[A-Za-z0-9]{20,}\b", "embedded_github_token_detected"),
+            (r"\bAKIA[0-9A-Z]{16}\b", "embedded_aws_key_detected"),
+            (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "embedded_private_key_detected"),
+        ]
+        for pat, code in secret_checks:
+            if re.search(pat, serialized):
+                defects.append(code)
+
+        if re.search(r"\b(TODO_PRODUCTION|TBD_PLACEHOLDER|MOCK_ONLY_RESULT|FAKE_SUCCESS)\b", serialized, re.IGNORECASE):
+            defects.append("production_placeholder_detected")
+        if re.search(r"\b(guaranteed\s+(revenue|profit|income|10x)|100%\s+guaranteed\s+roi)\b", serialized, re.IGNORECASE):
+            defects.append("prohibited_unverified_revenue_guarantee")
+
+        passed = len(defects) == 0
+        return JSONResponse(
+            status_code=200 if passed else 422,
+            content={
+                "evaluator_id": "SENTINEL_INDEPENDENT_PYTHON_V1",
+                "artifact_hash": artifact_hash,
+                "passed": passed,
+                "critical_defects": defects,
+            },
+        )
+
     return app
 
 

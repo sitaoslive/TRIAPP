@@ -620,3 +620,143 @@ export async function fetchRealtimeEventStreamSnapshot(
     rawSsePayload: await res.text(),
   };
 }
+
+export async function fetchPlatformCapabilityRegistry(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  capabilities: Array<{
+    capabilityId: string;
+    domain: string;
+    lifecycle: string;
+    evidenceBasis: string;
+    blocker: string | null;
+  }>;
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/integrity/capabilities?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Platform capability registry failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    capabilities: Array<{
+      capabilityId: string;
+      domain: string;
+      lifecycle: string;
+      evidenceBasis: string;
+      blocker: string | null;
+    }>;
+  };
+}
+
+export async function explainWorkspaceKnowledge(
+  apiBaseUrl: string,
+  workspaceId: string,
+  query: string,
+  bearerToken: string,
+): Promise<{
+  explanation: {
+    query: string;
+    matchedRecords: Array<{ id: string; content: string; provenance: string; confidence: number }>;
+    activeConflicts: Array<{ recordAId: string; recordBId: string; reason: string }>;
+    explanationSummary: string;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/memory/explain`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({ workspaceId, query }),
+  });
+  if (!res.ok) {
+    throw new Error(`Knowledge explain failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    explanation: {
+      query: string;
+      matchedRecords: Array<{ id: string; content: string; provenance: string; confidence: number }>;
+      activeConflicts: Array<{ recordAId: string; recordBId: string; reason: string }>;
+      explanationSummary: string;
+    };
+  };
+}
+
+export async function fetchGhlCapabilityMatrix(
+  apiBaseUrl: string,
+  bearerToken: string,
+): Promise<{
+  capabilities: Array<{ capability: string; support: string; sourceOfTruth: string }>;
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/ghl/capabilities`, {
+    cache: "no-store",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`GHL capability matrix failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    capabilities: Array<{ capability: string; support: string; sourceOfTruth: string }>;
+  };
+}
+
+export async function fetchAutonomousScheduleCatalog(
+  apiBaseUrl: string,
+  bearerToken: string,
+): Promise<{
+  timezone: string;
+  totalSchedules: number;
+  schedules: Array<{ scheduleKey: string; name: string; cronExpression: string }>;
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/schedules/catalog`, {
+    cache: "no-store",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Autonomous schedule catalog failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    timezone: string;
+    totalSchedules: number;
+    schedules: Array<{ scheduleKey: string; name: string; cronExpression: string }>;
+  };
+}
+
+export async function createYouTubeProductionPlan(
+  apiBaseUrl: string,
+  input: {
+    workspaceId: string;
+    channelHandle: string;
+    format: "educational_faceless" | "original_ranking_editorial" | "product_showcase";
+    topic: string;
+    licenseType: "original_trinity" | "licensed_stock" | "public_domain" | "unauthorized_viral_clip";
+    rankingTopics?: string[];
+  },
+  bearerToken: string,
+): Promise<{ plan: { id: string; rightsValidated: boolean; revenueStatus: string } }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/youtube/plans`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`YouTube production plan failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    plan: { id: string; rightsValidated: boolean; revenueStatus: string };
+  };
+}

@@ -500,3 +500,13 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Added `YouTubeBusinessEngine` with mandatory rights validation (strictly blocking `unauthorized_viral_clip` with `403`), native `original_ranking_editorial` builder, and honest `forecast_only_unverified` ad revenue tracking, wired to `POST /v1/youtube/plans` and `GET /v1/youtube/plans`.
 - **Canonical 21-Schedule Autonomous Operating Catalog (`apps/api/src/modules/workflows/autonomous-scheduler.ts` & `apps/api/src/workers/render-cron-dispatcher.ts`):**
   - Registered all 21 Part 18 Section 27 schedules in `America/Bogota` (`GET /v1/schedules/catalog`) and wired automatic stale budget reservation recovery into `runCentralScheduleDispatcher`.
+
+## Milestone 25 — Full-Stack Part 18 Parity (Web Console, Android TRI, Python SENTINEL & Live Supabase `anon=0` / `64/64` RLS Proof)
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Security Verified** (`64/64` `triapp` tables with `relrowsecurity = true`, `0` RLS-disabled tables, `0` `anon` table grants on live `Trinityai`, `136` HTTP routes, `30` registered UI actions).
+- **Trinity HQ Web Console & Action Registry (`apps/web/src/lib/api-client.ts`, `action-registry.ts`, `web-client-and-registry.test.ts`):**
+  - Wired & E2E-tested `fetchPlatformCapabilityRegistry`, `explainWorkspaceKnowledge`, `fetchGhlCapabilityMatrix`, `fetchAutonomousScheduleCatalog`, and `createYouTubeProductionPlan` (`30` registered frontend actions, `0` disconnected actions).
+- **TRI Native Android Client (`apps/android/app/src/main/java/studio/trinityai/tri/network/TriApiClient.kt`):**
+  - Added typed Kotlin endpoints for `fetchPlatformCapabilities`, `fetchAcquisitionDashboard`, `fetchScheduleCatalog`, and `explainKnowledge` with zero hardcoded secrets.
+- **Python Worker Independent SENTINEL Parity (`services/python-worker/src/triapp_worker/app.py`, `tests/test_worker.py`):**
+  - Added `POST /v1/sentinel/evaluate-artifact` (`SENTINEL_INDEPENDENT_PYTHON_V1`) enforcing SHA-256 hashing, producer separation, secret/placeholder scanning, and prohibited revenue-guarantee blocking.

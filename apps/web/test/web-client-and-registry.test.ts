@@ -9,12 +9,17 @@ import { createLogger } from "../../api/src/logging/logger.js";
 import { FRONTEND_ACTION_REGISTRY } from "../src/lib/action-registry.js";
 import {
   autoBuildSkillFromRequest,
+  createYouTubeProductionPlan,
   emergencyPauseWorkspaceSkills,
+  explainWorkspaceKnowledge,
   fetchAcquisitionDashboard,
   fetchApexBriefing,
+  fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
+  fetchGhlCapabilityMatrix,
   fetchIntegrationsHealth,
   fetchIntegrityDashboard,
+  fetchPlatformCapabilityRegistry,
   fetchRealtimeEventStreamSnapshot,
   fetchRenderReadiness,
   fetchRevenueOffers,
@@ -172,5 +177,33 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
     expect(sse.contentType).toContain("text/event-stream");
     expect(sse.rawSsePayload).toContain("event: prospect.discovered");
     expect(sse.rawSsePayload).toContain("event: heartbeat");
+
+    // 10. Part 18 Web Client Wiring: Platform Capabilities, Knowledge OS, GHL Matrix, 21 Schedules & YouTube Plan
+    const platCaps = await fetchPlatformCapabilityRegistry(baseUrl, workspaceId, token);
+    expect(platCaps.capabilities.some((c) => c.capabilityId === "core.supabase.schema_rls")).toBe(true);
+
+    const knowledge = await explainWorkspaceKnowledge(baseUrl, workspaceId, "Casa Verde", token);
+    expect(knowledge.explanation.query).toBe("Casa Verde");
+
+    const ghlCaps = await fetchGhlCapabilityMatrix(baseUrl, token);
+    expect(ghlCaps.capabilities.some((c) => c.capability === "contacts.upsert")).toBe(true);
+
+    const schedCatalog = await fetchAutonomousScheduleCatalog(baseUrl, token);
+    expect(schedCatalog.timezone).toBe("America/Bogota");
+    expect(schedCatalog.totalSchedules).toBe(21);
+
+    const ytPlan = await createYouTubeProductionPlan(
+      baseUrl,
+      {
+        workspaceId,
+        channelHandle: "@trinitystudio",
+        format: "original_ranking_editorial",
+        topic: "Top 3 Original Brand Films",
+        licenseType: "original_trinity",
+      },
+      token,
+    );
+    expect(ytPlan.plan.rightsValidated).toBe(true);
+    expect(ytPlan.plan.revenueStatus).toBe("forecast_only_unverified");
   });
 });
