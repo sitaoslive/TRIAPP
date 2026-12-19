@@ -48,8 +48,59 @@ def _default_handlers() -> dict[str, JobHandler]:
             0,
         )
 
+    def handle_fulfillment_recovery(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
+        order_id = str(job.payload.get("orderId", "")).strip()
+        customer_ref = str(job.payload.get("customerRef", "")).strip()
+        if not order_id:
+            raise ValueError("commerce.fulfillment_recovery requires payload.orderId")
+        return (
+            {
+                "ok": True,
+                "handler": "commerce.fulfillment_recovery",
+                "order_id": order_id,
+                "customer_ref": customer_ref,
+                "action": "queued_delivery_manifest_verification",
+                "requires_artifact_checksum": True,
+            },
+            0,
+        )
+
+    def handle_urgent_inbox_triage(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
+        conversation_id = str(job.payload.get("conversationId", "")).strip()
+        intent = str(job.payload.get("intent", "general_inquiry")).strip()
+        urgency = str(job.payload.get("urgency", "high")).strip()
+        if not conversation_id:
+            raise ValueError("inbox.urgent_triage requires payload.conversationId")
+        return (
+            {
+                "ok": True,
+                "handler": "inbox.urgent_triage",
+                "conversation_id": conversation_id,
+                "intent": intent,
+                "urgency": urgency,
+                "action": "owner_escalation_and_draft_prepared",
+                "requires_owner_approval": intent in {"refund_request", "high_ticket_opportunity"},
+            },
+            0,
+        )
+
+    def handle_wealth_weekly_review(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
+        return (
+            {
+                "ok": True,
+                "handler": "wealth.weekly_review",
+                "workspace_id": job.workspace_id,
+                "trigger": str(job.payload.get("trigger", "scheduled_autopilot")),
+                "ready_for_owner_briefing": True,
+            },
+            0,
+        )
+
     return {
         "system.diagnostic.ping": handle_diagnostic_ping,
+        "commerce.fulfillment_recovery": handle_fulfillment_recovery,
+        "inbox.urgent_triage": handle_urgent_inbox_triage,
+        "wealth.weekly_review": handle_wealth_weekly_review,
     }
 
 

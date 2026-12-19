@@ -685,3 +685,62 @@ def test_python_independent_sentinel_artifact_evaluator() -> None:
     assert bad_body["passed"] is False
     assert "producer_self_certification_forbidden" in bad_body["critical_defects"]
     assert "prohibited_unverified_revenue_guarantee" in bad_body["critical_defects"]
+
+
+def test_python_worker_executes_autonomous_autopilot_job_types() -> None:
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        jobs = [
+            (
+                "job-auto-1",
+                "ws-1",
+                "commerce.fulfillment_recovery",
+                "autopilot:fulfillment:ord-1",
+                json.dumps({"orderId": "ord-1", "customerRef": "vip@brand.co"}),
+            ),
+            (
+                "job-auto-2",
+                "ws-1",
+                "inbox.urgent_triage",
+                "autopilot:inbox:conv-1",
+                json.dumps({"conversationId": "conv-1", "intent": "refund_request", "urgency": "critical"}),
+            ),
+            (
+                "job-auto-3",
+                "ws-1",
+                "wealth.weekly_review",
+                "autopilot:wealth:wk-1",
+                json.dumps({"trigger": "render_autopilot"}),
+            ),
+        ]
+        for job_id, ws_id, job_type, idemp, payload_json in jobs:
+            db.execute(
+                """
+                INSERT INTO nexus_jobs (
+                  id, workspace_id, job_type, idempotency_key, status,
+                  estimated_cost_cents, payload_json, created_at, updated_at
+                ) VALUES ($1, $2, $3, $4, 'pending', 0, $5, $6, $7)
+                """,
+                (job_id, ws_id, job_type, idemp, payload_json, now, now),
+            )
+
+        client = TestClient(create_app(config=WorkerConfig(worker_id="autopilot-worker"), db=db))
+        completed_types: list[str] = []
+        for _ in range(3):
+            tick = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+            assert tick.status_code == 200
+            body = tick.json()
+            assert body["outcome"] == "completed"
+            completed_types.append(body["job_type"])
+
+        assert completed_types == [
+            "commerce.fulfillment_recovery",
+            "inbox.urgent_triage",
+            "wealth.weekly_review",
+        ]
+        idle = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+        assert idle.status_code == 200
+        assert idle.json()["outcome"] == "idle"
+    finally:
+        db.close()

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T12:00:00.083Z",
-  "headSha": "b4a3aaf",
+  "generatedAt": "2026-12-19T12:02:33.224Z",
+  "headSha": "40e058f",
   "scopeDisclaimer": "Static & sandbox verification passed; live external provider & physical Android device verification remain externally blocked until credentials/hardware are supplied.",
   "staticIntegrity": {
     "passed": true,
