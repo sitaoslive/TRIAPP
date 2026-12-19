@@ -1,0 +1,937 @@
+{
+  "generatedAt": "2026-12-19T00:44:08.104Z",
+  "headSha": "8f1cc53",
+  "totals": {
+    "exportedSymbols": 77,
+    "httpRoutes": 80,
+    "duplicateRoutes": 0,
+    "databaseTables": 48,
+    "registeredUiActions": 11
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/v1/workspaces"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workspaces"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/financial/policies"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/nexus/jobs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/nexus/jobs/lease"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/nexus/heartbeats"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/nexus/heartbeats"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hermes/dispatches"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/controls/emergency"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sentinel/inspect"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/complete"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/memory"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/memory"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/products"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/orders"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/orders/verify-payment"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/pnl"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/approvals"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/approvals/decide"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/approvals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/audit-logs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agents"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/flags"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/flags/check"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/assets"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/assets"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/webhooks/ingest"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hermes/sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skills"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skills/promote"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mcp/servers"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/mcp/servers"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/knowledge/documents"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/command"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/voice/sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/voice/utterance"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/voice/interrupt-audio"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/voice/cancel-operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/proactive/evaluate"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/capabilities"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/teams"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/delegations/validate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/brands"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/campaigns"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/jobs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/schedules"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hermes/sessions/resume"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/products"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/campaigns/transition"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/scenes"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/timelines"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/carousels"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/cinema/schedules/confirm"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/models"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agent-manager/models"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/route"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agent-manager/dashboard"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/subscriptions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/images/owner-assisted"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/prompts"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/knowledge-packs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/plans/validate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/cache/invalidate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/reconcile"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hermes/sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hermes/sessions/close"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agent-manager/slash-commands"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/slash-commands/execute"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/semantic-cache/put"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agent-manager/semantic-cache/lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agent-manager/providers/health"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/integrity/dashboard"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/integrity/journeys"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/integrity/journeys"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/integrity/evidence"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/integrity/synthetic-probe"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/integrity/release-gate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/integrity/repairs"
+    }
+  ],
+  "databaseTables": [
+    "workspaces",
+    "workspace_memberships",
+    "budget_policies",
+    "budget_reservations",
+    "event_outbox",
+    "nexus_jobs",
+    "worker_heartbeats",
+    "hermes_suppressions",
+    "hermes_dispatches",
+    "emergency_controls",
+    "projects",
+    "missions",
+    "memory_records",
+    "quality_inspections",
+    "products",
+    "orders",
+    "entitlements",
+    "financial_transactions",
+    "audit_logs",
+    "tool_invocations",
+    "approval_requests",
+    "model_usage_logs",
+    "feature_flags",
+    "webhook_receipts",
+    "private_assets",
+    "hermes_sessions",
+    "skills_registry",
+    "mcp_servers",
+    "knowledge_documents",
+    "brand_profiles",
+    "product_references",
+    "creative_campaigns",
+    "creative_scenes",
+    "media_generation_jobs",
+    "editable_timelines",
+    "carousel_compositions",
+    "publication_schedules",
+    "model_registry",
+    "prompt_registry",
+    "knowledge_packs",
+    "inference_cache",
+    "routing_decisions",
+    "subscription_entitlements",
+    "semantic_cache_entries",
+    "certification_evidence",
+    "journey_certifications",
+    "system_health_probes",
+    "repair_incidents"
+  ],
+  "uiActions": [
+    "NAV_HOME",
+    "NAV_APEX",
+    "NAV_WORKSPACES",
+    "NAV_STUDIO",
+    "NAV_CONTROL",
+    "VERIFY_BACKEND_HEALTH",
+    "LOAD_WORKSPACES",
+    "LOAD_CAPABILITIES",
+    "SEND_APEX_COMMAND",
+    "LOAD_INTEGRITY_CENTER",
+    "RUN_SYNTHETIC_PROBES"
+  ],
+  "symbols": [
+    {
+      "language": "typescript",
+      "file": "apps/api/src/app.ts",
+      "kind": "function",
+      "symbol": "buildApiApplication",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/config/env.ts",
+      "kind": "function",
+      "symbol": "loadConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/db/postgres.ts",
+      "kind": "class",
+      "symbol": "PostgresDatabaseClient",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/db/postgres.ts",
+      "kind": "class",
+      "symbol": "UnconfiguredDatabaseClient",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/db/schema.ts",
+      "kind": "function",
+      "symbol": "applyCoreSchema",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/db/sqlite.ts",
+      "kind": "class",
+      "symbol": "SqliteDatabaseClient",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "AppError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "ValidationError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "AuthenticationError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "AuthorizationError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "NotFoundError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "ConflictError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "BudgetPolicyError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "PolicyBlockedError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "DatabaseError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "class",
+      "symbol": "ServiceUnavailableError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/errors/app-error.ts",
+      "kind": "function",
+      "symbol": "normalizeUnknownError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/routes.ts",
+      "kind": "function",
+      "symbol": "createCoreRoutes",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/server.ts",
+      "kind": "function",
+      "symbol": "setSecurityHeaders",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/server.ts",
+      "kind": "function",
+      "symbol": "sendJson",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/server.ts",
+      "kind": "function",
+      "symbol": "readJsonBody",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/server.ts",
+      "kind": "function",
+      "symbol": "createApiServer",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/logger.ts",
+      "kind": "function",
+      "symbol": "redactSensitiveData",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/logger.ts",
+      "kind": "function",
+      "symbol": "createLogger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "kind": "class",
+      "symbol": "UniversalAgentManager",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-manager/cache-engine.ts",
+      "kind": "class",
+      "symbol": "InferenceCacheEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-manager/circuit-breaker.ts",
+      "kind": "class",
+      "symbol": "ProviderCircuitBreaker",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-manager/semantic-cache.ts",
+      "kind": "class",
+      "symbol": "SemanticCacheEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "kind": "class",
+      "symbol": "SlashCommandEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/agent-registry.ts",
+      "kind": "class",
+      "symbol": "AgentManifestRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/team-delegation.ts",
+      "kind": "class",
+      "symbol": "SpecialistDelegationService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/team-delegation.ts",
+      "kind": "class",
+      "symbol": "AgentEvaluationRunner",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/assets/asset-service.ts",
+      "kind": "class",
+      "symbol": "PrivateAssetService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/token-service.ts",
+      "kind": "class",
+      "symbol": "AuthTokenService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capabilities/capability-store.ts",
+      "kind": "class",
+      "symbol": "CapabilityStoreService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/cinema-service.ts",
+      "kind": "class",
+      "symbol": "CinemaService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/providers.ts",
+      "kind": "function",
+      "symbol": "buildStructuredImagePrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/providers.ts",
+      "kind": "function",
+      "symbol": "buildLtxMotionPrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/providers.ts",
+      "kind": "class",
+      "symbol": "OpenAiImageAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/providers.ts",
+      "kind": "class",
+      "symbol": "LtxDirectVideoAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "kind": "class",
+      "symbol": "CommerceAndFinancialLedger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/control/emergency-controls.ts",
+      "kind": "class",
+      "symbol": "EmergencyControlsService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/events/outbox-service.ts",
+      "kind": "class",
+      "symbol": "EventOutboxService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/financial/financial-governor.ts",
+      "kind": "class",
+      "symbol": "FinancialGovernor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/flags/feature-flags.ts",
+      "kind": "class",
+      "symbol": "FeatureFlagService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/governance/governance-service.ts",
+      "kind": "class",
+      "symbol": "GovernanceService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/hermes/hermes-router.ts",
+      "kind": "function",
+      "symbol": "isWithinQuietHours",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/hermes/hermes-router.ts",
+      "kind": "class",
+      "symbol": "HermesRouter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/hermes/hermes-session-service.ts",
+      "kind": "class",
+      "symbol": "HermesSessionService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "kind": "class",
+      "symbol": "SystemIntegrityEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/command-router.ts",
+      "kind": "class",
+      "symbol": "JarvisCommandRouter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/knowledge/document-ingestion.ts",
+      "kind": "class",
+      "symbol": "DocumentIngestionService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/mcp/mcp-registry.ts",
+      "kind": "class",
+      "symbol": "McpServerRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/memory/memory-service.ts",
+      "kind": "class",
+      "symbol": "ScopedMemoryService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/missions/mission-engine.ts",
+      "kind": "class",
+      "symbol": "MissionAndSentinelEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "kind": "class",
+      "symbol": "NexusOrchestrator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "kind": "class",
+      "symbol": "ProactiveTriggerEvaluator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/http-adapters.ts",
+      "kind": "class",
+      "symbol": "OmniRouteHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/http-adapters.ts",
+      "kind": "class",
+      "symbol": "NeokensHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/model-gateway.ts",
+      "kind": "class",
+      "symbol": "CanonicalModelGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/skills/skill-registry.ts",
+      "kind": "class",
+      "symbol": "SkillRegistryService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/tools/tool-gateway.ts",
+      "kind": "class",
+      "symbol": "ToolGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/voice/voice-session-service.ts",
+      "kind": "class",
+      "symbol": "VoiceSessionService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/webhooks/webhook-gateway.ts",
+      "kind": "class",
+      "symbol": "WebhookGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "kind": "function",
+      "symbol": "hasRequiredRole",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "kind": "class",
+      "symbol": "WorkspaceService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/components/OwnerConsole.tsx",
+      "kind": "function",
+      "symbol": "OwnerConsole",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "probeBackendHealth",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchCapabilitySnapshot",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchWorkspaces",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "sendJarvisCommand",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchRoutingDashboard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchIntegrityDashboard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "triggerSyntheticProbes",
+      "classification": "verified"
+    },
+    {
+      "language": "python",
+      "file": "services/python-worker/src/triapp_worker/app.py",
+      "kind": "function",
+      "symbol": "create_app",
+      "classification": "verified"
+    },
+    {
+      "language": "python",
+      "file": "services/python-worker/src/triapp_worker/logging_utils.py",
+      "kind": "function",
+      "symbol": "redact_string",
+      "classification": "verified"
+    },
+    {
+      "language": "python",
+      "file": "services/python-worker/src/triapp_worker/logging_utils.py",
+      "kind": "function",
+      "symbol": "redact_value",
+      "classification": "verified"
+    }
+  ]
+}

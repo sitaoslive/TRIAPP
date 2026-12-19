@@ -275,3 +275,21 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
   - `npm.cmd run test`: PASS (**25/25 files, 70/70 tests**, including `part05-advanced-modules.test.ts` with real local HTTP server transport tests).
   - `pytest`: PASS (**14/14 tests**). Total: **84/84 automated tests passing**.
+
+## Milestone 12 — Part 06 Universal System Integrity Engine & Production Certification
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`triapp` schema: **48/48 tables**, **48/48 RLS policies**).
+- **Database Migration (`supabase/migrations/20261218000010_triapp_integrity_engine.sql`):**
+  - Applied live to Supabase `Trinityai` (`triapp.certification_evidence`, `triapp.journey_certifications`, `triapp.system_health_probes`, `triapp.repair_incidents`) with RLS (`TO authenticated`) and SQLite parity across TypeScript and Python.
+- **Backend Integrity Engine (`apps/api/src/modules/integrity/integrity-engine.ts`):**
+  - Canonical `J01`–`J35` Universal Journey Certification catalog, Certification Evidence Ledger, bounded `$0` non-destructive synthetic monitoring probes (8-state health taxonomy), deterministic Release Gate evaluator, and policy-bounded Autonomous Repair Incident workflow (strictly blocking mutations to financial limits, permissions, or governance policies).
+  - Wired HTTP endpoints: `/v1/integrity/{dashboard,journeys,evidence,synthetic-probe,release-gate,repairs}`.
+- **Static Dependency Graph, Architecture Map, Function/Route/Env Inventory & Certification CLI (`scripts/integrity-engine.mjs` / `npm run integrity:audit`):**
+  - Generated `docs/integrity/DEPENDENCY_GRAPH.json` (`64` nodes, `191` edges, `0` cycles, `0` fitness violations), `docs/integrity/ARCHITECTURE_MAP.md`, `docs/integrity/FUNCTION_INVENTORY.json` (`80` routes, `0` duplicates, `48` tables, `77` exported symbols, `11` registered UI actions), `docs/integrity/ENV_CONFIG_REGISTRY.json` (`60` variables), and `docs/integrity/RELEASE_CERTIFICATION_REPORT.json`.
+- **Owner-Facing Integrity Center UI (`apps/web/src/components/OwnerConsole.tsx`, `api-client.ts`, `action-registry.ts`) & CI Pipeline (`.github/workflows/ci.yml`).**
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`0` cycles, `0` fitness violations, `0` duplicate routes).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**26/26 files, 73/73 tests**, including `part06-integrity-engine.test.ts` with seeded property-based financial/6-workspace isolation invariants and adversarial security tests).
+  - `pytest`: PASS (**14/14 tests**). Total: **87/87 automated tests passing**.

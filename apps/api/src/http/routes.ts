@@ -26,6 +26,7 @@ import type { FeatureFlagService } from "../modules/flags/feature-flags.js";
 import type { GovernanceService } from "../modules/governance/governance-service.js";
 import type { HermesRouter } from "../modules/hermes/hermes-router.js";
 import type { HermesSessionService } from "../modules/hermes/hermes-session-service.js";
+import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
@@ -717,6 +718,73 @@ const SemanticCacheLookupBodySchema = z
   })
   .strict();
 
+const RecordEvidenceBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    capabilityId: z.string().min(1),
+    requirementId: z.string().min(1),
+    testId: z.string().min(1),
+    environment: z.enum(["development", "test", "sandbox", "staging", "production"]),
+    sourceCommit: z.string().min(1),
+    verificationMethod: z.enum([
+      "static_verification",
+      "simulated_verification",
+      "sandbox_verification",
+      "live_integration_verification",
+      "physical_device_verification",
+      "production_verification",
+    ]),
+    result: z.enum(["passed", "failed", "blocked"]),
+    evidenceRef: z.string().min(1),
+    limitations: z.string().optional(),
+    expiresAt: z.string().optional(),
+  })
+  .strict();
+
+const UpsertJourneyBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    journeyId: z.string().min(1),
+    status: z.enum([
+      "unverified",
+      "static_verified",
+      "sandbox_verified",
+      "live_verified",
+      "physical_device_verified",
+      "externally_blocked",
+      "failed",
+    ]),
+    verificationMethod: z.enum([
+      "static_verification",
+      "simulated_verification",
+      "sandbox_verification",
+      "live_integration_verification",
+      "physical_device_verification",
+      "production_verification",
+    ]),
+    evidenceRef: z.string().min(1),
+    blockerReason: z.string().nullable().optional(),
+  })
+  .strict();
+
+const SyntheticProbeBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+  })
+  .strict();
+
+const RecordRepairBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    capabilityId: z.string().min(1),
+    severity: z.enum(["low", "medium", "high", "critical"]),
+    rootCause: z.string().min(1),
+    regressionTestRef: z.string().min(1),
+    proposedBranch: z.string().min(1),
+    touchesGovernanceOrFinance: z.boolean().default(false),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -764,6 +832,7 @@ export interface CoreRouteServices {
   slashCommands: SlashCommandEngine;
   omnirouteAdapter: OmniRouteHttpAdapter;
   neokensAdapter: NeokensHttpAdapter;
+  integrity: SystemIntegrityEngine;
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
@@ -1927,6 +1996,112 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             },
           },
         });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/integrity/dashboard",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const dashboard = await services.integrity.getIntegrityDashboard(
+          workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { dashboard });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/integrity/journeys",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const journeys = await services.integrity.listJourneys(workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { journeys });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/integrity/journeys",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(UpsertJourneyBodySchema, await readJsonBody(ctx.req));
+        const journey = await services.integrity.upsertJourneyCertification({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          journeyId: body.journeyId,
+          status: body.status,
+          verificationMethod: body.verificationMethod,
+          evidenceRef: body.evidenceRef,
+          ...(body.blockerReason !== undefined ? { blockerReason: body.blockerReason } : {}),
+        });
+        sendJson(ctx.res, 200, { journey });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/integrity/evidence",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RecordEvidenceBodySchema, await readJsonBody(ctx.req));
+        const evidence = await services.integrity.recordEvidence({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          capabilityId: body.capabilityId,
+          requirementId: body.requirementId,
+          testId: body.testId,
+          environment: body.environment,
+          sourceCommit: body.sourceCommit,
+          verificationMethod: body.verificationMethod,
+          result: body.result,
+          evidenceRef: body.evidenceRef,
+          ...(body.limitations !== undefined ? { limitations: body.limitations } : {}),
+          ...(body.expiresAt !== undefined ? { expiresAt: body.expiresAt } : {}),
+        });
+        sendJson(ctx.res, 201, { evidence });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/integrity/synthetic-probe",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(SyntheticProbeBodySchema, await readJsonBody(ctx.req));
+        const probes = await services.integrity.runSyntheticProbes(
+          body.workspaceId,
+          principal.userId,
+        );
+        sendJson(ctx.res, 200, { probes });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/integrity/release-gate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const gate = await services.integrity.evaluateReleaseGate(workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { gate });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/integrity/repairs",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RecordRepairBodySchema, await readJsonBody(ctx.req));
+        const repair = await services.integrity.recordRepairIncident({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          capabilityId: body.capabilityId,
+          severity: body.severity,
+          rootCause: body.rootCause,
+          regressionTestRef: body.regressionTestRef,
+          proposedBranch: body.proposedBranch,
+          touchesGovernanceOrFinance: body.touchesGovernanceOrFinance,
+        });
+        sendJson(ctx.res, 201, { repair });
       },
     },
   ];

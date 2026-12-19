@@ -632,6 +632,67 @@ CREATE TABLE IF NOT EXISTS semantic_cache_entries (
 
 CREATE INDEX IF NOT EXISTS idx_semantic_cache_scope
   ON semantic_cache_entries (workspace_id, route_id, prompt_version, dependency_version, expires_at);
+
+CREATE TABLE IF NOT EXISTS certification_evidence (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  capability_id TEXT NOT NULL,
+  requirement_id TEXT NOT NULL,
+  test_id TEXT NOT NULL,
+  environment TEXT NOT NULL CHECK (environment IN ('development', 'test', 'sandbox', 'staging', 'production')),
+  source_commit TEXT NOT NULL,
+  verification_method TEXT NOT NULL CHECK (verification_method IN (
+    'static_verification', 'simulated_verification', 'sandbox_verification',
+    'live_integration_verification', 'physical_device_verification', 'production_verification'
+  )),
+  result TEXT NOT NULL CHECK (result IN ('passed', 'failed', 'blocked')),
+  evidence_ref TEXT NOT NULL,
+  limitations TEXT NOT NULL DEFAULT '',
+  expires_at TEXT,
+  executed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS journey_certifications (
+  journey_id TEXT NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN (
+    'unverified', 'static_verified', 'sandbox_verified',
+    'live_verified', 'physical_device_verified', 'externally_blocked', 'failed'
+  )),
+  verification_method TEXT NOT NULL,
+  evidence_ref TEXT NOT NULL DEFAULT '',
+  blocker_reason TEXT,
+  last_verified_at TEXT NOT NULL,
+  PRIMARY KEY (journey_id, workspace_id)
+);
+
+CREATE TABLE IF NOT EXISTS system_health_probes (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  component TEXT NOT NULL,
+  health_state TEXT NOT NULL CHECK (health_state IN (
+    'verified_operational', 'degraded', 'unavailable', 'authentication_required',
+    'quota_exhausted', 'budget_blocked', 'unverified', 'disabled'
+  )),
+  latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms >= 0),
+  details_json TEXT NOT NULL DEFAULT '{}',
+  checked_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS repair_incidents (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  capability_id TEXT NOT NULL,
+  severity TEXT NOT NULL CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+  root_cause TEXT NOT NULL,
+  regression_test_ref TEXT NOT NULL,
+  proposed_branch TEXT NOT NULL,
+  touches_governance_or_finance INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('open', 'reproduced', 'patch_proposed', 'verified', 'rejected_policy')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

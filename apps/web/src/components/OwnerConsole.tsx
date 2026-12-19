@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchCapabilitySnapshot,
+  fetchIntegrityDashboard,
   fetchRoutingDashboard,
   fetchWorkspaces,
   probeBackendHealth,
   sendJarvisCommand,
+  triggerSyntheticProbes,
   type CapabilitySnapshotResponse,
+  type IntegrityDashboardResponse,
   type JarvisCommandApiResponse,
   type LiveBackendProbe,
   type RoutingDashboardResponse,
@@ -44,6 +47,9 @@ export function OwnerConsole() {
   );
   const [routingDashboard, setRoutingDashboard] = useState<
     RoutingDashboardResponse["dashboard"] | null
+  >(null);
+  const [integrityDashboard, setIntegrityDashboard] = useState<
+    IntegrityDashboardResponse["dashboard"] | null
   >(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
@@ -86,14 +92,35 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const [capData, dashData] = await Promise.all([
+      const [capData, dashData, intData] = await Promise.all([
         fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
         fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchIntegrityDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
       ]);
       setCapabilities(capData.capabilities);
       setRoutingDashboard(dashData.dashboard);
+      setIntegrityDashboard(intData.dashboard);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
+    }
+  };
+
+  const handleRunSyntheticProbes = async () => {
+    setActionError(null);
+    if (!bearerToken.trim() || !workspaceId.trim()) {
+      setActionError("Owner bearer token and workspaceId are required.");
+      return;
+    }
+    try {
+      await triggerSyntheticProbes(API_BASE_URL, workspaceId.trim(), bearerToken.trim());
+      const intData = await fetchIntegrityDashboard(
+        API_BASE_URL,
+        workspaceId.trim(),
+        bearerToken.trim(),
+      );
+      setIntegrityDashboard(intData.dashboard);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to run synthetic probes");
     }
   };
 
@@ -257,25 +284,34 @@ export function OwnerConsole() {
 
         {active === "STUDIO" && (
           <p className="muted">
-            Creative Factory &amp; SENTINEL Inspection. External media providers (LTX, fal.ai,
-            ElevenLabs) remain disabled until authorized and verified against the USD $5/day prepaid
-            Financial Governor.
+            Creative Factory &amp; SENTINEL Inspection. External media providers (OpenAI Images,
+            Direct LTX Video, ElevenLabs; fal.ai forbidden) remain disabled until authorized and
+            verified against the USD $5/day prepaid Financial Governor.
           </p>
         )}
 
         {active === "CONTROL" && (
           <>
             <p className="muted">
-              Live Capability Center, Financial Governor (USD $5/day prepaid ceiling), NEXUS worker
-              heartbeats, and Owner Emergency Controls.
+              Live Capability Center, Integrity Center (J01–J35), Financial Governor (USD $5/day
+              prepaid ceiling), NEXUS worker heartbeats, and Owner Emergency Controls.
             </p>
-            <button
-              type="button"
-              className="action-btn"
-              onClick={() => void handleLoadCapabilities()}
-            >
-              Load Live Capabilities
-            </button>
+            <div className="status-row">
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handleLoadCapabilities()}
+              >
+                Load Capabilities &amp; Integrity Center
+              </button>
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => void handleRunSyntheticProbes()}
+              >
+                Run Synthetic Probes ($0)
+              </button>
+            </div>
             {capabilities && (
               <div className="status-row">
                 <div className="status-chip">DB: {capabilities.database.status}</div>
@@ -296,6 +332,25 @@ export function OwnerConsole() {
                 </div>
                 <div className="status-chip">
                   Est. Spend: {routingDashboard.totalEstimatedCostCents}¢
+                </div>
+              </div>
+            )}
+            {integrityDashboard && (
+              <div className="status-row">
+                <div className="status-chip">
+                  Release Gate:{" "}
+                  {integrityDashboard.releaseGate.approvedForProduction ? "APPROVED" : "BLOCKED"}
+                </div>
+                <div className="status-chip">
+                  Journeys: {integrityDashboard.journeySummary.sandboxVerified} sandbox /{" "}
+                  {integrityDashboard.journeySummary.liveVerified} live /{" "}
+                  {integrityDashboard.journeySummary.externallyBlocked} externally blocked
+                </div>
+                <div className="status-chip">
+                  Open Repairs: {integrityDashboard.openRepairIncidents}
+                </div>
+                <div className="status-chip">
+                  Evidence Records: {integrityDashboard.recentEvidenceCount}
                 </div>
               </div>
             )}

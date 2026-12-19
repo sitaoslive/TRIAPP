@@ -85,4 +85,20 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Returns deterministic error or fail-closed LLM notice without fake output",
     testReference: "apps/api/test/prompt03-intelligence.test.ts",
   },
+  {
+    actionId: "LOAD_INTEGRITY_CENTER",
+    intent: "Fetch live Part 06 Integrity Center release gate & J01–J35 journey evidence",
+    requiredPermission: "authenticated",
+    target: "GET /v1/integrity/dashboard",
+    errorBehavior: "Fails closed and reports error without fabricating completion metrics",
+    testReference: "apps/api/test/part06-integrity-engine.test.ts",
+  },
+  {
+    actionId: "RUN_SYNTHETIC_PROBES",
+    intent: "Execute bounded $0 non-destructive synthetic probes against backend components",
+    requiredPermission: "authenticated",
+    target: "POST /v1/integrity/synthetic-probe",
+    errorBehavior: "Reports real component health taxonomy without masking missing credentials",
+    testReference: "apps/api/test/part06-integrity-engine.test.ts",
+  },
 ] as const;

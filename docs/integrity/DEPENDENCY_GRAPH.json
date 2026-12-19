@@ -1,0 +1,1031 @@
+{
+  "generatedAt": "2026-12-19T00:44:08.104Z",
+  "headSha": "8f1cc53",
+  "nodeCount": 64,
+  "edgeCount": 191,
+  "circularDependencies": [],
+  "fitnessViolations": [],
+  "nodes": [
+    "apps/api/src/app.ts",
+    "apps/api/src/config/env.ts",
+    "apps/api/src/db/postgres.ts",
+    "apps/api/src/db/schema.ts",
+    "apps/api/src/db/sqlite.ts",
+    "apps/api/src/db/types.ts",
+    "apps/api/src/errors/app-error.ts",
+    "apps/api/src/http/routes.ts",
+    "apps/api/src/http/server.ts",
+    "apps/api/src/index.ts",
+    "apps/api/src/logging/logger.ts",
+    "apps/api/src/modules/agent-manager/agent-manager.ts",
+    "apps/api/src/modules/agent-manager/cache-engine.ts",
+    "apps/api/src/modules/agent-manager/circuit-breaker.ts",
+    "apps/api/src/modules/agent-manager/semantic-cache.ts",
+    "apps/api/src/modules/agent-manager/slash-commands.ts",
+    "apps/api/src/modules/agents/agent-registry.ts",
+    "apps/api/src/modules/agents/team-delegation.ts",
+    "apps/api/src/modules/assets/asset-service.ts",
+    "apps/api/src/modules/auth/token-service.ts",
+    "apps/api/src/modules/capabilities/capability-store.ts",
+    "apps/api/src/modules/cinema/cinema-service.ts",
+    "apps/api/src/modules/cinema/providers.ts",
+    "apps/api/src/modules/commerce/commerce-ledger.ts",
+    "apps/api/src/modules/control/emergency-controls.ts",
+    "apps/api/src/modules/events/outbox-service.ts",
+    "apps/api/src/modules/financial/financial-governor.ts",
+    "apps/api/src/modules/flags/feature-flags.ts",
+    "apps/api/src/modules/governance/governance-service.ts",
+    "apps/api/src/modules/hermes/hermes-router.ts",
+    "apps/api/src/modules/hermes/hermes-session-service.ts",
+    "apps/api/src/modules/integrity/integrity-engine.ts",
+    "apps/api/src/modules/jarvis/command-router.ts",
+    "apps/api/src/modules/knowledge/document-ingestion.ts",
+    "apps/api/src/modules/mcp/mcp-registry.ts",
+    "apps/api/src/modules/memory/memory-service.ts",
+    "apps/api/src/modules/missions/mission-engine.ts",
+    "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+    "apps/api/src/modules/proactive/proactive-evaluator.ts",
+    "apps/api/src/modules/providers/http-adapters.ts",
+    "apps/api/src/modules/providers/model-gateway.ts",
+    "apps/api/src/modules/skills/skill-registry.ts",
+    "apps/api/src/modules/tools/tool-gateway.ts",
+    "apps/api/src/modules/voice/voice-session-service.ts",
+    "apps/api/src/modules/webhooks/webhook-gateway.ts",
+    "apps/api/src/modules/workspaces/workspace-service.ts",
+    "apps/web/src/app/layout.tsx",
+    "apps/web/src/app/page.tsx",
+    "apps/web/src/components/OwnerConsole.tsx",
+    "apps/web/src/lib/action-registry.ts",
+    "apps/web/src/lib/api-client.ts",
+    "packages/contracts/src/domain.ts",
+    "packages/contracts/src/index.ts",
+    "services/python-worker/src/triapp_worker/__init__.py",
+    "services/python-worker/src/triapp_worker/app.py",
+    "services/python-worker/src/triapp_worker/audit.py",
+    "services/python-worker/src/triapp_worker/config.py",
+    "services/python-worker/src/triapp_worker/contracts.py",
+    "services/python-worker/src/triapp_worker/db.py",
+    "services/python-worker/src/triapp_worker/emergency.py",
+    "services/python-worker/src/triapp_worker/finance.py",
+    "services/python-worker/src/triapp_worker/logging_utils.py",
+    "services/python-worker/src/triapp_worker/nexus_worker.py",
+    "services/python-worker/src/triapp_worker/outbox.py"
+  ],
+  "edges": [
+    {
+      "from": "packages/contracts/src/index.ts",
+      "to": "packages/contracts/src/domain.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/config/env.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/http/routes.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/http/server.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/agents/team-delegation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/assets/asset-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/auth/token-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/capabilities/capability-store.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/cinema/cinema-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/flags/feature-flags.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/hermes/hermes-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/hermes/hermes-session-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/jarvis/command-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/knowledge/document-ingestion.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/mcp/mcp-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/missions/mission-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/providers/http-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/skills/skill-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/tools/tool-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/voice/voice-session-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/webhooks/webhook-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/config/env.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/db/postgres.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/db/postgres.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/db/schema.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/db/sqlite.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/db/sqlite.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/agents/team-delegation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/assets/asset-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/auth/token-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/capabilities/capability-store.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/cinema/cinema-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/flags/feature-flags.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/hermes/hermes-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/hermes/hermes-session-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/jarvis/command-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/knowledge/document-ingestion.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/mcp/mcp-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/missions/mission-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/providers/http-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/skills/skill-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/voice/voice-session-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/webhooks/webhook-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/http/server.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/config/env.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/index.ts",
+      "to": "apps/api/src/app.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/index.ts",
+      "to": "apps/api/src/config/env.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/index.ts",
+      "to": "apps/api/src/db/postgres.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/index.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/modules/agent-manager/cache-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/modules/agent-manager/circuit-breaker.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/modules/agent-manager/semantic-cache.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/cache-engine.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/cache-engine.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/semantic-cache.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/semantic-cache.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/semantic-cache.ts",
+      "to": "apps/api/src/modules/agent-manager/cache-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "to": "apps/api/src/modules/providers/http-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "to": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-registry.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/team-delegation.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/team-delegation.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/team-delegation.ts",
+      "to": "apps/api/src/modules/jarvis/command-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/team-delegation.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/assets/asset-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/assets/asset-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/assets/asset-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/auth/token-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/capability-store.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/capability-store.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/capability-store.ts",
+      "to": "apps/api/src/modules/mcp/mcp-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/providers.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/control/emergency-controls.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/control/emergency-controls.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/events/outbox-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/events/outbox-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/financial/financial-governor.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/financial/financial-governor.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/flags/feature-flags.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/flags/feature-flags.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/governance/governance-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/governance/governance-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/governance/governance-service.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/governance/governance-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-router.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-router.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-session-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-session-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-session-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "to": "apps/api/src/modules/providers/http-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrity/integrity-engine.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/agent-manager/slash-commands.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/knowledge/document-ingestion.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/knowledge/document-ingestion.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/knowledge/document-ingestion.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/mcp/mcp-registry.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/mcp/mcp-registry.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/memory/memory-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/memory/memory-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/memory/memory-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/missions/mission-engine.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/missions/mission-engine.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/missions/mission-engine.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/missions/mission-engine.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/http-adapters.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/http-adapters.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/model-gateway.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/model-gateway.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/model-gateway.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-registry.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-registry.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-registry.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-registry.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/tools/tool-gateway.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/tools/tool-gateway.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/tools/tool-gateway.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/tools/tool-gateway.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/voice/voice-session-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/voice/voice-session-service.ts",
+      "to": "apps/api/src/modules/jarvis/command-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/voice/voice-session-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/webhooks/webhook-gateway.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/webhooks/webhook-gateway.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/webhooks/webhook-gateway.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/app/page.tsx",
+      "to": "apps/web/src/components/OwnerConsole.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/OwnerConsole.tsx",
+      "to": "apps/web/src/lib/api-client.ts",
+      "relation": "imports"
+    }
+  ]
+}

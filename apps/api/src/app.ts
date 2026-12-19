@@ -23,6 +23,7 @@ import { FeatureFlagService } from "./modules/flags/feature-flags.js";
 import { GovernanceService } from "./modules/governance/governance-service.js";
 import { HermesRouter, type HermesTransportAdapter } from "./modules/hermes/hermes-router.js";
 import { HermesSessionService } from "./modules/hermes/hermes-session-service.js";
+import { SystemIntegrityEngine } from "./modules/integrity/integrity-engine.js";
 import { JarvisCommandRouter } from "./modules/jarvis/command-router.js";
 import { DocumentIngestionService } from "./modules/knowledge/document-ingestion.js";
 import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
@@ -73,6 +74,7 @@ export interface BuiltApiApplication {
     modelGateway: CanonicalModelGateway;
     omnirouteAdapter: OmniRouteHttpAdapter;
     neokensAdapter: NeokensHttpAdapter;
+    integrity: SystemIntegrityEngine;
   };
 }
 
@@ -160,6 +162,13 @@ export function buildApiApplication(deps: {
     emergency,
     outbox,
   });
+  const integrity = new SystemIntegrityEngine({
+    db: deps.db,
+    workspaces,
+    emergency,
+    omniroute: omnirouteAdapter,
+    neokens: neokensAdapter,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -190,6 +199,7 @@ export function buildApiApplication(deps: {
     slashCommands,
     omnirouteAdapter,
     neokensAdapter,
+    integrity,
   });
 
   const server = createApiServer({
@@ -234,6 +244,7 @@ export function buildApiApplication(deps: {
       modelGateway,
       omnirouteAdapter,
       neokensAdapter,
+      integrity,
     },
   };
 }

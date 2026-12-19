@@ -151,3 +151,70 @@ export async function fetchRoutingDashboard(
   }
   return (await res.json()) as RoutingDashboardResponse;
 }
+
+export interface IntegrityDashboardResponse {
+  dashboard: {
+    releaseGate: {
+      approvedForProduction: boolean;
+      evaluatedAt: string;
+      blockingReasons: string[];
+      checks: Array<{ gateId: string; name: string; passed: boolean; detail: string }>;
+    };
+    journeySummary: {
+      total: number;
+      sandboxVerified: number;
+      liveVerified: number;
+      physicalDeviceVerified: number;
+      externallyBlocked: number;
+      failed: number;
+      unverified: number;
+    };
+    recentEvidenceCount: number;
+    openRepairIncidents: number;
+    latestProbes: Array<{
+      component: string;
+      healthState: string;
+      latencyMs: number;
+      checkedAt: string;
+    }>;
+  };
+}
+
+export async function fetchIntegrityDashboard(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<IntegrityDashboardResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/integrity/dashboard?workspaceId=${encodeURIComponent(workspaceId)}`,
+    {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${bearerToken}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Integrity dashboard request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as IntegrityDashboardResponse;
+}
+
+export async function triggerSyntheticProbes(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<void> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/integrity/synthetic-probe`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({ workspaceId }),
+  });
+  if (!res.ok) {
+    throw new Error(`Synthetic probe failed with HTTP ${res.status}`);
+  }
+}

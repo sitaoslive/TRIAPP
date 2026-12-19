@@ -1,0 +1,48 @@
+# TRINITY REBIRTH — Auto-Generated Architecture Map
+
+> Generated from live source code by `scripts/integrity-engine.mjs` at commit `8f1cc53`.
+
+- **Discovered Source Nodes:** 64
+- **Discovered Import Edges:** 191
+- **Circular Dependencies:** 0
+- **Architecture Fitness Violations:** 0
+- **HTTP Endpoints:** 80
+- **Database Tables (triapp):** 48
+- **Registered UI Actions:** 11
+
+```mermaid
+flowchart TD
+  Web["Owner Web Console (apps/web)"] --> API["Backend API (apps/api)"]
+  Android["TRI Android Client (apps/android)"] --> API
+  API --> Contracts["Shared Contracts (packages/contracts)"]
+  Web --> Contracts
+  API --> DB[("Supabase PostgreSQL (triapp schema)")]
+  Worker["Python Worker / Hermes (services/python-worker)"] --> DB
+  API --> mod_agent_manager["module: agent-manager"]
+  API --> mod_agents["module: agents"]
+  API --> mod_assets["module: assets"]
+  API --> mod_auth["module: auth"]
+  API --> mod_capabilities["module: capabilities"]
+  API --> mod_cinema["module: cinema"]
+  API --> mod_commerce["module: commerce"]
+  API --> mod_control["module: control"]
+  API --> mod_events["module: events"]
+  API --> mod_financial["module: financial"]
+  API --> mod_flags["module: flags"]
+  API --> mod_governance["module: governance"]
+  API --> mod_hermes["module: hermes"]
+  API --> mod_integrity["module: integrity"]
+  API --> mod_jarvis["module: jarvis"]
+  API --> mod_knowledge["module: knowledge"]
+  API --> mod_mcp["module: mcp"]
+  API --> mod_memory["module: memory"]
+  API --> mod_missions["module: missions"]
+  API --> mod_nexus["module: nexus"]
+  API --> mod_proactive["module: proactive"]
+  API --> mod_providers["module: providers"]
+  API --> mod_skills["module: skills"]
+  API --> mod_tools["module: tools"]
+  API --> mod_voice["module: voice"]
+  API --> mod_webhooks["module: webhooks"]
+  API --> mod_workspaces["module: workspaces"]
+```
