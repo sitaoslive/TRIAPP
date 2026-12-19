@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T07:23:25.989Z",
-  "headSha": "1e847cd",
+  "generatedAt": "2026-12-19T07:32:11.866Z",
+  "headSha": "e237e70",
   "totals": {
-    "exportedSymbols": 125,
-    "httpRoutes": 168,
+    "exportedSymbols": 128,
+    "httpRoutes": 179,
     "duplicateRoutes": 0,
-    "databaseTables": 72,
-    "registeredUiActions": 37
+    "databaseTables": 76,
+    "registeredUiActions": 40
   },
   "routes": [
     {
@@ -663,6 +663,50 @@
     },
     {
       "method": "POST",
+      "path": "/v1/customers/profiles"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/customers/journey/transition"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/customers/360"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inbox/messages"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inbox/claim"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inbox"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/funnels"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/funnels/publish"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/funnels/bottleneck"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/attribution/content"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/search/global"
+    },
+    {
+      "method": "POST",
       "path": "/v1/webhooks/ghl"
     },
     {
@@ -754,7 +798,11 @@
     "delivery_records",
     "revision_requests",
     "customer_feedback",
-    "portfolio_items"
+    "portfolio_items",
+    "customer_profiles",
+    "customer_conversations",
+    "commercial_funnels",
+    "content_attributions"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -793,7 +841,10 @@
     "LOAD_ACQUISITION_PROSPECTS",
     "LOAD_PROSPECT_DETAIL",
     "LOAD_SEVEN_DAY_PILOT",
-    "EVALUATE_BUSINESS_CASE"
+    "EVALUATE_BUSINESS_CASE",
+    "LOAD_UNIVERSAL_INBOX",
+    "LOAD_CUSTOMER_360",
+    "RUN_GLOBAL_SEARCH"
   ],
   "symbols": [
     {
@@ -1095,6 +1146,27 @@
       "file": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "kind": "class",
       "symbol": "CommerceAndFinancialLedger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/unified-commercial-os.ts",
+      "kind": "function",
+      "symbol": "normalizeEmail",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/unified-commercial-os.ts",
+      "kind": "function",
+      "symbol": "normalizePhone",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/unified-commercial-os.ts",
+      "kind": "class",
+      "symbol": "UnifiedCommercialOsService",
       "classification": "verified"
     },
     {

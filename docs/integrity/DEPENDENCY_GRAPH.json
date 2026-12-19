@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T07:23:25.989Z",
-  "headSha": "1e847cd",
-  "nodeCount": 81,
-  "edgeCount": 282,
+  "generatedAt": "2026-12-19T07:32:11.866Z",
+  "headSha": "e237e70",
+  "nodeCount": 82,
+  "edgeCount": 288,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -31,6 +31,7 @@
     "apps/api/src/modules/cinema/cinema-service.ts",
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
+    "apps/api/src/modules/commerce/unified-commercial-os.ts",
     "apps/api/src/modules/control/emergency-controls.ts",
     "apps/api/src/modules/events/outbox-service.ts",
     "apps/api/src/modules/financial/financial-governor.ts",
@@ -167,6 +168,11 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/commerce/unified-commercial-os.ts",
       "relation": "imports"
     },
     {
@@ -417,6 +423,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/commerce/unified-commercial-os.ts",
       "relation": "imports"
     },
     {
@@ -872,6 +883,26 @@
     {
       "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "to": "apps/api/src/modules/integrations/external-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/unified-commercial-os.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/unified-commercial-os.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/unified-commercial-os.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/unified-commercial-os.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },
     {

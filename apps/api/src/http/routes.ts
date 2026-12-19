@@ -25,6 +25,7 @@ import type { AuthTokenService } from "../modules/auth/token-service.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
+import type { UnifiedCommercialOsService } from "../modules/commerce/unified-commercial-os.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { EventOutboxService } from "../modules/events/outbox-service.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
@@ -1131,6 +1132,7 @@ export interface CoreRouteServices {
   youtube: YouTubeBusinessEngine;
   contextCompiler: KnowledgeContextCompiler;
   goalAutonomy: GoalAndAutonomyEngine;
+  unifiedCommercial: UnifiedCommercialOsService;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -4330,6 +4332,283 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         );
         const ranked = services.goalAutonomy.rankCandidateMissionsByProfitFirst(body.candidates);
         sendJson(ctx.res, 200, { ranked });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/customers/profiles",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              email: z.string().min(3),
+              phone: z.string().optional(),
+              fullName: z.string().min(1),
+              acquisitionSource: z.string().optional(),
+              consentStatus: z.enum(["pending", "granted", "revoked", "opted_out"]).optional(),
+              externalGhlContactId: z.string().optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const customer = await services.unifiedCommercial.upsertCustomerProfile({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          email: body.email,
+          fullName: body.fullName,
+          ...(body.phone !== undefined ? { phone: body.phone } : {}),
+          ...(body.acquisitionSource !== undefined ? { acquisitionSource: body.acquisitionSource } : {}),
+          ...(body.consentStatus !== undefined ? { consentStatus: body.consentStatus } : {}),
+          ...(body.externalGhlContactId !== undefined ? { externalGhlContactId: body.externalGhlContactId } : {}),
+        });
+        sendJson(ctx.res, customer.deduplicated ? 200 : 201, { customer });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/customers/journey/transition",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              customerId: z.string().min(1),
+              targetState: z.enum([
+                "anonymous_visitor",
+                "identified_lead",
+                "qualified_lead",
+                "engaged_prospect",
+                "appointment_scheduled",
+                "proposal_delivered",
+                "checkout_initiated",
+                "payment_pending",
+                "payment_confirmed",
+                "fulfillment_pending",
+                "product_delivered",
+                "active_customer",
+                "support_requested",
+                "renewal_pending",
+                "retained_customer",
+                "refunded_customer",
+                "churned_customer",
+              ]),
+              verifiedOrderId: z.string().min(1).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const transition = await services.unifiedCommercial.transitionCustomerJourney({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          customerId: body.customerId,
+          targetState: body.targetState,
+          ...(body.verifiedOrderId !== undefined ? { verifiedOrderId: body.verifiedOrderId } : {}),
+        });
+        sendJson(ctx.res, 200, { transition });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/customers/360",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        const customerId = ctx.url.searchParams.get("customerId")?.trim();
+        if (!workspaceId || !customerId) {
+          throw new ValidationError("workspaceId and customerId query parameters are required");
+        }
+        const customer360 = await services.unifiedCommercial.getCustomer360(
+          workspaceId,
+          principal.userId,
+          customerId,
+        );
+        sendJson(ctx.res, 200, { customer360 });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/inbox/messages",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              customerId: z.string().min(1),
+              channel: z.enum(["ghl_email", "ghl_sms", "ghl_whatsapp", "inbound_form", "tri_portal"]),
+              messageText: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const conversation = await services.unifiedCommercial.ingestConversationMessage({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { conversation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/inbox/claim",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              conversationId: z.string().min(1),
+              agentId: z.string().min(1),
+              draftReply: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const claim = await services.unifiedCommercial.claimConversationOwnership({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { claim });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/inbox",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        if (!workspaceId) {
+          throw new ValidationError("workspaceId query parameter is required");
+        }
+        const unreadOnly = ctx.url.searchParams.get("unreadOnly") === "true";
+        const conversations = await services.unifiedCommercial.listUniversalInbox(
+          workspaceId,
+          principal.userId,
+          unreadOnly,
+        );
+        sendJson(ctx.res, 200, { conversations });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/funnels",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              name: z.string().min(1),
+              offerCode: z.string().min(1),
+              funnelUrl: z.string().min(1),
+              checkoutConfigured: z.boolean(),
+              fulfillmentConnected: z.boolean(),
+              mobileVerified: z.boolean(),
+              sandboxCheckoutVerified: z.boolean(),
+              visitorsCount: z.number().int().min(0).optional(),
+              checkoutInitiations: z.number().int().min(0).optional(),
+              completedPurchases: z.number().int().min(0).optional(),
+              paymentFailures: z.number().int().min(0).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const funnel = await services.unifiedCommercial.createFunnel({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          name: body.name,
+          offerCode: body.offerCode,
+          funnelUrl: body.funnelUrl,
+          checkoutConfigured: body.checkoutConfigured,
+          fulfillmentConnected: body.fulfillmentConnected,
+          mobileVerified: body.mobileVerified,
+          sandboxCheckoutVerified: body.sandboxCheckoutVerified,
+          ...(body.visitorsCount !== undefined ? { visitorsCount: body.visitorsCount } : {}),
+          ...(body.checkoutInitiations !== undefined ? { checkoutInitiations: body.checkoutInitiations } : {}),
+          ...(body.completedPurchases !== undefined ? { completedPurchases: body.completedPurchases } : {}),
+          ...(body.paymentFailures !== undefined ? { paymentFailures: body.paymentFailures } : {}),
+        });
+        sendJson(ctx.res, 201, { funnel });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/funnels/publish",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({ workspaceId: z.string().min(1), funnelId: z.string().min(1) }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const published = await services.unifiedCommercial.publishFunnel(
+          body.workspaceId,
+          principal.userId,
+          body.funnelId,
+        );
+        sendJson(ctx.res, 200, { published });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/funnels/bottleneck",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        const funnelId = ctx.url.searchParams.get("funnelId")?.trim();
+        if (!workspaceId || !funnelId) {
+          throw new ValidationError("workspaceId and funnelId query parameters are required");
+        }
+        const analysis = await services.unifiedCommercial.analyzeFunnelBottleneck(
+          workspaceId,
+          principal.userId,
+          funnelId,
+        );
+        sendJson(ctx.res, 200, { analysis });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/attribution/content",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              orderId: z.string().min(1),
+              contentId: z.string().min(1),
+              campaignId: z.string().min(1),
+              platform: z.string().min(1),
+              attributionModel: z.enum(["first_touch", "last_touch", "assisted", "direct", "unknown"]),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const attribution = await services.unifiedCommercial.recordContentAttribution({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, attribution.deduplicated ? 200 : 201, { attribution });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/search/global",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({ workspaceId: z.string().min(1), query: z.string().min(1) }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const results = await services.unifiedCommercial.globalSearch(
+          body.workspaceId,
+          principal.userId,
+          body.query,
+        );
+        sendJson(ctx.res, 200, { results });
       },
     },
     {

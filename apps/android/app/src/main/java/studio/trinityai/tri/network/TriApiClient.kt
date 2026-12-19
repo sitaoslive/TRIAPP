@@ -143,6 +143,32 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
+    fun fetchUniversalInbox(workspaceId: String, unreadOnly: Boolean, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/inbox?workspaceId=$workspaceId&unreadOnly=$unreadOnly",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchCustomer360(workspaceId: String, customerId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/customers/360?workspaceId=$workspaceId&customerId=$customerId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun globalSearch(workspaceId: String, query: String, bearerToken: String): Pair<Int, String> {
+        val escaped = query.replace("\\", "\\\\").replace("\"", "\\\"")
+        return request(
+            method = "POST",
+            path = "/v1/search/global",
+            bearerToken = bearerToken,
+            jsonBody = """{"workspaceId":"$workspaceId","query":"$escaped"}""",
+        )
+    }
+
     private fun request(
         method: String,
         path: String,

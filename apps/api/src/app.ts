@@ -17,6 +17,7 @@ import { AuthTokenService } from "./modules/auth/token-service.js";
 import { CapabilityStoreService } from "./modules/capabilities/capability-store.js";
 import { CinemaService } from "./modules/cinema/cinema-service.js";
 import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.js";
+import { UnifiedCommercialOsService } from "./modules/commerce/unified-commercial-os.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
 import { FinancialGovernor } from "./modules/financial/financial-governor.js";
@@ -102,6 +103,7 @@ export interface BuiltApiApplication {
     youtube: YouTubeBusinessEngine;
     contextCompiler: KnowledgeContextCompiler;
     goalAutonomy: GoalAndAutonomyEngine;
+    unifiedCommercial: UnifiedCommercialOsService;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -284,6 +286,11 @@ export function buildApiApplication(deps: {
   const youtube = new YouTubeBusinessEngine(deps.db);
   const contextCompiler = new KnowledgeContextCompiler(deps.db);
   const goalAutonomy = new GoalAndAutonomyEngine(deps.db);
+  const unifiedCommercial = new UnifiedCommercialOsService({
+    db: deps.db,
+    workspaces,
+    outbox,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -326,6 +333,7 @@ export function buildApiApplication(deps: {
     youtube,
     contextCompiler,
     goalAutonomy,
+    unifiedCommercial,
     integrations,
   });
 
@@ -382,6 +390,7 @@ export function buildApiApplication(deps: {
       youtube,
       contextCompiler,
       goalAutonomy,
+      unifiedCommercial,
       integrations,
     },
   };

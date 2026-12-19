@@ -607,3 +607,18 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Added `registerPortfolioItem()` & `listPortfolioItems()` (`POST/GET /v1/acquisition/portfolio`) blocking (`403`) any `authorized_client_work` lacking `customerAuthorizationVerified = true`.
 - **Trinity HQ Live UI (`apps/web/src/components/OwnerConsole.tsx`):**
   - Wired live `fetchSevenDayPilotReport` & `fetchAcquisitionProspects` into the Owner Console status bar so the owner sees live honest 7-day pilot status (`verifiedPaidSales`, `verifiedRevenueCents`, `qualifiedTierA`) directly in Trinity HQ.
+
+## Milestone 34 — Part II Unified Commercial Operating System (Migration 000019, 76/76 Live Supabase Tables & RLS, Customer 360, Universal Inbox, Funnel Factory, Attribution & Global Search)
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema on `Trinityai`: **`76/76` tables**, **`76/76` RLS enabled**, **`76/76` RLS policies**, **`0` `anon` grants**, `98` legacy `public.*` tables untouched; **`179` HTTP routes**; **`40` wired Web HQ actions**; **`126/126` automated tests passing**).
+- **Database Migration (`supabase/migrations/20261219000019_triapp_part2_unified_commercial_os.sql`):**
+  - Created and live-applied `triapp.customer_profiles`, `triapp.customer_conversations`, `triapp.commercial_funnels`, and `triapp.content_attributions` with workspace-scoped RLS (`TO authenticated`), explicit `REVOKE ALL ... FROM anon`, and exact `76/76` 4-way parity (`Supabase Migrations == TS schema.ts == Python db.py == Live Supabase`).
+- **UnifiedCommercialOsService (`apps/api/src/modules/commerce/unified-commercial-os.ts`) & 11 Wired HTTP Routes:**
+  - Customer 360 (`POST /v1/customers/profiles`, `GET /v1/customers/360`) with email/phone normalization, deduplication, and safe ambiguous same-name merge protection (`ambiguousMergeFlagged: true`).
+  - 17-State Customer Journey (`POST /v1/customers/journey/transition`) blocking paid/active states (`403`) without a verified paid `orderId`.
+  - Universal Customer Inbox (`POST /v1/inbox/messages`, `POST /v1/inbox/claim`, `GET /v1/inbox`) with refund escalation and single-agent ownership lock (`409 ConflictError` on concurrent replies).
+  - Intelligent Funnel Factory (`POST /v1/funnels`, `POST /v1/funnels/publish`, `GET /v1/funnels/bottleneck`) blocking incomplete funnel publishing (`403`) and identifying verified conversion bottlenecks.
+  - Content-to-Revenue Attribution (`POST /v1/attribution/content`) enforcing verified paid order checks and idempotent zero-double-counting attribution.
+  - Workspace-Scoped Global Search (`POST /v1/search/global`) + Web HQ Action Registry & Native Android TRI (`TriApiClient.kt`) parity.
+- **Verification Evidence:**
+  - `npm.cmd run render:validate`: PASS | `npm.cmd run lint:guards`: PASS | `npm.cmd run integrity:audit`: PASS (`82` nodes, `288` edges, `0` cycles, `0` fitness violations, `179` routes, `76/76` DB tables) | `npm.cmd run build` & `typecheck`: PASS | `npm.cmd run test`: PASS (**42/42 files, 107/107 tests**) + `pytest`: PASS (**19/19 tests**) = **126/126 automated tests passing** | `npm.cmd run deploy:preflight`: PASS.

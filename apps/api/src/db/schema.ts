@@ -1056,6 +1056,76 @@ CREATE TABLE IF NOT EXISTS portfolio_items (
   verified_evidence_summary TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS customer_profiles (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  normalized_email TEXT NOT NULL,
+  normalized_phone TEXT,
+  full_name TEXT NOT NULL,
+  acquisition_source TEXT NOT NULL DEFAULT 'direct',
+  consent_status TEXT NOT NULL DEFAULT 'pending' CHECK (consent_status IN ('pending', 'granted', 'revoked', 'opted_out')),
+  journey_state TEXT NOT NULL DEFAULT 'identified_lead' CHECK (journey_state IN (
+    'anonymous_visitor', 'identified_lead', 'qualified_lead', 'engaged_prospect',
+    'appointment_scheduled', 'proposal_delivered', 'checkout_initiated', 'payment_pending',
+    'payment_confirmed', 'fulfillment_pending', 'product_delivered', 'active_customer',
+    'support_requested', 'renewal_pending', 'retained_customer', 'refunded_customer', 'churned_customer'
+  )),
+  external_ghl_contact_id TEXT,
+  ambiguous_merge_flagged INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, normalized_email)
+);
+
+CREATE TABLE IF NOT EXISTS customer_conversations (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id TEXT NOT NULL REFERENCES customer_profiles(id) ON DELETE CASCADE,
+  channel TEXT NOT NULL CHECK (channel IN ('ghl_email', 'ghl_sms', 'ghl_whatsapp', 'inbound_form', 'tri_portal')),
+  latest_message TEXT NOT NULL,
+  intent TEXT NOT NULL CHECK (intent IN ('purchase_intent', 'sales_objection', 'refund_request', 'technical_support', 'high_ticket_opportunity', 'general_inquiry')),
+  sentiment TEXT NOT NULL CHECK (sentiment IN ('positive', 'neutral', 'negative', 'urgent')),
+  urgency TEXT NOT NULL CHECK (urgency IN ('low', 'medium', 'high', 'critical')),
+  assigned_agent_id TEXT,
+  draft_reply TEXT,
+  approval_status TEXT NOT NULL DEFAULT 'pending' CHECK (approval_status IN ('pending', 'approved', 'sent', 'escalated')),
+  unread INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS commercial_funnels (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  offer_code TEXT NOT NULL,
+  funnel_url TEXT NOT NULL,
+  checkout_configured INTEGER NOT NULL DEFAULT 0,
+  fulfillment_connected INTEGER NOT NULL DEFAULT 0,
+  mobile_verified INTEGER NOT NULL DEFAULT 0,
+  sandbox_checkout_verified INTEGER NOT NULL DEFAULT 0,
+  published INTEGER NOT NULL DEFAULT 0,
+  visitors_count INTEGER NOT NULL DEFAULT 0 CHECK (visitors_count >= 0),
+  checkout_initiations INTEGER NOT NULL DEFAULT 0 CHECK (checkout_initiations >= 0),
+  completed_purchases INTEGER NOT NULL DEFAULT 0 CHECK (completed_purchases >= 0),
+  payment_failures INTEGER NOT NULL DEFAULT 0 CHECK (payment_failures >= 0),
+  version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS content_attributions (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  content_id TEXT NOT NULL,
+  campaign_id TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  attribution_model TEXT NOT NULL CHECK (attribution_model IN ('first_touch', 'last_touch', 'assisted', 'direct', 'unknown')),
+  verified_revenue_cents INTEGER NOT NULL DEFAULT 0 CHECK (verified_revenue_cents >= 0),
+  recorded_at TEXT NOT NULL,
+  UNIQUE (workspace_id, order_id, attribution_model)
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

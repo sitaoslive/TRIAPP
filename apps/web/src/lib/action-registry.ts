@@ -309,4 +309,28 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Uses conservative baseline when zero historical sales exist and enforces exploratory cap",
     testReference: "apps/api/test/commercial-sandbox-9-scenarios.test.ts",
   },
+  {
+    actionId: "LOAD_UNIVERSAL_INBOX",
+    intent: "Fetch authorized customer conversations across GHL and inbound channels with single-agent ownership lock",
+    requiredPermission: "authenticated",
+    target: "GET /v1/inbox",
+    errorBehavior: "Enforces workspace viewer isolation and returns real database conversations only",
+    testReference: "apps/api/test/part2-unified-commercial-journeys.test.ts",
+  },
+  {
+    actionId: "LOAD_CUSTOMER_360",
+    intent: "Inspect unified Customer 360 profile, verified LTV, journey state, and conversation history",
+    requiredPermission: "authenticated",
+    target: "GET /v1/customers/360",
+    errorBehavior: "Returns 404 for unknown customers and enforces strict workspace isolation",
+    testReference: "apps/api/test/part2-unified-commercial-journeys.test.ts",
+  },
+  {
+    actionId: "RUN_GLOBAL_SEARCH",
+    intent: "Run workspace-scoped authorized global search across customers, prospects, funnels, and goals",
+    requiredPermission: "authenticated",
+    target: "POST /v1/search/global",
+    errorBehavior: "Never exposes cross-workspace records or private owner memory to unauthorized users",
+    testReference: "apps/api/test/part2-unified-commercial-journeys.test.ts",
+  },
 ] as const;
