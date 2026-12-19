@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "build": "npm run build --workspaces",
     "start:api": "node apps/api/dist/index.js",
+    "deploy:preflight": "node scripts/deploy-preflight.mjs",
     "backup:verify": "node scripts/backup-repo.mjs"
   },
   "devDependencies": {

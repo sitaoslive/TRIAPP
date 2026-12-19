@@ -26,6 +26,7 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test
+      - run: npm run deploy:preflight
 
   python-worker-integrity:
     name: Python Worker Pytest Suite

@@ -510,3 +510,12 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Added typed Kotlin endpoints for `fetchPlatformCapabilities`, `fetchAcquisitionDashboard`, `fetchScheduleCatalog`, and `explainKnowledge` with zero hardcoded secrets.
 - **Python Worker Independent SENTINEL Parity (`services/python-worker/src/triapp_worker/app.py`, `tests/test_worker.py`):**
   - Added `POST /v1/sentinel/evaluate-artifact` (`SENTINEL_INDEPENDENT_PYTHON_V1`) enforcing SHA-256 hashing, producer separation, secret/placeholder scanning, and prohibited revenue-guarantee blocking.
+
+## Milestone 26 — Production Deployment Preflight CLI, CI Gate & Render/Supabase Go-Live Runbook
+
+- **Status:** Implemented, Integrated, and Verified (`npm run deploy:preflight` wired into `.github/workflows/ci.yml`).
+- **Compiled Artifact Deployment Preflight (`scripts/deploy-preflight.mjs`):**
+  - Proves `NODE_ENV=production` without `DATABASE_URL` fails closed at boot (`exit != 0`).
+  - Boots the real compiled `apps/api/dist/index.js`, verifies `GET /health/live` (`200`), security headers (`nosniff`, `DENY`), fail-closed `401` on `/v1/workspaces`, fail-closed `503` on `/health/ready` without DB, and clean `SIGTERM` shutdown.
+- **Deployment & Rollback Runbook (`docs/operations/DEPLOYMENT_RUNBOOK.md`):**
+  - End-to-end Render Blueprint, `trinity-core-secrets`, Stripe Sandbox first commercial journey (`Trinity To Start`), and emergency rollback / offline Git bundle disaster recovery instructions.
