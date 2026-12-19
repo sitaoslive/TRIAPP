@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T16:24:41.054Z",
-  "headSha": "1868429",
-  "variableCount": 67,
+  "generatedAt": "2026-12-19T17:34:36.166Z",
+  "headSha": "5d6b7ef",
+  "variableCount": 77,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -263,6 +263,34 @@
       "layer": "backend_api"
     },
     {
+      "name": "GROQ_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "DEEPSEEK_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "XAI_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "PERPLEXITY_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
       "name": "OLLAMA_BASE_URL",
       "hasDefault": true,
       "secret": false,
@@ -302,6 +330,13 @@
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "LTX_API_BASE_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {
@@ -445,6 +480,34 @@
       "layer": "backend_api"
     },
     {
+      "name": "YOUTUBE_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "YOUTUBE_CLIENT_ID",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "YOUTUBE_CLIENT_SECRET",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "RESEND_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
       "name": "GOOGLE_WORKSPACE_CLIENT_ID",
       "hasDefault": false,
       "secret": false,
@@ -453,6 +516,13 @@
     },
     {
       "name": "GOOGLE_WORKSPACE_CLIENT_SECRET",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "GITHUB_TOKEN",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
