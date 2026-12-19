@@ -210,6 +210,9 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
     const descriptor = this.models.find((m) => m.modelId === request.modelId);
     const parsedHeaderCost =
       costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
+    if (descriptor?.maxCostCentsPerCall === 0 && parsedHeaderCost !== 0) {
+      throw new BudgetPolicyError("OmniRoute did not substantiate zero-cost inference", "UNKNOWN_COST_BLOCKED");
+    }
     const actualCostCents = parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0;
 
     return {

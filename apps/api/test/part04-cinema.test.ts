@@ -1,3 +1,4 @@
+import { publicationApprovalTarget } from "../src/modules/cinema/cinema-service.js";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApiApplication } from "../src/app.js";
@@ -310,6 +311,17 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
     });
     expect(wrongVersion.status).toBe(409);
 
+    const targetId = publicationApprovalTarget({
+      campaignId: campaign.id, approvedAssetId: keyframeAsset.id, approvedAssetVersion: 1,
+      channel: "instagram_reels", ghlAccountRef: "ghl_ig_trinitystudio", caption: "Launch film — verified export",
+      scheduledForIso: "2026-12-20T15:00:00.000Z",
+    });
+    const approval = await services.governance.createApprovalRequest({
+      workspaceId: workspaceId, requestedBy: owner, actionType: "cinema.publish", targetId, summary: "Approved exact publication",
+    });
+    await services.governance.decideApproval({
+      workspaceId: workspaceId, approvalId: approval.id, decidedBy: owner, decision: "approved", reason: "Fixture approval",
+    });
     const schedRes = await fetch(`${baseUrl}/v1/cinema/schedules`, {
       method: "POST",
       headers,
@@ -333,10 +345,10 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
     expect(schedule.deduplicated).toBe(false);
 
     // Confirm explicit live publication
-    await services.cinema.confirmPublished({
+    await expect(services.cinema.confirmPublished({
       workspaceId,
       scheduleId: schedule.id,
       externalPostId: "ghl_post_verified_123",
-    });
+    })).rejects.toMatchObject({ statusCode: 503 });
   });
 });

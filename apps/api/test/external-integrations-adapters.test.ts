@@ -39,6 +39,35 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     }
   });
 
+  it("discovers GHL resources using the configured workspace/location and rejects foreign or false receipts", async () => {
+    const seen: string[] = [];
+    const adapter = new GhlRestV2Adapter({
+      apiKey: "fixture", locationId: "location-a", ownerWorkspaceId: "workspace-a",
+      fetchImpl: async (url, init) => {
+        const u = new URL(String(url));
+        seen.push(u.pathname);
+        expect(init?.headers).toMatchObject({ Version: "v3" });
+        expect(init?.method).toBe("GET");
+        if (u.pathname === "/products") {
+          expect(u.searchParams.get("locationId")).toBe("location-a");
+          expect(u.searchParams.get("offset")).toBe("0");
+          return Response.json({ products: [{ id: "prod-1", name: "Offer", locationId: "location-a", token: "not-exposed" }], count: 2 });
+        }
+        if (u.pathname === "/social-media-posting/location-a/accounts") {
+          return Response.json({ success: true, results: { accounts: [{ id: "account-1", platform: "instagram" }] } });
+        }
+        return Response.json({ workflows: [{ id: "foreign", locationId: "location-b" }] });
+      },
+    });
+    const products = await adapter.discoverResources({ workspaceId: "workspace-a", resource: "products", offset: 0, limit: 1 });
+    expect(products.records).toEqual([{ id: "prod-1", name: "Offer", status: null, platform: null }]);
+    expect(products.nextOffset).toBe(1);
+    expect((await adapter.discoverResources({ workspaceId: "workspace-a", resource: "social_accounts", offset: 0, limit: 50 })).records[0]?.id).toBe("account-1");
+    await expect(adapter.discoverResources({ workspaceId: "workspace-b", resource: "products", offset: 0, limit: 10 })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(adapter.discoverResources({ workspaceId: "workspace-a", resource: "workflows", offset: 0, limit: 10 })).rejects.toMatchObject({ statusCode: 502 });
+    expect(seen).toHaveLength(3);
+  });
+
   it("all 5 external adapters fail closed when unconfigured and execute real HTTP cleanly when configured", async () => {
     // 1. Fail-closed checks when unconfigured
     await expect(new GhlRestV2Adapter({}).upsertContact({ name: "Test" })).rejects.toMatchObject({

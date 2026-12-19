@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
@@ -286,6 +286,9 @@ describe("Section 68 — Fully Integrated 9-Scenario Commercial Sandbox (HTTP + 
     expect(unpaidDeliveryRes.status).toBe(403);
 
     // Send cryptographically signed Stripe payment webhook TWICE (Scenario 5 replay)
+    vi.spyOn(app.services.integrations.stripe, "getCapturedPayment").mockResolvedValue({
+      workspaceId: ws.id, orderId: order.id, amountCents: 49700, currency: "usd", feeCents: 0,
+    });
     const stripeEventPayload = JSON.stringify({
       id: "evt_sandbox_paid_001",
       type: "checkout.session.completed",
@@ -294,6 +297,7 @@ describe("Section 68 — Fully Integrated 9-Scenario Commercial Sandbox (HTTP + 
           id: "cs_sandbox_001",
           payment_intent: "pi_sandbox_001",
           payment_status: "paid",
+          client_reference_id: order.id,
           amount_total: 49700,
           currency: "usd",
           metadata: { workspaceId: ws.id, orderId: order.id },

@@ -3,145 +3,222 @@ package studio.trinityai.tri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import java.net.URL
 import java.util.concurrent.Executors
+import org.json.JSONObject
 import studio.trinityai.tri.model.TriDestination
 import studio.trinityai.tri.model.TriSessionState
 import studio.trinityai.tri.model.TriUiState
 import studio.trinityai.tri.network.TriApiClient
-import studio.trinityai.tri.theme.EditorialWhite
-import studio.trinityai.tri.theme.TrinityBlack
-import studio.trinityai.tri.theme.TrinityGraphite
-import studio.trinityai.tri.theme.TrinityOrange
-import studio.trinityai.tri.theme.TrinitySmoke
 import studio.trinityai.tri.theme.TrinityTheme
-import studio.trinityai.tri.ui.TriDestinationContent
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private var state by mutableStateOf(TriUiState())
+    private var busy by mutableStateOf(false)
+    private val executor = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private var generation = 0
+    private var pendingSession: TriSessionState.Authenticated? = null
+    private val expiry = Runnable { lock("Session expired. Authenticate again.") }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            TrinityTheme {
-                TriShell()
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        setContent { TrinityTheme { TriShell(state, busy, ::verifyOwner, ::execute, ::lock, ::selectDestination) } }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        lock("Session locked when TRI left the foreground.")
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun lock(reason: String) {
+        generation++
+        pendingSession = null
+        main.removeCallbacks(expiry)
+        busy = false
+        state = TriUiState(statusDetail = reason)
+    }
+
+    private fun selectDestination(dest: TriDestination) {
+        state = state.copy(activeDestination = dest, statusDetail = "")
+    }
+
+    private fun verifyOwner(apiUrl: String, workspaceId: String, token: String) {
+        if (busy) return
+        val normalized = apiUrl.trim().trimEnd('/')
+        val ok = runCatching {
+            val url = URL(normalized)
+            url.protocol == "https" && url.userInfo == null && url.query == null && url.ref == null
+        }.getOrDefault(false)
+        if (!ok || workspaceId.isBlank() || token.isBlank()) {
+            state = state.copy(statusDetail = "Enter the HTTPS API URL, workspace ID, and short-lived owner access token.")
+            return
+        }
+        val allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG
+        if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
+            state = state.copy(statusDetail = "Enroll a strong fingerprint or other supported biometric in Android settings.")
+            return
+        }
+        busy = true
+        val attempt = ++generation
+        executor.execute {
+            val result = runCatching {
+                val (status, json) = TriApiClient(normalized).verifyOwnerSession(workspaceId.trim(), token.trim())
+                check(status == 200) { "Owner verification rejected (HTTP $status)" }
+                val obj = JSONObject(json)
+                val workspace = obj.getJSONObject("workspace")
+                check(workspace.getString("id") == workspaceId.trim())
+                TriSessionState.Authenticated(
+                    userId = obj.getString("userId"),
+                    activeWorkspaceId = workspace.getString("id"),
+                    activeWorkspaceName = workspace.getString("name"),
+                    bearerToken = token.trim(),
+                    expiresAtEpochSeconds = obj.getLong("expiresAt"),
+                    apiBaseUrl = normalized,
+                )
+            }
+            main.post {
+                if (generation != attempt || isFinishing || isDestroyed) return@post
+                result.fold(onSuccess = { session ->
+                    pendingSession = session
+                    val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+                        object : BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                if (generation != attempt) return
+                                val verified = pendingSession ?: return
+                                pendingSession = null
+                                val remaining = verified.expiresAtEpochSeconds * 1000 - System.currentTimeMillis()
+                                if (remaining <= 0) { lock("Access token expired."); return }
+                                state = state.copy(session = verified, backendReachable = true, statusDetail = "Owner authenticated.")
+                                busy = false
+                                main.postDelayed(expiry, minOf(remaining, 15 * 60 * 1000L))
+                            }
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                if (generation == attempt) lock("Biometric authentication cancelled or unavailable.")
+                            }
+                        })
+                    prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Unlock TRI")
+                        .setSubtitle("Confirm your owner identity")
+                        .setAllowedAuthenticators(allowed)
+                        .setNegativeButtonText("Cancel")
+                        .build())
+                }, onFailure = {
+                    busy = false
+                    state = state.copy(statusDetail = "Owner authentication failed. Check the API, workspace and token.")
+                })
+            }
+        }
+    }
+
+    private fun execute(command: String) {
+        val session = state.session as? TriSessionState.Authenticated ?: return
+        if (session.expiresAtEpochSeconds <= System.currentTimeMillis() / 1000) { lock("Session expired."); return }
+        if (busy) return
+        val at = generation
+        val destination = state.activeDestination
+        busy = true
+        state = state.copy(statusDetail = "Contacting backend…")
+        executor.execute {
+            val outcome = runCatching {
+                val client = TriApiClient(session.apiBaseUrl)
+                when (destination) {
+                    TriDestination.HOME -> client.fetchApexBriefing(session.activeWorkspaceId, session.bearerToken)
+                    TriDestination.APEX -> client.sendApexCommand(session.activeWorkspaceId, command, session.bearerToken)
+                    TriDestination.WORKSPACES -> client.fetchWorkspaces(session.bearerToken)
+                    TriDestination.STUDIO -> client.fetchSkillFactoryDashboard(session.activeWorkspaceId, session.bearerToken)
+                    TriDestination.CONTROL -> client.fetchIntegrityDashboard(session.activeWorkspaceId, session.bearerToken)
+                }
+            }
+            main.post {
+                if (generation != at) return@post
+                busy = false
+                outcome.fold(onSuccess = { (status, body) ->
+                    if (status == 401 || status == 403) { lock("Session rejected by backend."); return@fold }
+                    val text = runCatching {
+                        val parsed = JSONObject(body)
+                        parsed.optJSONObject("result")?.optString("summary")?.takeIf { it.isNotBlank() } ?: parsed.toString(2)
+                    }.getOrDefault(body)
+                    state = state.copy(backendReachable = true, statusDetail = "HTTP $status\n$text")
+                }, onFailure = { state = state.copy(backendReachable = false, statusDetail = "Backend unavailable. Try again.") })
             }
         }
     }
 }
 
 @Composable
-fun TriShell() {
-    var state by remember { mutableStateOf(TriUiState()) }
-    val networkExecutor = remember { Executors.newSingleThreadExecutor() }
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
-
-    Scaffold(
-        containerColor = TrinityBlack,
-        bottomBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(TrinityGraphite)
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                TriDestination.entries.forEach { dest ->
-                    val selected = state.activeDestination == dest
-                    Button(
-                        onClick = { state = state.copy(activeDestination = dest) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selected) TrinityOrange else TrinityBlack,
-                            contentColor = if (selected) TrinityBlack else TrinitySmoke,
-                        ),
-                    ) {
-                        Text(text = dest.label, style = MaterialTheme.typography.labelSmall)
+private fun TriShell(
+    state: TriUiState, busy: Boolean,
+    onLogin: (String, String, String) -> Unit,
+    onExecute: (String) -> Unit,
+    onLock: (String) -> Unit,
+    onSelect: (TriDestination) -> Unit,
+) {
+    val session = state.session as? TriSessionState.Authenticated
+    var apiUrl by remember { mutableStateOf("https://trinityai.studio") }
+    var workspaceId by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
+    var command by remember { mutableStateOf("") }
+    Scaffold(bottomBar = {
+        if (session != null) NavigationBar {
+            TriDestination.entries.forEach { dest ->
+                NavigationBarItem(selected = state.activeDestination == dest, onClick = { onSelect(dest) },
+                    icon = { Text(dest.label.take(1)) }, label = { Text(dest.label) })
+            }
+        }
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("TRI — APEX OMNI", style = MaterialTheme.typography.headlineMedium)
+            if (session == null) {
+                Text("Owner sign-in")
+                OutlinedTextField(apiUrl, { apiUrl = it }, Modifier.fillMaxWidth(), label = { Text("HTTPS API URL") }, singleLine = true)
+                OutlinedTextField(workspaceId, { workspaceId = it }, Modifier.fillMaxWidth(), label = { Text("Workspace ID") }, singleLine = true)
+                OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), label = { Text("Owner access token") },
+                    visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                Button(onClick = { val supplied = token; token = ""; onLogin(apiUrl, workspaceId, supplied) },
+                    enabled = !busy && token.isNotBlank() && workspaceId.isNotBlank()) { Text("Verify and unlock") }
+            } else {
+                Text(session.activeWorkspaceName, style = MaterialTheme.typography.titleLarge)
+                Button(onClick = { command = ""; onLock("Locked by owner.") }) { Text("Lock") }
+                if (state.activeDestination == TriDestination.APEX) {
+                    OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth(),
+                        label = { Text("Message APEX") }, minLines = 2)
+                    Button(enabled = !busy && command.isNotBlank(), onClick = { val sent = command; command = ""; onExecute(sent) }) { Text("Send") }
+                } else {
+                    val label = when (state.activeDestination) {
+                        TriDestination.HOME -> "Load briefing"
+                        TriDestination.WORKSPACES -> "List workspaces"
+                        TriDestination.STUDIO -> "Load skill factory"
+                        TriDestination.CONTROL -> "Load integrity dashboard"
+                        else -> "Refresh"
                     }
+                    Button(enabled = !busy, onClick = { onExecute("") }) { Text(label) }
                 }
             }
-        },
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                text = "TRI — APEX OMNI",
-                color = EditorialWhite,
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            val contextLabel = when (val s = state.session) {
-                is TriSessionState.Unauthenticated -> "Workspace: Locked (Owner Auth Required)"
-                is TriSessionState.Authenticated -> "Workspace: ${s.activeWorkspaceName}"
-            }
-            Text(text = contextLabel, color = TrinitySmoke)
-
-            TriDestinationContent(
-                state = state,
-                onRequestAction = { actionLabel ->
-                    val currentSession = state.session
-                    if (currentSession !is TriSessionState.Authenticated) {
-                        state = state.copy(
-                            statusDetail = "Blocked ($actionLabel): Owner biometric authentication required.",
-                        )
-                    } else if (currentSession.bearerToken.isBlank()) {
-                        state = state.copy(
-                            statusDetail = "Blocked ($actionLabel): Authenticated bearer token missing.",
-                        )
-                    } else {
-                        state = state.copy(statusDetail = "Executing ($actionLabel) against backend...")
-                        networkExecutor.execute {
-                            val client = TriApiClient(currentSession.apiBaseUrl)
-                            val resultText = try {
-                                val (status, body) = when {
-                                    actionLabel.contains("Wealth", ignoreCase = true) ->
-                                        client.fetchWealthCenter(currentSession.activeWorkspaceId, currentSession.bearerToken)
-                                    actionLabel.contains("Inbox", ignoreCase = true) ->
-                                        client.fetchUniversalInbox(currentSession.activeWorkspaceId, true, currentSession.bearerToken)
-                                    actionLabel.contains("Control", ignoreCase = true) || actionLabel.contains("DR", ignoreCase = true) ->
-                                        client.fetchDisasterRecoveryStatus(currentSession.activeWorkspaceId, currentSession.bearerToken)
-                                    else ->
-                                        client.sendJarvisCommand(currentSession.activeWorkspaceId, actionLabel, currentSession.bearerToken)
-                                }
-                                if (status in 200..299) {
-                                    "Verified (HTTP $status) [$actionLabel]: ${body.take(140)}"
-                                } else {
-                                    "Rejected (HTTP $status) [$actionLabel]: ${body.take(140)}"
-                                }
-                            } catch (ex: Exception) {
-                                "Backend unreachable [$actionLabel]: ${ex.message ?: ex.javaClass.simpleName}"
-                            }
-                            mainHandler.post {
-                                state = state.copy(
-                                    backendReachable = resultText.startsWith("Verified"),
-                                    statusDetail = resultText,
-                                )
-                            }
-                        }
-                    }
-                },
-            )
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(state.statusDetail)
         }
     }
 }

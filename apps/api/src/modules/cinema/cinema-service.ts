@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { ConflictError, NotFoundError, ValidationError } from "../../errors/app-error.js";
+import { ConflictError, NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
@@ -61,6 +61,19 @@ export interface MediaJobRecord {
   status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   resultAssetId: string | null;
   deduplicated: boolean;
+}
+
+/** Stable approval target for the exact proposed publication, not merely an asset version. */
+export function publicationApprovalTarget(params: {
+  campaignId: string; approvedAssetId: string; approvedAssetVersion: number;
+  channel: PublicationChannel; ghlAccountRef: string; caption: string;
+  scheduledForIso: string; timezone?: string;
+}): string {
+  return createHash("sha256").update(JSON.stringify([
+    params.campaignId, params.approvedAssetId, params.approvedAssetVersion,
+    params.channel, params.ghlAccountRef.trim(), params.caption.trim(),
+    new Date(params.scheduledForIso).toISOString(), params.timezone ?? "America/New_York",
+  ])).digest("hex");
 }
 
 export interface PublicationScheduleRecord {
@@ -239,6 +252,9 @@ export class CinemaService {
     }
     if (row.status === "completed" || row.status === "cancelled") {
       throw new ConflictError(`Cannot transition terminal campaign status '${row.status}'`);
+    }
+    if (["published", "publishing", "measuring_performance"].includes(params.nextStatus)) {
+      throw new PolicyBlockedError("External campaign status requires verified provider evidence", "APPROVAL_REQUIRED", 403);
     }
     const nowIso = (params.now ?? new Date()).toISOString();
     await this.db.query(
@@ -698,6 +714,14 @@ export class CinemaService {
     );
     if (dup.rows[0]) {
       const r = dup.rows[0];
+      const original = publicationApprovalTarget({
+        campaignId: r.campaign_id, approvedAssetId: r.approved_asset_id, approvedAssetVersion: Number(r.approved_asset_version),
+        channel: r.channel, ghlAccountRef: r.ghl_account_ref, caption: r.caption,
+        scheduledForIso: r.scheduled_for, timezone: r.timezone,
+      });
+      if (original !== publicationApprovalTarget(params)) {
+        throw new ConflictError("Publication idempotency key already used for a different payload");
+      }
       return {
         id: r.id,
         workspaceId: params.workspaceId,
@@ -723,6 +747,24 @@ export class CinemaService {
     if (!assetRow || Number(assetRow.version) !== params.approvedAssetVersion) {
       throw new ConflictError(
         "Approved asset version mismatch; an approval for one version cannot authorize modified content.",
+      );
+    }
+
+    const campaign = await this.db.query<{ id: string }>(
+      "SELECT id FROM creative_campaigns WHERE id = $1 AND workspace_id = $2",
+      [params.campaignId, params.workspaceId],
+    );
+    if (!campaign.rows[0]) throw new NotFoundError("Campaign not found in workspace");
+    const approval = await this.db.query<{ id: string }>(
+      `SELECT id FROM approval_requests WHERE workspace_id = $1
+       AND action_type = 'cinema.publish' AND target_id = $2
+       AND status = 'approved' AND decided_by IS NOT NULL`,
+      [params.workspaceId, publicationApprovalTarget(params)],
+    );
+    if (!approval.rows[0]) {
+      throw new PolicyBlockedError(
+        `Owner approval of the exact publication payload is required (cinema.publish target: ${publicationApprovalTarget(params)}).`,
+        "APPROVAL_REQUIRED", 403,
       );
     }
 
@@ -792,16 +834,20 @@ export class CinemaService {
     if (!params.externalPostId.trim()) {
       throw new ValidationError("externalPostId is required to confirm live publication");
     }
-    const nowIso = (params.now ?? new Date()).toISOString();
-    const res = await this.db.query(
-      `UPDATE publication_schedules
-       SET status = 'published', external_post_id = $1, updated_at = $2
-       WHERE id = $3 AND workspace_id = $4 AND status IN ('scheduled', 'publishing')`,
-      [params.externalPostId.trim(), nowIso, params.scheduleId, params.workspaceId],
+    const result = await this.db.query<{ external_post_id: string | null; status: string }>(
+      "SELECT external_post_id, status FROM publication_schedules WHERE id = $1 AND workspace_id = $2",
+      [params.scheduleId, params.workspaceId],
     );
-    if (res.rowCount === 0) {
+    if (!result.rows[0]) {
       throw new NotFoundError(`Scheduled publication not found: ${params.scheduleId}`);
     }
+    // A caller-supplied provider identifier is not proof of delivery. A trusted
+    // dispatch worker must bind the external ID and independently verify the post.
+    // Until that commissioned transport exists, never manufacture a success state.
+    throw new PolicyBlockedError(
+      "Publication requires an independently verified GHL/platform receipt; external transport is not commissioned.",
+      "TRANSPORT_UNCONFIGURED", 503,
+    );
   }
 
   /**

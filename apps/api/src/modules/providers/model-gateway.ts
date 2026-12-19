@@ -92,16 +92,16 @@ export class CanonicalModelGateway {
   public async execute(request: ModelExecutionRequest): Promise<{
     provider: string;
     modelId: string;
-    reservationId: string;
+    reservationId: string | null;
     text: string;
     actualCostCents: number;
   }> {
     if (!request.prompt.trim() || request.maxOutputTokens <= 0) {
       throw new ValidationError("prompt and positive maxOutputTokens are required");
     }
-    if (!Number.isInteger(request.maxCostCents) || request.maxCostCents <= 0) {
+    if (!Number.isInteger(request.maxCostCents) || request.maxCostCents < 0) {
       throw new BudgetPolicyError(
-        "Model execution requires positive integer maxCostCents",
+        "Model execution requires nonnegative integer maxCostCents",
         "UNKNOWN_COST_BLOCKED",
       );
     }
@@ -121,6 +121,17 @@ export class CanonicalModelGateway {
       { scopeType: "provider", scopeId: adapter.provider },
     ]);
 
+    // Verified zero-cost models never take a paid reservation or fall back to a
+    // paid model. A provider must return an explicit zero-cost execution result.
+    if (model.maxCostCentsPerCall === 0) {
+      const response = await adapter.invoke({ modelId: model.modelId, prompt: request.prompt,
+        maxOutputTokens: request.maxOutputTokens, idempotencyKey: request.idempotencyKey });
+      if (response.actualCostCents !== 0 || !response.text.trim()) {
+        throw new BudgetPolicyError("Free provider did not return verified zero-cost output", "UNKNOWN_COST_BLOCKED");
+      }
+      return { provider: adapter.provider, modelId: model.modelId, reservationId: null,
+        text: response.text, actualCostCents: 0 };
+    }
     const reservation = await this.financial.reserveBudget({
       workspaceId: request.workspaceId,
       idempotencyKey: `model:${request.idempotencyKey}`,

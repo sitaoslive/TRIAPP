@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { NotFoundError, ValidationError } from "../../errors/app-error.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../errors/app-error.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type PrivateAssetType =
@@ -76,6 +76,7 @@ export class PrivateAssetService {
     }
 
     const buf = typeof params.content === "string" ? Buffer.from(params.content, "utf8") : params.content;
+    if (buf.byteLength === 0 || buf.byteLength > 16 * 1024 * 1024) throw new ValidationError("Private asset must be between 1 byte and 16 MiB");
     const sha256Checksum = createHash("sha256").update(buf).digest("hex");
     const id = randomUUID();
     const version = params.version ?? 1;
@@ -83,7 +84,8 @@ export class PrivateAssetService {
     const nowIso = (params.now ?? new Date()).toISOString();
     const metadata = params.metadata ?? {};
 
-    await this.db.query(
+    await this.db.withTransaction(async tx => {
+    await tx.query(
       `INSERT INTO private_assets
         (id, workspace_id, owner_user_id, asset_type, filename, mime_type, byte_size,
          sha256_checksum, storage_key, version, metadata_json, deleted_at, created_at, updated_at)
@@ -104,6 +106,8 @@ export class PrivateAssetService {
         nowIso,
       ],
     );
+    await tx.query("INSERT INTO private_asset_payloads (asset_id, payload) VALUES ($1, $2)", [id, buf]);
+    });
 
     return {
       id,
@@ -119,6 +123,22 @@ export class PrivateAssetService {
       metadata,
       createdAt: nowIso,
     };
+  }
+
+  public async getAssetContent(params: {
+    workspaceId: string; actorUserId: string; assetId: string;
+  }): Promise<{ asset: PrivateAssetRecord; content: Buffer }> {
+    const asset = await this.getAsset(params);
+    const res = await this.db.query<{ payload: Uint8Array }>(
+      "SELECT p.payload FROM private_asset_payloads p JOIN private_assets a ON a.id = p.asset_id WHERE a.id = $1 AND a.workspace_id = $2 AND a.deleted_at IS NULL",
+      [asset.id, params.workspaceId],
+    );
+    if (!res.rows[0]) throw new NotFoundError("Asset bytes unavailable: legacy metadata requires recovery");
+    const content = Buffer.from(res.rows[0].payload);
+    if (content.byteLength !== asset.byteSize || createHash("sha256").update(content).digest("hex") !== asset.sha256Checksum) {
+      throw new ConflictError("Asset checksum or size mismatch; delivery blocked");
+    }
+    return { asset, content };
   }
 
   public async getAsset(params: {

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
@@ -277,11 +277,45 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
         object: {
           id: "cs_full_1",
           amount_total: 1300,
-          payment_fee_cents: 68,
+          payment_status: "paid",
+          currency: "usd",
+          client_reference_id: order.id,
+          payment_intent: "pi_full_1",
           metadata: { workspaceId, orderId: order.id },
         },
       },
     });
+    // Processor calls are isolated: no live transaction or provider request.
+    const capture = vi.spyOn(app.services.integrations.stripe, "getCapturedPayment").mockResolvedValue({
+      workspaceId, orderId: order.id, amountCents: 1300, currency: "usd", feeCents: 68,
+    });
+    for (const overrides of [
+      { payment_status: "unpaid" }, { payment_status: "no_payment_required" },
+      { currency: "eur" }, { amount_total: 1301 }, { client_reference_id: "other-order" },
+      { payment_intent: null },
+    ]) {
+      const event = JSON.parse(fullPayload);
+      Object.assign(event.data.object, overrides);
+      const raw = JSON.stringify(event);
+      const rejected = await fetch(`${baseUrl}/v1/commerce/webhooks/stripe`, {
+        method: "POST", headers: { "Content-Type": "application/json",
+          "stripe-signature": signStripeBody(raw, STRIPE_WEBHOOK_SECRET, nowSec) }, body: raw,
+      });
+      expect(rejected.status).toBe(409);
+    }
+    expect(capture).not.toHaveBeenCalled();
+    expect((await app.services.commerce.computeVerifiedProfitLoss(workspaceId)).collectedRevenueCents).toBe(0);
+    const stale = await fetch(`${baseUrl}/v1/commerce/webhooks/stripe`, {
+      method: "POST", headers: { "Content-Type": "application/json",
+        "stripe-signature": signStripeBody(fullPayload, STRIPE_WEBHOOK_SECRET, nowSec - 601) }, body: fullPayload,
+    });
+    expect(stale.status).toBe(403);
+    capture.mockResolvedValueOnce({ workspaceId, orderId: "wrong-order", amountCents: 1300, currency: "usd", feeCents: 68 });
+    const mismatch = await fetch(`${baseUrl}/v1/commerce/webhooks/stripe`, {
+      method: "POST", headers: { "Content-Type": "application/json",
+        "stripe-signature": signStripeBody(fullPayload, STRIPE_WEBHOOK_SECRET, nowSec) }, body: fullPayload,
+    });
+    expect(mismatch.status).toBe(409);
     const fullWebhookRes = await fetch(`${baseUrl}/v1/commerce/webhooks/stripe`, {
       method: "POST",
       headers: {
@@ -298,6 +332,8 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
       data: {
         object: {
           id: "dp_1",
+          currency: "usd",
+          payment_intent: "pi_full_1",
           amount: 1300,
           metadata: { workspaceId, orderId: order.id },
         },
@@ -313,6 +349,12 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
     });
     expect(disputeRes.status).toBe(200);
 
+    const disputeReplay = await fetch(`${baseUrl}/v1/commerce/webhooks/stripe`, {
+      method: "POST", headers: { "Content-Type": "application/json",
+        "stripe-signature": signStripeBody(disputePayload, STRIPE_WEBHOOK_SECRET, nowSec) }, body: disputePayload,
+    });
+    expect(disputeReplay.status).toBe(200);
+    capture.mockRestore();
     const pnl = await app.services.commerce.computeVerifiedProfitLoss(workspaceId);
     expect(pnl.collectedRevenueCents).toBe(1300);
     expect(pnl.chargebacksCents).toBe(1300);
@@ -414,7 +456,7 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
     });
     expect(ghlSyncRes.status).toBe(200);
     const ghlSyncJson = (await ghlSyncRes.json()) as { record: { syncStatus: string } };
-    expect(ghlSyncJson.record.syncStatus).toBe("synced");
+    expect(ghlSyncJson.record.syncStatus).toBe("pending_verification");
     expect(
       (
         await app.services.ghlSync.isLoopbackWebhookEvent({

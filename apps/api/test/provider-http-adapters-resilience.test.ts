@@ -63,7 +63,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(unconf.isConfigured()).toBe(false);
     expect((await unconf.healthCheck()).healthy).toBe(false);
 
-    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" = "ok";
+    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" | "cost_unknown" = "ok";
     const baseUrl = await startStubHttpServer((req, res) => {
       if (req.url === "/models") {
         if (mode === "500") {
@@ -94,7 +94,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         return;
       }
       res
-        .writeHead(200, { "content-type": "application/json" })
+        .writeHead(200, { "content-type": "application/json", ...(mode === "cost_unknown" ? {} : { "x-omniroute-cost-cents": "0" }) })
         .end(
           JSON.stringify({
             id: "req_omni_1",
@@ -121,7 +121,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(ok.text).toBe("Verified free response");
     expect(ok.actualCostCents).toBe(0);
 
-    for (const errMode of ["401", "402", "429", "500", "malformed"] as const) {
+    for (const errMode of ["401", "402", "429", "500", "malformed", "cost_unknown"] as const) {
       mode = errMode;
       await expect(
         adapter.invoke({

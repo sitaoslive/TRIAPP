@@ -25,6 +25,8 @@ class WorkerConfig(BaseModel):
         ge=0,
         le=MAX_AUTHORIZED_DAILY_CEILING_CENTS,
     )
+    internal_worker_secret: str | None = Field(default=None, min_length=32, repr=False)
+    apex_api_base_url: str | None = None
     hermes_upstream_enabled: bool = False
     lease_seconds: int = Field(default=60, ge=5, le=600)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -83,6 +85,8 @@ class WorkerConfig(BaseModel):
             daily_ceiling_cents=parse_int(
                 "TRINITY_DAILY_CEILING_CENTS", MAX_AUTHORIZED_DAILY_CEILING_CENTS
             ),
+            internal_worker_secret=source.get("INTERNAL_WORKER_SECRET", "").strip() or None,
+            apex_api_base_url=source.get("TRINITY_API_BASE_URL", "").strip() or None,
             hermes_upstream_enabled=parse_bool("TRINITY_HERMES_UPSTREAM_ENABLED", False),
             lease_seconds=parse_int("TRINITY_LEASE_SECONDS", 60),
             log_level=log_level_raw,  # type: ignore[arg-type]

@@ -1,3 +1,4 @@
+import { publicationApprovalTarget } from "../src/modules/cinema/cinema-service.js";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApiApplication } from "../src/app.js";
@@ -208,6 +209,22 @@ describe("Full Audit Coverage: Restart-Safe Proactive Deduplication & All Wired 
     });
     expect(carRes.status).toBe(201);
 
+    const payload = {
+      campaignId: campaign.id, approvedAssetId: asset.id, approvedAssetVersion: 1,
+      channel: "instagram_carousel" as const, ghlAccountRef: "ghl_atome_ig",
+      caption: "Obsidian Series", scheduledForIso: "2026-12-21T16:00:00.000Z",
+    };
+    const unapprovedRes = await fetch(`${baseUrl}/v1/cinema/schedules`, {
+      method: "POST", headers, body: JSON.stringify({ ...payload, workspaceId: wsA, idempotencyKey: "audit-sched-1" }),
+    });
+    expect(unapprovedRes.status).toBe(403);
+    const approval = await services.governance.createApprovalRequest({
+      workspaceId: wsA, requestedBy: owner, actionType: "cinema.publish",
+      targetId: publicationApprovalTarget(payload), summary: "Fixture publication",
+    });
+    await services.governance.decideApproval({
+      workspaceId: wsA, approvalId: approval.id, decidedBy: owner, decision: "approved", reason: "Fixture approval",
+    });
     const schedRes = await fetch(`${baseUrl}/v1/cinema/schedules`, {
       method: "POST",
       headers,
@@ -235,8 +252,7 @@ describe("Full Audit Coverage: Restart-Safe Proactive Deduplication & All Wired 
         externalPostId: "ghl_live_post_999",
       }),
     });
-    expect(confirmRes.status).toBe(200);
-    expect(((await confirmRes.json()) as { status: string }).status).toBe("published");
+    expect(confirmRes.status).toBe(503);
 
     // Completing campaign blocks further transitions (409)
     const doneRes = await fetch(`${baseUrl}/v1/cinema/campaigns/transition`, {

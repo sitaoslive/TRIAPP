@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { createHmac } from "node:crypto";
+import { StripeHttpAdapter } from "../src/modules/integrations/external-adapters.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { AuthorizationError, ConflictError, ValidationError } from "../src/errors/app-error.js";
@@ -27,7 +29,7 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
       name: "Trinity To Start",
       ownerUserId: "daniela",
     });
-    return { workspace, commerce };
+    return { workspace, commerce, db };
   }
 
   it("blocks checkout without verified Stripe price ID and blocks unverified payment grants", async () => {
@@ -86,6 +88,34 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
     ).rejects.toThrow(AuthorizationError);
   });
 
+  it("books signed cumulative Stripe refunds as deltas without replay or early revocation", async () => {
+    const { workspace, commerce, db } = await setup();
+    const product = await commerce.registerProduct({ workspaceId: workspace.id, code: "REFUND", name: "Refund fixture",
+      priceCents: 1300, stripePriceId: "price_refund_fixture", checkoutEnabled: true });
+    const order = await commerce.createOrder({ workspaceId: workspace.id, productId: product.id, customerRef: "fixture" });
+    await commerce.verifyPaymentAndGrantEntitlement({ workspaceId: workspace.id, orderId: order.id,
+      externalPaymentId: "pi_refund_fixture", paymentFeeCents: 0, paymentSignatureVerified: true });
+    const webhookSecret = "fixture-refund-webhook-secret";
+    const stripe = new StripeHttpAdapter({ webhookSecret });
+    vi.spyOn(stripe, "getCapturedPayment").mockResolvedValue({ workspaceId: workspace.id, orderId: order.id,
+      amountCents: 1300, currency: "usd", feeCents: 0 });
+    const ingest = async (amount: number) => {
+      const now = new Date();
+      const t = Math.floor(now.getTime() / 1000);
+      const rawBody = JSON.stringify({ type: "charge.refunded", data: { object: {
+        id: "ch_fixture", payment_intent: "pi_refund_fixture", currency: "usd", amount_refunded: amount,
+      } } });
+      const stripeSignatureHeader = `t=${t},v1=${createHmac("sha256", webhookSecret).update(`${t}.${rawBody}`).digest("hex")}`;
+      return commerce.ingestSignedStripePaymentWebhook({ now, rawBody, stripeSignatureHeader, stripeAdapter: stripe });
+    };
+    await ingest(300); await ingest(300); await ingest(200); await ingest(800);
+    expect((await commerce.computeVerifiedProfitLoss(workspace.id)).refundsCents).toBe(800);
+    expect((await db.query<{ status: string }>("SELECT status FROM entitlements WHERE order_id = $1", [order.id])).rows[0]?.status).toBe("active");
+    await ingest(1300); await ingest(1300);
+    expect((await commerce.computeVerifiedProfitLoss(workspace.id)).refundsCents).toBe(1300);
+    expect((await db.query<{ status: string }>("SELECT status FROM entitlements WHERE order_id = $1", [order.id])).rows[0]?.status).toBe("revoked");
+  });
+
   it("handles idempotent payment verification, refund revocation, and exact P&L accounting", async () => {
     const { workspace, commerce } = await setup();
 
@@ -137,6 +167,9 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
       refundAmountCents: 1300,
     });
 
+    await commerce.processRefund({
+      workspaceId: workspace.id, orderId: order.id, refundRef: "re_12345", refundAmountCents: 1300,
+    });
     const pnlAfterRefund = await commerce.computeVerifiedProfitLoss(workspace.id);
     expect(pnlAfterRefund.refundsCents).toBe(1300);
     expect(pnlAfterRefund.netProfitCents).toBe(-68);

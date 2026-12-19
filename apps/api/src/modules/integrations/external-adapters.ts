@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { AppError, AuthorizationError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { AppError, AuthorizationError, ConflictError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -25,6 +25,7 @@ export class GhlRestV2Adapter {
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly locationId: string | undefined;
+  private readonly ownerWorkspaceId: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
@@ -32,12 +33,14 @@ export class GhlRestV2Adapter {
     baseUrl?: string;
     apiKey?: string;
     locationId?: string;
+    ownerWorkspaceId?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
   }) {
     this.baseUrl = normalizeUrl(config.baseUrl ?? "https://services.leadconnectorhq.com");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.locationId = config.locationId?.trim() || undefined;
+    this.ownerWorkspaceId = config.ownerWorkspaceId?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
@@ -66,6 +69,69 @@ export class GhlRestV2Adapter {
       );
     }
     return { apiKey: this.apiKey, locationId: this.locationId };
+  }
+
+  /** Read-only inventory from the configured sub-account; never interpret a
+   * successful read as authorization to publish or mutate provider resources. */
+  public async discoverResources(input: {
+    workspaceId: string;
+    resource: "funnels" | "products" | "workflows" | "pipelines" | "social_accounts";
+    offset: number;
+    limit: number;
+  }) {
+    const { apiKey, locationId } = this.requireAuth();
+    if (!this.ownerWorkspaceId || input.workspaceId !== this.ownerWorkspaceId) {
+      throw new AuthorizationError("GHL discovery is restricted to the configured owner workspace");
+    }
+    if (!Number.isInteger(input.offset) || input.offset < 0 || !Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100) {
+      throw new ValidationError("Invalid resource discovery pagination");
+    }
+    const endpoints = {
+      funnels: "/funnels/funnel/list",
+      products: "/products",
+      workflows: "/workflows",
+      pipelines: "/opportunities/pipelines",
+      social_accounts: `/social-media-posting/${encodeURIComponent(locationId)}/accounts`,
+    };
+    const url = new URL(this.baseUrl + endpoints[input.resource]);
+    const paginated = input.resource === "funnels" || input.resource === "products";
+    if (input.resource !== "social_accounts") url.searchParams.set("locationId", locationId);
+    if (paginated) {
+      url.searchParams.set("offset", String(input.offset));
+      url.searchParams.set("limit", String(input.limit));
+    }
+    const res = await this.fetchImpl(url, {
+      method: "GET", headers: { Authorization: `Bearer ${apiKey}`, Version: "v3", Accept: "application/json" },
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!res.ok) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: res.status === 429 ? 429 : 502,
+        message: `GHL ${input.resource} discovery failed (HTTP ${res.status})` });
+    }
+    const data = await res.json() as Record<string, unknown>;
+    const results = data.results as Record<string, unknown> | undefined;
+    const items = input.resource === "social_accounts" ? results?.accounts : data[input.resource];
+    // Reject malformed or failed provider replies rather than claiming an empty inventory.
+    if (data.success === false || !Array.isArray(items)) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "GHL discovery response did not contain a verified resource list" });
+    }
+    const records = items.map((item: Record<string, unknown>) => {
+      const id = item.id ?? item._id;
+      if (typeof id !== "string" || !id || (typeof item.locationId === "string" && item.locationId !== locationId)) {
+        throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "GHL discovery returned an invalid or foreign resource identifier" });
+      }
+      // Expose inventory identifiers only; never echo account tokens or arbitrary provider payloads.
+      return { id, name: typeof item.name === "string" ? item.name : null,
+        status: typeof item.status === "string" ? item.status : null,
+        platform: typeof item.platform === "string" ? item.platform : null,
+        ...(Array.isArray(item.stages) ? { stages: item.stages.map((stage: Record<string, unknown>) => ({ id: stage.id, name: stage.name })) } : {}) };
+    });
+    return { resource: input.resource, locationId, records, retrievedAtUtc: new Date().toISOString(),
+      paginated, offset: paginated ? input.offset : null, limit: paginated ? input.limit : null,
+      total: typeof data.count === "number" ? data.count : null,
+      // A full page is not proof that there are no further records.
+      nextOffset: paginated && records.length === input.limit ? input.offset + records.length : null,
+      verification: "provider_read_only" as const };
   }
 
   public async upsertContact(input: {
@@ -230,12 +296,51 @@ export class StripeHttpAdapter {
     return true;
   }
 
+  /** Retrieve processor-authoritative evidence; a signed notification alone is not settlement proof. */
+  public async getCapturedPayment(paymentIntentId: string): Promise<{
+    amountCents: number; currency: string; feeCents: number; workspaceId: string; orderId: string;
+  }> {
+    if (!this.secretKey) {
+      throw new PolicyBlockedError("Stripe payment reconciliation is not configured", "TRANSPORT_UNCONFIGURED", 503);
+    }
+    if (!/^pi_[a-zA-Z0-9_]+$/.test(paymentIntentId)) {
+      throw new ValidationError("Invalid Stripe payment intent ID");
+    }
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/payment_intents/${encodeURIComponent(paymentIntentId)}?expand[]=latest_charge.balance_transaction`,
+      { headers: { Authorization: `Bearer ${this.secretKey}` }, signal: AbortSignal.timeout(this.timeoutMs) },
+    );
+    if (!res.ok) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "Stripe payment reconciliation failed" });
+    }
+    const payment = (await res.json()) as {
+      id?: string; status?: string; amount_received?: number; currency?: string;
+      metadata?: { workspaceId?: string; orderId?: string };
+      latest_charge?: { paid?: boolean; captured?: boolean; amount_captured?: number; currency?: string;
+        balance_transaction?: { fee?: number; currency?: string } };
+    };
+    const charge = payment.latest_charge;
+    const fee = charge?.balance_transaction?.fee;
+    if (payment.id !== paymentIntentId || payment.status !== "succeeded" ||
+        charge?.paid !== true || charge.captured !== true ||
+        !Number.isSafeInteger(payment.amount_received) || !payment.amount_received ||
+        charge.amount_captured !== payment.amount_received || charge.currency !== payment.currency ||
+        charge.balance_transaction?.currency !== payment.currency ||
+        typeof fee !== "number" || !Number.isSafeInteger(fee) || fee < 0 ||
+        !payment.currency || !payment.metadata?.workspaceId || !payment.metadata.orderId) {
+      throw new ConflictError("Stripe capture, fee or order evidence is not yet verified");
+    }
+    return { amountCents: payment.amount_received, currency: payment.currency, feeCents: fee,
+      workspaceId: payment.metadata.workspaceId, orderId: payment.metadata.orderId };
+  }
+
   public async createCheckoutSession(input: {
     stripePriceId: string;
     successUrl: string;
     cancelUrl: string;
     clientReferenceId: string;
     idempotencyKey: string;
+    workspaceId?: string;
   }): Promise<{ sessionId: string; checkoutUrl: string }> {
     if (!this.secretKey) {
       throw new PolicyBlockedError(
@@ -252,6 +357,12 @@ export class StripeHttpAdapter {
       cancel_url: input.cancelUrl,
       client_reference_id: input.clientReferenceId,
     });
+    if (input.workspaceId) {
+      for (const prefix of ["metadata", "payment_intent_data[metadata]"]) {
+        form.set(`${prefix}[workspaceId]`, input.workspaceId);
+        form.set(`${prefix}[orderId]`, input.clientReferenceId);
+      }
+    }
     const res = await this.fetchImpl(`${this.baseUrl}/checkout/sessions`, {
       method: "POST",
       headers: {

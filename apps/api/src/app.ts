@@ -168,6 +168,13 @@ export function buildApiApplication(deps: {
     ...(deps.config.OMNIROUTE_BASE_URL ? { baseUrl: deps.config.OMNIROUTE_BASE_URL } : {}),
     ...(deps.config.OMNIROUTE_API_KEY ? { apiKey: deps.config.OMNIROUTE_API_KEY } : {}),
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    // Only explicitly commissioned, provider-verified zero-cost models. Discovery
+    // names alone are not evidence of a free quota or absence of paid fallback.
+    verifiedModels: (deps.config.OMNIROUTE_VERIFIED_FREE_MODELS ?? "").split(",")
+      .map(id => id.trim()).filter(Boolean).map(modelId => ({
+        provider: "omniroute", modelId, tier: "reasoning" as const,
+        supportsTools: false, supportsStructuredOutput: false, maxCostCentsPerCall: 0, catalogueVerified: true,
+      })),
   });
   const neokensAdapter = new NeokensHttpAdapter({
     ...(deps.config.NEOKENS_BASE_URL ? { baseUrl: deps.config.NEOKENS_BASE_URL } : {}),
@@ -236,6 +243,7 @@ export function buildApiApplication(deps: {
     ghl: new GhlRestV2Adapter({
       ...(deps.config.GHL_API_KEY ? { apiKey: deps.config.GHL_API_KEY } : {}),
       ...(deps.config.GHL_LOCATION_ID ? { locationId: deps.config.GHL_LOCATION_ID } : {}),
+      ...(deps.config.GHL_OWNER_WORKSPACE_ID ? { ownerWorkspaceId: deps.config.GHL_OWNER_WORKSPACE_ID } : {}),
       timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
     }),
     stripe: new StripeHttpAdapter({
@@ -281,6 +289,7 @@ export function buildApiApplication(deps: {
     commerce,
   });
   const jarvis = new JarvisCommandRouter({
+    nexus,
     workspaces,
     emergency,
     commerce,
@@ -328,6 +337,8 @@ export function buildApiApplication(deps: {
   });
 
   const routes = createCoreRoutes({
+    internalWorkerSecret: deps.config.INTERNAL_WORKER_SECRET,
+    modelGateway,
     auth,
     workspaces,
     outbox,

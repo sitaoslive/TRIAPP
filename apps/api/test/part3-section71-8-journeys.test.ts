@@ -126,7 +126,7 @@ describe("Part III Section 71 — All 8 Mandatory End-to-End Commercial & Operat
       headers,
       body: JSON.stringify({ workspaceId: wsTrinityId, funnelId: funnel.funnelId }),
     });
-    expect(pubRes.status).toBe(200);
+    expect(pubRes.status).toBe(503);
 
     const orderRes = await fetch(`${baseUrl}/v1/commerce/orders`, {
       method: "POST",

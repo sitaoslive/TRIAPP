@@ -80,6 +80,7 @@ class NexusWorkerRuntime:
         workspace_id: str,
         *,
         lease_seconds: int | None = None,
+        job_type: str | None = None,
         now: datetime | None = None,
     ) -> LeasedNexusJob | None:
         self._emergency.assert_not_halted(
@@ -102,10 +103,11 @@ class NexusWorkerRuntime:
                 SELECT id FROM nexus_jobs
                 WHERE workspace_id = $1
                   AND (status = 'pending' OR (status = 'leased' AND lease_expires_at <= $2))
+                  {"AND job_type = $3" if job_type is not None else ""}
                 ORDER BY created_at ASC
                 LIMIT 1{lock_clause}
                 """,
-                (workspace_id, now_iso),
+                (workspace_id, now_iso, job_type) if job_type is not None else (workspace_id, now_iso),
             )
             if candidate is None:
                 return None
@@ -240,13 +242,14 @@ class NexusWorkerRuntime:
         workspace_id: str,
         handlers: dict[str, JobHandler],
         *,
+        job_type: str | None = None,
         now: datetime | None = None,
     ) -> dict[str, Any]:
         """Executes a single bounded NEXUS worker tick (no unbounded loops)."""
         timestamp = now or datetime.now(timezone.utc)
         self.record_heartbeat(status="healthy", workspace_id=workspace_id, now=timestamp)
 
-        job = self.lease_next_job(workspace_id, now=timestamp)
+        job = self.lease_next_job(workspace_id, now=timestamp, job_type=job_type)
         if job is None:
             return {"outcome": "idle", "job_id": None}
 

@@ -93,7 +93,15 @@ export class GhlSyncRegistryService {
 
     if (existing && incomingVersion < currentVersion) {
       conflictState = `stale_version_conflict(incoming=${incomingVersion} < current=${currentVersion})`;
-      syncStatus = "conflict";
+      // Do not overwrite the known provider ID, provenance, checksum or version
+      // with a stale payload. Keep the conflict durable for owner reconciliation.
+      await this.db.query(
+        "UPDATE integration_sync_mappings SET sync_status = 'conflict', conflict_state = $1 WHERE id = $2 AND last_known_version = $3",
+        [conflictState, existing.id, currentVersion],
+      );
+      const stored = (await this.listWorkspaceSyncRecords(params.workspaceId)).find((record) => record.id === existing.id);
+      if (!stored) throw new ValidationError("Existing GHL mapping disappeared during reconciliation");
+      return stored;
     }
 
     const nextVersion = Math.max(incomingVersion, currentVersion, 1);
