@@ -61,6 +61,7 @@ const GROUPS = {
     "ELEVENLABS_VOICE_ID",
   ],
   fulfillment_telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_ACADEMY_CHANNEL_ID"],
+  research_apify: ["APIFY_API_TOKEN"],
   render_primary_cloud: ["RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID"],
 };
 

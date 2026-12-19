@@ -1,9 +1,9 @@
 # TRINITY REBIRTH — RENDER NATIVE AUTONOMOUS CLOUD OPERATING SYSTEM
 # Official Render Blueprint Specification (Sections 06, 08, 09, 16, 27, 46, 48)
-# Zero n8n dependencies. Zero hardcoded credentials. All secrets entered via Render env groups (sync: false).
+# Zero n8n dependencies. Zero hardcoded credentials. Secrets entered per service (sync: false); shared group contains only nonsecret defaults.
 
 envVarGroups:
-  - name: trinity-core-secrets
+  - name: trinity-core-defaults
     envVars:
       - key: NODE_ENV
         value: production
@@ -11,6 +11,31 @@ envVarGroups:
         value: "true"
       - key: DATABASE_SCHEMA
         value: triapp
+      - key: OMNIROUTE_FREE_DAILY_REQUESTS
+        value: "100"
+      - key: OMNIROUTE_FREE_DAILY_TOKENS
+        value: "100000"
+      - key: OMNIROUTE_FREE_MAX_IN_FLIGHT
+        value: "2"
+      - key: NEOKENS_BASE_URL
+        value: https://api.v2.neokens.com/v1
+      - key: NEOKENS_PROTOCOL
+        value: openai_compatible
+      - key: NEOKENS_MODEL_POLICY_JSON
+        value: "[]"
+
+services:
+  - type: web
+    name: trinity-api
+    runtime: node
+    region: oregon
+    plan: starter
+    autoDeploy: false
+    buildCommand: npm ci && npm run build
+    startCommand: node apps/api/dist/index.js
+    healthCheckPath: /health/live
+    envVars:
+      - fromGroup: trinity-core-defaults
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
@@ -25,18 +50,6 @@ envVarGroups:
         sync: false
       - key: OMNIROUTE_FREE_MODEL_POLICY_JSON
         sync: false
-      - key: OMNIROUTE_FREE_DAILY_REQUESTS
-        value: "100"
-      - key: OMNIROUTE_FREE_DAILY_TOKENS
-        value: "100000"
-      - key: OMNIROUTE_FREE_MAX_IN_FLIGHT
-        value: "2"
-      - key: NEOKENS_BASE_URL
-        value: https://api.v2.neokens.com/v1
-      - key: NEOKENS_PROTOCOL
-        value: openai_compatible
-      - key: NEOKENS_MODEL_POLICY_JSON
-        value: "[]"
       - key: NEOKENS_API_KEY
         sync: false
       - key: OPENAI_API_KEY
@@ -61,19 +74,14 @@ envVarGroups:
         sync: false
       - key: RENDER_WORKFLOW_SERVICE_ID
         sync: false
-
-services:
-  - type: web
-    name: trinity-api
-    runtime: node
-    region: oregon
-    plan: starter
-    autoDeploy: false
-    buildCommand: npm ci && npm run build
-    startCommand: node apps/api/dist/index.js
-    healthCheckPath: /health/live
-    envVars:
-      - fromGroup: trinity-core-secrets
+      - key: INTERNAL_WORKER_SECRET
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ACADEMY_CHANNEL_ID
+        sync: false
       - key: HOST
         value: 0.0.0.0
       - key: PORT
@@ -108,7 +116,9 @@ services:
     buildCommand: pip install -e .
     startCommand: uvicorn triapp_worker.app:app --host 0.0.0.0 --port 8080
     envVars:
-      - fromGroup: trinity-core-secrets
+      - fromGroup: trinity-core-defaults
+      - key: DATABASE_URL
+        sync: false
       - key: TRINITY_WORKER_ID
         value: render-nexus-worker-1
       - key: TRINITY_DAILY_CEILING_CENTS
@@ -123,6 +133,52 @@ services:
     buildCommand: npm ci && npm run build --workspace=@triapp/contracts && npm run build --workspace=@triapp/api
     startCommand: node apps/api/dist/workers/render-cron-dispatcher.js
     envVars:
-      - fromGroup: trinity-core-secrets
+      - fromGroup: trinity-core-defaults
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: TRINITY_AUTH_TOKEN_SECRET
+        sync: false
+      - key: OMNIROUTE_BASE_URL
+        sync: false
+      - key: OMNIROUTE_API_KEY
+        sync: false
+      - key: OMNIROUTE_FREE_MODEL_POLICY_JSON
+        sync: false
+      - key: NEOKENS_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: LTX_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: GHL_API_KEY
+        sync: false
+      - key: GHL_LOCATION_ID
+        sync: false
+      - key: GHL_WEBHOOK_PUBLIC_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: APIFY_API_TOKEN
+        sync: false
+      - key: RENDER_API_KEY
+        sync: false
+      - key: RENDER_WORKFLOW_SERVICE_ID
+        sync: false
+      - key: INTERNAL_WORKER_SECRET
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ACADEMY_CHANNEL_ID
+        sync: false
       - key: LOG_LEVEL
         value: info
