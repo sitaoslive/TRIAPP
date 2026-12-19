@@ -3,6 +3,7 @@ import { AppError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import type { ScopedMemoryService } from "../memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../missions/mission-engine.js";
 import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -38,6 +39,8 @@ export interface ExecutionProtocolEnvelope<TData = Record<string, unknown>> {
   authoritiesInvolved: CanonicalAuthority[];
   nexusJobId: string | null;
   financeReservationId: string | null;
+  financeVerified: boolean;
+  hermesMemoryRecordsLoaded: number;
   sentinelVerified: boolean;
   actualCostCents: number;
   data: TData | null;
@@ -190,6 +193,7 @@ export class GovernedExecutionProtocol {
   private readonly nexus: NexusOrchestrator;
   private readonly financial: FinancialGovernor;
   private readonly missions: MissionAndSentinelEngine;
+  private readonly memory: ScopedMemoryService;
   private readonly emergency: EmergencyControlsService;
   private readonly outbox: EventOutboxService;
 
@@ -198,6 +202,7 @@ export class GovernedExecutionProtocol {
     nexus: NexusOrchestrator;
     financial: FinancialGovernor;
     missions: MissionAndSentinelEngine;
+    memory: ScopedMemoryService;
     emergency: EmergencyControlsService;
     outbox: EventOutboxService;
   }) {
@@ -205,6 +210,7 @@ export class GovernedExecutionProtocol {
     this.nexus = deps.nexus;
     this.financial = deps.financial;
     this.missions = deps.missions;
+    this.memory = deps.memory;
     this.emergency = deps.emergency;
     this.outbox = deps.outbox;
   }
@@ -237,6 +243,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved,
           nexusJobId: null,
           financeReservationId: null,
+          financeVerified: false,
+          hermesMemoryRecordsLoaded: 0,
           sentinelVerified: false,
           actualCostCents: 0,
           data: null,
@@ -263,6 +271,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved: ["APEX", "SENTINEL"],
           nexusJobId: null,
           financeReservationId: null,
+          financeVerified: false,
+          hermesMemoryRecordsLoaded: 0,
           sentinelVerified: false,
           actualCostCents: 0,
           data: null,
@@ -304,6 +314,8 @@ export class GovernedExecutionProtocol {
             authoritiesInvolved,
             nexusJobId: null,
             financeReservationId: null,
+            financeVerified: false,
+            hermesMemoryRecordsLoaded: 0,
             sentinelVerified: false,
             actualCostCents: 0,
             data: null,
@@ -355,6 +367,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved,
           nexusJobId,
           financeReservationId,
+          financeVerified: false,
+          hermesMemoryRecordsLoaded: 0,
           sentinelVerified: false,
           actualCostCents: 0,
           data: null,
@@ -370,8 +384,14 @@ export class GovernedExecutionProtocol {
         };
       }
 
-      // 4. HERMES Scoped Capability Execution
+      // 4. HERMES Scoped Capability & Memory Execution
       authoritiesInvolved.push("HERMES");
+      const workspaceMemories = await this.memory.queryWorkspaceMemories({
+        workspaceId: req.workspaceId,
+        actorUserId: req.actorUserId,
+      });
+      const hermesMemoryRecordsLoaded = workspaceMemories.length;
+
       const execOutcome = req.hermesExecutor
         ? await req.hermesExecutor(req.payload)
         : {
@@ -379,6 +399,7 @@ export class GovernedExecutionProtocol {
               capabilityId: req.capabilityId,
               producerAgent: req.producerAgent,
               correlationId,
+              hermesMemoryRecordsLoaded,
               executedDeterministically: true,
             },
             actualCostCents: 0,
@@ -403,6 +424,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved: [...authoritiesInvolved, "FINANCE"],
           nexusJobId,
           financeReservationId: null,
+          financeVerified: false,
+          hermesMemoryRecordsLoaded,
           sentinelVerified: false,
           actualCostCents: 0,
           data: null,
@@ -447,6 +470,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved,
           nexusJobId,
           financeReservationId,
+          financeVerified: true,
+          hermesMemoryRecordsLoaded,
           sentinelVerified: false,
           actualCostCents: 0,
           data: { inspectionId: inspection.id, criticalDefects: defects },
@@ -462,7 +487,7 @@ export class GovernedExecutionProtocol {
         };
       }
 
-      // 6. NEXUS Completion & FINANCE Economic Reconciliation
+      // 6. NEXUS Completion, FINANCE Economic Reconciliation & Hermes Verified Episodic Memory
       await this.nexus.completeJob({
         workspaceId: req.workspaceId,
         jobId: job.id,
@@ -476,15 +501,31 @@ export class GovernedExecutionProtocol {
         now,
       });
 
+      await this.memory.store({
+        workspaceId: req.workspaceId,
+        actorUserId: req.actorUserId,
+        category: "episodic",
+        epistemicType: "verified_fact",
+        provenance: `protocol:${executionId}`,
+        confidence: 1,
+        sensitivity: "internal",
+        content: `Verified execution ${req.capabilityId} by ${req.producerAgent} (cost=${execOutcome.actualCostCents}¢, inspection=${inspection.id})`,
+        now,
+      });
+
       return {
         protocolVersion: "1.0.0",
         executionId,
         correlationId,
         workspaceId: req.workspaceId,
         status: "completed",
-        authoritiesInvolved,
+        authoritiesInvolved: authoritiesInvolved.includes("FINANCE")
+          ? authoritiesInvolved
+          : [...authoritiesInvolved, "FINANCE"],
         nexusJobId,
         financeReservationId,
+        financeVerified: true,
+        hermesMemoryRecordsLoaded,
         sentinelVerified: true,
         actualCostCents: execOutcome.actualCostCents,
         data: {
@@ -512,6 +553,8 @@ export class GovernedExecutionProtocol {
         authoritiesInvolved,
         nexusJobId,
         financeReservationId,
+        financeVerified: false,
+        hermesMemoryRecordsLoaded: 0,
         sentinelVerified: false,
         actualCostCents: 0,
         data: null,
@@ -549,6 +592,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved: ["APEX", "NEXUS"],
           nexusJobId: null,
           financeReservationId: null,
+          financeVerified: false,
+          hermesMemoryRecordsLoaded: 0,
           sentinelVerified: false,
           actualCostCents: 0,
           data: null,
@@ -574,6 +619,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved: ["APEX", "NEXUS"],
           nexusJobId: null,
           financeReservationId: null,
+          financeVerified: false,
+          hermesMemoryRecordsLoaded: 0,
           sentinelVerified: false,
           actualCostCents: 0,
           data: null,
@@ -600,6 +647,8 @@ export class GovernedExecutionProtocol {
           authoritiesInvolved: ["APEX", "NEXUS", "FINANCE"],
           nexusJobId: null,
           financeReservationId: null,
+          financeVerified: false,
+          hermesMemoryRecordsLoaded: 0,
           sentinelVerified: false,
           actualCostCents: 0,
           data: null,
@@ -652,6 +701,8 @@ export class GovernedExecutionProtocol {
         authoritiesInvolved: ["APEX", "NEXUS"],
         nexusJobId: job.id,
         financeReservationId: null,
+        financeVerified: true,
+        hermesMemoryRecordsLoaded: 0,
         sentinelVerified: false,
         actualCostCents: 0,
         data: {
@@ -672,6 +723,8 @@ export class GovernedExecutionProtocol {
         authoritiesInvolved: ["APEX", "NEXUS"],
         nexusJobId: null,
         financeReservationId: null,
+        financeVerified: false,
+        hermesMemoryRecordsLoaded: 0,
         sentinelVerified: false,
         actualCostCents: 0,
         data: null,

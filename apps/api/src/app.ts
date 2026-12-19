@@ -187,6 +187,7 @@ export function buildApiApplication(deps: {
     nexus,
     financial,
     missions,
+    memory,
     emergency,
     outbox,
   });

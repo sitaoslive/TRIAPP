@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T01:07:57.103Z",
-  "headSha": "c4b5ba5",
+  "generatedAt": "2026-12-19T01:11:35.607Z",
+  "headSha": "bba9a70",
   "nodeCount": 69,
-  "edgeCount": 227,
+  "edgeCount": 228,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1060,6 +1060,11 @@
     {
       "from": "apps/api/src/modules/protocol/execution-protocol.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
       "relation": "imports"
     },
     {

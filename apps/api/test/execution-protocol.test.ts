@@ -72,10 +72,53 @@ describe("Governed 5-Authority Execution Protocol (APEX -> NEXUS -> FINANCE -> H
     expect(ok.status).toBe("completed");
     expect(ok.error).toBeNull();
     expect(ok.sentinelVerified).toBe(true);
+    expect(ok.financeVerified).toBe(true);
     expect(ok.actualCostCents).toBe(12);
     expect(ok.financeReservationId).toBeTruthy();
     expect(ok.nexusJobId).toBeTruthy();
     expect(ok.authoritiesInvolved).toEqual(["APEX", "FINANCE", "NEXUS", "HERMES", "SENTINEL"]);
+
+    // Verify Hermes wrote a verified episodic memory record after SENTINEL passed
+    const memoriesAfter = await app.services.memory.queryWorkspaceMemories({
+      workspaceId: ws.id,
+      actorUserId: "owner-1",
+    });
+    expect(memoriesAfter.length).toBeGreaterThanOrEqual(1);
+
+    // 1b. Hermes attempting to report untracked runtime spend on a $0 job is blocked by FINANCE
+    const hiddenSpend = await app.services.protocol.executeStep({
+      workspaceId: ws.id,
+      actorUserId: "owner-1",
+      producerAgent: "hermes-rogue",
+      capabilityId: "cap:hidden-call",
+      idempotencyKey: "proto-step-hidden-spend",
+      payload: {},
+      estimatedCostCents: 0,
+      hermesExecutor: async () => ({
+        output: { ok: true },
+        actualCostCents: 25,
+        evidenceSummary: "Attempted untracked paid call",
+      }),
+    });
+    expect(hiddenSpend.status).toBe("blocked");
+    expect(hiddenSpend.error?.code).toBe("UNTRACKED_PAID_CALL_BLOCKED");
+    expect(hiddenSpend.error?.authority).toBe("FINANCE");
+
+    // 1c. Exceeding $5/day prepaid ceiling returns standard protocol BUDGET_EXCEEDED error
+    const overCap = await app.services.protocol.executeStep({
+      workspaceId: ws.id,
+      actorUserId: "owner-1",
+      producerAgent: "hermes-strategist",
+      capabilityId: "cap:expensive",
+      idempotencyKey: "proto-step-over-cap",
+      payload: {},
+      estimatedCostCents: 600,
+      provider: "neokens",
+      prepaidWalletVerified: true,
+    });
+    expect(overCap.status).toBe("blocked");
+    expect(overCap.error?.code).toBe("BUDGET_EXCEEDED");
+    expect(overCap.error?.authority).toBe("FINANCE");
 
     // 2. Untracked paid request blocked through standard protocol error
     const untracked = await app.services.protocol.executeStep({

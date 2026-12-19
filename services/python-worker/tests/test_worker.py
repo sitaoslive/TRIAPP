@@ -505,3 +505,50 @@ def test_worker_integrity_endpoint_reports_48_tables_and_halt_state() -> None:
         assert body["global_paid_halted"] is False
     finally:
         db.close()
+
+
+def test_python_worker_protocol_handoff_blocks_loops_and_untracked_spend() -> None:
+    client = TestClient(create_app(config=WorkerConfig(database_url=None)))
+
+    # 1. Valid orchestrated handoff
+    ok = client.post(
+        "/v1/protocol/handoff",
+        json={
+            "workspace_id": "ws-1",
+            "from_agent": "researcher",
+            "to_agent": "strategist",
+            "visited_agent_chain": [],
+        },
+    )
+    assert ok.status_code == 200
+    assert ok.json()["status"] == "completed"
+    assert ok.json()["data"]["chain"] == ["researcher", "strategist"]
+
+    # 2. Circular loop blocked
+    loop = client.post(
+        "/v1/protocol/handoff",
+        json={
+            "workspace_id": "ws-1",
+            "from_agent": "strategist",
+            "to_agent": "researcher",
+            "visited_agent_chain": ["researcher"],
+        },
+    )
+    assert loop.status_code == 422
+    assert loop.json()["error"]["code"] == "PROTOCOL_LOOP_DETECTED"
+    assert loop.json()["error"]["authority"] == "NEXUS"
+
+    # 3. Untracked paid spend on handoff blocked by FINANCE
+    paid = client.post(
+        "/v1/protocol/handoff",
+        json={
+            "workspace_id": "ws-1",
+            "from_agent": "researcher",
+            "to_agent": "strategist",
+            "visited_agent_chain": [],
+            "estimated_cost_cents": 50,
+        },
+    )
+    assert paid.status_code == 422
+    assert paid.json()["error"]["code"] == "UNTRACKED_PAID_CALL_BLOCKED"
+    assert paid.json()["error"]["authority"] == "FINANCE"

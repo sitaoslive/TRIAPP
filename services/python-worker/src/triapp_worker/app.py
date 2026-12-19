@@ -387,6 +387,85 @@ def create_app(
             },
         )
 
+    @app.post("/v1/protocol/handoff")
+    async def protocol_handoff(request: Request) -> JSONResponse:
+        """Governed NEXUS handoff guard in Python worker returning Standard Execution Protocol envelopes."""
+        payload: dict[str, Any] = await request.json()
+        workspace_id = str(payload.get("workspace_id", "")).strip()
+        from_agent = str(payload.get("from_agent", "")).strip()
+        to_agent = str(payload.get("to_agent", "")).strip()
+        visited = [str(a).strip() for a in payload.get("visited_agent_chain", [])]
+        max_hops = min(int(payload.get("max_hops", 4)), 4)
+        estimated_cost = int(payload.get("estimated_cost_cents", 0))
+        chain = [*visited, from_agent]
+
+        if not workspace_id or not from_agent or not to_agent:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "protocol_version": "1.0.0",
+                    "status": "blocked",
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "category": "validation",
+                        "authority": "APEX",
+                        "message": "workspace_id, from_agent, and to_agent are required",
+                    },
+                },
+            )
+        if from_agent == to_agent or to_agent in chain:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "protocol_version": "1.0.0",
+                    "status": "blocked",
+                    "error": {
+                        "code": "PROTOCOL_LOOP_DETECTED",
+                        "category": "loop_prevention",
+                        "authority": "NEXUS",
+                        "message": f"Circular or self-referential agent handoff blocked: {from_agent} -> {to_agent}",
+                    },
+                },
+            )
+        if len(chain) > max_hops:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "protocol_version": "1.0.0",
+                    "status": "blocked",
+                    "error": {
+                        "code": "PROTOCOL_MAX_HOPS_EXCEEDED",
+                        "category": "loop_prevention",
+                        "authority": "NEXUS",
+                        "message": f"Handoff hop depth {len(chain)} exceeds ceiling ({max_hops})",
+                    },
+                },
+            )
+        if estimated_cost > 0:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "protocol_version": "1.0.0",
+                    "status": "blocked",
+                    "error": {
+                        "code": "UNTRACKED_PAID_CALL_BLOCKED",
+                        "category": "budget_or_finance",
+                        "authority": "FINANCE",
+                        "message": "Agent handoffs cannot attach untracked paid spend; reserve via FINANCE first.",
+                    },
+                },
+            )
+        return JSONResponse(
+            status_code=200,
+            content={
+                "protocol_version": "1.0.0",
+                "status": "completed",
+                "authorities_involved": ["APEX", "NEXUS"],
+                "data": {"workspace_id": workspace_id, "chain": [*chain, to_agent], "hop_depth": len(chain)},
+                "error": None,
+            },
+        )
+
     return app
 
 
