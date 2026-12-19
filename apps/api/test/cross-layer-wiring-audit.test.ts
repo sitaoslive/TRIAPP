@@ -175,4 +175,54 @@ describe("Cross-Layer Connection, Zero-Conflict & Deployment Parity Audit", () =
     expect(webPkgSrc).toContain("next start -H 0.0.0.0");
     expect(webPkgSrc).not.toContain("next start -p 3000");
   });
+
+  it("verifies all 34 Section 55 revenue.* Render-native workflows are registered with zero duplicates", () => {
+    const catalogSrc = readFileSync(
+      resolve(repoRoot, "apps/api/src/modules/workflows/native-workflow-catalog.ts"),
+      "utf8",
+    );
+    const idMatches = [...catalogSrc.matchAll(/workflowId:\s*"([^"]+)"/g)].map((m) => m[1]!);
+    const idSet = new Set(idMatches);
+    expect(idMatches.length).toBe(idSet.size);
+
+    const requiredRevenueWorkflows = [
+      "revenue.market-opportunity-discovery",
+      "revenue.business-discovery",
+      "revenue.prospect-normalization",
+      "revenue.prospect-qualification",
+      "revenue.brand-intelligence-pack",
+      "revenue.acquisition-business-case",
+      "revenue.creative-preview",
+      "revenue.preview-quality-review",
+      "revenue.private-presentation",
+      "revenue.communication-eligibility",
+      "revenue.outreach-draft",
+      "revenue.authorized-delivery",
+      "revenue.response-classification",
+      "revenue.follow-up-review",
+      "revenue.discovery-call-preparation",
+      "revenue.discovery-call-analysis",
+      "revenue.offer-selection",
+      "revenue.proposal-generation",
+      "revenue.checkout-preparation",
+      "revenue.payment-reconciliation",
+      "revenue.paid-production-activation",
+      "revenue.production-mission",
+      "revenue.quality-certification",
+      "revenue.customer-delivery",
+      "revenue.revision-management",
+      "revenue.customer-feedback",
+      "revenue.repeat-order-review",
+      "revenue.subscription-opportunity",
+      "revenue.referral-management",
+      "revenue.portfolio-authorization",
+      "revenue.unit-economics",
+      "revenue.experiment-review",
+      "revenue.daily-review",
+      "revenue.strategy-improvement",
+    ];
+    for (const wf of requiredRevenueWorkflows) {
+      expect(idSet.has(wf)).toBe(true);
+    }
+  });
 });
