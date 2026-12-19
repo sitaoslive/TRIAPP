@@ -39,6 +39,28 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
+    fun fetchSkillFactoryDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/skill-factory/dashboard?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun emergencyPauseWorkspaceSkills(
+        workspaceId: String,
+        reason: String,
+        bearerToken: String,
+    ): Pair<Int, String> {
+        val escapedReason = reason.replace("\\", "\\\\").replace("\"", "\\\"")
+        return request(
+            method = "POST",
+            path = "/v1/skill-factory/emergency/pause",
+            bearerToken = bearerToken,
+            jsonBody = """{"workspaceId":"$workspaceId","scope":"workspace","reason":"$escapedReason"}""",
+        )
+    }
+
     private fun request(
         method: String,
         path: String,

@@ -1018,16 +1018,22 @@ const ActivateSkillBodySchema = z
   })
   .strict();
 
+const CertifiedSkillIdSchema = z.enum([
+  "commercial.client-proposal",
+  "youtube.postproduction",
+  "research.podcast-summary",
+  "youtube.performance-deep-dive",
+  "finance.daily-reconciliation",
+  "executive.inbox-review",
+  "commercial.opportunity-review",
+  "commercial.client-onboarding",
+  "customer-support.resolve-request",
+]);
+
 const InvokeSkillBodySchema = z
   .object({
     workspaceId: z.string().min(1),
-    skillId: z.enum([
-      "commercial.client-proposal",
-      "youtube.postproduction",
-      "research.podcast-summary",
-      "youtube.performance-deep-dive",
-      "finance.daily-reconciliation",
-    ]),
+    skillId: CertifiedSkillIdSchema,
     idempotencyKey: z.string().min(1),
     input: z.record(z.string(), z.unknown()).default({}),
   })
@@ -2733,6 +2739,146 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const workspaceId = requireQueryParam(ctx.url, "workspaceId");
         const dashboard = await services.skillFactory.getDashboard(workspaceId, principal.userId);
         sendJson(ctx.res, 200, { dashboard });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/skill-factory/templates",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const templates = services.skillFactory.constructor
+          ? (await import("../modules/skills/skill-factory.js")).SkillFactoryEngine.listAutomationTemplates()
+          : [];
+        sendJson(ctx.res, 200, { templates });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/improve",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              skillId: z.string().min(1),
+              baseVersion: z.string().min(1),
+              newVersion: z.string().min(1),
+              ownerCorrection: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const draft = await services.skillFactory.proposeSkillImprovement({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { draft });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/rollback",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              skillId: z.string().min(1),
+              targetVersion: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const rollback = await services.skillFactory.rollbackSkill({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { rollback });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/discover",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              query: z.string().min(1),
+              includeInstructions: z.boolean().default(false),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const matches = await services.skillFactory.discoverMatchingSkills({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { matches });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/packages/compose",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              idempotencyKey: z.string().min(1),
+              steps: z
+                .array(
+                  z.object({
+                    skillId: CertifiedSkillIdSchema,
+                    input: z.record(z.string(), z.unknown()).default({}),
+                  }),
+                )
+                .min(1),
+              callStack: z.array(z.string().min(1)).optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const composition = await services.skillFactory.invokeComposedSkill({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          idempotencyKey: body.idempotencyKey,
+          steps: body.steps,
+          ...(body.callStack !== undefined ? { callStack: body.callStack } : {}),
+        });
+        sendJson(ctx.res, composition.allCompleted ? 200 : 422, { composition });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/skill-factory/emergency/pause",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              scope: z.enum(["skill", "department", "workspace"]),
+              skillId: z.string().min(1).optional(),
+              department: z.string().min(1).optional(),
+              reason: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const paused = await services.skillFactory.emergencyPause({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          scope: body.scope,
+          ...(body.skillId !== undefined ? { skillId: body.skillId } : {}),
+          ...(body.department !== undefined ? { department: body.department } : {}),
+          reason: body.reason,
+        });
+        sendJson(ctx.res, 200, { paused });
       },
     },
   ];

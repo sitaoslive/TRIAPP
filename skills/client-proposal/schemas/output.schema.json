@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClientProposalOutput",
+  "type": "object",
+  "required": [
+    "proposalRef",
+    "clientName",
+    "offerCode",
+    "verifiedPriceCents",
+    "deliverables",
+    "privateAssetId",
+    "externalDeliveryStatus"
+  ],
+  "properties": {
+    "proposalRef": { "type": "string", "pattern": "^PROP-[0-9]{4}-[A-F0-9]{6}$" },
+    "clientName": { "type": "string" },
+    "offerCode": { "type": "string" },
+    "verifiedPriceCents": { "type": "integer", "minimum": 0 },
+    "deliverables": { "type": "array", "items": { "type": "string" } },
+    "privateAssetId": { "type": "string" },
+    "externalDeliveryStatus": { "type": "string", "enum": ["draft_awaiting_owner_approval"] }
+  },
+  "additionalProperties": false
+}

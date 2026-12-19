@@ -6,6 +6,7 @@ import type { EmergencyControlsService } from "../control/emergency-controls.js"
 import type { SystemIntegrityEngine } from "../integrity/integrity-engine.js";
 import type { ScopedMemoryService } from "../memory/memory-service.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
+import type { SkillFactoryEngine } from "../skills/skill-factory.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type JarvisIntent =
@@ -16,6 +17,7 @@ export type JarvisIntent =
   | "EXECUTIVE_BRIEFING"
   | "QUERY_TOP_OPPORTUNITIES"
   | "QUERY_SYSTEM_EVIDENCE"
+  | "SKILL_FACTORY_COMMAND"
   | "SLASH_COMMAND"
   | "REQUIRES_LLM_PLANNING";
 
@@ -43,6 +45,7 @@ export class JarvisCommandRouter {
   private readonly apex: ApexExecutiveEngine | undefined;
   private readonly revenue: RevenueIntelligenceEngine | undefined;
   private readonly integrity: SystemIntegrityEngine | undefined;
+  private readonly skillFactory: SkillFactoryEngine | undefined;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
@@ -54,6 +57,7 @@ export class JarvisCommandRouter {
     apex?: ApexExecutiveEngine;
     revenue?: RevenueIntelligenceEngine;
     integrity?: SystemIntegrityEngine;
+    skillFactory?: SkillFactoryEngine;
   }) {
     this.workspaces = deps.workspaces;
     this.emergency = deps.emergency;
@@ -64,6 +68,7 @@ export class JarvisCommandRouter {
     this.apex = deps.apex;
     this.revenue = deps.revenue;
     this.integrity = deps.integrity;
+    this.skillFactory = deps.skillFactory;
   }
 
   public async execute(params: {
@@ -98,6 +103,99 @@ export class JarvisCommandRouter {
           ...result.data,
         },
       };
+    }
+
+    // Sections 17 & 59: Universal Skill Factory Slash Commands & Voice-First Creation
+    if (this.skillFactory) {
+      const firstToken = normalized.split(/\s+/)[0] ?? "";
+      const skillSlashMap: Record<string, string> = {
+        "/proposal": "commercial.client-proposal",
+        "/postproduction": "youtube.postproduction",
+        "/youtube-deep-dive": "youtube.performance-deep-dive",
+        "/podcast-summary": "research.podcast-summary",
+        "/client-onboarding": "commercial.client-onboarding",
+        "/inbox-review": "executive.inbox-review",
+        "/reconcile-finance": "finance.daily-reconciliation",
+        "/create-skill": "skill-factory.create",
+        "/test-skill": "skill-factory.test",
+      };
+      if (firstToken === "/daily-briefing" && this.apex) {
+        const briefing = await this.apex.generateBriefing({
+          workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId,
+          briefingType: "morning",
+          language,
+        });
+        return {
+          intent: "EXECUTIVE_BRIEFING",
+          language,
+          workspaceId: params.workspaceId,
+          executedDeterministically: true,
+          summary: briefing.executiveSummary,
+          data: { briefing },
+        };
+      }
+      if (skillSlashMap[firstToken]) {
+        const mappedSkillId = skillSlashMap[firstToken]!;
+        const matches = await this.skillFactory.discoverMatchingSkills({
+          workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId,
+          query: params.command,
+        });
+        const dashboard = await this.skillFactory.getDashboard(params.workspaceId, params.actorUserId);
+        return {
+          intent: "SKILL_FACTORY_COMMAND",
+          language,
+          workspaceId: params.workspaceId,
+          executedDeterministically: true,
+          summary:
+            language === "es"
+              ? `Comando de Skill Factory resuelto: ${firstToken} -> ${mappedSkillId} (${matches.length} paquetes coincidentes).`
+              : `Skill Factory command resolved: ${firstToken} -> ${mappedSkillId} (${matches.length} matching packages).`,
+          data: { command: firstToken, mappedSkillId, matches, dashboard },
+        };
+      }
+      if (
+        normalized.includes("turn this process into a skill") ||
+        normalized.includes("convierte este proceso en una skill") ||
+        normalized.includes("find the repetitive tasks") ||
+        normalized.includes("tareas repetitivas")
+      ) {
+        const dashboard = await this.skillFactory.getDashboard(params.workspaceId, params.actorUserId);
+        return {
+          intent: "SKILL_FACTORY_COMMAND",
+          language,
+          workspaceId: params.workspaceId,
+          executedDeterministically: true,
+          summary:
+            language === "es"
+              ? `Skill Factory listo (${dashboard.activeSkills} skills activas, ${dashboard.discoveredOpportunities} oportunidades ROI).`
+              : `Skill Factory ready (${dashboard.activeSkills} active skills, ${dashboard.discoveredOpportunities} ROI opportunities).`,
+          data: { dashboard },
+        };
+      }
+      if (
+        normalized.includes("pause all external communications") ||
+        normalized.includes("pausa todas las comunicaciones externas")
+      ) {
+        const paused = await this.skillFactory.emergencyPause({
+          workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId,
+          scope: "workspace",
+          reason: `JARVIS command: ${params.command.trim()}`,
+        });
+        return {
+          intent: "SKILL_FACTORY_COMMAND",
+          language,
+          workspaceId: params.workspaceId,
+          executedDeterministically: true,
+          summary:
+            language === "es"
+              ? `Se pausaron ${paused.pausedCount} skills activas en el workspace.`
+              : `Paused ${paused.pausedCount} active skills in the workspace.`,
+          data: { paused },
+        };
+      }
     }
 
     if (

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T01:19:26.814Z",
-  "headSha": "a857541",
-  "eventCount": 15,
+  "generatedAt": "2026-12-19T01:24:21.959Z",
+  "headSha": "6c34410",
+  "eventCount": 17,
   "events": [
     {
       "eventType": "approval.requested",
@@ -117,6 +117,22 @@
     },
     {
       "eventType": "skill.created",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/skills/skill-factory.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "skill.execution.blocked",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/skills/skill-factory.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "skill.learning.proposed",
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/skills/skill-factory.ts"

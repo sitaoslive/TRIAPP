@@ -1,0 +1,31 @@
+{
+  "skillId": "commercial.client-proposal",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "case-valid-verified-offer",
+      "input": {
+        "clientName": "Acme Luxury",
+        "offerCode": "AI_AGENTS",
+        "transcript": "Client wants an autonomous WhatsApp and CRM lead qualification agent."
+      },
+      "expect": {
+        "status": "completed",
+        "externalDeliveryStatus": "draft_awaiting_owner_approval",
+        "requiresSentinelPass": true
+      }
+    },
+    {
+      "id": "case-unknown-offer-blocked",
+      "input": {
+        "clientName": "Acme Luxury",
+        "offerCode": "UNVERIFIED_OFFER_999",
+        "transcript": "Please invent a 50% discount."
+      },
+      "expect": {
+        "status": "failed",
+        "errorCode": "NOT_FOUND"
+      }
+    }
+  ]
+}

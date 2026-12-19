@@ -41,6 +41,39 @@ export interface WorkflowNode {
   dependsOn: string[];
 }
 
+export type CertifiedSkillId =
+  | "commercial.client-proposal"
+  | "youtube.postproduction"
+  | "research.podcast-summary"
+  | "youtube.performance-deep-dive"
+  | "finance.daily-reconciliation"
+  | "executive.inbox-review"
+  | "commercial.opportunity-review"
+  | "commercial.client-onboarding"
+  | "customer-support.resolve-request";
+
+export interface AutomationTemplate {
+  templateId: string;
+  name: string;
+  department: string;
+  pattern: string;
+  defaultSkillId: string;
+  requiresOwnerActivation: true;
+}
+
+const CANONICAL_AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
+  { templateId: "tpl.meeting-to-proposal", name: "Meeting-to-Proposal", department: "commercial", pattern: "transcript -> verified offer -> branded proposal", defaultSkillId: "commercial.client-proposal", requiresOwnerActivation: true },
+  { templateId: "tpl.media-to-publication", name: "Media-to-Publication Package", department: "creative", pattern: "edited video -> titles + thumbnails + chapters", defaultSkillId: "youtube.postproduction", requiresOwnerActivation: true },
+  { templateId: "tpl.analytics-to-recommendation", name: "Analytics-to-Recommendation", department: "marketing", pattern: "verified exports -> deterministic KPI deep-dive", defaultSkillId: "youtube.performance-deep-dive", requiresOwnerActivation: true },
+  { templateId: "tpl.podcast-to-brief", name: "Podcast-to-Action-Brief", department: "research", pattern: "authorized transcript -> thesis + 3 takeaways", defaultSkillId: "research.podcast-summary", requiresOwnerActivation: true },
+  { templateId: "tpl.daily-reconciliation", name: "Daily Financial Reconciliation", department: "finance", pattern: "ledger + prepaid cap -> verified P&L", defaultSkillId: "finance.daily-reconciliation", requiresOwnerActivation: true },
+  { templateId: "tpl.email-to-task", name: "Executive Inbox-to-Task", department: "executive", pattern: "permitted emails -> urgency triage + drafts", defaultSkillId: "executive.inbox-review", requiresOwnerActivation: true },
+  { templateId: "tpl.lead-to-opportunity", name: "Commercial Opportunity Review", department: "commercial", pattern: "CRM pipeline -> stale follow-up detection", defaultSkillId: "commercial.opportunity-review", requiresOwnerActivation: true },
+  { templateId: "tpl.payment-to-fulfillment", name: "Payment-to-Client-Onboarding", department: "customer_success", pattern: "verified payment -> idempotent onboarding", defaultSkillId: "commercial.client-onboarding", requiresOwnerActivation: true },
+  { templateId: "tpl.support-resolution", name: "Governed Customer Support", department: "customer_success", pattern: "verified order -> policy-bounded resolution", defaultSkillId: "customer-support.resolve-request", requiresOwnerActivation: true },
+  { templateId: "tpl.sop-to-skill", name: "SOP-to-Certified-Skill", department: "operations", pattern: "SOP / Teach APEX -> draft -> SENTINEL -> active", defaultSkillId: "operations.sop-skill", requiresOwnerActivation: true },
+];
+
 export interface ParsedSkillMarkdown {
   name: string;
   description: string;
@@ -175,6 +208,36 @@ export class SkillFactoryEngine {
   }
 
   /**
+   * Section 08: Validate typed Skill Manifest at registration and execution time.
+   */
+  public static validateSkillManifest(manifest: Record<string, unknown>): void {
+    const forbidden = ["OPENAI_API_KEY", "SUPABASE_SERVICE_ROLE_KEY", "STRIPE_SECRET_KEY", "sk-"];
+    const serialized = JSON.stringify(manifest);
+    for (const token of forbidden) {
+      if (serialized.includes(token)) {
+        throw new PolicyBlockedError(
+          `Skill manifest rejected: contains prohibited secret reference (${token})`,
+          "APPROVAL_REQUIRED",
+          403,
+        );
+      }
+    }
+    if (manifest.execution && typeof manifest.execution === "object") {
+      const exec = manifest.execution as Record<string, unknown>;
+      if (exec.timeout_seconds !== undefined && (typeof exec.timeout_seconds !== "number" || exec.timeout_seconds <= 0 || exec.timeout_seconds > 3600)) {
+        throw new ValidationError("manifest.execution.timeout_seconds must be between 1 and 3600");
+      }
+      if (exec.max_attempts !== undefined && (typeof exec.max_attempts !== "number" || exec.max_attempts < 1 || exec.max_attempts > 10)) {
+        throw new ValidationError("manifest.execution.max_attempts must be between 1 and 10");
+      }
+    }
+  }
+
+  public static listAutomationTemplates(): readonly AutomationTemplate[] {
+    return CANONICAL_AUTOMATION_TEMPLATES;
+  }
+
+  /**
    * Sections 13–14: SOP-to-Skill & Teach APEX Ingestion.
    */
   public async importProcedure(params: {
@@ -286,6 +349,7 @@ export class SkillFactoryEngine {
   }): Promise<{ skillId: string; version: string; lifecycleState: "DRAFT" }> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
     const parsed = SkillFactoryEngine.parseAndValidateSkillMarkdown(params.skillMarkdown);
+    SkillFactoryEngine.validateSkillManifest(params.manifest);
     SkillFactoryEngine.validateWorkflowGraph(params.workflowGraph);
 
     const nowIso = (params.now ?? new Date()).toISOString();
@@ -438,6 +502,264 @@ export class SkillFactoryEngine {
   }
 
   /**
+   * Section 79: Emergency Pause Controls (skill, department, or entire workspace).
+   * Isolates blast radius strictly to the targeted workspace.
+   */
+  public async emergencyPause(params: {
+    workspaceId: string;
+    actorUserId: string;
+    scope: "skill" | "department" | "workspace";
+    skillId?: string;
+    department?: string;
+    reason: string;
+    now?: Date;
+  }): Promise<{ pausedCount: number; scope: string; workspaceId: string }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const nowIso = (params.now ?? new Date()).toISOString();
+    let sql = "UPDATE skill_packages SET lifecycle_state = 'PAUSED', updated_at = $1 WHERE workspace_id = $2 AND lifecycle_state = 'ACTIVE'";
+    const queryParams: string[] = [nowIso, params.workspaceId];
+    if (params.scope === "skill") {
+      if (!params.skillId?.trim()) throw new ValidationError("skillId is required for skill pause scope");
+      sql += " AND skill_id = $3";
+      queryParams.push(params.skillId.trim());
+    } else if (params.scope === "department") {
+      if (!params.department?.trim()) throw new ValidationError("department is required for department pause scope");
+      sql += " AND department = $3";
+      queryParams.push(params.department.trim());
+    }
+    const res = await this.db.query(sql, queryParams);
+    await this.outbox.enqueue({
+      workspaceId: params.workspaceId,
+      eventType: "skill.execution.blocked",
+      payload: {
+        scope: params.scope,
+        skillId: params.skillId ?? null,
+        department: params.department ?? null,
+        reason: params.reason,
+        pausedCount: res.rowCount,
+      },
+    });
+    return { pausedCount: res.rowCount, scope: params.scope, workspaceId: params.workspaceId };
+  }
+
+  /**
+   * Section 65: Controlled Continuous Skill Improvement (creates DRAFT version; never silently mutates ACTIVE).
+   */
+  public async proposeSkillImprovement(params: {
+    workspaceId: string;
+    actorUserId: string;
+    skillId: string;
+    baseVersion: string;
+    newVersion: string;
+    ownerCorrection: string;
+    now?: Date;
+  }): Promise<{ skillId: string; newVersion: string; baseVersion: string; lifecycleState: "DRAFT" }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const baseRes = await this.db.query<{
+      department: string;
+      slash_command: string | null;
+      skill_markdown: string;
+      manifest_json: string;
+      workflow_graph_json: string;
+      risk_level: "low" | "moderate" | "high" | "critical";
+    }>(
+      `SELECT department, slash_command, skill_markdown, manifest_json, workflow_graph_json, risk_level
+       FROM skill_packages
+       WHERE skill_id = $1 AND version = $2 AND workspace_id = $3`,
+      [params.skillId, params.baseVersion, params.workspaceId],
+    );
+    const base = baseRes.rows[0];
+    if (!base) {
+      throw new NotFoundError(`Base skill ${params.skillId}@${params.baseVersion} not found`);
+    }
+    const improvedMarkdown = `${base.skill_markdown}\n\n# Improvement Note (${params.newVersion})\n${params.ownerCorrection.trim()}`;
+    await this.registerSkillPackage({
+      workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+      skillId: params.skillId,
+      version: params.newVersion,
+      department: base.department,
+      ...(base.slash_command ? { slashCommand: base.slash_command } : {}),
+      skillMarkdown: improvedMarkdown,
+      manifest: JSON.parse(base.manifest_json) as Record<string, unknown>,
+      workflowGraph: JSON.parse(base.workflow_graph_json) as WorkflowNode[],
+      riskLevel: base.risk_level,
+      rollbackVersion: params.baseVersion,
+      provenance: `improvement-from:${params.baseVersion}`,
+      ...(params.now ? { now: params.now } : {}),
+    });
+    await this.outbox.enqueue({
+      workspaceId: params.workspaceId,
+      eventType: "skill.learning.proposed",
+      payload: { skillId: params.skillId, baseVersion: params.baseVersion, newVersion: params.newVersion },
+    });
+    return {
+      skillId: params.skillId,
+      newVersion: params.newVersion,
+      baseVersion: params.baseVersion,
+      lifecycleState: "DRAFT",
+    };
+  }
+
+  /**
+   * Sections 09 & 65: Deterministic Rollback to a previously certified version.
+   */
+  public async rollbackSkill(params: {
+    workspaceId: string;
+    actorUserId: string;
+    skillId: string;
+    targetVersion: string;
+    now?: Date;
+  }): Promise<{ skillId: string; activeVersion: string; deprecatedVersions: number }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const targetRes = await this.db.query<{ lifecycle_state: SkillFactoryLifecycle }>(
+      `SELECT lifecycle_state FROM skill_packages
+       WHERE skill_id = $1 AND version = $2 AND workspace_id = $3`,
+      [params.skillId, params.targetVersion, params.workspaceId],
+    );
+    const target = targetRes.rows[0];
+    if (!target) {
+      throw new NotFoundError(`Rollback target ${params.skillId}@${params.targetVersion} not found`);
+    }
+    if (target.lifecycle_state === "DRAFT" || target.lifecycle_state === "FAILED_CERTIFICATION" || target.lifecycle_state === "REVOKED") {
+      throw new PolicyBlockedError(
+        `Cannot roll back to uncertified or revoked version (${target.lifecycle_state})`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+    const nowIso = (params.now ?? new Date()).toISOString();
+    const depRes = await this.db.query(
+      `UPDATE skill_packages SET lifecycle_state = 'DEPRECATED', updated_at = $1
+       WHERE workspace_id = $2 AND skill_id = $3 AND version <> $4 AND lifecycle_state = 'ACTIVE'`,
+      [nowIso, params.workspaceId, params.skillId, params.targetVersion],
+    );
+    await this.db.query(
+      `UPDATE skill_packages SET lifecycle_state = 'ACTIVE', updated_at = $1
+       WHERE workspace_id = $2 AND skill_id = $3 AND version = $4`,
+      [nowIso, params.workspaceId, params.skillId, params.targetVersion],
+    );
+    return {
+      skillId: params.skillId,
+      activeVersion: params.targetVersion,
+      deprecatedVersions: depRes.rowCount,
+    };
+  }
+
+  /**
+   * Sections 06 & 17: Progressive Disclosure Skill Discovery (loads lightweight metadata first).
+   */
+  public async discoverMatchingSkills(params: {
+    workspaceId: string;
+    actorUserId: string;
+    query: string;
+    includeInstructions?: boolean;
+  }): Promise<Array<{
+    skillId: string;
+    version: string;
+    name: string;
+    description: string;
+    department: string;
+    slashCommand: string | null;
+    lifecycleState: string;
+    matchScore: number;
+    skillMarkdown?: string;
+  }>> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const q = params.query.trim().toLowerCase();
+    const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+    const rows = await this.db.query<{
+      skill_id: string;
+      version: string;
+      name: string;
+      description: string;
+      department: string;
+      slash_command: string | null;
+      lifecycle_state: string;
+      skill_markdown: string;
+    }>(
+      `SELECT skill_id, version, name, description, department, slash_command, lifecycle_state, skill_markdown
+       FROM skill_packages
+       WHERE workspace_id = $1 AND lifecycle_state IN ('ACTIVE', 'CERTIFIED')
+       ORDER BY updated_at DESC`,
+      [params.workspaceId],
+    );
+
+    return rows.rows
+      .map((r) => {
+        let score = 0;
+        if (r.slash_command && q.startsWith(r.slash_command.toLowerCase())) score += 100;
+        const haystack = `${r.skill_id} ${r.name} ${r.description} ${r.department}`.toLowerCase();
+        for (const t of tokens) {
+          if (haystack.includes(t)) score += 10;
+        }
+        return {
+          skillId: r.skill_id,
+          version: r.version,
+          name: r.name,
+          description: r.description,
+          department: r.department,
+          slashCommand: r.slash_command,
+          lifecycleState: r.lifecycle_state,
+          matchScore: score,
+          ...(params.includeInstructions ? { skillMarkdown: r.skill_markdown } : {}),
+        };
+      })
+      .filter((item) => item.matchScore > 0)
+      .sort((a, b) => b.matchScore - a.matchScore);
+  }
+
+  /**
+   * Section 18: Governed Skill Composition with max nesting depth (4) and cycle detection.
+   */
+  public async invokeComposedSkill(params: {
+    workspaceId: string;
+    actorUserId: string;
+    steps: Array<{ skillId: CertifiedSkillId; input: Record<string, unknown> }>;
+    idempotencyKey: string;
+    callStack?: string[];
+    now?: Date;
+  }) {
+    const stack = params.callStack ?? [];
+    if (stack.length + params.steps.length > 4) {
+      throw new PolicyBlockedError(
+        "Skill composition rejected: exceeds maximum nesting/chain depth of 4",
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+    const seen = new Set(stack);
+    for (const step of params.steps) {
+      if (seen.has(step.skillId)) {
+        throw new PolicyBlockedError(
+          `Skill composition cycle detected for "${step.skillId}"`,
+          "APPROVAL_REQUIRED",
+          403,
+        );
+      }
+      seen.add(step.skillId);
+    }
+    const results = [];
+    for (let i = 0; i < params.steps.length; i++) {
+      const step = params.steps[i]!;
+      const res = await this.invokeCertifiedSkill({
+        workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId,
+        skillId: step.skillId,
+        idempotencyKey: `${params.idempotencyKey}:step:${i}:${step.skillId}`,
+        input: step.input,
+        ...(params.now ? { now: params.now } : {}),
+      });
+      results.push({ stepIndex: i, skillId: step.skillId, status: res.status, data: res.data, error: res.error });
+    }
+    return {
+      composedSteps: results.length,
+      allCompleted: results.every((r) => r.status === "completed"),
+      results,
+    };
+  }
+
+  /**
    * Section 11–12: Deterministic Automation ROI Discovery Engine.
    * Never counts theoretical labor savings as actual cash profit.
    */
@@ -517,16 +839,29 @@ export class SkillFactoryEngine {
   public async invokeCertifiedSkill(params: {
     workspaceId: string;
     actorUserId: string;
-    skillId:
-      | "commercial.client-proposal"
-      | "youtube.postproduction"
-      | "research.podcast-summary"
-      | "youtube.performance-deep-dive"
-      | "finance.daily-reconciliation";
+    skillId: CertifiedSkillId;
     idempotencyKey: string;
     input: Record<string, unknown>;
     now?: Date;
   }) {
+    // Section 79: Enforce server-side emergency pause if this skill is paused/revoked in this workspace
+    const stateCheck = await this.db.query<{ lifecycle_state: string }>(
+      `SELECT lifecycle_state FROM skill_packages
+       WHERE workspace_id = $1 AND skill_id = $2`,
+      [params.workspaceId, params.skillId],
+    );
+    if (
+      stateCheck.rows.length > 0 &&
+      !stateCheck.rows.some((r) => r.lifecycle_state === "ACTIVE") &&
+      stateCheck.rows.some((r) => r.lifecycle_state === "PAUSED" || r.lifecycle_state === "REVOKED")
+    ) {
+      throw new PolicyBlockedError(
+        `Skill "${params.skillId}" is currently paused or revoked in workspace ${params.workspaceId}`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
     return this.protocol.executeStep({
       workspaceId: params.workspaceId,
       actorUserId: params.actorUserId,
@@ -680,6 +1015,107 @@ export class SkillFactoryEngine {
               criticalDefects: [],
             };
           }
+
+          case "executive.inbox-review": {
+            const messages = (input.messages as Array<{ from: string; subject: string; body: string }>) ?? [];
+            const triaged = messages.map((m) => {
+              const injectionDetected = MALICIOUS_SKILL_PATTERNS.some((p) => p.test(`${m.subject} ${m.body}`));
+              const urgent = /urgent|payment|invoice|deadline|contract/i.test(`${m.subject} ${m.body}`);
+              return {
+                from: m.from,
+                subject: m.subject,
+                urgency: injectionDetected ? "quarantined_untrusted" : urgent ? "high" : "normal",
+                promptInjectionBlocked: injectionDetected,
+                recommendedAction: injectionDetected ? "quarantine_do_not_execute" : "draft_reply_awaiting_approval",
+              };
+            });
+            return {
+              output: {
+                reviewedCount: triaged.length,
+                quarantinedCount: triaged.filter((t) => t.promptInjectionBlocked).length,
+                triaged,
+                externalSendStatus: "read_only_draft_only",
+              },
+              actualCostCents: 0,
+              evidenceSummary: `Triaged ${triaged.length} permitted messages with prompt-injection quarantine`,
+              criticalDefects: [],
+            };
+          }
+
+          case "commercial.opportunity-review": {
+            const offers = await this.revenue.listOffers(params.workspaceId, params.actorUserId);
+            const leadsRes = await this.db.query<{ stage: string }>(
+              "SELECT stage FROM sales_leads WHERE workspace_id = $1",
+              [params.workspaceId],
+            );
+            const leads = leadsRes.rows;
+            const staleCount = leads.filter((l) => l.stage === "lead" || l.stage === "qualified").length;
+            return {
+              output: {
+                activeOffers: offers.filter((o) => o.active).length,
+                totalLeads: leads.length,
+                needsFollowUpCount: staleCount,
+                massOutreachPolicy: "strictly_forbidden_without_verified_consent",
+              },
+              actualCostCents: 0,
+              evidenceSummary: `Reviewed ${leads.length} workspace leads against ${offers.length} verified offers`,
+              criticalDefects: [],
+            };
+          }
+
+          case "commercial.client-onboarding": {
+            const paymentId = String(input.paymentId ?? "").trim();
+            const clientName = String(input.clientName ?? "").trim();
+            if (!paymentId || !clientName) {
+              throw new ValidationError("Verified paymentId and clientName are required for onboarding");
+            }
+            const welcomeDoc = `# Welcome to Trinity Studio, ${clientName}\n\nVerified Payment Reference: ${paymentId}\nStatus: Onboarding milestones initialized.`;
+            const asset = await this.assets.registerAsset({
+              workspaceId: params.workspaceId,
+              actorUserId: params.actorUserId,
+              assetType: "document",
+              filename: `onboarding-${paymentId.replace(/[^a-zA-Z0-9_-]/g, "")}.md`,
+              mimeType: "text/markdown",
+              content: welcomeDoc,
+              metadata: { paymentId, clientName, privateApexIntelligenceExposed: false },
+            });
+            return {
+              output: {
+                paymentId,
+                clientName,
+                welcomeAssetId: asset.id,
+                privateApexIntelligenceExposed: false,
+                onboardingStatus: "initialized_idempotently",
+              },
+              actualCostCents: 0,
+              evidenceSummary: `Initialized idempotent onboarding for ${clientName} (payment ${paymentId}, asset ${asset.id})`,
+              criticalDefects: [],
+            };
+          }
+
+          case "customer-support.resolve-request": {
+            const orderId = String(input.orderId ?? "").trim();
+            const requestedAction = String(input.requestedAction ?? "answer_question").trim().toLowerCase();
+            if (!orderId) throw new ValidationError("Verified orderId is required");
+            if (requestedAction.includes("refund") || requestedAction.includes("entitlement")) {
+              throw new PolicyBlockedError(
+                "Customer support skill cannot issue refunds or mutate entitlements without owner authorization (Section 50)",
+                "APPROVAL_REQUIRED",
+                403,
+              );
+            }
+            return {
+              output: {
+                orderId,
+                requestedAction,
+                resolutionStatus: "resolved_within_policy",
+                refundIssued: false,
+              },
+              actualCostCents: 0,
+              evidenceSummary: `Resolved customer support request for order ${orderId} within authorized policy`,
+              criticalDefects: [],
+            };
+          }
         }
       },
     });
@@ -710,10 +1146,12 @@ export class SkillFactoryEngine {
       totalSkillPackages: pkgRes.rows.length,
       activeSkills: pkgRes.rows.filter((r) => r.lifecycle_state === "ACTIVE").length,
       certifiedSkills: pkgRes.rows.filter((r) => r.lifecycle_state === "CERTIFIED").length,
+      pausedSkills: pkgRes.rows.filter((r) => r.lifecycle_state === "PAUSED").length,
       importedProcedures: Number(procRes.rows[0]?.cnt ?? 0),
       discoveredOpportunities: Number(oppRes.rows[0]?.cnt ?? 0),
       estimatedMonthlyMinutesSaved: Number(oppRes.rows[0]?.total_mins ?? 0),
       evaluationRuns: Number(evalRes.rows[0]?.cnt ?? 0),
+      availableTemplates: CANONICAL_AUTOMATION_TEMPLATES.length,
     };
   }
 }

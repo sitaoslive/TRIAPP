@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClientProposalInput",
+  "type": "object",
+  "required": ["clientName", "offerCode", "transcript"],
+  "properties": {
+    "clientName": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "offerCode": { "type": "string", "minLength": 2, "maxLength": 64 },
+    "transcript": { "type": "string", "minLength": 10 },
+    "currency": { "type": "string", "enum": ["USD", "COP"] }
+  },
+  "additionalProperties": false
+}

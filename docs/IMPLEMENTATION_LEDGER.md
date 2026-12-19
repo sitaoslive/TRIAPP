@@ -384,3 +384,22 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors across `@triapp/contracts`, `@triapp/api`, `@triapp/web`).
   - `npm.cmd run test`: PASS (**32/32 files, 83/83 tests**, including `skill-factory-e2e.test.ts`).
   - `pytest`: PASS (**17/17 tests**). Total: **100/100 automated tests passing**.
+
+## Milestone 18 — Universal Skill Factory Full Directive Audit & Gap Closure (Sections 01–86)
+
+- **Status:** Implemented, Integrated, Tested, and Live-DB Verified (`108` HTTP routes, `59/59` live `triapp` tables & RLS policies).
+- **Portable Package Completion (`skills/client-proposal/`):**
+  - Completed Agent Skills package with `SKILL.md`, `manifest.yaml`, `schemas/input.schema.json`, `schemas/output.schema.json`, `evaluations/cases.json`, and `CHANGELOG.md`.
+- **Skill Factory Engine Enhancements (`apps/api/src/modules/skills/skill-factory.ts`):**
+  - Added typed `validateSkillManifest` (blocks embedded secrets & unbounded timeout/retry policies), `emergencyPause` (skill/department/workspace blast-radius isolation), `proposeSkillImprovement` (`DRAFT` versioning without mutating `ACTIVE`), `rollbackSkill` (deterministic rollback to certified versions), `discoverMatchingSkills` (progressive disclosure), `listAutomationTemplates` (`10` canonical templates), and `invokeComposedSkill` (max depth `4` + cycle detection).
+  - Expanded certified production skills from 5 to **9** (`executive.inbox-review` with email prompt-injection quarantine, `commercial.opportunity-review`, `commercial.client-onboarding`, `customer-support.resolve-request` blocking unauthorized refunds/entitlements).
+  - Wired 6 new HTTP routes (`/v1/skill-factory/{templates,packages/improve,packages/rollback,packages/discover,packages/compose,emergency/pause}`).
+- **Jarvis Slash Commands & Native Android TRI Integration:**
+  - Wired Section 17 & 59 Skill Factory slash commands (`/proposal`, `/postproduction`, `/youtube-deep-dive`, `/podcast-summary`, `/client-onboarding`, `/inbox-review`, `/reconcile-finance`, `/create-skill`, `/test-skill`, `/daily-briefing`) and voice-first intents into `JarvisCommandRouter`.
+  - Extended `TriApiClient.kt` (`fetchSkillFactoryDashboard`, `emergencyPauseWorkspaceSkills`) and `TriScreens.kt` with zero hardcoded secrets.
+- **Verification Evidence:**
+  - `npm.cmd run lint:guards`: PASS (`0` violations).
+  - `npm.cmd run integrity:audit`: PASS (`70` nodes, `239` edges, `0` cycles, `0` fitness violations, `108` routes, `59/59` TS↔Python table parity).
+  - `npm.cmd run build` & `npm.cmd run typecheck`: PASS (`0` errors).
+  - `npm.cmd run test`: PASS (**32/32 files, 85/85 tests**, certifying Journeys A, B, C, D, E, F, I, J, composition guards, rollback, workspace isolation, emergency pause, and slash commands).
+  - `pytest`: PASS (**17/17 tests**). Total: **102/102 automated tests passing**.

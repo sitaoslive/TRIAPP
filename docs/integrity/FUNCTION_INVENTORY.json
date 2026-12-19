@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T01:19:26.814Z",
-  "headSha": "a857541",
+  "generatedAt": "2026-12-19T01:24:21.959Z",
+  "headSha": "6c34410",
   "totals": {
     "exportedSymbols": 92,
-    "httpRoutes": 102,
+    "httpRoutes": 108,
     "duplicateRoutes": 0,
     "databaseTables": 59,
     "registeredUiActions": 16
@@ -416,6 +416,30 @@
     {
       "method": "GET",
       "path": "/v1/skill-factory/dashboard"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/skill-factory/templates"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/improve"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/rollback"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/discover"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/packages/compose"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/skill-factory/emergency/pause"
     }
   ],
   "databaseTables": [

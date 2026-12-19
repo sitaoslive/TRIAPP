@@ -38,9 +38,9 @@ fun TriDestinationContent(
         TriDestination.WORKSPACES ->
             "Isolated Portfolio: Personal HQ, Trinity Studio, TRINITY TO START, TRINITY ACTION LAB, PETWISE, Atomé Design, and isolated LEX Supreme Colombia."
         TriDestination.STUDIO ->
-            "Trinity Cinema & SENTINEL Gate: OpenAI Images + Direct LTX Video (fal.ai forbidden), private media playback, and GHL Social Planner approval queue."
+            "Trinity Cinema, Universal Skill Factory & SENTINEL Gate: Teach APEX, certified SKILL.md automations, OpenAI Images + Direct LTX Video (fal.ai forbidden), and approval queue."
         TriDestination.CONTROL ->
-            "Control & Integrity Center: J01–J35 release gate, USD \$5/day prepaid Financial Governor, integration health, and instant Owner Emergency Pause."
+            "Control & Integrity Center: J01–J35 release gate, USD \$5/day prepaid Financial Governor, Skill Factory emergency pause, and integration health."
     }
 
     val primaryActionLabel = when (state.activeDestination) {

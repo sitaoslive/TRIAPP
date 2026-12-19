@@ -1,0 +1,36 @@
+id: commercial.client-proposal
+version: 1.0.0
+entrypoint: SKILL.md
+scope: workspace
+department: commercial
+risk: moderate
+triggers:
+  commands:
+    - /proposal
+  intents:
+    - create a client proposal
+    - prepare proposal from meeting
+    - crear propuesta para cliente
+execution:
+  durable: true
+  timeout_seconds: 900
+  max_attempts: 3
+capabilities:
+  required:
+    - crm.contact.read
+    - knowledge.search
+    - document.render
+    - storage.write
+permissions:
+  external_delivery: approval_required
+  destructive_actions: denied
+budget:
+  policy: inherited_workspace_budget
+  reserve_before_execution: true
+quality:
+  independent_review: true
+  hard_gates:
+    - verified_pricing
+    - accurate_client_identity
+    - approved_branding
+    - no_unsupported_commitments

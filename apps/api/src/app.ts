@@ -245,6 +245,7 @@ export function buildApiApplication(deps: {
     apex,
     revenue,
     integrity,
+    skillFactory,
   });
   const voice = new VoiceSessionService(workspaces, jarvis);
   const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
