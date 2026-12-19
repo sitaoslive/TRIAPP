@@ -256,4 +256,88 @@ export class GoalAndAutonomyEngine {
         : "Actionable approval or opportunity outside quiet hours",
     };
   }
+
+  /**
+   * Section 30: Durably advance persistent goal progress & evidence across sessions.
+   */
+  public async updateGoalProgress(params: {
+    workspaceId: string;
+    goalId: string;
+    progressPct: number;
+    status: PersistentGoal["status"];
+    newEvidence?: string;
+    nextAction: string;
+    now?: Date;
+  }): Promise<PersistentGoal> {
+    if (!Number.isInteger(params.progressPct) || params.progressPct < 0 || params.progressPct > 100) {
+      throw new ValidationError("progressPct must be an integer between 0 and 100");
+    }
+    const goals = await this.listWorkspaceGoals(params.workspaceId);
+    const existing = goals.find((g) => g.id === params.goalId);
+    if (!existing) {
+      throw new ValidationError(`Persistent goal not found: ${params.goalId}`);
+    }
+    const evidence = [...existing.supportingEvidence];
+    if (params.newEvidence?.trim()) {
+      evidence.push(params.newEvidence.trim());
+    }
+    const nowIso = (params.now ?? new Date()).toISOString();
+    await this.db.query(
+      `UPDATE persistent_goals
+       SET progress_pct = $1, status = $2, supporting_evidence_json = $3, next_action = $4, updated_at = $5
+       WHERE id = $6 AND workspace_id = $7`,
+      [
+        params.progressPct,
+        params.status,
+        JSON.stringify(evidence),
+        params.nextAction.trim(),
+        nowIso,
+        params.goalId,
+        params.workspaceId,
+      ],
+    );
+    return {
+      ...existing,
+      progressPct: params.progressPct,
+      status: params.status,
+      supportingEvidence: evidence,
+      nextAction: params.nextAction.trim(),
+      updatedAt: nowIso,
+    };
+  }
+
+  /**
+   * Section 64: Profit-First Mission Prioritization.
+   * Ranks candidate missions by risk-adjusted expected contribution profit per day and cost efficiency.
+   */
+  public rankCandidateMissionsByProfitFirst(
+    candidates: Array<{
+      missionKey: string;
+      expectedContributionProfitCents: number;
+      estimatedCostCents: number;
+      timeToOutcomeDays: number;
+      confidence: number;
+      riskScore: number;
+      hasVerifiedRevenueEvidence: boolean;
+    }>,
+  ) {
+    return [...candidates]
+      .map((c) => {
+        const safeDays = Math.max(1, c.timeToOutcomeDays);
+        const safeRisk = Math.max(1, Math.min(10, c.riskScore));
+        const evidenceMultiplier = c.hasVerifiedRevenueEvidence ? 1.5 : 1.0;
+        const netExpectedCents = Math.round(
+          c.expectedContributionProfitCents * c.confidence - c.estimatedCostCents,
+        );
+        const priorityScore = Math.round(
+          ((netExpectedCents / safeDays) * evidenceMultiplier) / safeRisk,
+        );
+        return {
+          ...c,
+          netExpectedCents,
+          priorityScore,
+        };
+      })
+      .sort((a, b) => b.priorityScore - a.priorityScore);
+  }
 }

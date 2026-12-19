@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T07:18:35.184Z",
-  "headSha": "cff458f",
+  "generatedAt": "2026-12-19T07:23:25.989Z",
+  "headSha": "1e847cd",
   "totals": {
-    "exportedSymbols": 124,
-    "httpRoutes": 165,
+    "exportedSymbols": 125,
+    "httpRoutes": 168,
     "duplicateRoutes": 0,
     "databaseTables": 72,
     "registeredUiActions": 37
@@ -650,6 +650,18 @@
       "path": "/v1/intelligence/transitions/validate"
     },
     {
+      "method": "PATCH",
+      "path": "/v1/intelligence/goals/progress"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/intelligence/knowledge/freshness"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/intelligence/missions/prioritize"
+    },
+    {
       "method": "POST",
       "path": "/v1/webhooks/ghl"
     },
@@ -1223,6 +1235,13 @@
       "file": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
       "kind": "function",
       "symbol": "verifyGhlEd25519WebhookSignature",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
+      "kind": "function",
+      "symbol": "assertGhlProjectResourceAuthorized",
       "classification": "verified"
     },
     {

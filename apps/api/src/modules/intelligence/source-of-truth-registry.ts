@@ -1,5 +1,5 @@
 import { verify as cryptoVerify } from "node:crypto";
-import { AuthorizationError, ValidationError } from "../../errors/app-error.js";
+import { AuthorizationError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 export type AuthoritativeOwner =
   | "supabase"
@@ -133,4 +133,45 @@ export function verifyGhlEd25519WebhookSignature(params: {
   } catch {
     return false;
   }
+}
+
+export interface GhlProjectResourceMapping {
+  projectId: string;
+  ghlLocationId: string;
+  approvedPipelineIds: readonly string[];
+  approvedWorkflowIds: readonly string[];
+  approvedCalendarIds: readonly string[];
+  approvedProductIds: readonly string[];
+  approvedSocialAccountIds: readonly string[];
+}
+
+/**
+ * Section 41: GHL Project Resource Mapping Guard.
+ * Prevents any agent from touching arbitrary GHL pipelines, workflows, calendars,
+ * products, or social accounts outside the project's explicitly authorized mapping.
+ */
+export function assertGhlProjectResourceAuthorized(params: {
+  mapping: GhlProjectResourceMapping;
+  resourceType: "pipeline" | "workflow" | "calendar" | "product" | "social_account";
+  resourceId: string;
+}): { authorized: true; projectId: string; ghlLocationId: string } {
+  const allowlistByType: Record<typeof params.resourceType, readonly string[]> = {
+    pipeline: params.mapping.approvedPipelineIds,
+    workflow: params.mapping.approvedWorkflowIds,
+    calendar: params.mapping.approvedCalendarIds,
+    product: params.mapping.approvedProductIds,
+    social_account: params.mapping.approvedSocialAccountIds,
+  };
+  if (!allowlistByType[params.resourceType].includes(params.resourceId)) {
+    throw new PolicyBlockedError(
+      `GHL ${params.resourceType} "${params.resourceId}" is not authorized for project "${params.mapping.projectId}" (Section 41)`,
+      "APPROVAL_REQUIRED",
+      403,
+    );
+  }
+  return {
+    authorized: true,
+    projectId: params.mapping.projectId,
+    ghlLocationId: params.mapping.ghlLocationId,
+  };
 }

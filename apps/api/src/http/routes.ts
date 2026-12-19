@@ -4254,6 +4254,85 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "PATCH",
+      path: "/v1/intelligence/goals/progress",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              goalId: z.string().min(1),
+              progressPct: z.number().int().min(0).max(100),
+              status: z.enum(["active", "completed", "blocked", "paused"]),
+              newEvidence: z.string().min(1).optional(),
+              nextAction: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
+        const goal = await services.goalAutonomy.updateGoalProgress({
+          workspaceId: body.workspaceId,
+          goalId: body.goalId,
+          progressPct: body.progressPct,
+          status: body.status,
+          nextAction: body.nextAction,
+          ...(body.newEvidence !== undefined ? { newEvidence: body.newEvidence } : {}),
+        });
+        sendJson(ctx.res, 200, { goal });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/intelligence/knowledge/freshness",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              volatility: z.enum(["very_dynamic", "periodically_changing", "relatively_stable"]),
+              lastVerifiedAtIso: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const freshness = services.contextCompiler.evaluateKnowledgeFreshness(body);
+        sendJson(ctx.res, 200, { freshness });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/intelligence/missions/prioritize",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              candidates: z
+                .array(
+                  z
+                    .object({
+                      missionKey: z.string().min(1),
+                      expectedContributionProfitCents: z.number().int(),
+                      estimatedCostCents: z.number().int().min(0),
+                      timeToOutcomeDays: z.number().int().min(1),
+                      confidence: z.number().min(0).max(1),
+                      riskScore: z.number().int().min(1).max(10),
+                      hasVerifiedRevenueEvidence: z.boolean(),
+                    })
+                    .strict(),
+                )
+                .min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const ranked = services.goalAutonomy.rankCandidateMissionsByProfitFirst(body.candidates);
+        sendJson(ctx.res, 200, { ranked });
+      },
+    },
+    {
       method: "POST",
       path: "/v1/webhooks/ghl",
       handler: async (ctx) => {

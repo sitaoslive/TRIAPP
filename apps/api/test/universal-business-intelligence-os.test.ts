@@ -9,6 +9,7 @@ import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
 import {
   assertFieldOwnershipWrite,
+  assertGhlProjectResourceAuthorized,
   verifyGhlEd25519WebhookSignature,
 } from "../src/modules/intelligence/source-of-truth-registry.js";
 
@@ -307,5 +308,77 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
         process.env.GHL_WEBHOOK_PUBLIC_KEY = prevKey;
       }
     }
+
+    // 7. Section 26 Knowledge Freshness Engine (very_dynamic stale -> must_verify_live)
+    const freshRes = await fetch(`${baseUrl}/v1/intelligence/knowledge/freshness`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        volatility: "very_dynamic",
+        lastVerifiedAtIso: "2025-01-01T00:00:00.000Z",
+      }),
+    });
+    expect(freshRes.status).toBe(200);
+    const { freshness } = (await freshRes.json()) as {
+      freshness: { isStale: boolean; requiredAction: string };
+    };
+    expect(freshness.isStale).toBe(true);
+    expect(freshness.requiredAction).toBe("must_verify_live");
+
+    // 8. Section 41 GHL Project Resource Mapping Guard
+    const mapping = {
+      projectId: "proj-trinity-ad",
+      ghlLocationId: "loc_trinity",
+      approvedPipelineIds: ["pipe_ad_1"],
+      approvedWorkflowIds: ["wf_ad_1"],
+      approvedCalendarIds: ["cal_ad_1"],
+      approvedProductIds: ["prod_ad_1"],
+      approvedSocialAccountIds: ["soc_ad_1"],
+    };
+    expect(
+      assertGhlProjectResourceAuthorized({
+        mapping,
+        resourceType: "pipeline",
+        resourceId: "pipe_ad_1",
+      }).authorized,
+    ).toBe(true);
+    expect(() =>
+      assertGhlProjectResourceAuthorized({
+        mapping,
+        resourceType: "pipeline",
+        resourceId: "pipe_unauthorized_999",
+      }),
+    ).toThrow(/not authorized/i);
+
+    // 9. Section 64 Profit-First Mission Prioritization
+    const prioRes = await fetch(`${baseUrl}/v1/intelligence/missions/prioritize`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        candidates: [
+          {
+            missionKey: "busywork-research-experiment",
+            expectedContributionProfitCents: 10000,
+            estimatedCostCents: 500,
+            timeToOutcomeDays: 30,
+            confidence: 0.2,
+            riskScore: 6,
+            hasVerifiedRevenueEvidence: false,
+          },
+          {
+            missionKey: "verified-paid-client-fulfillment",
+            expectedContributionProfitCents: 40000,
+            estimatedCostCents: 1000,
+            timeToOutcomeDays: 5,
+            confidence: 0.9,
+            riskScore: 2,
+            hasVerifiedRevenueEvidence: true,
+          },
+        ],
+      }),
+    });
+    expect(prioRes.status).toBe(200);
+    const { ranked } = (await prioRes.json()) as { ranked: Array<{ missionKey: string }> };
+    expect(ranked[0]?.missionKey).toBe("verified-paid-client-fulfillment");
   });
 });

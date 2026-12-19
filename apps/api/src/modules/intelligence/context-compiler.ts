@@ -211,4 +211,47 @@ export class KnowledgeContextCompiler {
       compiledAt: new Date(asOfMs).toISOString(),
     };
   }
+
+  /**
+   * Section 26: Knowledge Freshness Engine.
+   * Prevents agents from relying on stale high-risk embedded facts.
+   */
+  public evaluateKnowledgeFreshness(params: {
+    volatility: "very_dynamic" | "periodically_changing" | "relatively_stable";
+    lastVerifiedAtIso: string;
+    now?: Date;
+  }): {
+    volatility: "very_dynamic" | "periodically_changing" | "relatively_stable";
+    ageSeconds: number;
+    maxTtlSeconds: number;
+    isStale: boolean;
+    requiredAction: "use_cached" | "refresh_before_use" | "must_verify_live";
+  } {
+    const nowMs = (params.now ?? new Date()).getTime();
+    const verifiedMs = Date.parse(params.lastVerifiedAtIso);
+    if (Number.isNaN(verifiedMs)) {
+      throw new ValidationError(`Invalid lastVerifiedAtIso timestamp: "${params.lastVerifiedAtIso}"`);
+    }
+    const ageSeconds = Math.max(0, Math.floor((nowMs - verifiedMs) / 1000));
+    const ttlByVolatility = {
+      very_dynamic: 60,
+      periodically_changing: 7 * 86400,
+      relatively_stable: 90 * 86400,
+    } as const;
+    const maxTtlSeconds = ttlByVolatility[params.volatility];
+    const isStale = ageSeconds > maxTtlSeconds;
+    const requiredAction =
+      params.volatility === "very_dynamic" && isStale
+        ? "must_verify_live"
+        : isStale
+          ? "refresh_before_use"
+          : "use_cached";
+    return {
+      volatility: params.volatility,
+      ageSeconds,
+      maxTtlSeconds,
+      isStale,
+      requiredAction,
+    };
+  }
 }
