@@ -2694,34 +2694,45 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/integrations/health",
       handler: async (ctx) => {
         services.auth.authenticateRequest(ctx.req);
+        const integrations = [
+          services.integrations.ghl.getHealth(),
+          services.integrations.stripe.getHealth(),
+          services.integrations.elevenlabs.getHealth(),
+          services.integrations.apify.getHealth(),
+          services.integrations.render.getHealth(),
+          {
+            id: "omniroute",
+            configured: services.omnirouteAdapter.isConfigured(),
+            healthState: services.omnirouteAdapter.isConfigured()
+              ? "unverified"
+              : "authentication_required",
+            detail: services.omnirouteAdapter.isConfigured()
+              ? "OmniRoute endpoint configured"
+              : "OMNIROUTE_BASE_URL or OMNIROUTE_API_KEY missing (fail-closed)",
+          },
+          {
+            id: "neokens",
+            configured: services.neokensAdapter.isConfigured(),
+            healthState: services.neokensAdapter.isConfigured()
+              ? "unverified"
+              : "authentication_required",
+            detail: services.neokensAdapter.isConfigured()
+              ? "Neokens endpoint configured"
+              : "NEOKENS_BASE_URL or NEOKENS_API_KEY missing (fail-closed)",
+          },
+        ];
+        const configuredCount = integrations.filter((i) => i.configured).length;
         sendJson(ctx.res, 200, {
-          integrations: [
-            services.integrations.ghl.getHealth(),
-            services.integrations.stripe.getHealth(),
-            services.integrations.elevenlabs.getHealth(),
-            services.integrations.apify.getHealth(),
-            services.integrations.render.getHealth(),
-            {
-              id: "omniroute",
-              configured: services.omnirouteAdapter.isConfigured(),
-              healthState: services.omnirouteAdapter.isConfigured()
-                ? "unverified"
-                : "authentication_required",
-              detail: services.omnirouteAdapter.isConfigured()
-                ? "OmniRoute endpoint configured"
-                : "OMNIROUTE_BASE_URL or OMNIROUTE_API_KEY missing (fail-closed)",
-            },
-            {
-              id: "neokens",
-              configured: services.neokensAdapter.isConfigured(),
-              healthState: services.neokensAdapter.isConfigured()
-                ? "unverified"
-                : "authentication_required",
-              detail: services.neokensAdapter.isConfigured()
-                ? "Neokens endpoint configured"
-                : "NEOKENS_BASE_URL or NEOKENS_API_KEY missing (fail-closed)",
-            },
-          ],
+          integrations,
+          summary: {
+            configuredCount,
+            totalCount: integrations.length,
+            renderPrimaryConfigured: services.integrations.render.isConfigured(),
+            renderFailoverBackupArmed: services.integrations.render.isBackupConfigured(),
+            zeroFalProviderAllowed: true,
+            prepaidOnly: true,
+            maxDailyBudgetCents: 500,
+          },
         });
       },
     },

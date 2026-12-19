@@ -1,11 +1,17 @@
 import { buildApiApplication } from "./app.js";
-import { loadConfig } from "./config/env.js";
+import { loadConfig, loadLocalDotEnv } from "./config/env.js";
 import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "./db/postgres.js";
 import { createLogger } from "./logging/logger.js";
 
 async function main(): Promise<void> {
+  const dotEnvStatus = loadLocalDotEnv(process.env);
   const config = loadConfig(process.env);
   const logger = createLogger(config.LOG_LEVEL);
+  if (dotEnvStatus.loadedFile) {
+    logger.info("Loaded local .env for development", {
+      keysApplied: dotEnvStatus.keysApplied,
+    });
+  }
 
   const db =
     config.DATABASE_URL !== undefined

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { z } from "zod";
 import { ValidationError } from "../errors/app-error.js";
 
@@ -111,6 +113,60 @@ export const EnvSchema = z
   });
 
 export type AppConfig = z.infer<typeof EnvSchema>;
+
+export function parseDotEnvContent(raw: string): Record<string, string> {
+  const parsed: Record<string, string> = {};
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    if (!/^[A-Z0-9_]+$/.test(key)) continue;
+    let value = trimmed.slice(eqIdx + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    parsed[key] = value;
+  }
+  return parsed;
+}
+
+/**
+ * Loads local `.env` into targetEnv in development ONLY (never in production/staging/test),
+ * without ever overwriting explicitly provided environment variables.
+ */
+export function loadLocalDotEnv(
+  targetEnv: Record<string, string | undefined> = process.env,
+  searchDirs: readonly string[] = [process.cwd(), resolve(process.cwd(), "..", "..")],
+): { loadedFile: string | null; keysApplied: number } {
+  const nodeEnv = (targetEnv.NODE_ENV ?? "development").trim().toLowerCase();
+  if (nodeEnv === "production" || nodeEnv === "staging" || nodeEnv === "test") {
+    return { loadedFile: null, keysApplied: 0 };
+  }
+  if ((targetEnv.TRIAPP_SKIP_DOTENV ?? "").trim() === "1") {
+    return { loadedFile: null, keysApplied: 0 };
+  }
+  for (const dir of searchDirs) {
+    const candidate = resolve(dir, ".env");
+    if (!existsSync(candidate)) continue;
+    const entries = parseDotEnvContent(readFileSync(candidate, "utf8"));
+    let keysApplied = 0;
+    for (const [key, value] of Object.entries(entries)) {
+      if (targetEnv[key] === undefined || targetEnv[key]?.trim() === "") {
+        if (value.trim().length > 0) {
+          targetEnv[key] = value;
+          keysApplied += 1;
+        }
+      }
+    }
+    return { loadedFile: candidate, keysApplied };
+  }
+  return { loadedFile: null, keysApplied: 0 };
+}
 
 export function loadConfig(rawEnv: Record<string, string | undefined> = process.env): AppConfig {
   const parsed = EnvSchema.safeParse(rawEnv);

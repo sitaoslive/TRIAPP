@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/env.js";
+import { loadConfig, loadLocalDotEnv, parseDotEnvContent } from "../src/config/env.js";
 import { ValidationError } from "../src/errors/app-error.js";
 
 describe("loadConfig", () => {
@@ -57,5 +60,50 @@ describe("loadConfig", () => {
         TRINITY_MAX_DAILY_BUDGET_CENTS: "501",
       }),
     ).toThrow(ValidationError);
+  });
+
+  it("parses .env content cleanly and loads local .env in development without overwriting shell env or running in production", () => {
+    const parsed = parseDotEnvContent(
+      [
+        "# comment line",
+        'SUPABASE_URL="https://example.supabase.co"',
+        "GHL_LOCATION_ID='loc_123'",
+        "EMPTY_KEY=",
+        "TRINITY_PREPAID_ONLY=true",
+      ].join("\n"),
+    );
+    expect(parsed.SUPABASE_URL).toBe("https://example.supabase.co");
+    expect(parsed.GHL_LOCATION_ID).toBe("loc_123");
+    expect(parsed.EMPTY_KEY).toBe("");
+    expect(parsed.TRINITY_PREPAID_ONLY).toBe("true");
+
+    const dir = mkdtempSync(join(tmpdir(), "triapp-dotenv-"));
+    try {
+      writeFileSync(
+        join(dir, ".env"),
+        "SUPABASE_URL=https://from-dotenv.supabase.co\nGHL_LOCATION_ID=loc_from_dotenv\nEMPTY_KEY=\n",
+        "utf8",
+      );
+
+      // Development: loads missing keys, NEVER overwrites explicit env
+      const devEnv: Record<string, string | undefined> = {
+        NODE_ENV: "development",
+        SUPABASE_URL: "https://explicit-shell.supabase.co",
+      };
+      const devRes = loadLocalDotEnv(devEnv, [dir]);
+      expect(devRes.loadedFile).toContain(".env");
+      expect(devRes.keysApplied).toBe(1);
+      expect(devEnv.SUPABASE_URL).toBe("https://explicit-shell.supabase.co");
+      expect(devEnv.GHL_LOCATION_ID).toBe("loc_from_dotenv");
+
+      // Production: strictly skipped (fail-closed)
+      const prodEnv: Record<string, string | undefined> = { NODE_ENV: "production" };
+      const prodRes = loadLocalDotEnv(prodEnv, [dir]);
+      expect(prodRes.loadedFile).toBeNull();
+      expect(prodRes.keysApplied).toBe(0);
+      expect(prodEnv.GHL_LOCATION_ID).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

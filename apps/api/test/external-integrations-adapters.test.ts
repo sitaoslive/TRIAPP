@@ -223,11 +223,29 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     expect(res.status).toBe(200);
     const json = (await res.json()) as {
       integrations: Array<{ id: string; configured: boolean; healthState: string }>;
+      summary: {
+        configuredCount: number;
+        totalCount: number;
+        renderPrimaryConfigured: boolean;
+        renderFailoverBackupArmed: boolean;
+        zeroFalProviderAllowed: boolean;
+        prepaidOnly: boolean;
+        maxDailyBudgetCents: number;
+      };
     };
     expect(json.integrations).toHaveLength(7);
     expect(json.integrations.every((i) => i.configured === false && i.healthState === "authentication_required")).toBe(
       true,
     );
+    expect(json.summary).toEqual({
+      configuredCount: 0,
+      totalCount: 7,
+      renderPrimaryConfigured: false,
+      renderFailoverBackupArmed: false,
+      zeroFalProviderAllowed: true,
+      prepaidOnly: true,
+      maxDailyBudgetCents: 500,
+    });
   });
 
   it("RenderWorkflowsAdapter uses Render primary first and invokes n8n ONLY as an explicitly armed emergency backup on Render 5xx outage", async () => {

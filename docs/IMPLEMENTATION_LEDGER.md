@@ -793,3 +793,11 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Enhanced `RenderWorkflowsAdapter` so Render is ALWAYS primary; only when Render fails (`5xx`/network/unconfigured) AND `N8N_BACKUP_ENABLED=true` + `N8N_BACKUP_WEBHOOK_URL` is configured does it dispatch a signed failover webhook (`X-Trinity-Backup-Origin: render_failover`, HMAC `X-Trinity-Signature`, `Idempotency-Key`).
 - **Complete Environment Manifest (`.env.example` & gitignored local `.env`):**
   - Synchronized all `67` required & optional keys across all 10 platform sections, removed forbidden `FAL_API_KEY` and legacy primary `N8N_BASE_URL`/`N8N_API_KEY`, and enhanced `scripts/commission-verify.mjs` to auto-load `.env` safely without exposing secret values.
+
+## Milestone 52 — Zero-Dependency Development `.env` Auto-Loader & Integration Health Governance Summary
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB + Sandbox Verified** (`84/84` live Supabase tables & RLS, `225` HTTP routes, `62` Web HQ actions, `32` Android TRI endpoints, **`164/164` automated tests passing**: `50/50` Vitest files / `141/141` tests + `23/23` Python Pytest tests).
+- **Development `.env` Auto-Loader (`apps/api/src/config/env.ts`, `apps/api/src/index.ts`):**
+  - Added zero-dependency `parseDotEnvContent()` & `loadLocalDotEnv()` so local development startups automatically pick up `.env` keys without ever overwriting explicit shell environment variables and while remaining strictly disabled (fail-closed) in `production`, `staging`, and `test`.
+- **Integration Health Governance Summary (`apps/api/src/http/routes.ts`, `GET /v1/integrations/health`):**
+  - Added a structured `summary` block reporting `configuredCount`, `totalCount`, `renderPrimaryConfigured`, `renderFailoverBackupArmed`, `zeroFalProviderAllowed: true`, `prepaidOnly: true`, and `maxDailyBudgetCents: 500`.

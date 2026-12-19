@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T15:43:30.311Z",
-  "headSha": "9530104",
+  "generatedAt": "2026-12-19T15:45:48.442Z",
+  "headSha": "d690a7b",
   "totals": {
-    "exportedSymbols": 144,
+    "exportedSymbols": 146,
     "httpRoutes": 225,
     "duplicateRoutes": 0,
     "databaseTables": 84,
@@ -1066,6 +1066,20 @@
       "file": "apps/api/src/app.ts",
       "kind": "function",
       "symbol": "buildApiApplication",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/config/env.ts",
+      "kind": "function",
+      "symbol": "parseDotEnvContent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/config/env.ts",
+      "kind": "function",
+      "symbol": "loadLocalDotEnv",
       "classification": "verified"
     },
     {
