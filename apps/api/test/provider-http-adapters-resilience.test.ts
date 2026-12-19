@@ -35,23 +35,21 @@ async function startStubHttpServer(
 const SAMPLE_FREE_MODEL: VerifiedModelDescriptor = {
   provider: "omniroute",
   modelId: "free-router-v1",
-  tier: "free_eligible",
+  tier: "routine",
   maxCostCentsPerCall: 0,
   supportsTools: true,
-  supportsJsonMode: true,
-  supportsPromptCaching: false,
-  verified: true,
+  supportsStructuredOutput: true,
+  catalogueVerified: true,
 };
 
 const SAMPLE_NEOKENS_MODEL: VerifiedModelDescriptor = {
   provider: "neokens",
   modelId: "claude-sonnet-verified",
-  tier: "prepaid_standard",
+  tier: "reasoning",
   maxCostCentsPerCall: 15,
   supportsTools: true,
-  supportsJsonMode: true,
-  supportsPromptCaching: true,
-  verified: true,
+  supportsStructuredOutput: true,
+  catalogueVerified: true,
 };
 
 describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
@@ -64,7 +62,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(unconf.isConfigured()).toBe(false);
     expect((await unconf.healthCheck()).healthy).toBe(false);
 
-    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" = "ok";
+    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" | "missing-cost" | "bad-cost" = "ok";
     const baseUrl = await startStubHttpServer((req, res) => {
       if (req.url === "/models") {
         if (mode === "500") {
@@ -95,7 +93,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         return;
       }
       res
-        .writeHead(200, { "content-type": "application/json" })
+        .writeHead(200, { "content-type": "application/json", ...(mode === "missing-cost" ? {} : { "x-omniroute-cost-cents": mode === "bad-cost" ? "0.5" : "0" }) })
         .end(
           JSON.stringify({
             id: "req_omni_1",
@@ -122,7 +120,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(ok.text).toBe("Verified free response");
     expect(ok.actualCostCents).toBe(0);
 
-    for (const errMode of ["401", "402", "429", "500", "malformed"] as const) {
+    for (const errMode of ["401", "402", "429", "500", "malformed", "missing-cost", "bad-cost"] as const) {
       mode = errMode;
       await expect(
         adapter.invoke({
@@ -139,7 +137,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
   });
 
   it("tests NeokensHttpAdapter across both Anthropic Messages API and OpenAI-compatible protocols with cost headers & error classification", async () => {
-    let mode: "ok" | "empty" | "429" | "402" = "ok";
+    let mode: "ok" | "empty" | "429" | "402" | "missing-cost" | "bad-cost" = "ok";
     const baseUrl = await startStubHttpServer((req, res) => {
       if (mode === "429") {
         res.writeHead(429).end("rate limited");
@@ -157,7 +155,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         res
           .writeHead(200, {
             "content-type": "application/json",
-            "x-neokens-cost-cents": "7",
+            ...(mode === "missing-cost" ? {} : { "x-neokens-cost-cents": mode === "bad-cost" ? "-1" : "7" }),
           })
           .end(
             JSON.stringify({
@@ -181,7 +179,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         res
           .writeHead(200, {
             "content-type": "application/json",
-            "x-neokens-cost-cents": "9",
+            ...(mode === "missing-cost" ? {} : { "x-neokens-cost-cents": mode === "bad-cost" ? "9007199254740992" : "9" }),
           })
           .end(
             JSON.stringify({
@@ -221,6 +219,8 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
       }),
     ).rejects.toThrow(/empty text content/i);
 
+    mode = "missing-cost";
+    await expect(anthropicAdapter.invoke({ modelId: "claude-sonnet-verified", prompt: "Missing cost", maxOutputTokens: 50, idempotencyKey: "neo-anth-missing-cost" })).rejects.toThrow(/actual cost unavailable/i);
     mode = "ok";
     const openaiAdapter = new NeokensHttpAdapter({
       baseUrl,
@@ -238,7 +238,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(resOai.text).toBe("OpenAI-compat response verified");
     expect(resOai.actualCostCents).toBe(9);
 
-    for (const errMode of ["empty", "429", "402"] as const) {
+    for (const errMode of ["empty", "429", "402", "missing-cost", "bad-cost"] as const) {
       mode = errMode;
       await expect(
         openaiAdapter.invoke({

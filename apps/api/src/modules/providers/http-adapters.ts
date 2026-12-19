@@ -46,6 +46,17 @@ function normalizeBaseUrl(raw: string): string {
   return trimmed;
 }
 
+// Estimated ceilings are not evidence of actual provider charges. Missing or
+// invalid cost data must leave the financial reservation held for reconciliation.
+function requireActualCost(response: Response, header: string): number {
+  const raw = response.headers.get(header)?.trim();
+  const cents = raw && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(cents) || cents < 0) {
+    throw new BudgetPolicyError("Provider actual cost unavailable; reconciliation required", "UNKNOWN_COST_BLOCKED");
+  }
+  return cents;
+}
+
 function classifyHttpFailure(
   provider: string,
   status: number,
@@ -206,11 +217,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
       });
     }
 
-    const costHeader = response.headers.get("x-omniroute-cost-cents");
-    const descriptor = this.models.find((m) => m.modelId === request.modelId);
-    const parsedHeaderCost =
-      costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
-    const actualCostCents = parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0;
+    const actualCostCents = requireActualCost(response, "x-omniroute-cost-cents");
 
     return {
       text,
@@ -336,8 +343,6 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
       );
     }
 
-    const descriptor = this.models.find((m) => m.modelId === request.modelId);
-
     if (this.protocol === "anthropic") {
       const systemBlock = request.systemPrompt
         ? [
@@ -395,13 +400,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
         });
       }
 
-      const costHeader = response.headers.get("x-neokens-cost-cents");
-      const parsedHeaderCost =
-        costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
+      const actualCostCents = requireActualCost(response, "x-neokens-cost-cents");
 
       return {
         text,
-        actualCostCents: parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0,
+        actualCostCents,
         usage: {
           promptTokens: Number(payload.usage?.input_tokens ?? 0),
           completionTokens: Number(payload.usage?.output_tokens ?? 0),
@@ -449,13 +452,11 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
       });
     }
 
-    const costHeader = response.headers.get("x-neokens-cost-cents");
-    const parsedHeaderCost =
-      costHeader !== null && /^\d+$/.test(costHeader.trim()) ? Number(costHeader.trim()) : null;
+    const actualCostCents = requireActualCost(response, "x-neokens-cost-cents");
 
     return {
       text,
-      actualCostCents: parsedHeaderCost ?? descriptor?.maxCostCentsPerCall ?? 0,
+      actualCostCents,
       usage: {
         promptTokens: Number(payload.usage?.prompt_tokens ?? 0),
         completionTokens: Number(payload.usage?.completion_tokens ?? 0),

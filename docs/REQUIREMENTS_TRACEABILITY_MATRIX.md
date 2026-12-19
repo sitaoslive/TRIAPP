@@ -40,3 +40,5 @@
 | Isolated acceptance environment | npm run sandbox:certify; no provider credentials | PARTIAL; CI pending |
 
 | CI 84 regression remediation | Explicit exit-code and configuration checks, internal Docker health checks, wallet exposure and duplicate dispatch regressions | PARTIAL; new CI pending |
+
+| Verified actual provider charges | HTTP adapters require valid nonnegative integer cost headers; regression fixtures cover missing and invalid values | PARTIAL; live provider evidence pending |
