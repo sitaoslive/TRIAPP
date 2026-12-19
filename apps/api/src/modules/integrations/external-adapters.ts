@@ -68,6 +68,53 @@ export class GhlRestV2Adapter {
     return { apiKey: this.apiKey, locationId: this.locationId };
   }
 
+  /** Strictly read-only commercial inventory. No contacts, payment records or credentials are returned. */
+  public async readCommercialInventory() {
+    const { apiKey, locationId } = this.requireAuth();
+    const request = async (path: string, method: "GET" | "POST" = "GET", body?: object) => {
+      const url = new URL(`${this.baseUrl}${path}`);
+      url.searchParams.set("locationId", locationId);
+      const response = await this.fetchImpl(url, {
+        method,
+        headers: { Authorization: `Bearer ${apiKey}`, Version: "2021-07-28", "Content-Type": "application/json" },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        redirect: "error",
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: response.status === 429 ? 429 : 502, message: `GHL inventory request failed (HTTP ${response.status})` });
+      const data: unknown = await response.json();
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw new ValidationError("Malformed GHL inventory response");
+      return data as Record<string, unknown>;
+    };
+    const list = (data: Record<string, unknown>, key: string) => {
+      const items = data[key];
+      if (!Array.isArray(items)) throw new ValidationError(`GHL inventory missing ${key}`);
+      return items.map((item: unknown) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) throw new ValidationError(`Malformed GHL ${key} item`);
+        const row = item as Record<string, unknown>;
+        const id = row.id ?? row._id;
+        if (typeof id !== "string" || !id || typeof row.name !== "string" || !row.name) throw new ValidationError(`GHL ${key} item missing id/name`);
+        return { id, name: row.name, status: typeof row.status === "string" ? row.status : null };
+      });
+    };
+    const [workflowData, funnelData, productData, pipelineData] = await Promise.all([
+      request("/workflows/search", "POST", { limit: 100 }),
+      request("/funnels/funnel/list?type=funnel&limit=100"),
+      request("/products/?limit=100&offset=0"),
+      request("/opportunities/pipelines"),
+    ]);
+    const workflows = list(workflowData, "workflows");
+    const funnels = list(funnelData, "funnels");
+    const products = list(productData, "products");
+    const pipelines = list(pipelineData, "pipelines");
+    // Do not certify a truncated response; this account currently has fewer than 100 items per collection.
+    const complete = [workflows, funnels, products].every(items => items.length < 100)
+      && typeof workflowData.total === "number" && workflowData.total === workflows.length
+      && typeof funnelData.count === "number" && funnelData.count === funnels.length
+      && Array.isArray(productData.total) && (productData.total[0] as { total?: number } | undefined)?.total === products.length;
+    return { locationId, complete, workflows, funnels, products, pipelines };
+  }
+
   public async upsertContact(input: {
     name: string;
     email?: string;

@@ -23,7 +23,9 @@
     "start:api": "node apps/api/dist/index.js",
     "deploy:preflight": "node scripts/deploy-preflight.mjs",
     "commission:verify": "node scripts/commission-verify.mjs",
-    "backup:verify": "node scripts/backup-repo.mjs"
+    "backup:verify": "node scripts/backup-repo.mjs",
+    "sandbox:commercial": "vitest run apps/api/test/commercial-sandbox-9-scenarios.test.ts apps/api/test/part2-unified-commercial-journeys.test.ts apps/api/test/ghl-commercial-inventory.test.ts",
+    "ghl:audit": "tsx scripts/ghl-commercial-audit.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

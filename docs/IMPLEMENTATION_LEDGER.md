@@ -829,3 +829,10 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Embedded `DesignShowroomStudio` directly inside the main Trinity HQ `STUDIO` tab sharing the live authenticated `workspaceId` and `bearerToken`, in addition to the standalone `/showroom` route.
 - **Exhaustive Function & Branch Coverage (`design-showroom.test.ts`, `external-integrations-adapters.test.ts`, `part2-unified-commercial-journeys.test.ts`):**
   - Covered all 8 Showroom room categories × 3 concept tiers across USD & COP presets, revision updates (`v1 -> v2`), duplicate/unknown room validation, empty-selection share blocking, share TTL expiry (`403`), non-existent session `404`, Render unconfigured + broken backup failover (`502`), and 3-node circular GHL workflow loops.
+
+## GHL commercial inventory and isolated sandbox extension (2026-12-19)
+
+- Existing adapter expanded with read-only bounded workflow/funnel/catalog/pipeline inventory; strict account pinning via explicit CLI opt-in. Separate audit flags incomplete inventory, missing/duplicate assets and non-draft product-factory workflows, never authorizes production.
+- Existing commercial journey now binds verified order to the actual customer email within the workspace. Regression tests reject a different customer's order in the same workspace.
+- `npm run sandbox:commercial`: 3 files, 7 tests passed; build, strict typecheck, and guards passed locally against connector-retrieved source. Live GHL connector inventory independently observed 51 workflows, 9 pipelines, 16 products, 3 funnels; repository runtime authentication and live fulfillment remain unverified. See `docs/operations/GHL_COMMERCIAL_SANDBOX.md`.
+- Full Vitest: 52 files, 147 tests passed after creating a local Git snapshot fixture (initial run: 146 passed, one restore drill could not run without Git metadata). Offline snapshot bundle integrity and restore verified; original remote Git history not cloned due to TLS certificate failure, so this is not a full-history backup. No deployment or real provider transaction was attempted.

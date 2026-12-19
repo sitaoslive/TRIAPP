@@ -173,8 +173,8 @@ export class UnifiedCommercialOsService {
     now?: Date;
   }) {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
-    const custRes = await this.db.query<{ id: string; journey_state: string }>(
-      "SELECT id, journey_state FROM customer_profiles WHERE id = $1 AND workspace_id = $2",
+    const custRes = await this.db.query<{ id: string; journey_state: string; normalized_email: string }>(
+      "SELECT id, journey_state, normalized_email FROM customer_profiles WHERE id = $1 AND workspace_id = $2",
       [params.customerId, params.workspaceId],
     );
     const cust = custRes.rows[0];
@@ -191,8 +191,8 @@ export class UnifiedCommercialOsService {
         );
       }
       const orderRes = await this.db.query<{ status: string }>(
-        "SELECT status FROM orders WHERE id = $1 AND workspace_id = $2",
-        [params.verifiedOrderId, params.workspaceId],
+        "SELECT status FROM orders WHERE id = $1 AND workspace_id = $2 AND lower(customer_ref) = $3",
+        [params.verifiedOrderId, params.workspaceId, cust.normalized_email],
       );
       const order = orderRes.rows[0];
       if (!order || !["payment_verified", "fulfilled"].includes(order.status)) {

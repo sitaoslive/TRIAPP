@@ -22,6 +22,9 @@ export const GHL_CAPABILITY_MATRIX: readonly GhlCapabilityEntry[] = [
   { capability: "social_planner.schedule_post", support: "supported_api", sourceOfTruth: "ghl", notes: "Requires read-after-write verification before reporting published" },
   { capability: "conversations.send_message", support: "supported_api", sourceOfTruth: "ghl", notes: "Consent & suppression enforced by TRIAPP prior to send" },
   { capability: "webhooks.contact_and_opportunity", support: "webhook_event", sourceOfTruth: "ghl", notes: "Loop-guarded via origin=triapp_sync" },
+  { capability: "workflows.inventory", support: "read_only", sourceOfTruth: "ghl", notes: "Read-only commercial inventory; draft definitions are not runtime certified" },
+  { capability: "products.inventory", support: "read_only", sourceOfTruth: "ghl", notes: "Detect missing or ambiguous product catalog records before activation" },
+  { capability: "funnels.inventory", support: "read_only", sourceOfTruth: "ghl", notes: "Read only; page layout and checkout binding still require verification" },
   { capability: "funnels.visual_layout", support: "manual_configuration_required", sourceOfTruth: "ghl", notes: "Managed inside GHL UI; never assume undocumented API" },
   { capability: "payments.verified_settlement", support: "webhook_event", sourceOfTruth: "payment_processor", notes: "Stripe signed webhooks remain authoritative for settlement" },
 ];
