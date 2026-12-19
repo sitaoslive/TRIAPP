@@ -905,3 +905,105 @@ export async function fetchSevenDayPilotReport(
     };
   };
 }
+
+export async function fetchUniversalInbox(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+  unreadOnly = false,
+): Promise<{
+  conversations: Array<{
+    id: string;
+    customerId: string;
+    channel: string;
+    latestMessage: string;
+    intent: string;
+    urgency: string;
+    assignedAgentId: string | null;
+    unread: boolean;
+  }>;
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/inbox?workspaceId=${encodeURIComponent(workspaceId)}&unreadOnly=${String(unreadOnly)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Universal inbox request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    conversations: Array<{
+      id: string;
+      customerId: string;
+      channel: string;
+      latestMessage: string;
+      intent: string;
+      urgency: string;
+      assignedAgentId: string | null;
+      unread: boolean;
+    }>;
+  };
+}
+
+export async function fetchCustomer360(
+  apiBaseUrl: string,
+  workspaceId: string,
+  customerId: string,
+  bearerToken: string,
+): Promise<{
+  customer360: {
+    profile: { id: string; email: string; fullName: string; journeyState: string };
+    verifiedOrdersCount: number;
+    lifetimeValueCents: number;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/customers/360?workspaceId=${encodeURIComponent(workspaceId)}&customerId=${encodeURIComponent(customerId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Customer 360 request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    customer360: {
+      profile: { id: string; email: string; fullName: string; journeyState: string };
+      verifiedOrdersCount: number;
+      lifetimeValueCents: number;
+    };
+  };
+}
+
+export async function runGlobalSearch(
+  apiBaseUrl: string,
+  workspaceId: string,
+  query: string,
+  bearerToken: string,
+): Promise<{
+  results: {
+    workspaceId: string;
+    query: string;
+    totalMatches: number;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/search/global`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${bearerToken}`,
+    },
+    body: JSON.stringify({ workspaceId, query }),
+  });
+  if (!res.ok) {
+    throw new Error(`Global search request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    results: {
+      workspaceId: string;
+      query: string;
+      totalMatches: number;
+    };
+  };
+}

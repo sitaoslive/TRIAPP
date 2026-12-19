@@ -28,10 +28,12 @@ import {
   fetchRoutingDashboard,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
+  fetchUniversalInbox,
   fetchWorkflowCatalog,
   fetchWorkspaces,
   probeBackendHealth,
   runDueSkillSchedules,
+  runGlobalSearch,
   runGovernedProtocolCheck,
   runSkillTestLabFixtures,
   sendJarvisCommand,
@@ -228,5 +230,12 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
 
     const depImpact = await analyzeSkillDependencyImpact(baseUrl, workspaceId, "knowledge.search", token);
     expect(depImpact.impact.changedCapabilityId).toBe("knowledge.search");
+
+    // 12. Part II Unified Commercial OS Web Client Wiring: Universal Inbox & Global Search
+    const inbox = await fetchUniversalInbox(baseUrl, workspaceId, token);
+    expect(Array.isArray(inbox.conversations)).toBe(true);
+
+    const search = await runGlobalSearch(baseUrl, workspaceId, "trinity", token);
+    expect(search.results.workspaceId).toBe(workspaceId);
   });
 });
