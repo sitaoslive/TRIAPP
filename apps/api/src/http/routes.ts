@@ -610,6 +610,58 @@ const RegisterSubscriptionBodySchema = z
   })
   .strict();
 
+const RegisterPromptBodySchema = z
+  .object({
+    promptId: z.string().min(1),
+    version: z.string().min(1),
+    workspaceId: z.string().min(1),
+    agentRole: z.string().min(1),
+    purpose: z.string().min(1),
+    systemPrompt: z.string().min(1),
+    tokenBudget: z.number().int().positive(),
+    approvalState: z.enum(["draft", "approved", "deprecated"]).default("draft"),
+  })
+  .strict();
+
+const RegisterKnowledgePackBodySchema = z
+  .object({
+    packId: z.string().min(1),
+    version: z.string().min(1),
+    workspaceId: z.string().min(1),
+    domain: z.string().min(1),
+    content: z.record(z.string(), z.unknown()),
+    privacyTier: z.enum(["public", "internal", "confidential", "highly_restricted"]),
+  })
+  .strict();
+
+const ValidateStrategicPlanBodySchema = z
+  .object({
+    objective: z.string().min(1),
+    workspaceId: z.string().min(1),
+    deliverables: z.array(z.string().min(1)).min(1),
+    tasks: z
+      .array(
+        z.object({
+          taskId: z.string().min(1),
+          title: z.string().min(1),
+          suggestedTier: z.string().min(1),
+          dependencies: z.array(z.string()),
+        }),
+      )
+      .min(1),
+    budgetCapCents: z.number().int().min(0).max(500),
+    stopConditions: z.array(z.string().min(1)).min(1),
+    acceptanceCriteria: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+
+const InvalidateCacheBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    dependencyVersion: z.string().min(1).optional(),
+  })
+  .strict();
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -1626,6 +1678,57 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 200, { brief });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/prompts",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterPromptBodySchema, await readJsonBody(ctx.req));
+        const prompt = await services.agentManager.registerPrompt({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { prompt });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/knowledge-packs",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(RegisterKnowledgePackBodySchema, await readJsonBody(ctx.req));
+        const pack = await services.agentManager.registerKnowledgePack({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { pack });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/plans/validate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ValidateStrategicPlanBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const validation = services.agentManager.validateStrategicPlan(body);
+        sendJson(ctx.res, 200, { validation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agent-manager/cache/invalidate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(InvalidateCacheBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const removed = await services.agentManager.cache.invalidateWorkspace(
+          body.workspaceId,
+          body.dependencyVersion,
+        );
+        sendJson(ctx.res, 200, { invalidatedEntries: removed });
       },
     },
   ];

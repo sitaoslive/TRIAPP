@@ -459,5 +459,11 @@ def test_python_schema_forbids_fal_provider_in_media_jobs() -> None:
                 """,
                 (now, now),
             )
+
+        # Verify Part 05 Agent Manager tables exist in Python schema parity
+        tables = db.fetchall(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('model_registry', 'inference_cache', 'routing_decisions', 'subscription_entitlements')"
+        )
+        assert len(tables) == 4
     finally:
         db.close()

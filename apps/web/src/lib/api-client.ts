@@ -121,3 +121,33 @@ export async function sendJarvisCommand(
   }
   return (await res.json()) as JarvisCommandApiResponse;
 }
+
+export interface RoutingDashboardResponse {
+  dashboard: {
+    totalDecisions: number;
+    cacheHits: number;
+    freeModelCalls: number;
+    paidModelCalls: number;
+    totalEstimatedCostCents: number;
+    cacheHitRate: number;
+  };
+}
+
+export async function fetchRoutingDashboard(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<RoutingDashboardResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/agent-manager/dashboard?workspaceId=${encodeURIComponent(workspaceId)}`,
+    {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${bearerToken}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Routing dashboard request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as RoutingDashboardResponse;
+}

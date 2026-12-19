@@ -259,6 +259,66 @@ describe("Part 05: Universal AI Agent Manager — Routing, Caching, Circuit Brea
     expect(dashboard.totalDecisions).toBe(3);
     expect(dashboard.freeModelCalls).toBe(1);
     expect(dashboard.paidModelCalls).toBe(1);
+
+    // Prompts, Knowledge Packs, Strategic Plan Validation & Cache Invalidation over HTTP
+    const promptRes = await fetch(`${baseUrl}/v1/agent-manager/prompts`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        promptId: "apex-strategy",
+        version: "1.0.0",
+        workspaceId,
+        agentRole: "APEX",
+        purpose: "Executive strategic planning",
+        systemPrompt: "Follow AGENTS.md constitution and USD $5/day prepaid limit.",
+        tokenBudget: 1500,
+        approvalState: "approved",
+      }),
+    });
+    expect(promptRes.status).toBe(201);
+
+    const packRes = await fetch(`${baseUrl}/v1/agent-manager/knowledge-packs`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        packId: "finance-rules",
+        version: "1.0.0",
+        workspaceId,
+        domain: "finance",
+        content: { dailyCapCents: 500, prepaidOnly: true },
+        privacyTier: "internal",
+      }),
+    });
+    expect(packRes.status).toBe(201);
+
+    const planRes = await fetch(`${baseUrl}/v1/agent-manager/plans/validate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        objective: "Launch first verified digital product sale",
+        workspaceId,
+        deliverables: ["Landing page", "Verified Stripe checkout"],
+        tasks: [
+          {
+            taskId: "t1",
+            title: "Verify offer copy",
+            suggestedTier: "trinity-free-fast",
+            dependencies: [],
+          },
+        ],
+        budgetCapCents: 100,
+        stopConditions: ["budget_cap_reached"],
+        acceptanceCriteria: ["SENTINEL inspection passed"],
+      }),
+    });
+    expect(planRes.status).toBe(200);
+
+    const invRes = await fetch(`${baseUrl}/v1/agent-manager/cache/invalidate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ workspaceId }),
+    });
+    expect(invRes.status).toBe(200);
   });
 
   it("certifies exact cache isolation, dependency invalidation, 5-way request coalescing & break-even math (Section 93)", async () => {

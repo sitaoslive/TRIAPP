@@ -590,4 +590,99 @@ CREATE TABLE IF NOT EXISTS publication_schedules (
   updated_at TEXT NOT NULL,
   UNIQUE (workspace_id, idempotency_key)
 );
+
+CREATE TABLE IF NOT EXISTS model_registry (
+  canonical_model_id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  provider_model_id TEXT NOT NULL,
+  route_combo TEXT NOT NULL,
+  billing_category TEXT NOT NULL CHECK (billing_category IN (
+    'deterministic', 'cached', 'local', 'free_quota', 'subscription_allowance',
+    'promo_credits', 'prepaid_credits', 'metered_paid', 'unknown'
+  )),
+  context_window INTEGER NOT NULL CHECK (context_window > 0),
+  supports_tools INTEGER NOT NULL DEFAULT 0,
+  supports_structured_output INTEGER NOT NULL DEFAULT 0,
+  supports_vision INTEGER NOT NULL DEFAULT 0,
+  max_privacy_tier TEXT NOT NULL CHECK (max_privacy_tier IN ('public', 'internal', 'confidential', 'highly_restricted')),
+  commercial_eligible INTEGER NOT NULL DEFAULT 0,
+  estimated_cost_cents_per_call INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_cents_per_call >= 0),
+  health_status TEXT NOT NULL DEFAULT 'healthy' CHECK (health_status IN (
+    'healthy', 'degraded', 'rate_limited', 'quota_exhausted', 'unavailable', 'disabled'
+  )),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS prompt_registry (
+  prompt_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  agent_role TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  system_prompt TEXT NOT NULL,
+  token_budget INTEGER NOT NULL CHECK (token_budget > 0),
+  approval_state TEXT NOT NULL CHECK (approval_state IN ('draft', 'approved', 'deprecated')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (prompt_id, version, workspace_id)
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_packs (
+  pack_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  domain TEXT NOT NULL,
+  content_json TEXT NOT NULL,
+  privacy_tier TEXT NOT NULL CHECK (privacy_tier IN ('public', 'internal', 'confidential', 'highly_restricted')),
+  content_sha256 TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (pack_id, version, workspace_id)
+);
+
+CREATE TABLE IF NOT EXISTS inference_cache (
+  cache_key TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  route_id TEXT NOT NULL,
+  dependency_version TEXT NOT NULL,
+  privacy_tier TEXT NOT NULL CHECK (privacy_tier IN ('public', 'internal')),
+  response_json TEXT NOT NULL,
+  tokens_saved INTEGER NOT NULL DEFAULT 0 CHECK (tokens_saved >= 0),
+  hit_count INTEGER NOT NULL DEFAULT 0 CHECK (hit_count >= 0),
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS routing_decisions (
+  id TEXT PRIMARY KEY,
+  request_id TEXT NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  agent_id TEXT NOT NULL,
+  operating_mode TEXT NOT NULL CHECK (operating_mode IN ('FREE_ONLY', 'ECONOMY', 'BALANCED', 'PREMIUM', 'SUBSCRIPTION_PREFERRED', 'EMERGENCY')),
+  requested_capability TEXT NOT NULL,
+  selected_model_id TEXT NOT NULL,
+  selected_provider TEXT NOT NULL,
+  billing_category TEXT NOT NULL,
+  cache_hit INTEGER NOT NULL DEFAULT 0,
+  estimated_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_cents >= 0),
+  actual_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (actual_cost_cents >= 0),
+  routing_reason TEXT NOT NULL,
+  latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms >= 0),
+  outcome TEXT NOT NULL CHECK (outcome IN ('succeeded', 'blocked', 'failed', 'waiting_for_owner')),
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subscription_entitlements (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  plan_name TEXT NOT NULL,
+  integration_mode TEXT NOT NULL CHECK (integration_mode IN ('official_oauth', 'owner_assisted', 'api_credits')),
+  eligible_capabilities_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('active', 'unverified', 'exhausted', 'revoked')),
+  last_verified_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 """

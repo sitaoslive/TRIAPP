@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchCapabilitySnapshot,
+  fetchRoutingDashboard,
   fetchWorkspaces,
   probeBackendHealth,
   sendJarvisCommand,
   type CapabilitySnapshotResponse,
   type JarvisCommandApiResponse,
   type LiveBackendProbe,
+  type RoutingDashboardResponse,
   type WorkspaceListResponse,
 } from "../lib/api-client";
 
@@ -40,6 +42,9 @@ export function OwnerConsole() {
   const [capabilities, setCapabilities] = useState<CapabilitySnapshotResponse["capabilities"] | null>(
     null,
   );
+  const [routingDashboard, setRoutingDashboard] = useState<
+    RoutingDashboardResponse["dashboard"] | null
+  >(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -81,12 +86,12 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const data = await fetchCapabilitySnapshot(
-        API_BASE_URL,
-        workspaceId.trim(),
-        bearerToken.trim(),
-      );
-      setCapabilities(data.capabilities);
+      const [capData, dashData] = await Promise.all([
+        fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+      ]);
+      setCapabilities(capData.capabilities);
+      setRoutingDashboard(dashData.dashboard);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load capability store");
     }
@@ -279,6 +284,19 @@ export function OwnerConsole() {
                   Skills: {capabilities.skills.certified} certified / {capabilities.skills.experimental} experimental
                 </div>
                 <div className="status-chip">MCP Servers: {capabilities.mcpServers.length}</div>
+              </div>
+            )}
+            {routingDashboard && (
+              <div className="status-row">
+                <div className="status-chip">Routing Decisions: {routingDashboard.totalDecisions}</div>
+                <div className="status-chip">Free Calls: {routingDashboard.freeModelCalls}</div>
+                <div className="status-chip">Paid Calls: {routingDashboard.paidModelCalls}</div>
+                <div className="status-chip">
+                  Cache Hit Rate: {Math.round(routingDashboard.cacheHitRate * 100)}%
+                </div>
+                <div className="status-chip">
+                  Est. Spend: {routingDashboard.totalEstimatedCostCents}¢
+                </div>
               </div>
             )}
           </>
