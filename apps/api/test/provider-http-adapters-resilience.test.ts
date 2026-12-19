@@ -63,7 +63,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(unconf.isConfigured()).toBe(false);
     expect((await unconf.healthCheck()).healthy).toBe(false);
 
-    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" = "ok";
+    let mode: "ok" | "401" | "402" | "429" | "500" | "malformed" | "cost_unknown" = "ok";
     const baseUrl = await startStubHttpServer((req, res) => {
       if (req.url === "/models") {
         if (mode === "500") {
@@ -94,7 +94,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
         return;
       }
       res
-        .writeHead(200, { "content-type": "application/json" })
+        .writeHead(200, { "content-type": "application/json", ...(mode === "cost_unknown" ? {} : { "x-omniroute-cost-cents": "0" }) })
         .end(
           JSON.stringify({
             id: "req_omni_1",
@@ -121,7 +121,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(ok.text).toBe("Verified free response");
     expect(ok.actualCostCents).toBe(0);
 
-    for (const errMode of ["401", "402", "429", "500", "malformed"] as const) {
+    for (const errMode of ["401", "402", "429", "500", "malformed", "cost_unknown"] as const) {
       mode = errMode;
       await expect(
         adapter.invoke({
@@ -253,7 +253,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
   it("verifies commission-verify.mjs readiness reporting and USD $5/day prepaid ceiling enforcement", () => {
     const scriptPath = resolve(repoRoot, "scripts", "commission-verify.mjs");
 
-    // 1. All 18 secrets present + $5/day cap -> ready_to_commission (n8n backup disabled by default)
+    // 1. All 19 settings present + $5/day cap -> ready_to_commission (n8n backup disabled by default)
     const fullEnv: Record<string, string> = {
       DATABASE_URL: "postgres://user:pass@localhost:5432/triapp",
       SUPABASE_URL: "https://example.supabase.co",
@@ -264,6 +264,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
       STRIPE_WEBHOOK_SECRET: "whsec_example",
       GHL_API_KEY: "ghl-key",
       GHL_LOCATION_ID: "loc-1",
+      GHL_WORKSPACE_ID: "ws-1",
       GHL_WEBHOOK_PUBLIC_KEY: "pub-key",
       OMNIROUTE_BASE_URL: "https://omni.example.com",
       NEOKENS_API_KEY: "neo-key",
@@ -285,7 +286,7 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
       renderFailoverBackup: { enabled: boolean; mode: string };
     };
     expect(readyOut.status).toBe("ready_to_commission");
-    expect(readyOut.configuredSecrets).toBe(18);
+    expect(readyOut.configuredSecrets).toBe(19);
     expect(readyOut.financialCeilingCompliant).toBe(true);
     expect(readyOut.renderFailoverBackup.enabled).toBe(false);
     expect(readyOut.renderFailoverBackup.mode).toBe("disabled_render_only");

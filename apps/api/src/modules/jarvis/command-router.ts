@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import type { SlashCommandEngine } from "../agent-manager/slash-commands.js";
 import type { AgentManifestRegistry } from "../agents/agent-registry.js";
 import type { ApexExecutiveEngine } from "../apex/apex-executive-engine.js";
@@ -18,6 +20,7 @@ export type JarvisIntent =
   | "QUERY_PERSONAL_PRIORITIES"
   | "EXECUTIVE_BRIEFING"
   | "QUERY_TOP_OPPORTUNITIES"
+  | "MISSION_PLANNING_QUEUED"
   | "QUERY_SYSTEM_EVIDENCE"
   | "COMMERCIAL_ACQUISITION_COMMAND"
   | "WEALTH_CENTER_COMMAND"
@@ -41,6 +44,7 @@ export interface JarvisCommandResult {
  */
 export class JarvisCommandRouter {
   private readonly workspaces: WorkspaceService;
+  private readonly nexus: NexusOrchestrator | undefined;
   private readonly emergency: EmergencyControlsService;
   private readonly commerce: CommerceAndFinancialLedger;
   private readonly agents: AgentManifestRegistry;
@@ -54,6 +58,7 @@ export class JarvisCommandRouter {
   private readonly wealthExpansion: WealthAndExpansionService | undefined;
 
   public constructor(deps: {
+    nexus?: NexusOrchestrator;
     workspaces: WorkspaceService;
     emergency: EmergencyControlsService;
     commerce: CommerceAndFinancialLedger;
@@ -68,6 +73,7 @@ export class JarvisCommandRouter {
     wealthExpansion?: WealthAndExpansionService;
   }) {
     this.workspaces = deps.workspaces;
+    this.nexus = deps.nexus;
     this.emergency = deps.emergency;
     this.commerce = deps.commerce;
     this.agents = deps.agents;
@@ -338,6 +344,30 @@ export class JarvisCommandRouter {
         this.revenue.listOffers(params.workspaceId, params.actorUserId),
       ]);
       const top = opportunities.find((o) => o.complianceVerified);
+      if (this.nexus && (normalized.includes("generate money") || normalized.includes("generar dinero"))) {
+        await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+        await this.emergency.assertNotHalted([
+          { scopeType: "global_autonomous_missions", scopeId: "global" },
+          { scopeType: "workspace", scopeId: params.workspaceId },
+        ]);
+        const date = new Date().toISOString().slice(0, 10);
+        const hash = createHash("sha256").update(normalized).digest("hex");
+        const job = await this.nexus.submitJob({
+          workspaceId: params.workspaceId, jobType: "apex.reasoning_plan",
+          idempotencyKey: `apex:plan:${date}:${hash}`, estimatedCostCents: 0,
+          payload: { actorUserId: params.actorUserId, prompt: params.command.trim(), language,
+            opportunities: opportunities.filter(o => o.complianceVerified).slice(0, 10).map(o => ({
+              title: o.title, expectedValueScore: o.expectedValueScore,
+            })), activeOfferCount: offers.length },
+        });
+        return { intent: "MISSION_PLANNING_QUEUED", language, workspaceId: params.workspaceId,
+          executedDeterministically: true,
+          summary: language === "es"
+            ? "Plan comercial solicitado. NEXUS verificará el proveedor y SENTINEL revisará el plan; aún no se ejecutó ninguna venta."
+            : "Commercial planning queued in NEXUS. Provider reasoning and SENTINEL review are required; no sale or external action has been executed.",
+          data: { jobId: job.id, jobStatus: job.status, opportunities, offers },
+        };
+      }
       return {
         intent: "QUERY_TOP_OPPORTUNITIES",
         language,

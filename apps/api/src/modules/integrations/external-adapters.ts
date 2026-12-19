@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { AppError, AuthorizationError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { AppError, AuthorizationError, ConflictError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -25,6 +25,7 @@ export class GhlRestV2Adapter {
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly locationId: string | undefined;
+  private readonly workspaceId: string | undefined;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
@@ -32,12 +33,14 @@ export class GhlRestV2Adapter {
     baseUrl?: string;
     apiKey?: string;
     locationId?: string;
+    workspaceId?: string;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
   }) {
     this.baseUrl = normalizeUrl(config.baseUrl ?? "https://services.leadconnectorhq.com");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.locationId = config.locationId?.trim() || undefined;
+    this.workspaceId = config.workspaceId?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
@@ -66,6 +69,109 @@ export class GhlRestV2Adapter {
       );
     }
     return { apiKey: this.apiKey, locationId: this.locationId };
+  }
+
+  /** A single sub-account credential is never shared across TRIAPP workspaces. */
+  public assertWorkspaceBinding(workspaceId: string, locationId?: string): string {
+    const auth = this.requireAuth();
+    if (!this.workspaceId) throw new PolicyBlockedError("GHL_WORKSPACE_ID is not configured", "TRANSPORT_UNCONFIGURED", 503);
+    if (this.workspaceId !== workspaceId || (locationId !== undefined && locationId !== auth.locationId)) {
+      throw new AuthorizationError("GHL location is not authorized for this workspace");
+    }
+    return auth.locationId;
+  }
+
+  private async requestV3(path: string, options: RequestInit = {}): Promise<Record<string, unknown>> {
+    const { apiKey } = this.requireAuth();
+    const response = await this.fetchImpl(this.baseUrl + path, {
+      ...options, headers: { ...options.headers, Authorization: `Bearer ${apiKey}`, Version: "v3", Accept: "application/json" },
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: response.status === 429 ? 429 : 502, message: `GHL API request failed (HTTP ${response.status})` });
+    const body: unknown = await response.json();
+    if (!body || typeof body !== "object" || Array.isArray(body) || (body as Record<string, unknown>).success === false) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "GHL API response invalid or unsuccessful" });
+    }
+    return body as Record<string, unknown>;
+  }
+
+  public async discoverResources(workspaceId: string) {
+    const locationId = this.assertWorkspaceBinding(workspaceId);
+    const query = new URLSearchParams({ locationId }).toString();
+    const clean = (item: unknown) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw new ValidationError("Invalid GHL resource");
+      const row = item as Record<string, unknown>;
+      if (row.locationId !== undefined && row.locationId !== locationId) throw new AuthorizationError("GHL returned a mismatched location");
+      const id = row.id ?? row._id;
+      if (typeof id !== "string" || !id) throw new ValidationError("GHL resource has no identifier");
+      return { id, name: typeof row.name === "string" ? row.name : null,
+        status: typeof row.status === "string" ? row.status : null,
+        platform: typeof row.platform === "string" ? row.platform : null,
+        active: typeof row.active === "boolean" ? row.active : null,
+        isExpired: typeof row.isExpired === "boolean" ? row.isExpired : null,
+        stages: Array.isArray(row.stages) ? row.stages.map(stage => {
+          const st = stage as Record<string, unknown>;
+          if (typeof st.id !== "string") throw new ValidationError("GHL pipeline stage has no identifier");
+          return { id: st.id, name: typeof st.name === "string" ? st.name : null };
+        }) : undefined };
+    };
+    const select = (items: unknown) => { if (!Array.isArray(items)) throw new ValidationError("GHL resource collection missing"); return items.map(clean); };
+    const tasks = [
+      ["pipelines", `/opportunities/pipelines?${query}`, (data: Record<string, unknown>) => select(data.pipelines)],
+      ["workflows", `/workflows?${query}`, (data: Record<string, unknown>) => select(data.workflows)],
+      ["socialAccounts", `/social-media-posting/${encodeURIComponent(locationId)}/accounts`, (data: Record<string, unknown>) => select((data.results as Record<string, unknown> | undefined)?.accounts)],
+      ["funnels", `/funnels/funnel/list?${query}&limit=50&offset=0`, (data: Record<string, unknown>) => select(Array.isArray(data.funnels) ? data.funnels : data.funnels && typeof data.funnels === "object" ? [data.funnels] : undefined)],
+    ] as const;
+    const groups = await Promise.all(tasks.map(async ([kind, path, parse]) => {
+      try { return { kind, status: "verified" as const, resources: parse(await this.requestV3(path)) }; }
+      catch { return { kind, status: "unavailable" as const, resources: null }; }
+    }));
+    return { locationId, checkedAt: new Date().toISOString(), complete: false, groups,
+      note: "Bounded read-only inventory; funnels are first page only; unavailable groups are not empty inventories." };
+  }
+
+  public async getSocialPost(workspaceId: string, postId: string) {
+    const locationId = this.assertWorkspaceBinding(workspaceId);
+    if (!postId.trim()) throw new ValidationError("GHL post identifier required");
+    const data = await this.requestV3(`/social-media-posting/${encodeURIComponent(locationId)}/posts/${encodeURIComponent(postId)}`);
+    const post = (data.results as Record<string, unknown> | undefined)?.post as Record<string, unknown> | undefined;
+    if (data.success !== true || !post || post._id !== postId || post.locationId !== locationId || typeof post.status !== "string") {
+      throw new ConflictError("GHL post identity or provider status could not be verified");
+    }
+    return post;
+  }
+
+  public async uploadApprovedMedia(workspaceId: string, file: { content: Uint8Array; mimeType: string; filename: string }) {
+    this.assertWorkspaceBinding(workspaceId);
+    if (!["image/jpeg", "image/png", "video/mp4"].includes(file.mimeType) || file.content.byteLength === 0 || file.content.byteLength > 16 * 1024 * 1024) {
+      throw new ValidationError("Unsupported or oversized approved social media");
+    }
+    const data = new FormData();
+    data.append("file", new Blob([new Uint8Array(file.content)], { type: file.mimeType }), file.filename);
+    data.append("hosted", "false");
+    const result = await this.requestV3("/medias/upload-file", { method: "POST", body: data });
+    if (typeof result.fileId !== "string" || typeof result.url !== "string" || !result.url.startsWith("https://")) {
+      throw new ConflictError("GHL media upload did not return an HTTPS media identifier");
+    }
+    return { fileId: result.fileId, url: result.url };
+  }
+
+  public async submitApprovedSocialPost(workspaceId: string, input: { accountId: string; platform: string; summary: string; mediaUrl: string; mimeType: string; scheduleDateIso: string; type: "post" | "reel" }) {
+    const locationId = this.assertWorkspaceBinding(workspaceId);
+    const accounts = await this.requestV3(`/social-media-posting/${encodeURIComponent(locationId)}/accounts`);
+    const rows = (accounts.results as Record<string, unknown> | undefined)?.accounts;
+    if (!Array.isArray(rows) || !rows.some(row => row.id === input.accountId && row.locationId === locationId && row.platform === input.platform && row.active === true && row.isExpired === false)) {
+      throw new AuthorizationError("Social account is not active and authorized in the bound GHL location");
+    }
+    const response = await this.requestV3(`/social-media-posting/${encodeURIComponent(locationId)}/posts`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountIds: [input.accountId], summary: input.summary, media: [{ url: input.mediaUrl, type: input.mimeType }], scheduleDate: input.scheduleDateIso, status: "scheduled", type: input.type }),
+    });
+    const post = (response.results as Record<string, unknown> | undefined)?.post as Record<string, unknown> | undefined;
+    if (response.success !== true || !post || typeof post._id !== "string" || !post._id) {
+      throw new ConflictError("GHL submission has no confirmed post identifier; reconcile manually before retrying");
+    }
+    return { postId: post._id };
   }
 
   public async upsertContact(input: {
@@ -230,12 +336,51 @@ export class StripeHttpAdapter {
     return true;
   }
 
+  /** Retrieve processor-authoritative evidence; a signed notification alone is not settlement proof. */
+  public async getCapturedPayment(paymentIntentId: string): Promise<{
+    amountCents: number; currency: string; feeCents: number; workspaceId: string; orderId: string;
+  }> {
+    if (!this.secretKey) {
+      throw new PolicyBlockedError("Stripe payment reconciliation is not configured", "TRANSPORT_UNCONFIGURED", 503);
+    }
+    if (!/^pi_[a-zA-Z0-9_]+$/.test(paymentIntentId)) {
+      throw new ValidationError("Invalid Stripe payment intent ID");
+    }
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/payment_intents/${encodeURIComponent(paymentIntentId)}?expand[]=latest_charge.balance_transaction`,
+      { headers: { Authorization: `Bearer ${this.secretKey}` }, signal: AbortSignal.timeout(this.timeoutMs) },
+    );
+    if (!res.ok) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "Stripe payment reconciliation failed" });
+    }
+    const payment = (await res.json()) as {
+      id?: string; status?: string; amount_received?: number; currency?: string;
+      metadata?: { workspaceId?: string; orderId?: string };
+      latest_charge?: { paid?: boolean; captured?: boolean; amount_captured?: number; currency?: string;
+        balance_transaction?: { fee?: number; currency?: string } };
+    };
+    const charge = payment.latest_charge;
+    const fee = charge?.balance_transaction?.fee;
+    if (payment.id !== paymentIntentId || payment.status !== "succeeded" ||
+        charge?.paid !== true || charge.captured !== true ||
+        !Number.isSafeInteger(payment.amount_received) || !payment.amount_received ||
+        charge.amount_captured !== payment.amount_received || charge.currency !== payment.currency ||
+        charge.balance_transaction?.currency !== payment.currency ||
+        typeof fee !== "number" || !Number.isSafeInteger(fee) || fee < 0 ||
+        !payment.currency || !payment.metadata?.workspaceId || !payment.metadata.orderId) {
+      throw new ConflictError("Stripe capture, fee or order evidence is not yet verified");
+    }
+    return { amountCents: payment.amount_received, currency: payment.currency, feeCents: fee,
+      workspaceId: payment.metadata.workspaceId, orderId: payment.metadata.orderId };
+  }
+
   public async createCheckoutSession(input: {
     stripePriceId: string;
     successUrl: string;
     cancelUrl: string;
     clientReferenceId: string;
     idempotencyKey: string;
+    workspaceId?: string;
   }): Promise<{ sessionId: string; checkoutUrl: string }> {
     if (!this.secretKey) {
       throw new PolicyBlockedError(
@@ -252,6 +397,12 @@ export class StripeHttpAdapter {
       cancel_url: input.cancelUrl,
       client_reference_id: input.clientReferenceId,
     });
+    if (input.workspaceId) {
+      for (const prefix of ["metadata", "payment_intent_data[metadata]"]) {
+        form.set(`${prefix}[workspaceId]`, input.workspaceId);
+        form.set(`${prefix}[orderId]`, input.clientReferenceId);
+      }
+    }
     const res = await this.fetchImpl(`${this.baseUrl}/checkout/sessions`, {
       method: "POST",
       headers: {

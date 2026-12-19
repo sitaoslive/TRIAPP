@@ -415,6 +415,11 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
       `${baseUrl}/v1/assets?workspaceId=${workspaceId}&assetId=${asset.id}`,
       { headers: { authorization: `Bearer ${ownerToken}` } },
     );
+    const bytes = await fetch(`${baseUrl}/v1/assets/content?workspaceId=${workspaceId}&assetId=${asset.id}`,
+      { headers: { authorization: `Bearer ${ownerToken}` } });
+    expect(bytes.status).toBe(200);
+    expect(await bytes.text()).toBe("# Verified Spec");
+    expect((await fetch(`${baseUrl}/v1/assets/content?workspaceId=${workspaceId}&assetId=${asset.id}`)).status).toBe(401);
     expect(assetGet.status).toBe(200);
     expect(((await assetGet.json()) as { asset: { sha256Checksum: string } }).asset.sha256Checksum).toBe(
       asset.sha256Checksum,

@@ -49,7 +49,7 @@ const GROUPS = {
     "INTERNAL_WORKER_SECRET",
   ],
   commerce_stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-  commercial_ghl: ["GHL_API_KEY", "GHL_LOCATION_ID", "GHL_WEBHOOK_PUBLIC_KEY"],
+  commercial_ghl: ["GHL_API_KEY", "GHL_LOCATION_ID", "GHL_WORKSPACE_ID", "GHL_WEBHOOK_PUBLIC_KEY"],
   prepaid_ai_providers: [
     "OMNIROUTE_BASE_URL",
     "NEOKENS_API_KEY",

@@ -334,6 +334,11 @@ CREATE TABLE IF NOT EXISTS private_assets (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS private_asset_payloads (
+  asset_id TEXT PRIMARY KEY REFERENCES private_assets(id) ON DELETE CASCADE,
+  payload BLOB NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS hermes_sessions (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,

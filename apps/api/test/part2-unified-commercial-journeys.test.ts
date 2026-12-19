@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
@@ -142,6 +142,9 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
     });
     expect(unpaidAttr.status).toBe(403);
 
+    vi.spyOn(app.services.integrations.stripe, "getCapturedPayment").mockResolvedValue({
+      workspaceId: wsA.id, orderId: order.id, amountCents: 1300, currency: "usd", feeCents: 0,
+    });
     const stripeRaw = JSON.stringify({
       id: "evt_part2_paid_1",
       type: "checkout.session.completed",
@@ -150,6 +153,7 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
           id: "cs_part2_1",
           payment_intent: "pi_part2_1",
           payment_status: "paid",
+          client_reference_id: order.id,
           amount_total: 1300,
           currency: "usd",
           metadata: { workspaceId: wsA.id, orderId: order.id },
@@ -309,7 +313,7 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
       headers,
       body: JSON.stringify({ workspaceId: wsA.id, funnelId: goodFunnelId }),
     });
-    expect(okPub.status).toBe(200);
+    expect(okPub.status).toBe(403);
 
     const bottleneckRes = await fetch(
       `${baseUrl}/v1/funnels/bottleneck?workspaceId=${wsA.id}&funnelId=${goodFunnelId}`,

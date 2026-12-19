@@ -19,9 +19,17 @@ envVarGroups:
         sync: false
       - key: TRINITY_AUTH_TOKEN_SECRET
         sync: false
+      - key: INTERNAL_WORKER_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
       - key: OMNIROUTE_BASE_URL
         sync: false
       - key: OMNIROUTE_API_KEY
+        sync: false
+      - key: OMNIROUTE_VERIFIED_FREE_MODELS
+        sync: false
+      - key: TRINITY_API_BASE_URL
         sync: false
       - key: NEOKENS_BASE_URL
         sync: false
@@ -36,6 +44,8 @@ envVarGroups:
       - key: GHL_API_KEY
         sync: false
       - key: GHL_LOCATION_ID
+        sync: false
+      - key: GHL_WORKSPACE_ID
         sync: false
       - key: GHL_WEBHOOK_PUBLIC_KEY
         sync: false

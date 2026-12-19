@@ -64,6 +64,24 @@ describe("Part III — Autonomous Wealth Creation & Business Expansion OS", () =
     };
   }
 
+  it("excludes historical verified sales from current UTC monthly milestones", async () => {
+    const { app, wsId } = await setupApp();
+    const product = await app.services.commerce.registerProduct({
+      workspaceId: wsId, code: "HISTORICAL", name: "Historical", priceCents: 1000000,
+      stripePriceId: "price_historical", checkoutEnabled: true,
+    });
+    const order = await app.services.commerce.createOrder({ workspaceId: wsId,
+      productId: product.id, customerRef: "historical-fixture", now: new Date("2020-01-01T00:00:00Z") });
+    await app.services.commerce.verifyPaymentAndGrantEntitlement({ workspaceId: wsId, orderId: order.id,
+      externalPaymentId: "pi_historical_fixture", paymentFeeCents: 0, paymentSignatureVerified: true,
+      now: new Date("2020-01-01T00:00:00Z") });
+    expect((await app.services.commerce.computeVerifiedProfitLoss(wsId)).netProfitCents).toBe(1000000);
+    const report = await app.services.wealthExpansion.getWealthCenterReport({ workspaceId: wsId, actorUserId: "owner-daniela" });
+    expect(report.verifiedFinancials.netProfitCents).toBe(0);
+    expect(report.milestones.every(m => !m.achieved)).toBe(true);
+    expect(report.financialPeriod.timezone).toBe("UTC");
+  });
+
   it("enforces honest $0 baseline, verified sale milestone progression, scaling blockers/approval, portfolio ranking, and 4-scenario planning", async () => {
     const { app, baseUrl, wsId, headers, outsiderHeaders } = await setupApp();
 
