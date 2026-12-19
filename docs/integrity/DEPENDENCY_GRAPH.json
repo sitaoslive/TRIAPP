@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T11:40:54.150Z",
-  "headSha": "41ed6e2",
+  "generatedAt": "2026-12-19T11:43:36.438Z",
+  "headSha": "90bd08a",
   "nodeCount": 83,
-  "edgeCount": 294,
+  "edgeCount": 295,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -1124,6 +1124,11 @@
     {
       "from": "apps/api/src/modules/jarvis/command-router.ts",
       "to": "apps/api/src/modules/skills/skill-factory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
       "relation": "imports"
     },
     {

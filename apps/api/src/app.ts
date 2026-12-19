@@ -259,6 +259,11 @@ export function buildApiApplication(deps: {
     omniroute: omnirouteAdapter,
     neokens: neokensAdapter,
   });
+  const wealthExpansion = new WealthAndExpansionService({
+    db: deps.db,
+    workspaces,
+    commerce,
+  });
   const jarvis = new JarvisCommandRouter({
     workspaces,
     emergency,
@@ -271,6 +276,7 @@ export function buildApiApplication(deps: {
     integrity,
     skillFactory,
     acquisition,
+    wealthExpansion,
   });
   const voice = new VoiceSessionService(workspaces, jarvis);
   const proactive = new ProactiveTriggerEvaluator(deps.db, workspaces, outbox);
@@ -292,11 +298,6 @@ export function buildApiApplication(deps: {
     db: deps.db,
     workspaces,
     outbox,
-  });
-  const wealthExpansion = new WealthAndExpansionService({
-    db: deps.db,
-    workspaces,
-    commerce,
   });
 
   const routes = createCoreRoutes({

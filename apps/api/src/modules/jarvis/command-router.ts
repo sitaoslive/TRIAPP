@@ -8,6 +8,7 @@ import type { ScopedMemoryService } from "../memory/memory-service.js";
 import type { ClientAcquisitionFactory } from "../revenue/acquisition-factory.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
 import type { SkillFactoryEngine } from "../skills/skill-factory.js";
+import type { WealthAndExpansionService } from "../wealth/wealth-expansion-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type JarvisIntent =
@@ -19,6 +20,7 @@ export type JarvisIntent =
   | "QUERY_TOP_OPPORTUNITIES"
   | "QUERY_SYSTEM_EVIDENCE"
   | "COMMERCIAL_ACQUISITION_COMMAND"
+  | "WEALTH_CENTER_COMMAND"
   | "SKILL_FACTORY_COMMAND"
   | "SLASH_COMMAND"
   | "REQUIRES_LLM_PLANNING";
@@ -49,6 +51,7 @@ export class JarvisCommandRouter {
   private readonly integrity: SystemIntegrityEngine | undefined;
   private readonly skillFactory: SkillFactoryEngine | undefined;
   private readonly acquisition: ClientAcquisitionFactory | undefined;
+  private readonly wealthExpansion: WealthAndExpansionService | undefined;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
@@ -62,6 +65,7 @@ export class JarvisCommandRouter {
     integrity?: SystemIntegrityEngine;
     skillFactory?: SkillFactoryEngine;
     acquisition?: ClientAcquisitionFactory;
+    wealthExpansion?: WealthAndExpansionService;
   }) {
     this.workspaces = deps.workspaces;
     this.emergency = deps.emergency;
@@ -74,6 +78,7 @@ export class JarvisCommandRouter {
     this.integrity = deps.integrity;
     this.skillFactory = deps.skillFactory;
     this.acquisition = deps.acquisition;
+    this.wealthExpansion = deps.wealthExpansion;
   }
 
   public async execute(params: {
@@ -401,6 +406,40 @@ export class JarvisCommandRouter {
             ? `Fábrica Comercial: ${dashboard.tierAProspects} prospectos Tier A, ${dashboard.certifiedPreviews} previews certificados, ingresos verificados ${dashboard.unitEconomics.verifiedCollectedRevenueCents}¢ (CAC: ${dashboard.unitEconomics.cacStatus}).`
             : `Acquisition Factory: ${dashboard.tierAProspects} Tier A prospects, ${dashboard.certifiedPreviews} certified previews, verified revenue ${dashboard.unitEconomics.verifiedCollectedRevenueCents}¢ (CAC: ${dashboard.unitEconomics.cacStatus}).`,
         data: { dashboard },
+      };
+    }
+
+    // Part III Section 56 & 62: Wealth Center, Next Financial Milestone & Commercial Readiness
+    if (
+      this.wealthExpansion &&
+      (normalized.includes("wealth center") ||
+        normalized.includes("next financial milestone") ||
+        normalized.includes("commercial readiness") ||
+        normalized.includes("centro de riqueza") ||
+        normalized.includes("próximo hito financiero") ||
+        normalized.includes("proximo hito financiero"))
+    ) {
+      const [report, readiness] = await Promise.all([
+        this.wealthExpansion.getWealthCenterReport({
+          workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId,
+        }),
+        this.wealthExpansion.evaluateCommercialReadiness({
+          workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId,
+        }),
+      ]);
+      const nextMilestone = report.milestones.find((m) => !m.achieved) ?? report.milestones[0];
+      return {
+        intent: "WEALTH_CENTER_COMMAND",
+        language,
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary:
+          language === "es"
+            ? `Centro de Riqueza (${report.operatingStage}): Utilidad verificada ${report.verifiedFinancials.netProfitCents}¢. Próximo hito: ${nextMilestone?.label ?? "N/A"}. Autonomía comercial completa: ${readiness.fullyAutonomousReady ? "SÍ" : "NO"}.`
+            : `Wealth Center (${report.operatingStage}): Verified net profit ${report.verifiedFinancials.netProfitCents}¢. Next milestone: ${nextMilestone?.label ?? "N/A"}. Full commercial readiness: ${readiness.fullyAutonomousReady ? "YES" : "NO"}.`,
+        data: { report, readiness },
       };
     }
 

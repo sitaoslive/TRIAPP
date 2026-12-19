@@ -10,6 +10,7 @@ import {
   fetchApexBriefing,
   fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
+  fetchCommercialReadiness,
   fetchGhlCapabilityMatrix,
   fetchIntegrationsHealth,
   fetchIntegrityDashboard,
@@ -21,6 +22,8 @@ import {
   fetchSevenDayPilotReport,
   fetchSkillFactoryDashboard,
   fetchSkillTemplates,
+  fetchUniversalInbox,
+  fetchWealthCenterReport,
   fetchWorkflowCatalog,
   fetchWorkspaces,
   probeBackendHealth,
@@ -125,6 +128,13 @@ export function OwnerConsole() {
     honestStatus: string;
   } | null>(null);
   const [prospectCount, setProspectCount] = useState<number>(0);
+  const [wealthCenter, setWealthCenter] = useState<{
+    operatingStage: string;
+    netProfitCents: number;
+    nextMilestone: string;
+    fullyAutonomousReady: boolean;
+    unreadInboxCount: number;
+  } | null>(null);
   const [commandInput, setCommandInput] = useState("");
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
@@ -325,13 +335,21 @@ export function OwnerConsole() {
       return;
     }
     try {
-      const res = await fetchApexBriefing(
-        API_BASE_URL,
-        workspaceId.trim(),
-        bearerToken.trim(),
-        "es",
-      );
+      const [res, wealthRes, readyRes, inboxRes] = await Promise.all([
+        fetchApexBriefing(API_BASE_URL, workspaceId.trim(), bearerToken.trim(), "es"),
+        fetchWealthCenterReport(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchCommercialReadiness(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
+        fetchUniversalInbox(API_BASE_URL, workspaceId.trim(), bearerToken.trim(), true),
+      ]);
       setApexBriefing(res.briefing);
+      const nextMs = wealthRes.report.milestones.find((m) => !m.achieved);
+      setWealthCenter({
+        operatingStage: wealthRes.report.operatingStage,
+        netProfitCents: wealthRes.report.verifiedFinancials.netProfitCents,
+        nextMilestone: nextMs ? nextMs.label : "All milestones verified",
+        fullyAutonomousReady: readyRes.readiness.fullyAutonomousReady,
+        unreadInboxCount: inboxRes.conversations.length,
+      });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load APEX briefing");
     }
@@ -454,6 +472,19 @@ export function OwnerConsole() {
                 </div>
                 <div className="status-chip">
                   Qualified Leads: {apexBriefing.commercialPipeline.qualifiedLeadsCount}
+                </div>
+              </div>
+            )}
+            {wealthCenter && (
+              <div className="status-row">
+                <div className="status-chip">
+                  Wealth Stage: {wealthCenter.operatingStage} · Verified Profit: $
+                  {(wealthCenter.netProfitCents / 100).toFixed(2)}
+                </div>
+                <div className="status-chip">Next Milestone: {wealthCenter.nextMilestone}</div>
+                <div className="status-chip">
+                  Autonomous Ready: {wealthCenter.fullyAutonomousReady ? "YES" : "NO"} · Unread
+                  Inbox: {wealthCenter.unreadInboxCount}
                 </div>
               </div>
             )}

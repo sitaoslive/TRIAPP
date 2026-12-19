@@ -486,5 +486,22 @@ describe("Part III — Autonomous Wealth Creation & Business Expansion OS", () =
     expect(readinessData.readiness.dimensions.automationReadiness).toBe("VERIFIED");
     expect(readinessData.readiness.dimensions.productReadiness).toBe("UNVERIFIED");
     expect(readinessData.readiness.evidenceSummary.activePlaybooksCount).toBe(1);
+
+    // 5. Bilingual Part III Voice / Text Command via JarvisCommandRouter
+    const voiceRes = await fetch(`${baseUrl}/v1/jarvis/command`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceId: wsId,
+        command: "What is our next financial milestone?",
+      }),
+    });
+    expect(voiceRes.status).toBe(200);
+    const voiceJson = (await voiceRes.json()) as {
+      result: { intent: string; executedDeterministically: boolean; summary: string };
+    };
+    expect(voiceJson.result.intent).toBe("WEALTH_CENTER_COMMAND");
+    expect(voiceJson.result.executedDeterministically).toBe(true);
+    expect(voiceJson.result.summary).toContain("First verified profitable sale");
   });
 });

@@ -81,6 +81,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: "10000"
       - key: NEXT_PUBLIC_TRIAPP_API_URL
         sync: false
 
@@ -95,9 +97,9 @@ services:
     startCommand: uvicorn triapp_worker.app:app --host 0.0.0.0 --port 8080
     envVars:
       - fromGroup: trinity-core-secrets
-      - key: WORKER_ID
+      - key: TRINITY_WORKER_ID
         value: render-nexus-worker-1
-      - key: DAILY_CEILING_CENTS
+      - key: TRINITY_DAILY_CEILING_CENTS
         value: "500"
 
   - type: cron
