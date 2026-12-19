@@ -44,6 +44,7 @@ import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
 import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
 import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
+import { UniversalPlatformOpsService } from "./modules/platform/universal-platform-ops.js";
 import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluator.js";
 import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol.js";
 import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
@@ -106,6 +107,7 @@ export interface BuiltApiApplication {
     goalAutonomy: GoalAndAutonomyEngine;
     unifiedCommercial: UnifiedCommercialOsService;
     wealthExpansion: WealthAndExpansionService;
+    platformOps: UniversalPlatformOpsService;
     integrations: {
       ghl: GhlRestV2Adapter;
       stripe: StripeHttpAdapter;
@@ -299,6 +301,10 @@ export function buildApiApplication(deps: {
     workspaces,
     outbox,
   });
+  const platformOps = new UniversalPlatformOpsService({
+    db: deps.db,
+    workspaces,
+  });
 
   const routes = createCoreRoutes({
     auth,
@@ -343,6 +349,7 @@ export function buildApiApplication(deps: {
     goalAutonomy,
     unifiedCommercial,
     wealthExpansion,
+    platformOps,
     integrations,
   });
 
@@ -401,6 +408,7 @@ export function buildApiApplication(deps: {
       goalAutonomy,
       unifiedCommercial,
       wealthExpansion,
+      platformOps,
       integrations,
     },
   };

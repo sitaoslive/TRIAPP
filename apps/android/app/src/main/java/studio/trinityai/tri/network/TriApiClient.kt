@@ -211,6 +211,30 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
+    fun fetchExecutionTraces(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/observability/traces?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchOssEvaluations(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/platform/oss-evaluations?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
+    fun fetchDisasterRecoveryStatus(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request(
+            method = "GET",
+            path = "/v1/observability/dr-status?workspaceId=$workspaceId",
+            bearerToken = bearerToken,
+            jsonBody = null,
+        )
+
     private fun request(
         method: String,
         path: String,

@@ -1206,6 +1206,55 @@ CREATE TABLE IF NOT EXISTS business_playbooks (
   updated_at TEXT NOT NULL,
   UNIQUE (workspace_id, slug, version)
 );
+
+CREATE TABLE IF NOT EXISTS execution_traces (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  agent_id TEXT NOT NULL,
+  capability_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('started', 'completed', 'failed', 'blocked', 'halted')),
+  cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+  duration_ms INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+  error_classification TEXT,
+  evidence_ref TEXT NOT NULL,
+  recorded_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS oss_evaluations (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  repo_url TEXT NOT NULL,
+  category TEXT NOT NULL,
+  license TEXT NOT NULL,
+  pinned_version TEXT,
+  maintenance_score INTEGER NOT NULL CHECK (maintenance_score BETWEEN 0 AND 100),
+  security_score INTEGER NOT NULL CHECK (security_score BETWEEN 0 AND 100),
+  compatibility_score INTEGER NOT NULL CHECK (compatibility_score BETWEEN 0 AND 100),
+  commercial_value_score INTEGER NOT NULL CHECK (commercial_value_score BETWEEN 0 AND 100),
+  decision TEXT NOT NULL CHECK (decision IN ('approved_poc', 'approved_pinned', 'deferred', 'rejected')),
+  rationale TEXT NOT NULL,
+  evaluated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, repo_url)
+);
+
+CREATE TABLE IF NOT EXISTS compute_benchmarks (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  engine TEXT NOT NULL CHECK (engine IN ('ollama', 'llama_cpp', 'cloud_omniroute', 'cloud_neokens', 'deterministic')),
+  model_name TEXT NOT NULL,
+  reasoning_score INTEGER NOT NULL CHECK (reasoning_score BETWEEN 0 AND 100),
+  tool_call_accuracy_pct INTEGER NOT NULL CHECK (tool_call_accuracy_pct BETWEEN 0 AND 100),
+  structured_output_pct INTEGER NOT NULL CHECK (structured_output_pct BETWEEN 0 AND 100),
+  latency_ms INTEGER NOT NULL CHECK (latency_ms >= 0),
+  memory_mb INTEGER NOT NULL CHECK (memory_mb >= 0),
+  estimated_cost_per_1k_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost_per_1k_cents >= 0),
+  paid_gpu_required INTEGER NOT NULL DEFAULT 0,
+  owner_gpu_approved INTEGER NOT NULL DEFAULT 0,
+  approved_for_routing INTEGER NOT NULL DEFAULT 0,
+  benchmarked_at TEXT NOT NULL
+);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

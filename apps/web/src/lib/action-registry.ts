@@ -373,4 +373,28 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Computes exclusively from verified ledger and workspace evidence without fabricated forecasts",
     testReference: "apps/api/test/part3-wealth-expansion-os.test.ts",
   },
+  {
+    actionId: "LOAD_EXECUTION_TRACES",
+    intent: "Inspect centralized secret-redacted execution traces across agents, capabilities, and costs",
+    requiredPermission: "authenticated",
+    target: "GET /v1/observability/traces",
+    errorBehavior: "Automatically scrubs credentials and DSNs before persistence and enforces workspace isolation",
+    testReference: "apps/api/test/part4-universal-platform-ops.test.ts",
+  },
+  {
+    actionId: "LOAD_OSS_EVALUATIONS",
+    intent: "Review governed open-source candidate evaluations, licenses, and pinned versions",
+    requiredPermission: "authenticated",
+    target: "GET /v1/platform/oss-evaluations",
+    errorBehavior: "Blocks approving unpinned or commercially restricted OSS licenses (403)",
+    testReference: "apps/api/test/part4-universal-platform-ops.test.ts",
+  },
+  {
+    actionId: "LOAD_DR_STATUS",
+    intent: "Check disaster recovery RPO/RTO posture, offline backup manifest, and observability counts",
+    requiredPermission: "authenticated",
+    target: "GET /v1/observability/dr-status",
+    errorBehavior: "Reports honest restore drill requirements without fabricating recovery evidence",
+    testReference: "apps/api/test/part4-universal-platform-ops.test.ts",
+  },
 ] as const;

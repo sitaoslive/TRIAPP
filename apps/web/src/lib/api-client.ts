@@ -1133,3 +1133,67 @@ export async function captureOwnerIdea(
     duplicateDetected: boolean;
   };
 }
+
+export async function fetchExecutionTraces(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  traces: Array<{
+    id: string;
+    agentId: string;
+    capabilityId: string;
+    status: string;
+    costCents: number;
+    durationMs: number;
+  }>;
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/observability/traces?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Execution traces request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    traces: Array<{
+      id: string;
+      agentId: string;
+      capabilityId: string;
+      status: string;
+      costCents: number;
+      durationMs: number;
+    }>;
+  };
+}
+
+export async function fetchDisasterRecoveryStatus(
+  apiBaseUrl: string,
+  workspaceId: string,
+  bearerToken: string,
+): Promise<{
+  drStatus: {
+    workspaceId: string;
+    rpoTargetMinutes: number;
+    rtoTargetMinutes: number;
+    backupMechanism: string;
+  };
+}> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(
+    `${normalized}/v1/observability/dr-status?workspaceId=${encodeURIComponent(workspaceId)}`,
+    { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
+  );
+  if (!res.ok) {
+    throw new Error(`Disaster recovery status request failed with HTTP ${res.status}`);
+  }
+  return (await res.json()) as {
+    drStatus: {
+      workspaceId: string;
+      rpoTargetMinutes: number;
+      rtoTargetMinutes: number;
+      backupMechanism: string;
+    };
+  };
+}

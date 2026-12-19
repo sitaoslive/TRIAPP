@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T12:02:33.224Z",
-  "headSha": "40e058f",
+  "generatedAt": "2026-12-19T12:08:58.522Z",
+  "headSha": "2909e09",
   "totals": {
-    "exportedSymbols": 136,
-    "httpRoutes": 196,
+    "exportedSymbols": 139,
+    "httpRoutes": 203,
     "duplicateRoutes": 0,
-    "databaseTables": 80,
-    "registeredUiActions": 45
+    "databaseTables": 83,
+    "registeredUiActions": 48
   },
   "routes": [
     {
@@ -792,6 +792,34 @@
     {
       "method": "GET",
       "path": "/v1/wealth/weekly-review"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/observability/traces"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/observability/traces"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/platform/oss-evaluations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/platform/oss-evaluations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/platform/compute-benchmarks"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/platform/compute-benchmarks"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/observability/dr-status"
     }
   ],
   "databaseTables": [
@@ -874,7 +902,10 @@
     "idea_inbox",
     "venture_proposals",
     "art_collections",
-    "business_playbooks"
+    "business_playbooks",
+    "execution_traces",
+    "oss_evaluations",
+    "compute_benchmarks"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -921,7 +952,10 @@
     "CAPTURE_IDEA",
     "EVALUATE_VENTURE_LAUNCH_GATES",
     "LOAD_COMMERCIAL_READINESS",
-    "LOAD_WEEKLY_EXECUTIVE_REVIEW"
+    "LOAD_WEEKLY_EXECUTIVE_REVIEW",
+    "LOAD_EXECUTION_TRACES",
+    "LOAD_OSS_EVALUATIONS",
+    "LOAD_DR_STATUS"
   ],
   "symbols": [
     {
@@ -1458,6 +1492,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/platform/universal-platform-ops.ts",
+      "kind": "class",
+      "symbol": "UniversalPlatformOpsService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/proactive/proactive-evaluator.ts",
       "kind": "class",
       "symbol": "ProactiveTriggerEvaluator",
@@ -1853,6 +1894,20 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "captureOwnerIdea",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchExecutionTraces",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchDisasterRecoveryStatus",
       "classification": "verified"
     },
     {

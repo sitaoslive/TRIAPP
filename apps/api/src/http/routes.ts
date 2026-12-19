@@ -62,6 +62,7 @@ import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
+import type { UniversalPlatformOpsService } from "../modules/platform/universal-platform-ops.js";
 import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-evaluator.js";
 import type { GovernedExecutionProtocol } from "../modules/protocol/execution-protocol.js";
 import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
@@ -1135,6 +1136,7 @@ export interface CoreRouteServices {
   goalAutonomy: GoalAndAutonomyEngine;
   unifiedCommercial: UnifiedCommercialOsService;
   wealthExpansion: WealthAndExpansionService;
+  platformOps: UniversalPlatformOpsService;
   integrations: {
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
@@ -5217,6 +5219,179 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 200, { review });
+      },
+    },
+    // --- Part IV: Observability Traces, Open-Source Governance, Compute Benchmarks & DR ---
+    {
+      method: "POST",
+      path: "/v1/observability/traces",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              projectId: z.string().min(1).nullable().optional(),
+              agentId: z.string().min(1),
+              capabilityId: z.string().min(1),
+              status: z.enum(["started", "completed", "failed", "blocked", "halted"]),
+              costCents: z.number().int().nonnegative(),
+              durationMs: z.number().int().nonnegative(),
+              errorClassification: z.string().nullable().optional(),
+              evidenceRef: z.string().min(1),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const trace = await services.platformOps.recordExecutionTrace({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),
+          agentId: body.agentId,
+          capabilityId: body.capabilityId,
+          status: body.status,
+          costCents: body.costCents,
+          durationMs: body.durationMs,
+          ...(body.errorClassification !== undefined
+            ? { errorClassification: body.errorClassification }
+            : {}),
+          evidenceRef: body.evidenceRef,
+        });
+        sendJson(ctx.res, 201, { trace });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/observability/traces",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const limitRaw = ctx.url.searchParams.get("limit");
+        const limit = limitRaw && /^\d+$/.test(limitRaw) ? Number(limitRaw) : undefined;
+        const traces = await services.platformOps.listExecutionTraces({
+          workspaceId,
+          actorUserId: principal.userId,
+          ...(limit !== undefined ? { limit } : {}),
+        });
+        sendJson(ctx.res, 200, { traces });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/platform/oss-evaluations",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              name: z.string().min(1).max(120),
+              repoUrl: z.string().url(),
+              category: z.string().min(1).max(120),
+              license: z.string().min(1).max(80),
+              pinnedVersion: z.string().min(1).nullable().optional(),
+              maintenanceScore: z.number().int().min(0).max(100),
+              securityScore: z.number().int().min(0).max(100),
+              compatibilityScore: z.number().int().min(0).max(100),
+              commercialValueScore: z.number().int().min(0).max(100),
+              decision: z.enum(["approved_poc", "approved_pinned", "deferred", "rejected"]),
+              rationale: z.string().min(1).max(2000),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const evaluation = await services.platformOps.evaluateOssCandidate({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          name: body.name,
+          repoUrl: body.repoUrl,
+          category: body.category,
+          license: body.license,
+          ...(body.pinnedVersion !== undefined ? { pinnedVersion: body.pinnedVersion } : {}),
+          maintenanceScore: body.maintenanceScore,
+          securityScore: body.securityScore,
+          compatibilityScore: body.compatibilityScore,
+          commercialValueScore: body.commercialValueScore,
+          decision: body.decision,
+          rationale: body.rationale,
+        });
+        sendJson(ctx.res, 201, { evaluation });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/platform/oss-evaluations",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const evaluations = await services.platformOps.listOssEvaluations({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { evaluations });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/platform/compute-benchmarks",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              workspaceId: z.string().min(1),
+              engine: z.enum([
+                "ollama",
+                "llama_cpp",
+                "cloud_omniroute",
+                "cloud_neokens",
+                "deterministic",
+              ]),
+              modelName: z.string().min(1).max(160),
+              reasoningScore: z.number().int().min(0).max(100),
+              toolCallAccuracyPct: z.number().int().min(0).max(100),
+              structuredOutputPct: z.number().int().min(0).max(100),
+              latencyMs: z.number().int().nonnegative(),
+              memoryMb: z.number().int().nonnegative(),
+              estimatedCostPer1kCents: z.number().int().nonnegative(),
+              paidGpuRequired: z.boolean(),
+              ownerGpuApproved: z.boolean(),
+              approvedForRouting: z.boolean(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const benchmark = await services.platformOps.recordComputeBenchmark({
+          ...body,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 201, { benchmark });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/platform/compute-benchmarks",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const benchmarks = await services.platformOps.listComputeBenchmarks({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { benchmarks });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/observability/dr-status",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const drStatus = await services.platformOps.getDisasterRecoveryStatus({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { drStatus });
       },
     },
   ];

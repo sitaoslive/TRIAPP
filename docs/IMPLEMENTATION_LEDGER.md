@@ -644,3 +644,16 @@ Append-only engineering evidence log. Every phase and work package records exact
   - `npm.cmd run build` & `typecheck`: PASS (`0` errors across all workspaces).
   - `npm.cmd run test`: PASS (**43/43 files, 109/109 tests**, including `part3-wealth-expansion-os.test.ts`) + `pytest`: PASS (**19/19 tests**) = **128/128 automated tests passing**.
   - `npm.cmd run deploy:preflight`: PASS.
+
+## Milestone 36 — Part IV Universal Intelligence, Observability Traces, Open-Source Governance, Compute Benchmarks & Live DR Restore Drill (Migration 000021, 83/83 Live Supabase Tables & RLS)
+
+- **Status:** Implemented, Integrated, Tested, and **Live-DB Verified** (`triapp` schema on `Trinityai`: **`83/83` tables**, **`83/83` RLS enabled**, **`83/83` RLS policies**, **`0` `anon` grants**, `98` legacy `public.*` tables untouched; **`203` HTTP routes**; **`48` wired Web HQ actions**; **`25` Android TRI endpoints**).
+- **Database Migration (`supabase/migrations/20261219000021_triapp_part4_observability_oss_compute.sql`):**
+  - Created and live-applied `triapp.execution_traces`, `triapp.oss_evaluations`, and `triapp.compute_benchmarks` with workspace-scoped RLS (`TO authenticated`), explicit `REVOKE ALL ... FROM anon`, and exact `83/83` 4-way parity (`Supabase Migrations == TS schema.ts == Python db.py == Live Supabase`).
+- **UniversalPlatformOpsService (`apps/api/src/modules/platform/universal-platform-ops.ts`) & 7 Wired HTTP Routes:**
+  - **Section 15 Centralized Observability (`POST/GET /v1/observability/traces`):** Persists execution traces with automatic secret/DSN/JWT redaction and strict workspace isolation.
+  - **Section 26 Open-Source Discovery Governance (`POST/GET /v1/platform/oss-evaluations`):** Enforces exact version pinning (`400` if unpinned) and blocks commercially restricted licenses (`AGPL-3.0`, `GPL-3.0-only`, `SSPL-1.0`, `UNLICENSED` -> `403`).
+  - **Section 4 Local Compute Benchmarks (`POST/GET /v1/platform/compute-benchmarks`):** Blocks approving paid GPU inference for routing without explicit `ownerGpuApproved === true` (`403`).
+  - **Section 31 Disaster Recovery Posture & Live Restore Drill (`GET /v1/observability/dr-status` + `part4-universal-platform-ops.test.ts`):** Executes a real `git bundle create` + `git bundle verify` + `git clone` restoration drill into an isolated temp directory on every test run.
+- **Autonomous Autopilot & Full-Stack Closure:**
+  - Completed Render Cron Autopilot (`render-cron-dispatcher.ts`) → Supabase `triapp.nexus_jobs` → Python NEXUS Worker (`app.py`) handlers (`commerce.fulfillment_recovery`, `inbox.urgent_triage`, `wealth.weekly_review`), 1-click Trinity HQ Quick Idea Capture & bilingual command presets (`OwnerConsole.tsx`), 34/34 Section 55 `revenue.*` workflows, all 8 Part III Section 71 end-to-end journeys, and permanent cross-layer wiring audit (`cross-layer-wiring-audit.test.ts`).
