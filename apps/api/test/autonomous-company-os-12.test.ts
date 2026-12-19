@@ -490,4 +490,49 @@ describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () 
     expect(textOnly.negotiation.selectedMode).toBe("text_only");
     expect(textOnly.negotiation.degraded).toBe(true);
   });
+
+  it("audits SENTINEL defensive security posture and enforces cross-workspace isolation (Section 15)", async () => {
+    const { app, baseUrl, headers, workspaceId } = await bootServer();
+
+    // Seed a blocked trace (e.g. quarantined prompt injection)
+    await app.services.platformOps.recordExecutionTrace({
+      workspaceId,
+      actorUserId: "daniela-owner",
+      agentId: "software-factory-ingestor",
+      capabilityId: "software_factory.signal_ingested",
+      status: "blocked",
+      costCents: 0,
+      durationMs: 2,
+      errorClassification: "prompt_injection_override",
+      evidenceRef: "signal-sec-1",
+    });
+
+    const secRes = await fetch(`${baseUrl}/v1/sentinel/security-posture?workspaceId=${workspaceId}`, {
+      headers,
+    });
+    expect(secRes.status).toBe(200);
+    const secJson = (await secRes.json()) as {
+      posture: {
+        blockedOrQuarantinedEvents: number;
+        releaseBlockedByCriticalFindings: boolean;
+        constitutionalGuards: {
+          prepaidOnlyDailyCeilingCents: number;
+          zeroN8nRuntimeDependency: boolean;
+          zeroFalProviderAllowed: boolean;
+        };
+      };
+    };
+    expect(secJson.posture.blockedOrQuarantinedEvents).toBe(1);
+    expect(secJson.posture.releaseBlockedByCriticalFindings).toBe(false);
+    expect(secJson.posture.constitutionalGuards.prepaidOnlyDailyCeilingCents).toBe(500);
+    expect(secJson.posture.constitutionalGuards.zeroN8nRuntimeDependency).toBe(true);
+    expect(secJson.posture.constitutionalGuards.zeroFalProviderAllowed).toBe(true);
+
+    // Negative security test: outsider token MUST be denied (403)
+    const outsiderToken = app.services.auth.signToken("unauthorized-outsider");
+    const deniedRes = await fetch(`${baseUrl}/v1/sentinel/security-posture?workspaceId=${workspaceId}`, {
+      headers: { authorization: `Bearer ${outsiderToken}` },
+    });
+    expect(deniedRes.status).toBe(403);
+  });
 });

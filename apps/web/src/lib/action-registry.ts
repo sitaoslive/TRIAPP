@@ -477,4 +477,12 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     errorBehavior: "Degrades cleanly based on actual runtime STT/TTS availability, mic permission, and network RTT",
     testReference: "apps/api/test/autonomous-company-os-12.test.ts",
   },
+  {
+    actionId: "LOAD_SECURITY_POSTURE",
+    intent: "Run SENTINEL autonomous defensive security posture audit over workspace traces, OSS rejections, and constitutional guards",
+    requiredPermission: "authenticated",
+    target: "GET /v1/sentinel/security-posture",
+    errorBehavior: "Enforces workspace viewer isolation and flags critical unresolved security findings",
+    testReference: "apps/api/test/autonomous-company-os-12.test.ts",
+  },
 ] as const;

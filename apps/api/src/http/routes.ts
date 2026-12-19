@@ -5768,5 +5768,18 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, { negotiation });
       },
     },
+    {
+      method: "GET",
+      path: "/v1/sentinel/security-posture",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const posture = await services.platformOps.getSecurityPostureAudit({
+          workspaceId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { posture });
+      },
+    },
   ];
 }

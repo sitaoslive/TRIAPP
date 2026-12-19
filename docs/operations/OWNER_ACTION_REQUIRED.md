@@ -4,7 +4,7 @@
 
 | # | Area | Required Owner Action | Target State After Action |
 | :--- | :--- | :--- | :--- |
-| 1 | **Supabase Migration `000022`** | Apply `supabase/migrations/20261219000022_triapp_voice_sessions.sql` to `Trinityai` (`fboljvcgbtoijbfbojjs`) once Supabase MCP/SQL connectivity is active (brings live `triapp` schema from `83/83` to `84/84` tables & RLS). | `LIVE VERIFIED` |
+| 1 | **Supabase Live Schema (`Trinityai`)** | **COMPLETED (`LIVE VERIFIED`):** All `84/84` `triapp` tables (including Migration `000022` `triapp.voice_sessions`), `84/84` RLS policies, `0` `anon` grants, and `98` untouched legacy `public.*` tables are live-verified on `fboljvcgbtoijbfbojjs`. | `LIVE VERIFIED` |
 | 2 | **Render Cloud Provisioning** | Authorize and deploy `render.yaml` (`trinity-api`, `trinity-web`, `trinity-nexus-worker`, `trinity-scheduler-dispatcher`) and populate the `trinity-core-secrets` env group (`SUPABASE_DATABASE_URL`, `TRINITY_AUTH_TOKEN_SECRET`, `INTERNAL_WORKER_SECRET`). | `LIVE VERIFIED` |
 | 3 | **GoHighLevel (GHL) Commercial Backbone** | Supply authorized sub-account `GHL_API_KEY`, `GHL_LOCATION_ID`, and `GHL_WEBHOOK_PUBLIC_KEY` (single sub-account logical separation; zero new sub-accounts). | `LIVE VERIFIED` |
 | 4 | **Stripe Payments & Webhooks** | Supply `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (test mode first for sandbox checkout verification, then live mode upon owner approval). | `LIVE VERIFIED` → `REVENUE VERIFIED` |

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T12:41:13.878Z",
-  "headSha": "e5a0d59",
+  "generatedAt": "2026-12-19T13:42:05.850Z",
+  "headSha": "a45cc26",
   "totals": {
     "exportedSymbols": 143,
-    "httpRoutes": 218,
+    "httpRoutes": 219,
     "duplicateRoutes": 0,
     "databaseTables": 84,
-    "registeredUiActions": 58
+    "registeredUiActions": 59
   },
   "routes": [
     {
@@ -880,6 +880,10 @@
     {
       "method": "POST",
       "path": "/v1/voice/negotiate-mode"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sentinel/security-posture"
     }
   ],
   "databaseTables": [
@@ -1026,7 +1030,8 @@
     "CORRELATE_INCIDENTS",
     "SIMULATE_DIGITAL_TWIN",
     "CORRECT_FOUNDER_MEMORY",
-    "NEGOTIATE_APEX_LIVE_MODE"
+    "NEGOTIATE_APEX_LIVE_MODE",
+    "LOAD_SECURITY_POSTURE"
   ],
   "symbols": [
     {
