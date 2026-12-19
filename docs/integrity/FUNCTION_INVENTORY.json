@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-19T06:45:17.583Z",
-  "headSha": "5056f44",
+  "generatedAt": "2026-12-19T06:47:16.451Z",
+  "headSha": "dbf794a",
   "totals": {
-    "exportedSymbols": 117,
-    "httpRoutes": 142,
+    "exportedSymbols": 119,
+    "httpRoutes": 144,
     "duplicateRoutes": 0,
     "databaseTables": 68,
     "registeredUiActions": 30
@@ -576,6 +576,14 @@
     {
       "method": "POST",
       "path": "/v1/intelligence/simulation/digital-twin"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/intelligence/transitions/validate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/webhooks/ghl"
     }
   ],
   "databaseTables": [
@@ -1120,6 +1128,20 @@
       "file": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
       "kind": "function",
       "symbol": "verifyGhlEd25519WebhookSignature",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/state-transition-guard.ts",
+      "kind": "function",
+      "symbol": "assertLegalDurableTransition",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/intelligence/state-transition-guard.ts",
+      "kind": "function",
+      "symbol": "assertCommercialInvariantTransition",
       "classification": "verified"
     },
     {

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T06:45:17.583Z",
-  "headSha": "5056f44",
-  "nodeCount": 80,
-  "edgeCount": 278,
+  "generatedAt": "2026-12-19T06:47:16.451Z",
+  "headSha": "dbf794a",
+  "nodeCount": 81,
+  "edgeCount": 280,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -45,6 +45,7 @@
     "apps/api/src/modules/intelligence/context-compiler.ts",
     "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
     "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
+    "apps/api/src/modules/intelligence/state-transition-guard.ts",
     "apps/api/src/modules/jarvis/command-router.ts",
     "apps/api/src/modules/knowledge/document-ingestion.ts",
     "apps/api/src/modules/learning/learning-engine.ts",
@@ -471,6 +472,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/intelligence/state-transition-guard.ts",
       "relation": "imports"
     },
     {
@@ -1015,6 +1021,11 @@
     },
     {
       "from": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/state-transition-guard.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },

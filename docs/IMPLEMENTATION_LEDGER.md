@@ -539,3 +539,13 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Added and live-verified `triapp.integration_sync_mappings`, `triapp.youtube_production_plans`, `triapp.persistent_goals`, and `triapp.knowledge_graph_edges` with workspace-scoped RLS (`TO authenticated`), composite indexes, and `68/68` TS↔Python↔Supabase parity.
 - **Zero In-Memory State Upgrades:**
   - Upgraded `GhlSyncRegistryService`, `YouTubeBusinessEngine`, `GoalAndAutonomyEngine`, and `KnowledgeContextCompiler` from in-memory Maps/arrays to full `DatabaseClient` SQL persistence so zero state is ever lost across Render worker restarts.
+
+## Milestone 29 — Durable State Transition Guard, Signed GHL Ed25519 Webhook Route & Section 82 Deliverables Inventory
+
+- **Status:** Implemented, Integrated, Tested (`144` HTTP routes, `68/68` live Supabase `triapp` tables & RLS policies, `0` `anon` grants, `118/118` automated tests).
+- **Durable State Transition Guard (`apps/api/src/modules/intelligence/state-transition-guard.ts`):**
+  - Enforces legal workflow lifecycle transitions (`CREATED` → `COMPLETED`) and commercial invariants (`unpaid_to_fulfilled`, `draft_to_published`, `disqualified_to_contacted`, `revoked_to_active`), wired to `POST /v1/intelligence/transitions/validate`.
+- **Authenticated GHL Ed25519 Webhook Route (`POST /v1/webhooks/ghl`):**
+  - Verifies raw-body Ed25519 `x-wh-signature` via `GHL_WEBHOOK_PUBLIC_KEY`, fails closed (`403`) when unconfigured or tampered, and suppresses echo loops (`origin=triapp_sync`).
+- **Master Deliverables (`docs/operations/UNIVERSAL_INTELLIGENCE_OS_DELIVERABLES.md`):**
+  - Consolidated Section 82 reconciliation matrix, Source of Truth Registry, 68-table schema & 16-migration inventory, and live verification evidence.

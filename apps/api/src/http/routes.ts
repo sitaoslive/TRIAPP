@@ -39,7 +39,14 @@ import type { GhlSyncRegistryService } from "../modules/integrations/ghl-sync-re
 import { runBusinessDigitalTwinSimulation } from "../modules/intelligence/business-digital-twin.js";
 import type { KnowledgeContextCompiler } from "../modules/intelligence/context-compiler.js";
 import type { GoalAndAutonomyEngine } from "../modules/intelligence/goal-and-autonomy-engine.js";
-import { SOURCE_OF_TRUTH_REGISTRY } from "../modules/intelligence/source-of-truth-registry.js";
+import {
+  assertCommercialInvariantTransition,
+  assertLegalDurableTransition,
+} from "../modules/intelligence/state-transition-guard.js";
+import {
+  SOURCE_OF_TRUTH_REGISTRY,
+  verifyGhlEd25519WebhookSignature,
+} from "../modules/intelligence/source-of-truth-registry.js";
 import type { YouTubeBusinessEngine } from "../modules/youtube/youtube-business-engine.js";
 import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-scheduler.js";
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
@@ -3749,6 +3756,128 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
         const report = runBusinessDigitalTwinSimulation(body);
         sendJson(ctx.res, 200, { report });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/intelligence/transitions/validate",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z
+            .object({
+              from: z.enum([
+                "CREATED",
+                "VALIDATED",
+                "QUEUED",
+                "RUNNING",
+                "WAITING_PROVIDER",
+                "WAITING_APPROVAL",
+                "WAITING_EVENT",
+                "RETRY_SCHEDULED",
+                "RECONCILING",
+                "COMPLETED",
+                "FAILED",
+                "BLOCKED",
+                "CANCELLED",
+              ]),
+              to: z.enum([
+                "CREATED",
+                "VALIDATED",
+                "QUEUED",
+                "RUNNING",
+                "WAITING_PROVIDER",
+                "WAITING_APPROVAL",
+                "WAITING_EVENT",
+                "RETRY_SCHEDULED",
+                "RECONCILING",
+                "COMPLETED",
+                "FAILED",
+                "BLOCKED",
+                "CANCELLED",
+              ]),
+              hasVerificationEvidence: z.boolean().default(false),
+              commercialGuard: z
+                .object({
+                  rule: z.enum([
+                    "unpaid_to_fulfilled",
+                    "draft_to_published",
+                    "disqualified_to_contacted",
+                    "revoked_to_active",
+                  ]),
+                  authorized: z.boolean(),
+                })
+                .optional(),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const transition = assertLegalDurableTransition({
+          from: body.from,
+          to: body.to,
+          hasVerificationEvidence: body.hasVerificationEvidence,
+        });
+        if (body.commercialGuard) {
+          assertCommercialInvariantTransition(body.commercialGuard);
+        }
+        sendJson(ctx.res, 200, { transition });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/webhooks/ghl",
+      handler: async (ctx) => {
+        const publicKeyPem = process.env.GHL_WEBHOOK_PUBLIC_KEY?.trim() ?? "";
+        if (!publicKeyPem) {
+          throw new AuthorizationError(
+            "GHL_WEBHOOK_PUBLIC_KEY is not configured; inbound GHL webhooks fail closed",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        const rawBody = await readRawBody(ctx.req);
+        const sigHeader = ctx.req.headers["x-wh-signature"];
+        const signatureBase64 = Array.isArray(sigHeader) ? (sigHeader[0] ?? "") : (sigHeader ?? "");
+        const verified = verifyGhlEd25519WebhookSignature({
+          rawBody,
+          signatureBase64,
+          publicKeyPem,
+        });
+        if (!verified) {
+          throw new AuthorizationError(
+            "Invalid GHL Ed25519 webhook signature; payload rejected",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        let parsed: {
+          type?: string;
+          locationId?: string;
+          id?: string;
+          workspaceId?: string;
+          origin?: string;
+        };
+        try {
+          parsed = JSON.parse(rawBody) as typeof parsed;
+        } catch {
+          throw new ValidationError("Malformed JSON in signed GHL webhook body");
+        }
+        const workspaceId = parsed.workspaceId?.trim() || "ws-trinity-ad";
+        const loopCheck = await services.ghlSync.isLoopbackWebhookEvent({
+          ...(parsed.origin !== undefined ? { origin: parsed.origin } : {}),
+          workspaceId,
+          entityType: "contact",
+          ...(parsed.id !== undefined ? { internalEntityId: parsed.id } : {}),
+        });
+        if (loopCheck.isLoop) {
+          sendJson(ctx.res, 200, { accepted: true, ignoredLoop: true, reason: loopCheck.reason });
+          return;
+        }
+        sendJson(ctx.res, 200, {
+          accepted: true,
+          ignoredLoop: false,
+          verifiedEd25519: true,
+          eventType: parsed.type ?? "unknown",
+          locationId: parsed.locationId ?? null,
+        });
       },
     },
   ];
