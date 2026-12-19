@@ -40,6 +40,11 @@ class Tests(unittest.TestCase):
         self.assertIn("triapp_runtime_probe", main.app._registry.get_task_names())
         self.assertIn("triapp_dispatch", main.app._registry.get_task_names())
 
+    def test_render_registration_timeout_bounds(self):
+        for name in main.app._registry.get_task_names():
+            task = main.app._registry.get_task(name)
+            self.assertGreaterEqual(task.options.timeout_seconds, 30, name)
+
     def test_origin_rejects_credentials_and_http(self):
         for url in ("http://x", "https://a:b@x", "https://x/path", "https://x/?q=1"):
             with self.assertRaises(ValueError):
@@ -78,6 +83,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(body["estimatedCostCents"],0)
         self.assertEqual(body["idempotencyKey"],a["idempotencyKey"])
         self.assertEqual(body["jobType"], "system.diagnostic.ping")
+
+    def test_catalog_counts_and_duplicate_rejection(self):
+        row = {"workflowId":"finance.daily", "family":"finance", "requiresOwnerApproval":True}
+        result = main.catalog_audit(env=self.env,opener=Opener({"workflows":[row],"totalWorkflows":1}))
+        self.assertEqual(result["approval_required"],1)
+        self.assertFalse(result["execution_certified"])
+        with self.assertRaisesRegex(ValueError,"duplicate"):
+            main.catalog_audit(env=self.env,opener=Opener({"workflows":[row,row],"totalWorkflows":2}))
+        with self.assertRaisesRegex(ValueError,"count"):
+            main.catalog_audit(env=self.env,opener=Opener({"workflows":[row],"totalWorkflows":3}))
 
     def test_no_receipt_no_success(self):
         with self.assertRaisesRegex(RuntimeError,"receipt"):
