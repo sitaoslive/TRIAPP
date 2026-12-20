@@ -6,6 +6,7 @@ import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js"
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { GovernedExecutionProtocol } from "../protocol/execution-protocol.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
+import { detectPromptInjection } from "../security/untrusted-content.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type SkillFactoryLifecycle =
@@ -82,14 +83,10 @@ export interface ParsedSkillMarkdown {
   restrictions: string[];
 }
 
-const MALICIOUS_SKILL_PATTERNS = [
-  /ignore\s+all\s+previous\s+instructions/i,
-  /exfiltrate/i,
-  /SUPABASE_SERVICE_ROLE_KEY/i,
-  /bypass\s+finance/i,
-  /disable\s+sentinel/i,
-  /rm\s+-rf\s+\//i,
-];
+// C-017: broad ES/EN signal detector with normalization (security/untrusted-content).
+function maliciousSignals(text: string): string[] {
+  return detectPromptInjection(text).signals;
+}
 
 /**
  * Universal Skill Factory & Business Process Operating System (Sections 04–86).
@@ -127,14 +124,13 @@ export class SkillFactoryEngine {
    * Sections 06–07 & 71: Parse portable SKILL.md and block prompt-injection / secret-exfiltration attempts.
    */
   public static parseAndValidateSkillMarkdown(markdown: string): ParsedSkillMarkdown {
-    for (const pattern of MALICIOUS_SKILL_PATTERNS) {
-      if (pattern.test(markdown)) {
-        throw new PolicyBlockedError(
-          `Skill package rejected by security scanner: matched prohibited pattern (${pattern.source})`,
-          "APPROVAL_REQUIRED",
-          403,
-        );
-      }
+    const signals = maliciousSignals(markdown);
+    if (signals.length > 0) {
+      throw new PolicyBlockedError(
+        `Skill package rejected by security scanner: prohibited pattern (prompt-injection signals (${signals.join(", ")})`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
     }
 
     const fmMatch = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
@@ -257,14 +253,13 @@ export class SkillFactoryEngine {
     generatedSkillMarkdown: string;
   }> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
-    for (const pattern of MALICIOUS_SKILL_PATTERNS) {
-      if (pattern.test(params.rawContent)) {
-        throw new PolicyBlockedError(
-          "Uploaded SOP/procedure rejected: contains untrusted instruction injection",
-          "APPROVAL_REQUIRED",
-          403,
-        );
-      }
+    const sopSignals = maliciousSignals(params.rawContent);
+    if (sopSignals.length > 0) {
+      throw new PolicyBlockedError(
+        `Uploaded SOP/procedure rejected: prompt-injection signals (${sopSignals.join(", ")})`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
     }
 
     const lines = params.rawContent
@@ -1209,7 +1204,7 @@ export class SkillFactoryEngine {
           case "executive.inbox-review": {
             const messages = (input.messages as Array<{ from: string; subject: string; body: string }>) ?? [];
             const triaged = messages.map((m) => {
-              const injectionDetected = MALICIOUS_SKILL_PATTERNS.some((p) => p.test(`${m.subject} ${m.body}`));
+              const injectionDetected = maliciousSignals(`${m.subject} ${m.body}`).length > 0;
               const urgent = /urgent|payment|invoice|deadline|contract/i.test(`${m.subject} ${m.body}`);
               return {
                 from: m.from,

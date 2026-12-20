@@ -303,7 +303,7 @@ export class UniversalPlatformOpsService {
       rationale: string;
       evaluated_at: string;
     }>(
-      `SELECT * FROM oss_evaluations WHERE workspace_id = $1 ORDER BY evaluated_at DESC`,
+      `SELECT * FROM oss_evaluations WHERE workspace_id = $1 ORDER BY evaluated_at DESC LIMIT 200`,
       [params.workspaceId],
     );
 
@@ -418,7 +418,7 @@ export class UniversalPlatformOpsService {
       approved_for_routing: boolean | number;
       benchmarked_at: string;
     }>(
-      `SELECT * FROM compute_benchmarks WHERE workspace_id = $1 ORDER BY benchmarked_at DESC`,
+      `SELECT * FROM compute_benchmarks WHERE workspace_id = $1 ORDER BY benchmarked_at DESC LIMIT 200`,
       [params.workspaceId],
     );
 

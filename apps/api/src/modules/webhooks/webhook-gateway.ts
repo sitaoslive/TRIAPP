@@ -10,7 +10,12 @@ export interface WebhookIngestInput {
   rawPayload: string;
   signatureHex: string;
   timestampSeconds: number;
-  signingSecret: string;
+  /**
+   * C-007 deprecated: caller-supplied secret is honored ONLY in the test
+   * sandbox. In every other environment the secret must come from server
+   * configuration (providerSecrets); a mismatched caller secret is rejected.
+   */
+  signingSecret?: string;
   maxSkewSeconds?: number;
   now?: Date;
 }
@@ -30,10 +35,36 @@ export interface WebhookIngestResult {
 export class WebhookGateway {
   private readonly db: DatabaseClient;
   private readonly outbox: EventOutboxService;
+  private readonly providerSecrets: Readonly<Record<string, string>>;
 
-  public constructor(db: DatabaseClient, outbox: EventOutboxService) {
+  public constructor(
+    db: DatabaseClient,
+    outbox: EventOutboxService,
+    options: { providerSecrets?: Readonly<Record<string, string>> } = {},
+  ) {
     this.db = db;
     this.outbox = outbox;
+    this.providerSecrets = Object.fromEntries(
+      Object.entries(options.providerSecrets ?? {})
+        .filter(([, v]) => v.trim().length >= 16)
+        .map(([k, v]) => [k.trim().toLowerCase(), v]),
+    );
+  }
+
+  /** Parse TRINITY_WEBHOOK_SECRETS_JSON ({"provider":"secret",...}); invalid = empty (fail-closed). */
+  public static providerSecretsFromEnv(
+    env: Record<string, string | undefined> = process.env,
+  ): Record<string, string> {
+    const raw = env.TRINITY_WEBHOOK_SECRETS_JSON?.trim();
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      return Object.fromEntries(
+        Object.entries(parsed as Record<string, unknown>)
+          .filter(([, v]) => typeof v === "string" && v.length >= 16) as Array<[string, string]>,
+      );
+    } catch { return {}; }
   }
 
   public static signPayload(timestampSeconds: number, rawPayload: string, secret: string): string {
@@ -41,8 +72,27 @@ export class WebhookGateway {
   }
 
   public async ingest(input: WebhookIngestInput): Promise<WebhookIngestResult> {
-    if (!input.provider.trim() || !input.externalEventId.trim() || !input.signingSecret.trim()) {
-      throw new ValidationError("provider, externalEventId, and signingSecret are required");
+    if (!input.provider.trim() || !input.externalEventId.trim()) {
+      throw new ValidationError("provider and externalEventId are required");
+    }
+    // C-007: secret comes from server config, never from the caller.
+    const serverSecret = this.providerSecrets[input.provider.trim().toLowerCase()];
+    let signingSecret: string;
+    if (serverSecret) {
+      if (input.signingSecret && input.signingSecret !== serverSecret) {
+        throw new AuthorizationError(
+          "Caller-supplied signingSecret does not match server configuration; rejected",
+          "AUTHORIZATION_DENIED",
+        );
+      }
+      signingSecret = serverSecret;
+    } else if (input.signingSecret?.trim() && process.env.NODE_ENV === "test") {
+      signingSecret = input.signingSecret; // sandbox-only legacy path
+    } else {
+      throw new AuthorizationError(
+        `No server-side webhook secret configured for provider "${input.provider.trim()}"; ingestion fails closed`,
+        "AUTHORIZATION_DENIED",
+      );
     }
 
     const now = input.now ?? new Date();
@@ -58,7 +108,7 @@ export class WebhookGateway {
     const expectedHex = WebhookGateway.signPayload(
       input.timestampSeconds,
       input.rawPayload,
-      input.signingSecret,
+      signingSecret,
     );
     const expectedBuf = Buffer.from(expectedHex, "utf8");
     const providedBuf = Buffer.from(input.signatureHex.trim(), "utf8");

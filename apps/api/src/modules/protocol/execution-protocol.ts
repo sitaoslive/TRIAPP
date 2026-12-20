@@ -86,6 +86,7 @@ export interface GovernedStepRequest {
   estimatedCostCents: number;
   provider?: string;
   prepaidWalletVerified?: boolean;
+  approvalId?: string;
   /** Optional deterministic executor for Hermes capability execution */
   hermesExecutor?: (input: Record<string, unknown>) => Promise<{
     output: Record<string, unknown>;
@@ -444,7 +445,9 @@ export class GovernedExecutionProtocol {
       // 2. FINANCE Gate — Agents must NEVER create untracked paid API requests
       if (req.estimatedCostCents > 0) {
         authoritiesInvolved.push("FINANCE");
-        if (!req.provider?.trim() || req.prepaidWalletVerified !== true) {
+        // C-007: wallet evidence is verified server-side by FinancialGovernor;
+        // the caller boolean never gates or authorizes here.
+        if (!req.provider?.trim()) {
           return {
             protocolVersion: "1.0.0",
             executionId,
@@ -463,7 +466,7 @@ export class GovernedExecutionProtocol {
               code: "UNTRACKED_PAID_CALL_BLOCKED",
               category: "budget_or_finance",
               message:
-                "Paid execution requires explicit provider and FINANCE prepaidWalletVerified=true",
+                "Paid execution requires an explicit provider; FINANCE verifies the prepaid wallet server-side",
               retryable: false,
               recoveryAction: "Route paid request through FINANCE budget reservation.",
               authority: "FINANCE",
@@ -490,6 +493,8 @@ export class GovernedExecutionProtocol {
         ...(req.prepaidWalletVerified !== undefined
           ? { prepaidWalletVerified: req.prepaidWalletVerified }
           : {}),
+        ...(req.approvalId !== undefined ? { approvalId: req.approvalId } : {}),
+        actorUserId: req.actorUserId,
         now,
       });
       nexusJobId = job.id;
