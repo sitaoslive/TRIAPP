@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inbox-reviewOutput",
+  "type": "object",
+  "required": [
+    "triageRef",
+    "items",
+    "sendStatus"
+  ],
+  "properties": {
+    "triageRef": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "sendStatus": {
+      "type": "string",
+      "enum": [
+        "draft_awaiting_owner_approval"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

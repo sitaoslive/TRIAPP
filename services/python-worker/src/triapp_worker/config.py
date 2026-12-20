@@ -26,8 +26,36 @@ class WorkerConfig(BaseModel):
         le=MAX_AUTHORIZED_DAILY_CEILING_CENTS,
     )
     hermes_upstream_enabled: bool = False
+    internal_worker_secret: str | None = Field(default=None, repr=False)
+    hermes_upstream_url: str | None = None
+    hermes_upstream_secret: str | None = Field(default=None, repr=False)
+    outbox_sink_url: str | None = None
+    outbox_sink_secret: str | None = Field(default=None, repr=False)
+    alert_webhook_url: str | None = None
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: int = Field(default=30, ge=5, le=3600)
+    scheduler_max_workspaces: int = Field(default=25, ge=1, le=100)
+    scheduler_max_jobs_per_workspace: int = Field(default=10, ge=1, le=100)
+    scheduler_outbox_limit: int = Field(default=25, ge=1, le=100)
+    job_max_attempts: int = Field(default=5, ge=1, le=20)
+    http_timeout_seconds: int = Field(default=15, ge=1, le=120)
     lease_seconds: int = Field(default=60, ge=5, le=600)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @field_validator("internal_worker_secret", "hermes_upstream_url", "hermes_upstream_secret", "outbox_sink_url", "outbox_sink_secret", "alert_webhook_url")
+    @classmethod
+    def normalize_optional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped if stripped else None
+
+    @field_validator("hermes_upstream_url", "outbox_sink_url", "alert_webhook_url")
+    @classmethod
+    def validate_urls(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith(("http://", "https://")):
+            raise ValueError("worker upstream/sink URLs must use http:// or https://")
+        return value
 
     @field_validator("database_url")
     @classmethod
@@ -84,6 +112,19 @@ class WorkerConfig(BaseModel):
                 "TRINITY_DAILY_CEILING_CENTS", MAX_AUTHORIZED_DAILY_CEILING_CENTS
             ),
             hermes_upstream_enabled=parse_bool("TRINITY_HERMES_UPSTREAM_ENABLED", False),
+            internal_worker_secret=source.get("INTERNAL_WORKER_SECRET"),
+            hermes_upstream_url=source.get("HERMES_UPSTREAM_URL"),
+            hermes_upstream_secret=source.get("HERMES_UPSTREAM_SECRET"),
+            outbox_sink_url=source.get("OUTBOX_SINK_URL"),
+            outbox_sink_secret=source.get("OUTBOX_SINK_SECRET"),
+            alert_webhook_url=source.get("WORKER_ALERT_WEBHOOK_URL"),
+            scheduler_enabled=parse_bool("TRINITY_WORKER_SCHEDULER_ENABLED", True),
+            scheduler_interval_seconds=parse_int("TRINITY_WORKER_SCHEDULER_INTERVAL_SECONDS", 30),
+            scheduler_max_workspaces=parse_int("TRINITY_WORKER_SCHEDULER_MAX_WORKSPACES", 25),
+            scheduler_max_jobs_per_workspace=parse_int("TRINITY_WORKER_SCHEDULER_MAX_JOBS", 10),
+            scheduler_outbox_limit=parse_int("TRINITY_WORKER_SCHEDULER_OUTBOX_LIMIT", 25),
+            job_max_attempts=parse_int("TRINITY_WORKER_JOB_MAX_ATTEMPTS", 5),
+            http_timeout_seconds=parse_int("TRINITY_WORKER_HTTP_TIMEOUT_SECONDS", 15),
             lease_seconds=parse_int("TRINITY_LEASE_SECONDS", 60),
             log_level=log_level_raw,  # type: ignore[arg-type]
         )

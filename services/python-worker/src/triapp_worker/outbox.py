@@ -161,3 +161,56 @@ class OutboxConsumer:
             ),
         )
         return next_status
+
+
+def claim_due_events(consumer: OutboxConsumer, workspace_id: str, *, limit: int = 20,
+                     lease_seconds: int = 120, now: datetime | None = None) -> list[OutboxEvent]:
+    """Atomically claim due events by pushing next_attempt_at to a lease expiry.
+
+    Only the conditional-update winner may publish; a crashed publisher's event
+    becomes due again after the lease (at-least-once, sink must honor event_id
+    idempotency). No schema change required.
+    """
+    timestamp = now or datetime.now(timezone.utc)
+    claimed: list[OutboxEvent] = []
+    for event in consumer.list_due_events(workspace_id, limit=limit, now=timestamp):
+        lease_until = (timestamp + timedelta(seconds=max(10, min(lease_seconds, 3600)))).isoformat()
+        consumer._db.execute(
+            """UPDATE event_outbox SET next_attempt_at = $1, updated_at = $2
+               WHERE event_id = $3 AND workspace_id = $4 AND status = 'pending'
+                 AND next_attempt_at = $5""",
+            (lease_until, timestamp.isoformat(), event.event_id, workspace_id, event.next_attempt_at),
+        )
+        row = consumer._db.fetchone(
+            "SELECT next_attempt_at, status FROM event_outbox WHERE event_id = $1 AND workspace_id = $2",
+            (event.event_id, workspace_id),
+        )
+        if row is not None and str(row["status"]) == "pending" and str(row["next_attempt_at"]) == lease_until:
+            claimed.append(event)
+    return claimed
+
+
+class HttpOutboxSink:
+    """Real webhook sink; non-2xx raises so retry/backoff/DLQ applies."""
+
+    def __init__(self, url: str, secret: str | None = None, timeout_seconds: int = 15) -> None:
+        self._url = url
+        self._secret = secret
+        self._timeout = timeout_seconds
+
+    def __call__(self, event: OutboxEvent) -> None:
+        import urllib.request
+
+        body = json.dumps({
+            "event_id": event.event_id, "workspace_id": event.workspace_id,
+            "event_type": event.event_type, "payload": event.payload,
+            "attempt": event.attempts + 1,
+        }, sort_keys=True).encode("utf-8")
+        headers = {"Content-Type": "application/json", "Idempotency-Key": event.event_id,
+                   "X-Event-Id": event.event_id}
+        if self._secret:
+            headers["X-Internal-Worker-Secret"] = self._secret
+        request = urllib.request.Request(self._url, data=body, headers=headers, method="POST")
+        with urllib.request.urlopen(request, timeout=self._timeout) as response:  # noqa: S310 - operator-configured URL
+            if response.status < 200 or response.status >= 300:
+                raise RuntimeError(f"outbox sink HTTP {response.status}")

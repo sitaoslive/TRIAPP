@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "youtube-performance-deep-diveOutput",
+  "type": "object",
+  "required": [
+    "reportRef",
+    "kpis",
+    "findings"
+  ],
+  "properties": {
+    "reportRef": {
+      "type": "string"
+    },
+    "kpis": {
+      "type": "object"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

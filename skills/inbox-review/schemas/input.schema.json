@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inbox-reviewInput",
+  "type": "object",
+  "required": [
+    "mailboxScope"
+  ],
+  "properties": {
+    "mailboxScope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "maxMessages": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "opportunity-reviewInput",
+  "type": "object",
+  "required": [
+    "staleAfterDays"
+  ],
+  "properties": {
+    "staleAfterDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    },
+    "pipelineId": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

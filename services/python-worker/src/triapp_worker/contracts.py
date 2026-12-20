@@ -52,10 +52,12 @@ class NexusTickRequest(BaseModel):
 class NexusTickResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    outcome: Literal["idle", "completed", "failed"]
+    outcome: Literal["idle", "completed", "failed", "retry_scheduled", "blocked"]
     job_id: str | None = None
     job_type: str | None = None
     reason: str | None = None
+    attempt: int | None = None
+    next_attempt_at: str | None = None
 
 
 class OutboxDrainRequest(BaseModel):
