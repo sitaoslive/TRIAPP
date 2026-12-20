@@ -236,6 +236,56 @@ def build_default_handlers(db: WorkerDatabase | None) -> dict[str, JobHandler]:
         return {"ok": True, "status": "session_checkpoint_persisted", "session_id": session_id,
                 "checkpointed_at": now}, 0
 
+    def delivery_scan(job: LeasedNexusJob):
+        if str(job.payload.get("orderId", "")).strip():
+            return fulfillment(job)
+        undelivered = count(
+            """SELECT COUNT(*) AS c FROM orders o WHERE o.workspace_id=$1
+               AND o.status IN ('payment_verified','fulfilled')
+               AND NOT EXISTS (SELECT 1 FROM delivery_records d
+                               WHERE d.order_id=o.id AND d.workspace_id=o.workspace_id)""",
+            (job.workspace_id,))
+        return {"ok": True, "status": "delivery_scan_completed",
+                "paid_undelivered_orders": undelivered, "external_action_taken": False}, 0
+
+    def knowledge_freshness(job: LeasedNexusJob):
+        stale_days = int(job.payload.get("staleDays", 90))
+        if stale_days < 1:
+            raise _blocked("VALIDATION_ERROR", "knowledge.freshness requires staleDays >= 1")
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=stale_days)).isoformat()
+        stale = count("SELECT COUNT(*) AS c FROM memory_records WHERE workspace_id=$1 AND archived=0 AND created_at < $2",
+                      (job.workspace_id, cutoff))
+        low = count("SELECT COUNT(*) AS c FROM memory_records WHERE workspace_id=$1 AND archived=0 AND confidence < 0.5",
+                    (job.workspace_id,))
+        docs = count("SELECT COUNT(*) AS c FROM knowledge_documents WHERE workspace_id=$1", (job.workspace_id,))
+        return {"ok": True, "status": "knowledge_freshness_audited", "stale_memories": stale,
+                "low_confidence_memories": low, "knowledge_documents": docs,
+                "archived_count": 0, "requires_owner_review": bool(stale or low)}, 0
+
+    def finance_recon(job: LeasedNexusJob):
+        return finance(job)
+
+    def unit_economics(job: LeasedNexusJob):
+        data = aggregates(job)
+        expenses = count(
+            """SELECT COALESCE(SUM(amount_cents),0) AS c FROM financial_transactions
+               WHERE workspace_id=$1 AND category='operating_expense' AND verified=1""",
+            (job.workspace_id,))
+        paid = data["paid_orders"]
+        revenue = data["verified_collected_revenue_cents"]
+        return {"ok": True, "status": "unit_economics_from_verified_ledger",
+                "verified_collected_revenue_cents": revenue,
+                "verified_operating_expense_cents": expenses,
+                "net_verified_cents": revenue - expenses, "paid_orders": paid,
+                "revenue_per_paid_order_cents": (revenue // paid) if paid else None,
+                "cac_cents": None}, 0
+
+    def review(status: str):
+        def handler(job: LeasedNexusJob):
+            return {"ok": True, "status": status, "workspace_id": job.workspace_id,
+                    "review_only": True, "external_action_taken": False, **aggregates(job)}, 0
+        return handler
+
     def sandbox(job: LeasedNexusJob):
         if job.payload.get("synthetic") is not True:
             raise _blocked("SYNTHETIC_LABEL_REQUIRED", "sandbox scenarios require payload.synthetic=true")
@@ -255,7 +305,8 @@ def build_default_handlers(db: WorkerDatabase | None) -> dict[str, JobHandler]:
     handlers: dict[str, JobHandler] = {
         "system.diagnostic.ping": diagnostic,
         "commerce.fulfillment_recovery": fulfillment,
-        "customer.delivery": fulfillment,
+        "customer.delivery": delivery_scan,
+        "fulfillment.digital-product": delivery_scan,
         "inbox.urgent_triage": inbox,
         "operations.inbox-review": inbox,
         "wealth.weekly_review": wealth,
@@ -267,7 +318,7 @@ def build_default_handlers(db: WorkerDatabase | None) -> dict[str, JobHandler]:
         "sentinel.integrity_audit": sentinel,
         "memory.hygiene_sweep": memory_hygiene,
         "memory.expiration_sweep": memory_hygiene,
-        "knowledge.freshness": memory_hygiene,
+        "knowledge.freshness": knowledge_freshness,
         "revenue.pipeline_health_check": revenue_health,
         "sales.pipeline_inspection": revenue_health,
         "youtube.production_pipeline_tick": youtube,
@@ -285,6 +336,42 @@ def build_default_handlers(db: WorkerDatabase | None) -> dict[str, JobHandler]:
         "revenue.experiment-review": learning_evaluate,
         "hermes.session_checkpoint": hermes_checkpoint,
         "sandbox.scenario": sandbox,
+        "finance.profitability_analysis": unit_economics,
+        "finance.unknown-cost-recovery": finance_recon,
+        "revenue.unit-economics": unit_economics,
+        "revenue.payment-reconciliation": finance_recon,
+        "payment.verification": review("payment_verification_review_from_db"),
+        "revenue.daily-review": apex_snapshot,
+        "system.scheduler-recovery": recover_leases,
+        "youtube.performance-deep-dive": review("youtube_review_from_db"),
+        "commercial.prospect-qualification": review("prospect_qualification_review_from_db"),
+        "revenue.prospect-normalization": review("prospect_normalization_review_from_db"),
+        "revenue.prospect-qualification": review("prospect_qualification_review_from_db"),
+        "revenue.brand-intelligence-pack": review("brand_pack_inputs_review_from_db"),
+        "revenue.acquisition-business-case": review("business_case_inputs_review_from_db"),
+        "revenue.communication-eligibility": review("communication_eligibility_review_from_db"),
+        "revenue.outreach-draft": review("outreach_draft_inputs_review_no_message_sent"),
+        "revenue.response-classification": review("response_classification_review_from_db"),
+        "revenue.discovery-call-preparation": review("discovery_briefing_inputs_review_from_db"),
+        "revenue.discovery-call-analysis": review("discovery_analysis_review_from_db"),
+        "revenue.offer-selection": review("offer_selection_review_from_db"),
+        "revenue.checkout-preparation": review("checkout_preparation_review_no_charge_created"),
+        "revenue.paid-production-activation": review("paid_production_activation_review_from_db"),
+        "revenue.production-mission": review("production_mission_review_from_db"),
+        "revenue.preview-quality-review": review("preview_quality_review_requires_independent_sentinel"),
+        "revenue.quality-certification": review("quality_review_requires_independent_sentinel"),
+        "product.quality-certification": review("quality_review_requires_independent_sentinel"),
+        "creative.semantic-inspection": review("semantic_inspection_requires_independent_sentinel"),
+        "revenue.revision-management": review("revision_review_from_db"),
+        "revenue.customer-feedback": review("customer_feedback_review_from_db"),
+        "revenue.repeat-order-review": review("repeat_order_review_from_db"),
+        "revenue.referral-management": review("referral_review_from_db"),
+        "revenue.seven-day-pilot-review": review("seven_day_pilot_review_from_db"),
+        "product.opportunity-discovery": review("opportunity_review_from_db"),
+        "commercial.opportunity-review": review("opportunity_review_from_db"),
+        "commercial.client-onboarding": review("client_onboarding_review_from_db"),
+        "operations.skill-certification": review("skill_certification_review_requires_independent_sentinel"),
+        "operations.automation-roi-review": unit_economics,
         # Explicitly blocked: no verified transport/model/approval in worker.
         "outbox.dispatch": blocked_handler("NOT_CONFIGURED", "outbox drain runs via scheduler/sink, not as a job"),
         "ghl.sync": blocked_handler("NOT_CONFIGURED", "GHL transport not configured in python worker"),
@@ -297,5 +384,30 @@ def build_default_handlers(db: WorkerDatabase | None) -> dict[str, JobHandler]:
         "skills.regression": blocked_handler("NOT_CONFIGURED", "skill regression runner not configured in worker"),
         "webhooks.reconciliation": blocked_handler("NOT_CONFIGURED", "provider webhook reconciliation transport not configured"),
         "nexus.due_missions": blocked_handler("NOT_CONFIGURED", "mission dispatch is owned by TS scheduler/NEXUS submit path"),
+        "commercial.crm-upsert": blocked_handler("NOT_CONFIGURED", "GHL transport not configured in python worker"),
+        "marketing.content-strategy": blocked_handler("NOT_CONFIGURED", "model gateway catalog not configured for content strategy"),
+        "youtube.channel-intelligence": blocked_handler("NOT_CONFIGURED", "YouTube analytics transport not configured"),
+        "commercial.prospect-discovery": blocked_handler("NOT_CONFIGURED", "prospect discovery requires an authorized external source transport"),
+        "revenue.market-opportunity-discovery": blocked_handler("NOT_CONFIGURED", "market data/model transport not configured"),
+        "revenue.business-discovery": blocked_handler("NOT_CONFIGURED", "business discovery requires an authorized external source transport"),
+        "payment.webhook-intake": blocked_handler("NOT_CONFIGURED", "webhook intake is an HTTP ingress, not a worker job"),
+        "creative.image-generation": blocked_handler("APPROVAL_REQUIRED", "image generation requires owner approval + verified model catalog"),
+        "creative.video-generation": blocked_handler("APPROVAL_REQUIRED", "video generation requires owner approval + verified model catalog"),
+        "youtube.postproduction": blocked_handler("APPROVAL_REQUIRED", "postproduction requires owner approval + media pipeline transport"),
+        "revenue.authorized-delivery": blocked_handler("APPROVAL_REQUIRED", "external delivery requires owner approval + verified Hermes transport"),
+        "revenue.customer-delivery": blocked_handler("APPROVAL_REQUIRED", "external delivery requires owner approval + verified Hermes transport"),
+        "revenue.private-presentation": blocked_handler("APPROVAL_REQUIRED", "external presentation delivery requires owner approval + verified transport"),
+        "commercial.proposal-generation": blocked_handler("APPROVAL_REQUIRED", "proposal generation requires owner approval + model catalog"),
+        "revenue.proposal-generation": blocked_handler("APPROVAL_REQUIRED", "proposal generation requires owner approval + model catalog"),
+        "revenue.creative-preview": blocked_handler("APPROVAL_REQUIRED", "creative preview requires owner approval + model catalog"),
+        "operations.skill-creation": blocked_handler("APPROVAL_REQUIRED", "skill creation requires owner approval"),
+        "engineering.release-certification": blocked_handler("APPROVAL_REQUIRED", "release certification requires owner approval + independent SENTINEL"),
+        "revenue.strategy-improvement": blocked_handler("APPROVAL_REQUIRED", "strategy changes require owner approval"),
+        "revenue.follow-up-review": blocked_handler("APPROVAL_REQUIRED", "external follow-up requires owner approval + verified transport"),
+        "revenue.subscription-opportunity": blocked_handler("APPROVAL_REQUIRED", "subscription offers require owner approval"),
+        "revenue.portfolio-authorization": blocked_handler("APPROVAL_REQUIRED", "portfolio use requires explicit customer consent + owner approval"),
+        "executive.approval-escalation": blocked_handler("APPROVAL_REQUIRED", "approval escalation delivery requires owner approval + verified transport"),
+        "payment.refund-review": blocked_handler("APPROVAL_REQUIRED", "refunds require owner approval + payment processor transport"),
+        "payment.dispute-review": blocked_handler("APPROVAL_REQUIRED", "dispute handling requires owner approval + payment processor transport"),
     }
     return handlers

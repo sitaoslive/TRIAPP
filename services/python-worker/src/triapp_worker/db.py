@@ -104,7 +104,7 @@ class PostgresDatabase:
             max_size=max_size,
             kwargs={
                 "connect_timeout": connect_timeout,
-                "options": f"-c search_path={schema},public",
+                "options": f"-c search_path={schema}",
             },
             open=True,
         )
@@ -501,6 +501,10 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'expired')),
   decided_by TEXT,
   decision_reason TEXT,
+  payload_hash TEXT,
+  expires_at TEXT,
+  consumed_at TEXT,
+  consumed_by TEXT,
   created_at TEXT NOT NULL,
   decided_at TEXT
 );
