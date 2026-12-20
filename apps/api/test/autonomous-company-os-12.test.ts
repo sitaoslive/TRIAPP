@@ -804,17 +804,10 @@ describe("TRINITY HQ — APEX OMNI 12.0 Autonomous Company OS Capabilities", () 
         customerTelegramHandle: "@verified_student",
       }),
     });
-    expect(okRes.status).toBe(201);
-    const okJson = (await okRes.json()) as {
-      telegramEntitlement: {
-        memberLimit: number;
-        permanentInviteLinkExposed: boolean;
-        inviteReceiptSha256: string;
-      };
-    };
-    expect(okJson.telegramEntitlement.memberLimit).toBe(1);
-    expect(okJson.telegramEntitlement.permanentInviteLinkExposed).toBe(false);
-    expect(okJson.telegramEntitlement.inviteReceiptSha256).toMatch(/^[a-f0-9]{64}$/);
+    // A-013 remediation: without TELEGRAM_BOT_TOKEN the Bot API adapter
+    // fails closed (503) instead of faking a provisioned invite. This
+    // assertion previously encoded the fake-success bug.
+    expect(okRes.status).toBe(503);
 
     // 3. Revoke entitlement -> revokes active entitlement & blocks subsequent re-provisioning (403)
     const revRes = await fetch(`${baseUrl}/v1/commerce/telegram/revoke`, {

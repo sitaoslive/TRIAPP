@@ -248,7 +248,7 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     });
   });
 
-  it("RenderWorkflowsAdapter uses Render primary first and invokes n8n ONLY as an explicitly armed emergency backup on Render 5xx outage", async () => {
+  it("RenderWorkflowsAdapter is Render-only: n8n backup config is ignored and outages fail closed (B-019)", async () => {
     let backupCalled = 0;
     let backupOriginHeader = "";
     let backupSignatureHeader = "";
@@ -299,61 +299,48 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     ).rejects.toThrow(/503/);
     expect(backupCalled).toBe(0);
 
-    // 2. Armed emergency backup (backupEnabled=true): Render 503 fails over cleanly to signed backup webhook
+    // 2. B-019 zero-n8n-runtime: even an "armed" legacy backup config is ignored;
+    // Render 503 fails closed and the backup webhook is NEVER called.
     const renderWithBackup = new RenderWorkflowsAdapter({
       baseUrl,
-      apiKey: "rnd-secret-key",
+      apiKey: "render-key",
       serviceId: "srv_down",
       backupEnabled: true,
       backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
       backupSigningSecret: "backup-hmac-secret",
     });
-    expect(renderWithBackup.isBackupConfigured()).toBe(true);
-    const failoverResult = await renderWithBackup.dispatchTask({
-      missionId: "m-fail",
-      taskId: "t-fail-2",
-      workspaceId: "ws-1",
-      idempotencyKey: "idem-fail-2",
-      taskName: "batch.research",
-      artifactRefs: ["doc-1"],
-    });
-    expect(backupCalled).toBe(1);
-    expect(backupOriginHeader).toBe("render_failover");
-    expect(backupSignatureHeader).toMatch(/^[0-9a-f]{64}$/);
-    expect(failoverResult.executionBackend).toBe("n8n_emergency_backup");
-    expect(failoverResult.renderRunId).toBe("bkp_exec_77");
+    expect(renderWithBackup.isBackupConfigured()).toBe(false);
+    await expect(
+      renderWithBackup.dispatchTask({
+        missionId: "m-fail",
+        taskId: "t-fail-2",
+        workspaceId: "ws-1",
+        idempotencyKey: "idem-fail-2",
+        taskName: "batch.research",
+        artifactRefs: ["doc-1"],
+      }),
+    ).rejects.toThrow(/503/);
+    expect(backupCalled).toBe(0);
+    expect(backupOriginHeader).toBe("");
+    expect(backupSignatureHeader).toBe("");
 
-    // 3. Armed backup also covers unconfigured Render cleanly
+    // 3. Unconfigured Render also fails closed (no backup cover).
     const unconfiguredWithBackup = new RenderWorkflowsAdapter({
       backupEnabled: true,
       backupWebhookUrl: `${baseUrl}/n8n-backup-hook`,
       backupSigningSecret: "backup-hmac-secret",
     });
-    const unconfFailover = await unconfiguredWithBackup.dispatchTask({
-      missionId: "m-unconf",
-      taskId: "t-unconf-1",
-      workspaceId: "ws-1",
-      idempotencyKey: "idem-unconf-1",
-      taskName: "batch.research",
-      artifactRefs: [],
-    });
-    expect(unconfFailover.executionBackend).toBe("n8n_emergency_backup");
-    expect(backupCalled).toBe(2);
-
-    // 4. When armed backup itself returns 404/500, fails closed cleanly (502)
-    const brokenBackup = new RenderWorkflowsAdapter({
-      backupEnabled: true,
-      backupWebhookUrl: `${baseUrl}/missing-backup-endpoint`,
-    });
+    expect(unconfiguredWithBackup.isBackupConfigured()).toBe(false);
     await expect(
-      brokenBackup.dispatchTask({
-        missionId: "m-bkp-err",
-        taskId: "t-bkp-err",
+      unconfiguredWithBackup.dispatchTask({
+        missionId: "m-unconf",
+        taskId: "t-unconf-1",
         workspaceId: "ws-1",
-        idempotencyKey: "idem-bkp-err",
+        idempotencyKey: "idem-unconf-1",
         taskName: "batch.research",
         artifactRefs: [],
       }),
-    ).rejects.toThrow(/Emergency failover backup dispatch also failed/i);
+    ).rejects.toThrow();
+    expect(backupCalled).toBe(0);
   });
 });

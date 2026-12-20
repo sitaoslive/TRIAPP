@@ -31,7 +31,7 @@ describe("Render Native Autonomous Cloud OS — Zero n8n, Cron Dispatcher & Sect
     expect(blueprint).toContain("name: trinity-web");
     expect(blueprint).toContain("name: trinity-nexus-worker");
     expect(blueprint).toContain("name: trinity-scheduler-dispatcher");
-    expect(blueprint).toContain("healthCheckPath: /health/live");
+    expect(blueprint).toContain("healthCheckPath: /health/ready");
     expect(blueprint).toContain("sync: false");
 
     const db = new SqliteDatabaseClient(":memory:");
