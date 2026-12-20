@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   analyzeShowroomRoom,
   convertShowroomToLeadAndOrder,
@@ -29,12 +29,15 @@ export interface DesignShowroomStudioProps {
   apiBaseUrl: string;
   workspaceId: string;
   bearerToken: string;
+  /** C-014 kiosk wipe also clears parent session/workspace state. */
+  onPrivacyWipe?: () => void;
 }
 
 export function DesignShowroomStudio({
   apiBaseUrl,
   workspaceId,
   bearerToken,
+  onPrivacyWipe,
 }: DesignShowroomStudioProps) {
   const [brandPreset, setBrandPreset] = useState<"atome_design" | "only_home_demo">("atome_design");
   const [kioskMode, setKioskMode] = useState(false);
@@ -57,10 +60,24 @@ export function DesignShowroomStudio({
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [consentGranted, setConsentGranted] = useState(false);
+  const [photoConsent, setPhotoConsent] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [statusMessage, setStatusMessage] = useState("Select a brand preset and click Generate 2D Proposal.");
   const [busy, setBusy] = useState(false);
 
   const resetShowroomPrivacy = useCallback(() => {
+    // C-014 full kiosk wipe: catalog, budget, preset, file DOM, session.
+    setCatalogData(null);
+    setBrandPreset("atome_design");
+    setBudgetAmount(4000);
+    setStrictBudget(true);
+    setRoomCategory("Sala");
+    setStyle("Orgánico moderno");
+    setConceptTier("Equilibrio");
+    setPaletteIndex(0);
+    setPhotoConsent(false);
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    onPrivacyWipe?.();
     setStyleNotes("");
     setPhotoPreviewUrl(null);
     setPhotoRotation(0);
@@ -74,7 +91,7 @@ export function DesignShowroomStudio({
     setCustomerPhone("");
     setConsentGranted(false);
     setStatusMessage("Showroom session reset cleanly (privacy wipe completed).");
-  }, []);
+  }, [onPrivacyWipe]);
 
   useEffect(() => {
     if (!kioskMode) return;
@@ -112,7 +129,7 @@ export function DesignShowroomStudio({
     reader.onload = () => {
       setPhotoPreviewUrl(typeof reader.result === "string" ? reader.result : null);
       setPhotoRotation(0);
-      setStatusMessage("Room photo staged locally only — it is NOT sent to the server. Analysis below is notes-based; vision provider is not commissioned (blocked, not faked).");
+      setStatusMessage("Room photo staged locally. It is sent ONLY if you tick photo consent below; without an authorized vision provider the server blocks analysis (fail-closed, never faked).");
     };
     reader.readAsDataURL(file);
   };
@@ -130,7 +147,11 @@ export function DesignShowroomStudio({
           workspaceId,
           currentRoom: roomCategory,
           notes: styleNotes,
-          hasPhoto: Boolean(photoPreviewUrl),
+          // C-014: photo leaves the browser ONLY with explicit consent,
+          // and the server fails closed if no vision provider is authorized.
+          ...(photoPreviewUrl && photoConsent
+            ? { photoDataUrl: photoPreviewUrl, consentGranted: true }
+            : { hasPhoto: Boolean(photoPreviewUrl) }),
         },
         bearerToken,
       );
@@ -144,7 +165,7 @@ export function DesignShowroomStudio({
     } finally {
       setBusy(false);
     }
-  }, [apiBaseUrl, workspaceId, bearerToken, roomCategory, styleNotes, photoPreviewUrl]);
+  }, [apiBaseUrl, workspaceId, bearerToken, roomCategory, styleNotes, photoPreviewUrl, photoConsent]);
 
   const handleLoadAndRecommend = useCallback(async () => {
     if (!workspaceId || !bearerToken) {
@@ -295,13 +316,13 @@ export function DesignShowroomStudio({
         <div>
           <h2 style={{ margin: 0, fontSize: 20 }}>White-Label AI Design Showroom</h2>
           <p style={{ margin: "4px 0 0", color: "#9aa3b2", fontSize: 13 }}>
-            Workspace-isolated configurator · Room vision · 2D layout · Immutable QR · PDF &amp; Customer 360 bridge
+            Workspace-isolated configurator · Notes-based suggestion (photo vision only via authorized provider) · 2D layout · Immutable QR · PDF &amp; Customer 360 bridge
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
             type="button"
-            onClick={() => handlePresetChange("atome_design")}
+            aria-pressed={brandPreset === "atome_design"} onClick={() => handlePresetChange("atome_design")}
             style={{
               padding: "8px 14px",
               borderRadius: 8,
@@ -315,7 +336,7 @@ export function DesignShowroomStudio({
           </button>
           <button
             type="button"
-            onClick={() => handlePresetChange("only_home_demo")}
+            aria-pressed={brandPreset === "only_home_demo"} onClick={() => handlePresetChange("only_home_demo")}
             style={{
               padding: "8px 14px",
               borderRadius: 8,
@@ -329,7 +350,7 @@ export function DesignShowroomStudio({
           </button>
           <button
             type="button"
-            onClick={() => setKioskMode((v) => !v)}
+            aria-pressed={kioskMode} onClick={() => setKioskMode((v) => !v)}
             style={{
               padding: "8px 12px",
               borderRadius: 8,
@@ -362,7 +383,7 @@ export function DesignShowroomStudio({
 
       {/* Room Photo Prep & Vision Analysis */}
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 14, padding: 12, background: "#171b24", borderRadius: 10, border: "1px solid #262e3d" }}>
-        <input aria-label="Room photo (local preview only)" type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} style={{ fontSize: 12 }} />
+        <label htmlFor="showroom-photo">Room photo</label><input id="showroom-photo" ref={photoInputRef} aria-label="Room photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} style={{ fontSize: 12 }} />
         {photoPreviewUrl && (
           <>
             <img
@@ -387,8 +408,12 @@ export function DesignShowroomStudio({
           onClick={() => void handleAnalyzeRoom()}
           style={{ padding: "7px 12px", borderRadius: 6, background: "#6366f1", color: "#fff", border: "none", fontSize: 12, cursor: "pointer" }}
         >
-          Analyze Room &amp; Auto-Fill
+          {photoPreviewUrl && photoConsent ? "Send Photo to Authorized Vision Provider" : "Suggest from Notes (no photo analysis)"}
         </button>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+          <input type="checkbox" checked={photoConsent} onChange={(e) => setPhotoConsent(e.target.checked)} />
+          I consent to send this photo to the authorized vision provider
+        </label>
         {roomAnalysisNote && <span style={{ fontSize: 12, color: "#a5b4fc" }}>{roomAnalysisNote}</span>}
       </div>
 
@@ -398,7 +423,7 @@ export function DesignShowroomStudio({
           <button
             key={p.index}
             type="button"
-            onClick={() => setPaletteIndex(p.index)}
+            aria-pressed={paletteIndex === p.index} aria-label={`Palette ${p.name}`} onClick={() => setPaletteIndex(p.index)}
             style={{
               display: "flex",
               alignItems: "center",
@@ -462,13 +487,14 @@ export function DesignShowroomStudio({
           <input type="checkbox" checked={strictBudget} onChange={(e) => setStrictBudget(e.target.checked)} />
           Strict Budget Lock
         </label>
+        <label style={{ flex: 1, minWidth: 220, fontSize: 12 }}>Client notes
         <input
           type="text"
           placeholder="Client notes (e.g., luz cálida, roble, bouclé marfil)"
           value={styleNotes}
           onChange={(e) => setStyleNotes(e.target.value)}
-          style={{ flex: 1, minWidth: 220, padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}
-        />
+          style={{ width: "100%", padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}
+        /></label>
         <button
           type="button"
           disabled={busy}
@@ -479,7 +505,7 @@ export function DesignShowroomStudio({
         </button>
       </div>
 
-      <p style={{ marginTop: 12, fontSize: 13, color: "#cbd5e1" }}>{statusMessage}</p>
+      <p role="status" aria-live="polite" style={{ marginTop: 12, fontSize: 13, color: "#cbd5e1" }}>{statusMessage}</p>
 
       {recommendation && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginTop: 16 }}>
@@ -524,9 +550,9 @@ export function DesignShowroomStudio({
             {sessionId && (
               <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid #262e3d", display: "flex", flexDirection: "column", gap: 8 }}>
                 <strong style={{ fontSize: 13 }}>Convert to Customer 360 Lead (Consent-Gated)</strong>
-                <input type="text" placeholder="Customer full name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} />
-                <input type="email" placeholder="Customer email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} />
-                <input type="text" placeholder="WhatsApp / Phone (optional)" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} />
+                <label>Customer full name<input type="text" autoComplete="name" placeholder="Customer full name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
+                <label>Customer email<input type="email" autoComplete="email" placeholder="Customer email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
+                <label>WhatsApp / Phone (optional)<input type="tel" autoComplete="tel" placeholder="WhatsApp / Phone (optional)" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
                 <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
                   <input type="checkbox" checked={consentGranted} onChange={(e) => setConsentGranted(e.target.checked)} />
                   Customer granted explicit contact &amp; proposal consent

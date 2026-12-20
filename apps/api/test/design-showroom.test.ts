@@ -99,7 +99,8 @@ describe("White-Label AI Design Showroom Engine (integrated from prompt-design-s
     };
     expect(analysis.detectedRoom).toBe("Comedor");
     expect(analysis.detectedStyle).toBe("Minimalista");
-    expect(analysis.confidence).toBe("media");
+    // C-014: hasPhoto alone never raises confidence — no vision happened.
+    expect(analysis.confidence).toBe("referencia");
 
     const recRes = await fetch(`${baseUrl}/v1/showroom/recommend`, {
       method: "POST",

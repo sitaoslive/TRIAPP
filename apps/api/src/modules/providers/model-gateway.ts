@@ -35,6 +35,9 @@ export interface ModelProviderAdapter {
   readonly provider: string;
   healthCheck(): Promise<{ healthy: boolean; reason?: string }>;
   listVerifiedModels(): readonly VerifiedModelDescriptor[];
+  /** Optional live catalog discovery used to verify operator catalogs. */
+  discoverModels?(): Promise<string[]>;
+  setVerifiedModels?(models: readonly VerifiedModelDescriptor[]): void;
   invoke(request: {
     modelId: string;
     prompt: string;
@@ -76,6 +79,7 @@ export function parseVerifiedModelCatalog(
     throw new ValidationError(`Verified model catalog for ${provider} is not valid JSON`);
   }
   if (!Array.isArray(parsed)) throw new ValidationError(`Verified model catalog for ${provider} must be a JSON array`);
+  const seen = new Set<string>();
   return parsed.slice(0, 100).map((item, i) => {
     const m = item as Record<string, unknown>;
     const modelId = String(m.modelId ?? "").trim();
@@ -84,6 +88,17 @@ export function parseVerifiedModelCatalog(
     if (!modelId || !["routine", "standard", "reasoning"].includes(tier)
       || !Number.isInteger(maxCost) || maxCost < 0 || maxCost > 500) {
       throw new ValidationError(`Verified model catalog ${provider}[${i}] invalid modelId/tier/maxCostCentsPerCall`);
+    }
+    if (seen.has(modelId)) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] duplicates modelId ${modelId}`);
+    }
+    seen.add(modelId);
+    const pricing = [m.inputCentsPer1kTokens, m.outputCentsPer1kTokens];
+    if (pricing.some((v) => v !== undefined && (typeof v !== "number" || !Number.isFinite(v) || v < 0))) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] invalid token pricing`);
+    }
+    if (m.verifiedFree === true && maxCost > 0) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] verifiedFree requires maxCostCentsPerCall=0`);
     }
     return {
       provider, modelId, tier,
@@ -125,6 +140,42 @@ export class CanonicalModelGateway {
   public registerAdapter(adapter: ModelProviderAdapter): void {
     if (!adapter.provider.trim()) throw new ValidationError("Provider name is required");
     this.adapters.set(adapter.provider, adapter);
+  }
+
+  /**
+   * Verify operator catalogs against live provider discovery (B-002): models
+   * the provider does not list are dropped from the adapter catalog (never
+   * routed). Adapters without discovery keep operator catalog but are
+   * reported as unverified-by-discovery. No discovery call is made for
+   * unconfigured adapters (they are not registered).
+   */
+  public async verifyCatalogAgainstDiscovery(): Promise<Array<{
+    provider: string; kept: string[]; dropped: string[];
+    verification: "discovery_intersected" | "operator_catalog_only" | "discovery_failed";
+  }>> {
+    const report = [];
+    for (const adapter of this.adapters.values()) {
+      const catalog = adapter.listVerifiedModels();
+      if (!adapter.discoverModels) {
+        report.push({ provider: adapter.provider, kept: catalog.map((m) => m.modelId),
+          dropped: [], verification: "operator_catalog_only" as const });
+        continue;
+      }
+      try {
+        const discovered = new Set(await adapter.discoverModels());
+        const kept = catalog.filter((m) => discovered.has(m.modelId));
+        const dropped = catalog.filter((m) => !discovered.has(m.modelId)).map((m) => m.modelId);
+        adapter.setVerifiedModels?.(kept);
+        report.push({ provider: adapter.provider, kept: kept.map((m) => m.modelId),
+          dropped, verification: "discovery_intersected" as const });
+      } catch {
+        // Discovery failure: fail closed by clearing the routable catalog.
+        adapter.setVerifiedModels?.([]);
+        report.push({ provider: adapter.provider, kept: [],
+          dropped: catalog.map((m) => m.modelId), verification: "discovery_failed" as const });
+      }
+    }
+    return report;
   }
 
   public listVerifiedModels(): VerifiedModelDescriptor[] {

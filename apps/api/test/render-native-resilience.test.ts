@@ -268,6 +268,7 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
         nexus: app.services.nexus,
         emergency: app.services.emergency,
         wealthExpansion: app.services.wealthExpansion,
+        forceWeeklyReview: true, // D-016: weekly pulse is Monday-gated
         logger,
       });
       expect(run1.autopilotHalted).toBe(false);
@@ -284,6 +285,7 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
         nexus: app.services.nexus,
         emergency: app.services.emergency,
         wealthExpansion: app.services.wealthExpansion,
+        forceWeeklyReview: true, // D-016: weekly pulse is Monday-gated
         logger,
       });
       expect(run2.autopilotFulfillmentRecoveriesQueued).toBe(0);
@@ -304,6 +306,7 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
         nexus: app.services.nexus,
         emergency: app.services.emergency,
         wealthExpansion: app.services.wealthExpansion,
+        forceWeeklyReview: true, // D-016: weekly pulse is Monday-gated
         logger,
       });
       expect(runHalted.autopilotHalted).toBe(true);

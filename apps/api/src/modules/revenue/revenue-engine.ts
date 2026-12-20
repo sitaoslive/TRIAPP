@@ -167,7 +167,7 @@ export class RevenueIntelligenceEngine {
       turnaround_days: number | string;
       deliverables_json: string;
       active: boolean | number;
-    }>("SELECT * FROM commercial_offers WHERE workspace_id = $1 ORDER BY active_price_cents DESC", [
+    }>("SELECT * FROM commercial_offers WHERE workspace_id = $1 ORDER BY active_price_cents DESC LIMIT 200", [
       workspaceId,
     ]);
 
@@ -282,7 +282,7 @@ export class RevenueIntelligenceEngine {
     }>(
       `SELECT * FROM commercial_opportunities
        WHERE workspace_id = $1
-       ORDER BY expected_value_score DESC, created_at DESC`,
+       ORDER BY expected_value_score DESC, created_at DESC LIMIT 200`,
       [workspaceId],
     );
 

@@ -709,7 +709,7 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM art_collections WHERE workspace_id = $1 ORDER BY updated_at DESC`,
+      `SELECT * FROM art_collections WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
       [params.workspaceId],
     );
 
@@ -866,7 +866,7 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM venture_proposals WHERE id = $1 AND workspace_id = $2`,
+      `SELECT * FROM venture_proposals WHERE id = $1 AND workspace_id = $2 LIMIT 1`,
       [params.ventureId, params.workspaceId],
     );
 
@@ -965,7 +965,7 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM venture_proposals WHERE workspace_id = $1 ORDER BY updated_at DESC`,
+      `SELECT * FROM venture_proposals WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
       [params.workspaceId],
     );
 
@@ -1088,7 +1088,7 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM idea_inbox WHERE workspace_id = $1 ORDER BY updated_at DESC`,
+      `SELECT * FROM idea_inbox WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
       [params.workspaceId],
     );
 
@@ -1210,7 +1210,7 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM business_playbooks WHERE workspace_id = $1 ORDER BY updated_at DESC`,
+      `SELECT * FROM business_playbooks WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
       [params.workspaceId],
     );
 

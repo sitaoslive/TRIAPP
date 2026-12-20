@@ -1,36 +1,18 @@
 import { createHash } from "node:crypto";
 import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import type { GovernanceService } from "../governance/governance-service.js";
 import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
+import { BLOCKED_JOB_TYPES, EXECUTABLE_JOB_TYPES as HANDLER_EXECUTABLE_JOB_TYPES } from "../nexus/worker-runtime.js";
 import { CANONICAL_AUTONOMOUS_SCHEDULES } from "./autonomous-scheduler.js";
 import { NATIVE_WORKFLOW_CATALOG } from "./native-workflow-catalog.js";
 
-/** Job types with real deterministic handlers (TS NexusWorkerRuntime / Python). */
-export const EXECUTABLE_JOB_TYPES = new Set([
-  "system.diagnostic.ping", "wealth.weekly_review", "apex.weekly_review",
-  "apex.morning_briefing", "apex.evening_review", "executive.morning-briefing",
-  "executive.evening-review", "revenue.pipeline_health_check",
-  "sales.pipeline_inspection", "system.health-check", "providers.health",
-  "worker.heartbeat", "finance.daily_reconciliation", "finance.reconciliation",
-  "finance.daily-reconciliation", "finance.budget-monitoring",
-  "memory.hygiene_sweep", "nexus.failed_job_recovery", "sandbox.scenario",
-  "commerce.fulfillment_recovery", "inbox.urgent_triage",
-  "sentinel.integrity_audit", "youtube.production_pipeline_tick",
-  "social.distribution_reconcile", "learning.experiment_evaluate",
-  "hermes.session_checkpoint",
-]);
-
-const BLOCKED_REASONS: Record<string, string> = {
-  "ghl.sync": "GHL transport not configured",
-  "content.planning": "model gateway catalog not configured",
-  "social.publishing": "owner approval + verified transport required",
-  "youtube.analytics": "YouTube analytics transport not configured",
-  "market.intelligence": "market data/model transport not configured",
-  "backup.verification": "backup bundle path not configured",
-  "skills.regression": "skill regression runner not configured",
-  "webhooks.reconciliation": "provider webhook reconciliation not configured",
-  "outbox.dispatch": "executed by scheduler outbox drain, not as a job",
-  "nexus.due_missions": "mission dispatch owned by TS scheduler submit path",
-};
+/**
+ * Executable = a real handler is registered in the NEXUS worker registry
+ * (single source of truth, B-015/B-016). Blocked types carry the registry's
+ * explicit reason; unknown types are reported, never fake-executed.
+ */
+export const EXECUTABLE_JOB_TYPES: ReadonlySet<string> = HANDLER_EXECUTABLE_JOB_TYPES;
+const BLOCKED_REASONS: Readonly<Record<string, string>> = BLOCKED_JOB_TYPES;
 
 export interface WorkflowExecutionStatus {
   workflowId: string;
@@ -111,6 +93,10 @@ export async function enqueueDueSchedules(params: {
   nexus: NexusOrchestrator;
   workspaceId: string;
   now?: Date;
+  /** C-008: consumable approval per schedule key; boolean is test-only. */
+  approvalIds?: Readonly<Record<string, string>>;
+  governance?: GovernanceService;
+  actorUserId?: string;
   approvedByOwner?: boolean;
 }): Promise<{ enqueued: string[]; blocked: Array<{ scheduleKey: string; reason: string }>; due: string[] }> {
   const now = params.now ?? new Date();
@@ -124,9 +110,25 @@ export async function enqueueDueSchedules(params: {
         reason: BLOCKED_REASONS[schedule.scheduleKey] ?? "no registered handler" });
       continue;
     }
-    if (schedule.costClass === "prepaid_budgeted" && !params.approvedByOwner) {
-      blocked.push({ scheduleKey: schedule.scheduleKey, reason: "prepaid_budgeted requires owner approval/budget" });
-      continue;
+    if (schedule.costClass === "prepaid_budgeted") {
+      const approvalId = params.approvalIds?.[schedule.scheduleKey];
+      if (approvalId && params.governance) {
+        try {
+          await params.governance.consumeApprovalForExecution({
+            workspaceId: params.workspaceId, approvalId,
+            consumedBy: params.actorUserId ?? "workflow-executor",
+            actionType: `schedule:${schedule.scheduleKey}`,
+            targetId: `${schedule.scheduleKey}:${occurrence}`,
+          });
+        } catch (err) {
+          blocked.push({ scheduleKey: schedule.scheduleKey,
+            reason: err instanceof Error ? err.message : "approval rejected" });
+          continue;
+        }
+      } else if (!(params.approvedByOwner && process.env.NODE_ENV === "test")) {
+        blocked.push({ scheduleKey: schedule.scheduleKey, reason: "prepaid_budgeted requires a consumable owner approval (approvalId)" });
+        continue;
+      }
     }
     await params.nexus.submitJob({
       workspaceId: params.workspaceId,
@@ -147,6 +149,9 @@ export async function executeWorkflow(params: {
   workflowId: string;
   payload?: Record<string, unknown>;
   idempotencyKey: string;
+  approvalId?: string;
+  governance?: GovernanceService;
+  actorUserId?: string;
   approvedByOwner?: boolean;
 }): Promise<{ jobId: string; workflowId: string; status: "enqueued" }> {
   const definition = NATIVE_WORKFLOW_CATALOG.find((w) => w.workflowId === params.workflowId);
@@ -159,8 +164,19 @@ export async function executeWorkflow(params: {
       `Workflow ${params.workflowId} blocked: ${BLOCKED_REASONS[params.workflowId] ?? "no registered handler"}`,
       "TRANSPORT_UNCONFIGURED", 503);
   }
-  if (definition?.requiresOwnerApproval && !params.approvedByOwner) {
-    throw new PolicyBlockedError(`Workflow ${params.workflowId} requires owner approval`, "APPROVAL_REQUIRED", 403);
+  if (definition?.requiresOwnerApproval) {
+    if (params.approvalId && params.governance) {
+      await params.governance.consumeApprovalForExecution({
+        workspaceId: params.workspaceId, approvalId: params.approvalId,
+        consumedBy: params.actorUserId ?? "workflow-executor",
+        actionType: `workflow:${params.workflowId}`, targetId: params.idempotencyKey,
+        payload: params.payload ?? {},
+      });
+    } else if (!(params.approvedByOwner && process.env.NODE_ENV === "test")) {
+      throw new PolicyBlockedError(
+        `Workflow ${params.workflowId} requires a consumable owner approval (approvalId)`,
+        "APPROVAL_REQUIRED", 403);
+    }
   }
   const job = await params.nexus.submitJob({
     workspaceId: params.workspaceId, jobType: params.workflowId,

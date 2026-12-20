@@ -42,6 +42,9 @@ export interface CronDispatchSummary {
   }>;
   errors: Array<{ workspaceId: string; message: string }>;
   dispatchedAtUtc: string;
+  /** D-016: true when the tick deadline stopped workspace processing early. */
+  truncated: boolean;
+  weeklyReviewsRun: number;
 }
 
 /**
@@ -67,6 +70,10 @@ export async function runCentralScheduleDispatcher(deps: {
   workerSecret?: string;
   fetchImpl?: typeof fetch;
   maxWorkspaces?: number;
+  /** D-016: hard tick budget; remaining workspaces wait for the next tick. */
+  maxDurationMs?: number;
+  /** D-016: force the weekly review outside its Monday window (tests/owner). */
+  forceWeeklyReview?: boolean;
   logger: Logger;
   now?: Date;
 }): Promise<CronDispatchSummary> {
@@ -110,7 +117,39 @@ export async function runCentralScheduleDispatcher(deps: {
     ? new NexusWorkerRuntime({ nexus: deps.nexus, handlers: buildNexusHandlers(deps.db), logger: deps.logger })
     : null;
 
+  const tickStartedMs = Date.now();
+  const maxDurationMs = Math.max(1_000, Math.min(280_000, deps.maxDurationMs ?? 240_000));
+  let truncated = false;
+  let weeklyReviewsRun = 0;
+  // D-016: weekly review only in the Monday 00:00-00:09 UTC window (the
+  // 5-minute cron hits it once), not on every tick.
+  const weeklyDue =
+    deps.forceWeeklyReview === true ||
+    (nowDate.getUTCDay() === 1 && nowDate.getUTCHours() === 0 && nowDate.getUTCMinutes() < 10);
+  // D-016: one batched idempotency lookup per candidate set instead of N+1.
+  const existingIdempotencyKeys = async (
+    workspaceId: string,
+    keys: string[],
+  ): Promise<Set<string>> => {
+    if (keys.length === 0) return new Set();
+    const placeholders = keys.map((_, i) => `$${i + 2}`).join(", ");
+    const res = await deps.db.query<{ idempotency_key: string }>(
+      `SELECT idempotency_key FROM nexus_jobs WHERE workspace_id = $1 AND idempotency_key IN (${placeholders})`,
+      [workspaceId, ...keys],
+    );
+    return new Set(res.rows.map((r) => r.idempotency_key));
+  };
+
   for (const row of wsRes.rows) {
+    if (Date.now() - tickStartedMs > maxDurationMs) {
+      truncated = true;
+      deps.logger.warn("cron_tick_deadline_reached", {
+        correlationId,
+        maxDurationMs,
+        workspacesRemaining: wsRes.rows.length - wealthSnapshots.length,
+      });
+      break;
+    }
     try {
       const outcome = await deps.skillFactory.runDueSchedules({
         workspaceId: row.id,
@@ -130,13 +169,13 @@ export async function runCentralScheduleDispatcher(deps: {
            LIMIT 25`,
           [row.id],
         );
+        const existingFulfillment = await existingIdempotencyKeys(
+          row.id,
+          undeliveredOrders.rows.map((o) => `autopilot:fulfillment:${o.id}`),
+        );
         for (const ord of undeliveredOrders.rows) {
           const idempKey = `autopilot:fulfillment:${ord.id}`;
-          const existingJob = await deps.db.query<{ id: string }>(
-            `SELECT id FROM nexus_jobs WHERE workspace_id = $1 AND idempotency_key = $2`,
-            [row.id, idempKey],
-          );
-          if (existingJob.rows.length === 0) {
+          if (!existingFulfillment.has(idempKey)) {
             await deps.nexus.submitJob({
               workspaceId: row.id,
               jobType: "commerce.fulfillment_recovery",
@@ -155,13 +194,13 @@ export async function runCentralScheduleDispatcher(deps: {
            LIMIT 25`,
           [row.id],
         );
+        const existingInbox = await existingIdempotencyKeys(
+          row.id,
+          urgentInbox.rows.map((c) => `autopilot:inbox:${c.id}`),
+        );
         for (const conv of urgentInbox.rows) {
           const idempKey = `autopilot:inbox:${conv.id}`;
-          const existingJob = await deps.db.query<{ id: string }>(
-            `SELECT id FROM nexus_jobs WHERE workspace_id = $1 AND idempotency_key = $2`,
-            [row.id, idempKey],
-          );
-          if (existingJob.rows.length === 0) {
+          if (!existingInbox.has(idempKey)) {
             await deps.nexus.submitJob({
               workspaceId: row.id,
               jobType: "inbox.urgent_triage",
@@ -185,14 +224,14 @@ export async function runCentralScheduleDispatcher(deps: {
           workspaceId: row.id,
           actorUserId: row.owner_user_id,
         });
-        for (const inc of incReport.confirmedIncidents) {
-          if (!inc.escalateToSoftwareFactory) continue;
+        const escalating = incReport.confirmedIncidents.filter((i) => i.escalateToSoftwareFactory);
+        const existingIncidents = await existingIdempotencyKeys(
+          row.id,
+          escalating.map((i) => `autopilot:incident:${i.fingerprint}`),
+        );
+        for (const inc of escalating) {
           const idempKey = `autopilot:incident:${inc.fingerprint}`;
-          const existingJob = await deps.db.query<{ id: string }>(
-            `SELECT id FROM nexus_jobs WHERE workspace_id = $1 AND idempotency_key = $2`,
-            [row.id, idempKey],
-          );
-          if (existingJob.rows.length === 0) {
+          if (!existingIncidents.has(idempKey)) {
             await deps.platformOps.ingestUntrustedSoftwareSignal({
               workspaceId: row.id,
               actorUserId: row.owner_user_id,
@@ -237,7 +276,8 @@ export async function runCentralScheduleDispatcher(deps: {
         }
       }
 
-      if (deps.wealthExpansion) {
+      if (deps.wealthExpansion && weeklyDue) {
+        weeklyReviewsRun += 1;
         const review = await deps.wealthExpansion.generateWeeklyExecutiveReview({
           workspaceId: row.id,
           actorUserId: row.owner_user_id,
@@ -273,7 +313,7 @@ export async function runCentralScheduleDispatcher(deps: {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      errors.push({ workspaceId: row.id, message });
+      if (errors.length < 50) errors.push({ workspaceId: row.id, message });
       deps.logger.error("Schedule dispatch failed for workspace", {
         workspaceId: row.id,
         message,
@@ -328,11 +368,19 @@ export async function runCentralScheduleDispatcher(deps: {
     autopilotHalted,
     wealthSnapshots,
     errors,
+    truncated,
+    weeklyReviewsRun,
     dispatchedAtUtc: nowDate.toISOString(),
   };
 }
 
 async function runCli(): Promise<void> {
+  // D-024: preflight smoke — proves the compiled cron artifact loads and its
+  // entrypoint wiring is intact without touching a database or providers.
+  if (process.env.TRIAPP_CRON_SMOKE === "1") {
+    process.stdout.write(`${JSON.stringify({ status: "ok", smoke: "cron", artifact: "render-cron-dispatcher" })}\n`);
+    return;
+  }
   const config = loadConfig(process.env);
   const logger = createLogger(config.LOG_LEVEL);
   const db =

@@ -6,6 +6,7 @@ import { BudgetPolicyError, PolicyBlockedError, ValidationError } from "../../er
 import type { Logger } from "../../logging/logger.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import type { GovernanceService } from "../governance/governance-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface GovernedToolSpec<TInput, TOutput> {
@@ -29,6 +30,8 @@ export interface ToolInvocationRequest {
   actorUserId: string;
   agentId?: string;
   idempotencyKey: string;
+  /** C-007/C-008: single-use approval id; approvedByOwner boolean is test-sandbox only. */
+  approvalId?: string;
   approvedByOwner?: boolean;
   prepaidWalletVerified?: boolean;
   input: unknown;
@@ -52,6 +55,7 @@ export class ToolGateway {
   private readonly emergency: EmergencyControlsService;
   private readonly db: DatabaseClient | undefined;
   private readonly logger: Logger | undefined;
+  private readonly governance: GovernanceService | undefined;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
@@ -59,12 +63,14 @@ export class ToolGateway {
     emergency: EmergencyControlsService;
     db?: DatabaseClient;
     logger?: Logger;
+    governance?: GovernanceService;
   }) {
     this.workspaces = deps.workspaces;
     this.financial = deps.financial;
     this.emergency = deps.emergency;
     this.db = deps.db;
     this.logger = deps.logger;
+    this.governance = deps.governance;
   }
 
   public listTools(): Array<{ toolId: string; description: string; estimatedMaxCostCents: number; requiresApproval: boolean }> {
@@ -142,21 +148,32 @@ export class ToolGateway {
     }
     await this.emergency.assertNotHalted(haltChecks);
 
-    // 3. Explicit approval gate
-    if (spec.requiresApproval && !req.approvedByOwner) {
-      throw new PolicyBlockedError(
-        `Tool "${spec.toolId}" requires explicit owner approval`,
-        "APPROVAL_REQUIRED",
-        403,
-      );
-    }
-
-    // 4. Strict input validation
+    // 3. Strict input validation (before approval consumption, so a
+    // malformed call never burns a single-use approval)
     const parsedInput = spec.inputSchema.safeParse(req.input);
     if (!parsedInput.success) {
       throw new ValidationError(`Invalid input for tool "${spec.toolId}"`, {
         issues: parsedInput.error.issues.map((i) => i.message),
       });
+    }
+
+    // 4. C-008 approval gate: a consumable approval bound to this tool +
+    // input. The caller boolean is honored ONLY in the test sandbox.
+    if (spec.requiresApproval) {
+      if (req.approvalId && this.governance) {
+        await this.governance.consumeApprovalForExecution({
+          workspaceId: req.workspaceId, approvalId: req.approvalId,
+          consumedBy: req.actorUserId, actionType: `tool:${spec.toolId}`,
+          targetId: req.idempotencyKey, payload: parsedInput.data,
+          maxCostCents: spec.estimatedMaxCostCents,
+        });
+      } else if (!(req.approvedByOwner && process.env.NODE_ENV === "test")) {
+        throw new PolicyBlockedError(
+          `Tool "${spec.toolId}" requires a consumable owner approval (approvalId)`,
+          "APPROVAL_REQUIRED",
+          403,
+        );
+      }
     }
 
     // 5. Financial reservation if paid
