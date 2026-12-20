@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { createTelegramInviteLink } from "../integrations/telegram-bot.js";
 import {
   EntitlementContractSchema,
   OrderContractSchema,
@@ -10,6 +11,7 @@ import {
 import type { DatabaseClient } from "../../db/types.js";
 import {
   AuthorizationError,
+  PolicyBlockedError,
   ConflictError,
   NotFoundError,
   ValidationError,
@@ -338,13 +340,16 @@ export class CommerceAndFinancialLedger {
     now?: Date;
   }): Promise<
     | { eventType: "checkout.session.completed"; orderId: string; entitlementId: string; deduplicated: boolean }
-    | { eventType: "charge.refunded"; orderId: string; refundAmountCents: number }
-    | { eventType: "charge.dispute.created"; orderId: string; disputeAmountCents: number }
+    | { eventType: "charge.refunded"; orderId: string; refundAmountCents: number; deduplicated: boolean }
+    | { eventType: "charge.dispute.created"; orderId: string; disputeAmountCents: number; deduplicated: boolean }
   > {
     const now = params.now ?? new Date();
+    // C-002: (rawBody, header, toleranceSeconds, nowEpochSec) — passing the
+    // epoch as tolerance previously disabled the anti-replay window.
     const verified = params.stripeAdapter.verifyWebhookSignature(
       params.rawBody,
       params.stripeSignatureHeader,
+      300,
       Math.floor(now.getTime() / 1000),
     );
     if (!verified) {
@@ -413,26 +418,26 @@ export class CommerceAndFinancialLedger {
 
     if (parsed.type === "charge.refunded") {
       const refundAmountCents = obj.amount_refunded ?? obj.amount ?? 0;
-      await this.processRefund({
+      const refund = await this.processRefund({
         workspaceId,
         orderId,
         refundRef: obj.id,
         refundAmountCents,
         now,
       });
-      return { eventType: "charge.refunded", orderId, refundAmountCents };
+      return { eventType: "charge.refunded", orderId, refundAmountCents, deduplicated: refund.deduplicated };
     }
 
     if (parsed.type === "charge.dispute.created") {
       const disputeAmountCents = obj.amount ?? 0;
-      await this.processDisputeOrChargeback({
+      const dispute = await this.processDisputeOrChargeback({
         workspaceId,
         orderId,
         disputeRef: obj.id,
         disputeAmountCents,
         now,
       });
-      return { eventType: "charge.dispute.created", orderId, disputeAmountCents };
+      return { eventType: "charge.dispute.created", orderId, disputeAmountCents, deduplicated: dispute.deduplicated };
     }
 
     throw new ValidationError(`Unsupported Stripe payment webhook event type "${parsed.type ?? "unknown"}"`);
@@ -444,17 +449,32 @@ export class CommerceAndFinancialLedger {
     disputeRef: string;
     disputeAmountCents: number;
     now?: Date;
-  }): Promise<void> {
+  }): Promise<{ deduplicated: boolean }> {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
-    await this.db.withTransaction(async (tx) => {
-      const orderRes = await tx.query<{ id: string }>(
-        "SELECT id FROM orders WHERE id = $1 AND workspace_id = $2",
+    if (!params.disputeRef.trim() || !Number.isInteger(params.disputeAmountCents) || params.disputeAmountCents < 0) {
+      throw new ValidationError("disputeRef and non-negative integer disputeAmountCents are required");
+    }
+    return this.db.withTransaction(async (tx) => {
+      const orderRes = await tx.query<{ id: string; amount_cents: number | string }>(
+        "SELECT id, amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
         [params.orderId, params.workspaceId],
       );
       if (orderRes.rows.length === 0) {
         throw new NotFoundError("Order not found in workspace");
+      }
+      if (params.disputeAmountCents > Number(orderRes.rows[0]?.amount_cents ?? 0)) {
+        throw new ConflictError("Dispute amount exceeds order amount; blocked");
+      }
+      // C-006: replay of the same dispute ref never duplicates ledger rows.
+      const existing = await tx.query<{ id: string }>(
+        `SELECT id FROM financial_transactions
+         WHERE workspace_id = $1 AND category = 'chargeback' AND external_ref = $2 LIMIT 1`,
+        [params.workspaceId, params.disputeRef],
+      );
+      if (existing.rows.length > 0) {
+        return { deduplicated: true };
       }
 
       await tx.query(
@@ -480,6 +500,7 @@ export class CommerceAndFinancialLedger {
         },
         tx,
       );
+      return { deduplicated: false };
     });
   }
 
@@ -489,17 +510,32 @@ export class CommerceAndFinancialLedger {
     refundRef: string;
     refundAmountCents: number;
     now?: Date;
-  }): Promise<void> {
+  }): Promise<{ deduplicated: boolean }> {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
-    await this.db.withTransaction(async (tx) => {
-      const orderRes = await tx.query<{ id: string }>(
-        "SELECT id FROM orders WHERE id = $1 AND workspace_id = $2",
+    if (!params.refundRef.trim() || !Number.isInteger(params.refundAmountCents) || params.refundAmountCents < 0) {
+      throw new ValidationError("refundRef and non-negative integer refundAmountCents are required");
+    }
+    return this.db.withTransaction(async (tx) => {
+      const orderRes = await tx.query<{ id: string; amount_cents: number | string }>(
+        "SELECT id, amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
         [params.orderId, params.workspaceId],
       );
       if (orderRes.rows.length === 0) {
         throw new NotFoundError("Order not found in workspace");
+      }
+      if (params.refundAmountCents > Number(orderRes.rows[0]?.amount_cents ?? 0)) {
+        throw new ConflictError("Refund amount exceeds order amount; blocked");
+      }
+      // C-006: replay of the same refund ref never duplicates ledger rows.
+      const existing = await tx.query<{ id: string }>(
+        `SELECT id FROM financial_transactions
+         WHERE workspace_id = $1 AND category = 'refund' AND external_ref = $2 LIMIT 1`,
+        [params.workspaceId, params.refundRef],
+      );
+      if (existing.rows.length > 0) {
+        return { deduplicated: true };
       }
 
       await tx.query(
@@ -525,6 +561,7 @@ export class CommerceAndFinancialLedger {
         },
         tx,
       );
+      return { deduplicated: false };
     });
   }
 
@@ -610,7 +647,8 @@ export class CommerceAndFinancialLedger {
       `SELECT id, code, name, price_cents, currency, checkout_enabled
        FROM products
        WHERE workspace_id = $1
-       ORDER BY created_at DESC`,
+       ORDER BY created_at DESC
+       LIMIT 200`,
       [workspaceId],
     );
 
@@ -744,6 +782,12 @@ export class CommerceAndFinancialLedger {
     telegramChannelRef: string;
     customerTelegramHandle?: string;
     now?: Date;
+    /** Injected Bot API caller (tests/sandbox). Without it, TELEGRAM_BOT_TOKEN must be configured. */
+    telegramBotApi?: (input: {
+      channelRef: string;
+      memberLimit: 1;
+      expiresAtIso: string;
+    }) => Promise<{ inviteLink: string }>;
   }): Promise<{
     orderId: string;
     entitlementId: string;
@@ -753,6 +797,7 @@ export class CommerceAndFinancialLedger {
     inviteExpiresAt: string;
     inviteReceiptSha256: string;
     status: "provisioned_pending_bot_dispatch";
+    inviteLink: string | null;
   }> {
     if (!params.telegramChannelRef.trim()) {
       throw new ValidationError("telegramChannelRef is required");
@@ -786,6 +831,46 @@ export class CommerceAndFinancialLedger {
 
     const now = params.now ?? new Date();
     const inviteExpiresAt = new Date(now.getTime() + 60 * 60_000).toISOString();
+    // A-013: fail closed without a real Bot API path — never fake success.
+    let inviteLink: string | null = null;
+    if (params.telegramBotApi) {
+      const dispatched = await params.telegramBotApi({
+        channelRef: params.telegramChannelRef.trim(),
+        memberLimit: 1,
+        expiresAtIso: inviteExpiresAt,
+      });
+      if (!dispatched.inviteLink?.trim()) {
+        throw new PolicyBlockedError(
+          "Telegram Bot API returned no invite link; provisioning blocked",
+          "TRANSPORT_UNCONFIGURED",
+          503,
+        );
+      }
+      inviteLink = dispatched.inviteLink.trim();
+    } else {
+      const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+      if (!botToken) {
+        throw new PolicyBlockedError(
+          "TELEGRAM_BOT_TOKEN is not configured; Telegram fulfillment fails closed (no fake invite)",
+          "TRANSPORT_UNCONFIGURED",
+          503,
+        );
+      }
+      try {
+        inviteLink = await createTelegramInviteLink({
+          botToken,
+          channelRef: params.telegramChannelRef.trim(),
+          memberLimit: 1,
+          expiresAtIso: inviteExpiresAt,
+        });
+      } catch (err) {
+        throw new PolicyBlockedError(
+          `${err instanceof Error ? err.message : "Telegram Bot API failed"}; provisioning blocked`,
+          "TRANSPORT_UNCONFIGURED",
+          503,
+        );
+      }
+    }
     const inviteReceiptSha256 = createHash("sha256")
       .update(
         JSON.stringify({
@@ -809,6 +894,7 @@ export class CommerceAndFinancialLedger {
       inviteExpiresAt,
       inviteReceiptSha256,
       status: "provisioned_pending_bot_dispatch",
+      inviteLink,
     };
   }
 

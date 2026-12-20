@@ -36,18 +36,69 @@ export interface ApiServerDependencies {
   routes?: readonly RouteDefinition[];
   rateLimitMaxRequests?: number;
   rateLimitWindowMs?: number;
+  corsAllowedOrigins?: string;
 }
 
-export function setSecurityHeaders(res: ServerResponse, requestId: string): void {
+/**
+ * A-007/C-023: CORS origins come from TRINITY_CORS_ALLOWED_ORIGINS
+ * (comma-separated exact origins). Default keeps local dev working only;
+ * production must configure its real origins. Wildcards never reflect.
+ */
+export function corsAllowedOrigins(
+  configured?: string,
+  env: Record<string, string | undefined> = process.env,
+): ReadonlySet<string> {
+  const raw = configured ?? env.TRINITY_CORS_ALLOWED_ORIGINS;
+  if (!raw?.trim()) {
+    return new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
+  }
+  return new Set(
+    raw
+      .split(",")
+      .map((o) => o.trim().replace(/\/$/, ""))
+      .filter((o) => o.length > 0 && o !== "*"),
+  );
+}
+
+export function setSecurityHeaders(
+  res: ServerResponse,
+  requestId: string,
+  requestOrigin?: string,
+  allowedOrigins: ReadonlySet<string> = corsAllowedOrigins(),
+): void {
   res.setHeader("X-Request-Id", requestId);
   res.setHeader("X-Correlation-Id", requestId);
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Access-Control-Allow-Origin", "http://localhost:3000");
-  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+  res.setHeader("Vary", "Origin");
+  if (requestOrigin && allowedOrigins.has(requestOrigin.replace(/\/$/, ""))) {
+    res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
+}
+
+/** D-018: bounded graceful shutdown; forces close after the deadline. */
+export async function closeServerGracefully(
+  server: Server,
+  timeoutMs = 10_000,
+): Promise<void> {
+  const bounded = Math.max(100, Math.min(timeoutMs, 60_000));
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      server.closeAllConnections?.();
+      resolve();
+    }, bounded);
+    timer.unref?.();
+    server.close(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+    server.closeIdleConnections?.();
+  });
 }
 
 export function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
@@ -92,8 +143,12 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   const rateLimitMax = deps.rateLimitMaxRequests ?? 120;
   const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
   const requestWindows = new Map<string, { count: number; resetAtMs: number }>();
+  const allowedOrigins = corsAllowedOrigins(
+    deps.corsAllowedOrigins ?? deps.config.TRINITY_CORS_ALLOWED_ORIGINS,
+  );
+  const MAX_RATE_LIMIT_KEYS = 10_000;
 
-  return createServer((req, res) => {
+  const server = createServer((req, res) => {
     const incomingId = req.headers["x-request-id"];
     const requestId =
       typeof incomingId === "string" && incomingId.trim().length > 0 && incomingId.length <= 128
@@ -101,7 +156,13 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         : randomUUID();
 
     const reqStartedMs = performance.now();
-    setSecurityHeaders(res, requestId);
+    const originHeader = req.headers.origin;
+    setSecurityHeaders(
+      res,
+      requestId,
+      typeof originHeader === "string" ? originHeader : undefined,
+      allowedOrigins,
+    );
 
     const origEnd = res.end.bind(res);
     res.end = ((...args: Parameters<ServerResponse["end"]>) => {
@@ -126,6 +187,20 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       if (path !== "/health/live") {
         const clientKey = req.socket.remoteAddress ?? "unknown";
         const nowMs = Date.now();
+        // A-019/D-018: prune expired windows and bound map size (no leak).
+        if (requestWindows.size > MAX_RATE_LIMIT_KEYS) {
+          for (const [key, win] of requestWindows) {
+            if (nowMs >= win.resetAtMs) requestWindows.delete(key);
+            if (requestWindows.size <= MAX_RATE_LIMIT_KEYS) break;
+          }
+          if (requestWindows.size > MAX_RATE_LIMIT_KEYS) {
+            // Still full of live windows: evict oldest-inserted entries.
+            for (const key of requestWindows.keys()) {
+              requestWindows.delete(key);
+              if (requestWindows.size <= MAX_RATE_LIMIT_KEYS) break;
+            }
+          }
+        }
         const existing = requestWindows.get(clientKey);
         if (!existing || nowMs >= existing.resetAtMs) {
           requestWindows.set(clientKey, { count: 1, resetAtMs: nowMs + rateLimitWindowMs });
@@ -201,4 +276,10 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       }
     });
   });
+  // D-018: explicit timeouts so slow clients cannot hold sockets forever.
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 10_000;
+  server.keepAliveTimeout = 5_000;
+  server.timeout = 35_000;
+  return server;
 }

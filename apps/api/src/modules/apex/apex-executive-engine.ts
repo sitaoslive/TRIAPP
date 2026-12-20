@@ -6,6 +6,7 @@ import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js"
 import type { SystemIntegrityEngine } from "../integrity/integrity-engine.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
+import type { CanonicalModelGateway } from "../providers/model-gateway.js";
 
 const PII_LEAK_PATTERN =
   /([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})|(\+?\d[\d\s-]{8,}\d)|(\bcedula\b|\bcédula\b|\bnit\b|\bpasaporte\b)/i;
@@ -34,6 +35,10 @@ export interface ApexBriefingReport {
     externallyBlockedJourneys: number;
     openRepairIncidents: number;
   };
+  priorities: Array<{ rank: number; kind: string; title: string; rationale: string; score: number }>;
+  alerts: Array<{ severity: "info" | "warning" | "critical"; kind: string; message: string }>;
+  proposedMissions: Array<{ title: string; jobType: string; rationale: string; requiresApproval: boolean }>;
+  narrativeSource: "deterministic_real_state" | "model_gateway";
   lexSanitizedUrgentHandoffs: Array<{
     anonymousMatterRef: string;
     urgency: string;
@@ -54,6 +59,7 @@ export class ApexExecutiveEngine {
   private readonly agentManager: UniversalAgentManager;
   private readonly integrity: SystemIntegrityEngine;
   private readonly revenue: RevenueIntelligenceEngine;
+  private readonly modelGateway: CanonicalModelGateway | undefined;
 
   public constructor(deps: {
     db: DatabaseClient;
@@ -62,6 +68,7 @@ export class ApexExecutiveEngine {
     agentManager: UniversalAgentManager;
     integrity: SystemIntegrityEngine;
     revenue: RevenueIntelligenceEngine;
+    modelGateway?: CanonicalModelGateway;
   }) {
     this.db = deps.db;
     this.workspaces = deps.workspaces;
@@ -69,6 +76,7 @@ export class ApexExecutiveEngine {
     this.agentManager = deps.agentManager;
     this.integrity = deps.integrity;
     this.revenue = deps.revenue;
+    this.modelGateway = deps.modelGateway;
   }
 
   /**
@@ -170,6 +178,17 @@ export class ApexExecutiveEngine {
         ),
       ]);
 
+    const opsRes = await this.db.query<{ failed_jobs: number | string; dead_letter: number | string; stale_leases: number | string }>(
+      `SELECT
+         (SELECT COUNT(*) FROM nexus_jobs WHERE workspace_id = $1 AND status = 'failed') AS failed_jobs,
+         (SELECT COUNT(*) FROM event_outbox WHERE workspace_id = $1 AND status = 'dead_letter') AS dead_letter,
+         (SELECT COUNT(*) FROM nexus_jobs WHERE workspace_id = $1 AND status = 'leased'
+            AND lease_expires_at IS NOT NULL AND lease_expires_at <= $2) AS stale_leases`,
+      [params.workspaceId, (params.now ?? new Date()).toISOString()],
+    ).catch(() => ({ rows: [] as Array<{ failed_jobs: number | string; dead_letter: number | string; stale_leases: number | string }> }));
+    const failedJobs = Number(opsRes.rows[0]?.failed_jobs ?? 0);
+    const deadLetter = Number(opsRes.rows[0]?.dead_letter ?? 0);
+    const staleLeases = Number(opsRes.rows[0]?.stale_leases ?? 0);
     const topOpp = opportunities.find((o) => o.complianceVerified) ?? null;
     const qualifiedLeadsCount = Number(leadsRes.rows[0]?.cnt ?? 0);
     const pendingApprovals = Number(approvalsRes.rows[0]?.cnt ?? 0);
@@ -188,7 +207,36 @@ export class ApexExecutiveEngine {
         ? `${params.briefingType === "morning" ? "Resumen Ejecutivo Matutino APEX" : "Cierre Ejecutivo Diario APEX"}: ${revenueLineEs} Ofertas activas: ${offers.filter((o) => o.active).length}, leads calificados: ${qualifiedLeadsCount}, aprobaciones pendientes: ${pendingApprovals}.`
         : `${params.briefingType === "morning" ? "APEX Morning Executive Briefing" : "APEX End-of-Day Review"}: ${revenueLineEn} Active offers: ${offers.filter((o) => o.active).length}, qualified leads: ${qualifiedLeadsCount}, pending approvals: ${pendingApprovals}.`;
 
+    const priorities: ApexBriefingReport["priorities"] = [];
+    const alerts: ApexBriefingReport["alerts"] = [];
+    const proposedMissions: ApexBriefingReport["proposedMissions"] = [];
+    const pendingApprovalsCount = Number(approvalsRes.rows[0]?.cnt ?? 0);
+    if (deadLetter > 0) {
+      alerts.push({ severity: "critical", kind: "outbox_dead_letter", message: `${deadLetter} dead-letter event(s) need review` });
+      priorities.push({ rank: 0, kind: "reliability", title: "Review dead-letter events", rationale: "Delivery failures block downstream work", score: 100 });
+    }
+    if (failedJobs > 0) {
+      alerts.push({ severity: "warning", kind: "failed_jobs", message: `${failedJobs} failed NEXUS job(s)` });
+      priorities.push({ rank: 0, kind: "reliability", title: "Triage failed jobs", rationale: "Failed jobs may block fulfillment/revenue", score: 90 });
+      proposedMissions.push({ title: "Recover stale/failed jobs", jobType: "nexus.failed_job_recovery", rationale: `${failedJobs} failed, ${staleLeases} stale leases`, requiresApproval: false });
+    }
+    if (pendingApprovalsCount > 0) {
+      alerts.push({ severity: "warning", kind: "pending_approvals", message: `${pendingApprovalsCount} approval(s) pending owner decision` });
+      priorities.push({ rank: 0, kind: "governance", title: "Decide pending approvals", rationale: "Approvals gate external/financial actions", score: 85 });
+    }
+    if (topOpp) {
+      priorities.push({ rank: 0, kind: "commercial", title: `Advance opportunity: ${topOpp.title}`,
+        rationale: `Compliance-verified, expected value score ${topOpp.expectedValueScore}`, score: Math.min(80, topOpp.expectedValueScore) });
+    }
+    if (pnl.collectedRevenueCents === 0) {
+      alerts.push({ severity: "info", kind: "zero_verified_revenue", message: "Verified collected revenue is USD 0; no revenue claimed" });
+    }
+    priorities.sort((a, b) => b.score - a.score);
+    priorities.forEach((p, i) => { p.rank = i + 1; });
+
     return {
+      priorities, alerts, proposedMissions,
+      narrativeSource: "deterministic_real_state" as const,
       briefingType: params.briefingType,
       language,
       workspaceId: params.workspaceId,

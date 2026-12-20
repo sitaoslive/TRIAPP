@@ -1300,6 +1300,26 @@ CREATE TABLE IF NOT EXISTS design_showroom_shares (
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS prepaid_wallets (
+  provider TEXT PRIMARY KEY,
+  balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+  verified_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_budget_reservations_status_created
+  ON budget_reservations (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_financial_transactions_ws_category_ref
+  ON financial_transactions (workspace_id, category, external_ref);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_financial_transactions_replay_guard
+  ON financial_transactions (workspace_id, category, external_ref)
+  WHERE external_ref IS NOT NULL
+    AND category IN ('refund', 'chargeback', 'gross_sale', 'collected_revenue');
+CREATE INDEX IF NOT EXISTS idx_approval_requests_ws_status
+  ON approval_requests (workspace_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_memory_records_ws_archived
+  ON memory_records (workspace_id, archived, created_at);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

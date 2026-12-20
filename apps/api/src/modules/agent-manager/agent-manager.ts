@@ -7,6 +7,7 @@ import type { WorkspaceService } from "../workspaces/workspace-service.js";
 import { InferenceCacheEngine, type PrivacyTier } from "./cache-engine.js";
 import { ProviderCircuitBreaker, type ProviderHealthState } from "./circuit-breaker.js";
 import { SemanticCacheEngine } from "./semantic-cache.js";
+import type { CanonicalModelGateway, ModelExecutionRequest } from "../providers/model-gateway.js";
 
 export type BillingCategory =
   | "deterministic"
@@ -114,6 +115,7 @@ export class UniversalAgentManager {
   public readonly cache: InferenceCacheEngine;
   public readonly semanticCache: SemanticCacheEngine;
   public readonly circuitBreaker: ProviderCircuitBreaker;
+  private modelGateway: CanonicalModelGateway | undefined;
 
   public constructor(deps: {
     db: DatabaseClient;
@@ -128,6 +130,70 @@ export class UniversalAgentManager {
     this.cache = new InferenceCacheEngine(deps.db);
     this.semanticCache = new SemanticCacheEngine(deps.db);
     this.circuitBreaker = new ProviderCircuitBreaker();
+  }
+
+  /** B-003: ModelGateway is routing authority when it has a verified catalog. */
+  public attachModelGateway(gateway: CanonicalModelGateway): void {
+    this.modelGateway = gateway;
+  }
+
+  public async syncVerifiedCatalogFromGateway(now = new Date()): Promise<number> {
+    if (!this.modelGateway) return 0;
+    const models = this.modelGateway.listVerifiedModels();
+    for (const m of models.slice(0, 100)) {
+      await this.registerModel({
+        canonicalModelId: `${m.provider}:${m.modelId}`,
+        provider: m.provider,
+        providerModelId: m.modelId,
+        routeCombo: m.tier,
+        billingCategory: (m.billingCategory as BillingCategory | undefined)
+          ?? (m.maxCostCentsPerCall === 0 ? "free_quota" : "prepaid_credits"),
+        contextWindow: m.contextWindow ?? 8192,
+        supportsTools: m.supportsTools,
+        supportsStructuredOutput: m.supportsStructuredOutput,
+        supportsVision: false,
+        maxPrivacyTier: m.maxCostCentsPerCall === 0 ? "internal" : "confidential",
+        commercialEligible: true,
+        estimatedCostCentsPerCall: m.maxCostCentsPerCall,
+        healthStatus: this.circuitBreaker.getState(`${m.provider}:${m.provider}:${m.modelId}`),
+      }, now);
+    }
+    return models.length;
+  }
+
+  public async executeViaGateway(request: ModelExecutionRequest) {
+    if (!this.modelGateway) {
+      throw new PolicyBlockedError("ModelGateway not attached; execution fail-closed", "TRANSPORT_UNCONFIGURED", 503);
+    }
+    return this.modelGateway.execute(request);
+  }
+
+  /** Persist circuit state into model_registry.health_status (existing schema). */
+  public async persistCircuitState(): Promise<number> {
+    let updated = 0;
+    for (const entry of this.circuitBreaker.snapshot().slice(0, 100)) {
+      const [provider, ...rest] = entry.key.split(":");
+      const modelId = rest.join(":");
+      const res = await this.db.query(
+        "UPDATE model_registry SET health_status = $1, updated_at = $2 WHERE provider = $3 AND provider_model_id = $4",
+        [entry.state, new Date().toISOString(), provider ?? "", modelId],
+      );
+      updated += res.rowCount;
+    }
+    return updated;
+  }
+
+  public async restoreCircuitState(): Promise<number> {
+    const models = await this.listModels(500);
+    this.circuitBreaker.restore(models
+      .filter((m) => m.healthStatus !== "healthy")
+      .map((m) => ({
+        key: `${m.provider}:${m.canonicalModelId}`,
+        consecutiveFailures: m.healthStatus === "degraded" ? 1 : 3,
+        state: m.healthStatus,
+        openedUntilMs: m.healthStatus === "disabled" ? null : Date.now() + 30_000,
+      })));
+    return models.length;
   }
 
   public async registerModel(entry: ModelRegistryEntry, now = new Date()): Promise<ModelRegistryEntry> {
@@ -177,7 +243,7 @@ export class UniversalAgentManager {
     return entry;
   }
 
-  public async listModels(): Promise<ModelRegistryEntry[]> {
+  public async listModels(limit = 200): Promise<ModelRegistryEntry[]> {
     const res = await this.db.query<{
       canonical_model_id: string;
       provider: string;
@@ -192,7 +258,11 @@ export class UniversalAgentManager {
       commercial_eligible: boolean | number;
       estimated_cost_cents_per_call: number | string;
       health_status: ProviderHealthState;
-    }>("SELECT * FROM model_registry ORDER BY estimated_cost_cents_per_call ASC, canonical_model_id ASC");
+    }>(`SELECT canonical_model_id, provider, provider_model_id, route_combo, billing_category,
+               context_window, supports_tools, supports_structured_output, supports_vision,
+               max_privacy_tier, commercial_eligible, estimated_cost_cents_per_call, health_status
+        FROM model_registry ORDER BY estimated_cost_cents_per_call ASC, canonical_model_id ASC
+        LIMIT $1`, [Math.max(1, Math.min(500, Math.floor(limit)))]);
 
     return res.rows.map((r) => ({
       canonicalModelId: r.canonical_model_id,
@@ -312,7 +382,11 @@ export class UniversalAgentManager {
       }
     }
 
-    const models = await this.listModels();
+    let models = await this.listModels();
+    if (this.modelGateway && this.modelGateway.listVerifiedModels().length > 0) {
+      const allowed = new Set(this.modelGateway.listVerifiedModels().map((m) => `${m.provider}:${m.modelId}`));
+      models = models.filter((m) => allowed.has(m.canonicalModelId) || allowed.has(`${m.provider}:${m.providerModelId}`));
+    }
     const requiredPrivacyRank = PRIVACY_RANK[req.privacyTier];
 
     // Apply hard eligibility gates before scoring
@@ -595,27 +669,23 @@ export class UniversalAgentManager {
   }> {
     await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
     const res = await this.db.query<{
-      billing_category: string;
-      cache_hit: boolean | number;
-      estimated_cost_cents: number | string;
+      total: number | string; cache_hits: number | string; free_calls: number | string;
+      paid_calls: number | string; total_cost: number | string;
     }>(
-      "SELECT billing_category, cache_hit, estimated_cost_cents FROM routing_decisions WHERE workspace_id = $1",
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN cache_hit THEN 1 ELSE 0 END) AS cache_hits,
+              SUM(CASE WHEN NOT cache_hit AND billing_category IN ('free_quota','local') THEN 1 ELSE 0 END) AS free_calls,
+              SUM(CASE WHEN NOT cache_hit AND estimated_cost_cents > 0 THEN 1 ELSE 0 END) AS paid_calls,
+              COALESCE(SUM(estimated_cost_cents),0) AS total_cost
+       FROM routing_decisions WHERE workspace_id = $1`,
       [workspaceId],
     );
-    let cacheHits = 0;
-    let freeModelCalls = 0;
-    let paidModelCalls = 0;
-    let totalEstimatedCostCents = 0;
-    for (const row of res.rows) {
-      if (Boolean(row.cache_hit)) cacheHits += 1;
-      else if (row.billing_category === "free_quota" || row.billing_category === "local") {
-        freeModelCalls += 1;
-      } else if (Number(row.estimated_cost_cents) > 0) {
-        paidModelCalls += 1;
-      }
-      totalEstimatedCostCents += Number(row.estimated_cost_cents);
-    }
-    const totalDecisions = res.rows.length;
+    const agg = res.rows[0];
+    const cacheHits = Number(agg?.cache_hits ?? 0);
+    const freeModelCalls = Number(agg?.free_calls ?? 0);
+    const paidModelCalls = Number(agg?.paid_calls ?? 0);
+    const totalEstimatedCostCents = Number(agg?.total_cost ?? 0);
+    const totalDecisions = Number(agg?.total ?? 0);
     return {
       totalDecisions,
       cacheHits,
@@ -671,6 +741,7 @@ export class UniversalAgentManager {
       this.circuitBreaker.recordFailure(cbKey, "unavailable");
     }
 
+    await this.persistCircuitState().catch(() => 0);
     await this.db.query(
       `UPDATE routing_decisions
        SET actual_cost_cents = $1, latency_ms = $2, outcome = $3

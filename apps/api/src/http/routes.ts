@@ -22,6 +22,7 @@ import {
 import type { ApexExecutiveEngine } from "../modules/apex/apex-executive-engine.js";
 import type { PrivateAssetService } from "../modules/assets/asset-service.js";
 import type { AuthTokenService } from "../modules/auth/token-service.js";
+import { assertPlatformAdmin, verifyOwnerLogin } from "../modules/auth/platform.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
@@ -35,7 +36,13 @@ import type { UnifiedCommercialOsService } from "../modules/commerce/unified-com
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { EventOutboxService } from "../modules/events/outbox-service.js";
 import type { FinancialGovernor } from "../modules/financial/financial-governor.js";
-import type { FeatureFlagService } from "../modules/flags/feature-flags.js";
+import {
+  FLAG_AUTONOMOUS_MISSIONS,
+  FLAG_COMMERCE_CHECKOUT,
+  FLAG_EXTERNAL_COMMS,
+  FLAG_PAID_EXECUTION,
+  type FeatureFlagService,
+} from "../modules/flags/feature-flags.js";
 import type { GovernanceService } from "../modules/governance/governance-service.js";
 import type { HermesRouter } from "../modules/hermes/hermes-router.js";
 import type { HermesSessionService } from "../modules/hermes/hermes-session-service.js";
@@ -108,6 +115,7 @@ const SubmitJobBodySchema = z
     estimatedCostCents: z.number().int().nonnegative().default(0),
     provider: z.string().min(1).optional(),
     prepaidWalletVerified: z.boolean().default(false),
+    approvalId: z.string().min(1).optional(),
   })
   .strict();
 
@@ -1157,6 +1165,31 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
   return [
     {
       method: "POST",
+      path: "/v1/auth/login",
+      handler: async (ctx) => {
+        // A-003/C-010: env-configured owner credential (scrypt hash),
+        // fail-closed when unconfigured. No hardcoded credentials.
+        const body = parseBody(
+          z
+            .object({
+              email: z.string().email().max(254),
+              password: z.string().min(1).max(512),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        const owner = verifyOwnerLogin(body);
+        const token = services.auth.signToken(owner.userId, 900);
+        sendJson(ctx.res, 200, {
+          token,
+          tokenType: "Bearer",
+          expiresInSeconds: 900,
+          userId: owner.userId,
+        });
+      },
+    },
+    {
+      method: "POST",
       path: "/v1/workspaces",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
@@ -1183,7 +1216,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/workspaces",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
-        const list = await services.workspaces.listWorkspacesForUser(principal.userId);
+        const list = await services.workspaces.listWorkspacesWithRoleForUser(principal.userId);
         sendJson(ctx.res, 200, { workspaces: list });
       },
     },
@@ -1200,6 +1233,36 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     {
       method: "POST",
+      path: "/v1/financial/prepaid-wallets",
+      handler: async (ctx) => {
+        // A-012: operator records server-side verified prepaid balance.
+        // Platform-admin only; recording a balance never tops up / spends.
+        const principal = services.auth.authenticateRequest(ctx.req);
+        assertPlatformAdmin(principal.userId);
+        const body = parseBody(
+          z
+            .object({
+              provider: z.string().min(1).max(64),
+              balanceCents: z.number().int().nonnegative().max(500),
+              ttlSeconds: z.number().int().min(60).max(86400).default(3600),
+            })
+            .strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.financial.registerVerifiedPrepaidWalletPersisted(
+          body.provider,
+          body.balanceCents,
+          body.ttlSeconds,
+        );
+        sendJson(ctx.res, 200, {
+          provider: body.provider.trim().toLowerCase(),
+          balanceCents: body.balanceCents,
+          ttlSeconds: body.ttlSeconds,
+        });
+      },
+    },
+    {
+      method: "POST",
       path: "/v1/nexus/jobs",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
@@ -1210,6 +1273,19 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             { scopeType: "global_paid_execution", scopeId: "global" },
             { scopeType: "workspace", scopeId: body.workspaceId },
           ]);
+          // D-002: paid_execution kill switch (global disable blocks;
+          // unregistered workspace flag does not silently enable spend
+          // beyond budget policy, so only explicit disable blocks here).
+          await services.flags.assertEnabled(FLAG_PAID_EXECUTION, body.workspaceId, {
+            allowWhenUnregistered: true,
+          });
+          if (body.approvalId) {
+            await services.governance.assertApprovedForExecution({
+              workspaceId: body.workspaceId,
+              approvalId: body.approvalId,
+              maxCostCents: body.estimatedCostCents,
+            });
+          }
         }
         const job = await services.nexus.submitJob({
           workspaceId: body.workspaceId,
@@ -1281,6 +1357,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           { scopeType: "global_external_comms", scopeId: "global" },
           { scopeType: "workspace", scopeId: body.workspaceId },
         ]);
+        await services.flags.assertEnabled(FLAG_EXTERNAL_COMMS, body.workspaceId, {
+          allowWhenUnregistered: true,
+        });
         const record = await services.hermes.dispatch({
           workspaceId: body.workspaceId,
           idempotencyKey: body.idempotencyKey,
@@ -1299,7 +1378,19 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(EmergencyControlBodySchema, await readJsonBody(ctx.req));
-        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        // C-001: global/provider/agent/project scopes are platform-admin
+        // only. A workspace owner may halt only their own workspace scope.
+        if (body.scopeType === "workspace") {
+          if (body.scopeId !== body.workspaceId) {
+            throw new AuthorizationError(
+              "Workspace emergency scope must match the workspace you own",
+              "AUTHORIZATION_DENIED",
+            );
+          }
+          await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        } else {
+          assertPlatformAdmin(principal.userId);
+        }
         const control = await services.emergency.setControl({
           scopeType: body.scopeType,
           scopeId: body.scopeId,
@@ -1344,6 +1435,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           { scopeType: "global_autonomous_missions", scopeId: "global" },
           { scopeType: "workspace", scopeId: body.workspaceId },
         ]);
+        await services.flags.assertEnabled(FLAG_AUTONOMOUS_MISSIONS, body.workspaceId, {
+          allowWhenUnregistered: true,
+        });
         const mission = await services.missions.createMission({
           workspaceId: body.workspaceId,
           projectId: body.projectId,
@@ -1445,6 +1539,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(CreateOrderBodySchema, await readJsonBody(ctx.req));
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        await services.flags.assertEnabled(FLAG_COMMERCE_CHECKOUT, body.workspaceId, {
+          allowWhenUnregistered: true,
+        });
         const order = await services.commerce.createOrder({
           workspaceId: body.workspaceId,
           productId: body.productId,
@@ -1458,9 +1555,12 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/commerce/orders/verify-payment",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
-        if (process.env.NODE_ENV === "production" || services.integrations.stripe.isConfigured()) {
+        // C-007: caller-supplied payment verification is a test-sandbox
+        // path only. Everywhere else, signed Stripe webhooks are the
+        // sole payment evidence.
+        if (process.env.NODE_ENV !== "test" || services.integrations.stripe.isConfigured()) {
           throw new AuthorizationError(
-            "Caller-supplied payment verification is forbidden in live/configured mode; use cryptographically signed POST /v1/commerce/webhooks/stripe",
+            "Caller-supplied payment verification is forbidden outside test sandbox; use cryptographically signed POST /v1/commerce/webhooks/stripe",
             "AUTHORIZATION_DENIED",
           );
         }
@@ -1508,7 +1608,13 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
-        const recovered = await services.financial.recoverExpiredReservations(body.maxAgeSeconds);
+        // Scoped to the caller's workspace; global recovery is platform-only
+        // and not exposed here.
+        const recovered = await services.financial.recoverExpiredReservations(
+          body.maxAgeSeconds,
+          new Date(),
+          body.workspaceId,
+        );
         sendJson(ctx.res, 200, { recovered });
       },
     },
@@ -1614,7 +1720,19 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(SetFeatureFlagBodySchema, await readJsonBody(ctx.req));
-        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        if (body.scopeType === "workspace") {
+          if (body.scopeId !== body.workspaceId) {
+            throw new AuthorizationError(
+              "Workspace flag scope must match the workspace you own",
+              "AUTHORIZATION_DENIED",
+            );
+          }
+          await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        } else {
+          // C-001: global/environment/provider/agent/commercial flags are
+          // platform-admin only.
+          assertPlatformAdmin(principal.userId);
+        }
         const flag = await services.flags.setFlag({
           flagKey: body.flagKey,
           scopeType: body.scopeType,
@@ -1631,7 +1749,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/flags/check",
       handler: async (ctx) => {
-        services.auth.authenticateRequest(ctx.req);
+        const principal = services.auth.authenticateRequest(ctx.req);
         const flagKey = requireQueryParam(ctx.url, "flagKey");
         const scopeType = requireQueryParam(ctx.url, "scopeType");
         const scopeId = requireQueryParam(ctx.url, "scopeId");
@@ -1644,6 +1762,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           scopeType !== "commercial"
         ) {
           throw new ValidationError(`Invalid scopeType: ${scopeType}`);
+        }
+        if (scopeType === "workspace") {
+          await services.workspaces.assertWorkspaceAccess(scopeId, principal.userId, "viewer");
         }
         const enabled = await services.flags.isEnabled(flagKey, scopeType, scopeId);
         sendJson(ctx.res, 200, { flagKey, scopeType, scopeId, enabled });
@@ -6141,19 +6262,32 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/showroom/shares/resolve",
       handler: async (ctx) => {
-        const principal = services.auth.authenticateRequest(ctx.req);
+        // A-018/C-013: public capability-token resolve (no bearer needed).
+        // If a bearer + workspaceId are supplied, keep the stricter
+        // membership-checked path for authenticated owners.
         const body = parseBody(
           z
             .object({
-              workspaceId: z.string().min(1),
+              workspaceId: z.string().min(1).optional(),
               shareToken: z.string().min(10),
             })
             .strict(),
           await readJsonBody(ctx.req),
         );
-        const resolved = await services.designShowroom.resolveShareToken({
-          workspaceId: body.workspaceId,
-          actorUserId: principal.userId,
+        const hasBearer =
+          typeof ctx.req.headers.authorization === "string" &&
+          ctx.req.headers.authorization.startsWith("Bearer ");
+        if (hasBearer && body.workspaceId) {
+          const principal = services.auth.authenticateRequest(ctx.req);
+          const resolved = await services.designShowroom.resolveShareToken({
+            workspaceId: body.workspaceId,
+            actorUserId: principal.userId,
+            shareToken: body.shareToken,
+          });
+          sendJson(ctx.res, 200, { share: resolved });
+          return;
+        }
+        const resolved = await services.designShowroom.resolvePublicShareToken({
           shareToken: body.shareToken,
         });
         sendJson(ctx.res, 200, { share: resolved });

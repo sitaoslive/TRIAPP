@@ -122,7 +122,7 @@ fun TriShell() {
                                     actionLabel.contains("Control", ignoreCase = true) || actionLabel.contains("DR", ignoreCase = true) ->
                                         client.fetchDisasterRecoveryStatus(currentSession.activeWorkspaceId, currentSession.bearerToken)
                                     else ->
-                                        client.sendJarvisCommand(currentSession.activeWorkspaceId, actionLabel, currentSession.bearerToken)
+                                        client.sendApexCommand(currentSession.activeWorkspaceId, actionLabel, currentSession.bearerToken)
                                 }
                                 if (status in 200..299) {
                                     "Verified (HTTP $status) [$actionLabel]: ${body.take(140)}"

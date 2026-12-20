@@ -32,6 +32,52 @@ const OptionalNonEmptyStringSchema = z
     return trimmed.length > 0 ? trimmed : undefined;
   });
 
+/**
+ * C-018 SSRF guard for provider base URLs: https only, no credentials in URL,
+ * no localhost/private/link-local hosts. Local development providers must use
+ * a public https tunnel or be left unconfigured (fail-closed).
+ */
+export function isSafeProviderUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  if (url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "::1" ||
+    host === "[::1]"
+  ) {
+    return false;
+  }
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (
+      a === 10 || a === 127 || a === 0 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const SafeProviderUrlSchema = OptionalNonEmptyStringSchema.refine(
+  (v) => v === undefined || isSafeProviderUrl(v),
+  { message: "Provider base URL must be https with a public host (SSRF guard)" },
+);
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
@@ -48,17 +94,44 @@ export const EnvSchema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
     DATABASE_HEALTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000),
-    SUPABASE_URL: OptionalNonEmptyStringSchema,
+    SUPABASE_URL: SafeProviderUrlSchema,
     SUPABASE_ANON_KEY: OptionalNonEmptyStringSchema,
     TRINITY_PREPAID_ONLY: BooleanEnvSchema.default(true),
     TRINITY_MAX_DAILY_BUDGET_CENTS: z.coerce.number().int().min(1).max(500).default(500),
     TRINITY_AUTH_TOKEN_SECRET: OptionalNonEmptyStringSchema,
     INTERNAL_WORKER_SECRET: OptionalNonEmptyStringSchema,
+    INTERNAL_WORKER_URL: OptionalNonEmptyStringSchema,
+    OMNIROUTE_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
+    HERMES_WEBHOOK_URL: OptionalNonEmptyStringSchema,
+    OUTBOX_SINK_URL: OptionalNonEmptyStringSchema,
+    STRIPE_CHECKOUT_SUCCESS_URL: OptionalNonEmptyStringSchema,
+    STRIPE_CHECKOUT_CANCEL_URL: OptionalNonEmptyStringSchema,
+    STRIPE_ALLOW_LIVE: BooleanEnvSchema.default(false),
+    YOUTUBE_ACCESS_TOKEN: OptionalNonEmptyStringSchema,
+    YOUTUBE_CLIENT_ID: OptionalNonEmptyStringSchema,
+    YOUTUBE_CLIENT_SECRET: OptionalNonEmptyStringSchema,
+    YOUTUBE_REFRESH_TOKEN: OptionalNonEmptyStringSchema,
+    YOUTUBE_API_KEY: OptionalNonEmptyStringSchema,
+    SUPABASE_SERVICE_ROLE_KEY: OptionalNonEmptyStringSchema,
     TRINITY_AUTH_ISSUER: z.string().trim().min(1).default("trinity-rebirth"),
     TRINITY_AUTH_AUDIENCE: z.string().trim().min(1).default("trinity-api"),
-    OMNIROUTE_BASE_URL: OptionalNonEmptyStringSchema,
+    // A-007/C-023: comma-separated CORS origin allowlist (exact origins).
+    TRINITY_CORS_ALLOWED_ORIGINS: OptionalNonEmptyStringSchema,
+    // C-001: platform/global admins, separate from workspace owners.
+    TRINITY_PLATFORM_ADMIN_USER_IDS: OptionalNonEmptyStringSchema,
+    // A-003/C-010: owner login (scrypt hash; never a plaintext password).
+    TRINITY_OWNER_EMAIL: OptionalNonEmptyStringSchema,
+    TRINITY_OWNER_USER_ID: OptionalNonEmptyStringSchema,
+    TRINITY_OWNER_PASSWORD_HASH: OptionalNonEmptyStringSchema,
+    // C-008: paid reservations above this need an approved approval request.
+    TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS: z.coerce.number().int().min(0).max(500).optional(),
+    // A-011: explicit seed owner identity (never "first auth user").
+    TRINITY_SEED_OWNER_EMAIL: OptionalNonEmptyStringSchema,
+    TRINITY_SEED_OWNER_USER_ID: OptionalNonEmptyStringSchema,
+    OMNIROUTE_BASE_URL: SafeProviderUrlSchema,
     OMNIROUTE_API_KEY: OptionalNonEmptyStringSchema,
-    NEOKENS_BASE_URL: OptionalNonEmptyStringSchema,
+    NEOKENS_BASE_URL: SafeProviderUrlSchema,
     NEOKENS_API_KEY: OptionalNonEmptyStringSchema,
     NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("anthropic"),
     OPENAI_API_KEY: OptionalNonEmptyStringSchema,
@@ -74,12 +147,12 @@ export const EnvSchema = z
     ELEVENLABS_API_KEY: OptionalNonEmptyStringSchema,
     ELEVENLABS_VOICE_ID: OptionalNonEmptyStringSchema,
     APIFY_API_TOKEN: OptionalNonEmptyStringSchema,
-    RENDER_API_BASE_URL: OptionalNonEmptyStringSchema,
+    RENDER_API_BASE_URL: SafeProviderUrlSchema,
     RENDER_API_KEY: OptionalNonEmptyStringSchema,
     RENDER_WORKFLOW_SERVICE_ID: OptionalNonEmptyStringSchema,
     // Strictly opt-in emergency failover backup to Render (disabled by default; Render is always primary)
     N8N_BACKUP_ENABLED: BooleanEnvSchema.default(false),
-    N8N_BACKUP_WEBHOOK_URL: OptionalNonEmptyStringSchema,
+    N8N_BACKUP_WEBHOOK_URL: SafeProviderUrlSchema,
     N8N_BACKUP_SIGNING_SECRET: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
@@ -94,6 +167,13 @@ export const EnvSchema = z
       }
     }
 
+    if (env.TRINITY_CORS_ALLOWED_ORIGINS?.split(",").some((o) => o.trim() === "*")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["TRINITY_CORS_ALLOWED_ORIGINS"],
+        message: "Wildcard CORS origin is forbidden; list exact origins",
+      });
+    }
     if (env.NODE_ENV === "production" || env.NODE_ENV === "staging") {
       if (!env.DATABASE_URL) {
         ctx.addIssue({
