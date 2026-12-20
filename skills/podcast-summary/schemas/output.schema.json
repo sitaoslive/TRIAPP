@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "podcast-summaryOutput",
+  "type": "object",
+  "required": [
+    "briefRef",
+    "thesis",
+    "takeaways"
+  ],
+  "properties": {
+    "briefRef": {
+      "type": "string"
+    },
+    "thesis": {
+      "type": "string"
+    },
+    "takeaways": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "unverifiedClaims": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

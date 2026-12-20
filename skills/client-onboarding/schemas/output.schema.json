@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "client-onboardingOutput",
+  "type": "object",
+  "required": [
+    "onboardingRef",
+    "checklist",
+    "deliveryStatus"
+  ],
+  "properties": {
+    "onboardingRef": {
+      "type": "string"
+    },
+    "crmContactId": {
+      "type": "string"
+    },
+    "checklist": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "deliveryStatus": {
+      "type": "string",
+      "enum": [
+        "draft_awaiting_owner_approval"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

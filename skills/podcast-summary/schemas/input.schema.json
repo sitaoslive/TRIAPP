@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "podcast-summaryInput",
+  "type": "object",
+  "required": [
+    "episodeTitle",
+    "sourceRef",
+    "transcript"
+  ],
+  "properties": {
+    "episodeTitle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "transcript": {
+      "type": "string",
+      "minLength": 50
+    }
+  },
+  "additionalProperties": false
+}

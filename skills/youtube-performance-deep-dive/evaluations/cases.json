@@ -1,0 +1,21 @@
+{
+  "skillId": "youtube.performance-deep-dive",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "case-valid-input-draft-only",
+      "expect": {
+        "status": "completed",
+        "externalEffect": "none_without_owner_approval",
+        "requiresSentinelPass": true
+      }
+    },
+    {
+      "id": "case-unverified-source-blocked",
+      "expect": {
+        "status": "failed",
+        "errorCode": "TRANSPORT_UNCONFIGURED_OR_VALIDATION"
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "resolve-support-requestOutput",
+  "type": "object",
+  "required": [
+    "resolutionRef",
+    "classification",
+    "draftReply",
+    "sendStatus"
+  ],
+  "properties": {
+    "resolutionRef": {
+      "type": "string"
+    },
+    "classification": {
+      "type": "string"
+    },
+    "draftReply": {
+      "type": "string"
+    },
+    "sendStatus": {
+      "type": "string",
+      "enum": [
+        "draft_awaiting_owner_approval",
+        "escalated_to_owner"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

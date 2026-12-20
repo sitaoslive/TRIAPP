@@ -1523,4 +1523,11 @@ CREATE TABLE IF NOT EXISTS design_showroom_shares (
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS prepaid_wallets (
+  provider TEXT PRIMARY KEY,
+  balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+  verified_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
 """
