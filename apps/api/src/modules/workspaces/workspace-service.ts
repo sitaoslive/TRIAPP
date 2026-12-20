@@ -138,6 +138,11 @@ export class WorkspaceService {
     return membership;
   }
 
+  public async getMemberRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null> {
+    const membership = await this.getMembership(workspaceId, userId);
+    return membership?.role ?? null;
+  }
+
   public async addMember(params: {
     workspaceId: string;
     actorUserId: string;

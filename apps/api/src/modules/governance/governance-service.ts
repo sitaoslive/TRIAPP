@@ -3,6 +3,7 @@ import type { DatabaseClient } from "../../db/types.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
+import { PolicyEngine, type PolicyContext, type PolicyDecision } from "./policy-engine.js";
 
 export interface AuditLogRecord {
   id: string;
@@ -35,15 +36,18 @@ export class GovernanceService {
   private readonly db: DatabaseClient;
   private readonly workspaces: WorkspaceService;
   private readonly outbox: EventOutboxService;
+  private readonly policyEngine: PolicyEngine;
 
   public constructor(
     db: DatabaseClient,
     workspaces: WorkspaceService,
     outbox: EventOutboxService,
+    policyEngine: PolicyEngine = new PolicyEngine(),
   ) {
     this.db = db;
     this.workspaces = workspaces;
     this.outbox = outbox;
+    this.policyEngine = policyEngine;
   }
 
   public async recordAudit(params: {
@@ -407,29 +411,23 @@ export class GovernanceService {
 
     // Check status is explicitly approved (not pending, rejected, or expired)
     if (approval.status !== "approved") {
-      throw new PolicyBlockedError(
+      throw new ValidationError(
         `Approval is not in 'approved' state: ${approval.status}`,
-        "APPROVAL_REQUIRED",
-        403,
       );
     }
 
     // Check decided_at is set (must have been decided)
     if (approval.decided_at === null) {
-      throw new PolicyBlockedError(
+      throw new ValidationError(
         "Approval has no decision timestamp",
-        "APPROVAL_REQUIRED",
-        403,
       );
     }
 
     // Check cost binding: if caller specifies expected cost, it must match
     const approvalCost = Number(approval.estimated_cost_cents);
     if (params.expectedCostCents !== undefined && approvalCost !== params.expectedCostCents) {
-      throw new PolicyBlockedError(
+      throw new ValidationError(
         `Approval cost mismatch: approved ${approvalCost}¢ but execution will cost ${params.expectedCostCents}¢`,
-        "APPROVAL_REQUIRED",
-        403,
       );
     }
 
@@ -440,10 +438,8 @@ export class GovernanceService {
     const ageSeconds = (nowTime - decidedAtTime) / 1000;
     const maxAge = params.maxAgeColdSeconds ?? 3600; // 1 hour default
     if (ageSeconds > maxAge) {
-      throw new PolicyBlockedError(
+      throw new ValidationError(
         `Approval has expired: ${Math.floor(ageSeconds)}s old (max ${maxAge}s)`,
-        "APPROVAL_REQUIRED",
-        403,
       );
     }
 
@@ -461,5 +457,19 @@ export class GovernanceService {
       createdAt: approval.created_at,
       decidedAt: approval.decided_at,
     };
+  }
+
+  /**
+   * Evaluate a policy context against deterministic rules (GOV-001)
+   */
+  public evaluatePolicy(context: PolicyContext): PolicyDecision {
+    return this.policyEngine.evaluatePolicy(context);
+  }
+
+  /**
+   * Register a custom policy rule with the engine
+   */
+  public registerPolicyRule(rule: Parameters<typeof this.policyEngine.registerRule>[0]): void {
+    this.policyEngine.registerRule(rule);
   }
 }

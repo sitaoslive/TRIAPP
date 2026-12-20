@@ -4,6 +4,7 @@ import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
 import type { GovernanceService } from "../governance/governance-service.js";
+import { type Environment } from "../governance/policy-engine.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface GovernedToolSpec<TInput, TOutput> {
@@ -15,6 +16,7 @@ export interface GovernedToolSpec<TInput, TOutput> {
   requiresApproval: boolean;
   inputSchema: z.ZodType<TInput>;
   outputSchema: z.ZodType<TOutput>;
+  environment?: Environment; // defaults to 'production' for cost evaluation
   execute: (
     input: TInput,
     ctx: { workspaceId: string; actorUserId: string; idempotencyKey: string },
@@ -108,8 +110,32 @@ export class ToolGateway {
     }
     await this.emergency.assertNotHalted(haltChecks);
 
-    // 3. Explicit approval gate with binding verification
-    if (spec.requiresApproval) {
+    // 3. Policy evaluation (GOV-001): deterministic (actor, action, resource) → approval requirement
+    const actorRole = (
+      await this.workspaces.getMemberRole(req.workspaceId, req.actorUserId)
+    ) ?? "viewer";
+    const policyDecision = this.governance.evaluatePolicy({
+      workspaceId: req.workspaceId,
+      actorUserId: req.actorUserId,
+      actorRole,
+      action: "tool.invoke",
+      resourceType: "tool",
+      resourceId: spec.toolId,
+      estimatedCostCents: spec.estimatedMaxCostCents,
+      environment: spec.environment ?? "production",
+    });
+
+    if (!policyDecision.allowed) {
+      throw new PolicyBlockedError(
+        policyDecision.reason,
+        "AUTHORIZATION_DENIED",
+        403,
+      );
+    }
+
+    // 4. Explicit approval gate with binding verification (GOV-002)
+    // If policy requires approval OR tool spec requires approval, enforce it
+    if (policyDecision.requiresApproval || spec.requiresApproval) {
       if (!req.approvalId) {
         throw new PolicyBlockedError(
           `Tool "${spec.toolId}" requires explicit owner approval (approvalId must be provided)`,
