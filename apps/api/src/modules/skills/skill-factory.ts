@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { PrivateAssetService } from "../assets/asset-service.js";
+import type { EmergencyControlsService } from "../control/emergency-controls.js";
+import { nextAutonomousOccurrence } from "../workflows/autonomous-scheduler.js";
 import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { GovernedExecutionProtocol } from "../protocol/execution-protocol.js";
@@ -104,6 +106,7 @@ export class SkillFactoryEngine {
   private readonly commerce: CommerceAndFinancialLedger;
   private readonly assets: PrivateAssetService;
   private readonly protocol: GovernedExecutionProtocol;
+  private readonly emergency: EmergencyControlsService;
 
   public constructor(deps: {
     db: DatabaseClient;
@@ -113,6 +116,7 @@ export class SkillFactoryEngine {
     commerce: CommerceAndFinancialLedger;
     assets: PrivateAssetService;
     protocol: GovernedExecutionProtocol;
+    emergency: EmergencyControlsService;
   }) {
     this.db = deps.db;
     this.workspaces = deps.workspaces;
@@ -121,6 +125,7 @@ export class SkillFactoryEngine {
     this.commerce = deps.commerce;
     this.assets = deps.assets;
     this.protocol = deps.protocol;
+    this.emergency = deps.emergency;
   }
 
   /**
@@ -1494,6 +1499,9 @@ export class SkillFactoryEngine {
     const id = randomUUID();
     const nowIso = (params.now ?? new Date()).toISOString();
     const nextRunIso = params.nextRunAt.toISOString();
+    const timezone = params.timezone?.trim() ?? "America/Bogota";
+    try { nextAutonomousOccurrence(params.cronExpression, timezone, params.nextRunAt); }
+    catch { throw new ValidationError("Invalid or unsupported cron expression / timezone"); }
     await this.db.query(
       `INSERT INTO skill_schedules
         (id, workspace_id, skill_id, cron_expression, timezone, missed_run_policy,
@@ -1505,7 +1513,7 @@ export class SkillFactoryEngine {
         params.workspaceId,
         params.skillId,
         params.cronExpression.trim(),
-        params.timezone?.trim() ?? "America/Bogota",
+        timezone,
         params.missedRunPolicy ?? "run_once",
         params.maxExecutions ?? 1000,
         JSON.stringify(params.input ?? {}),
@@ -1530,6 +1538,11 @@ export class SkillFactoryEngine {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
     const nowDate = params.now ?? new Date();
     const nowIso = nowDate.toISOString();
+    const halted = () => Promise.all([
+      this.emergency.isHalted("global_autonomous_missions", "global"),
+      this.emergency.isHalted("workspace", params.workspaceId),
+    ]).then(flags => flags.some(Boolean));
+    if (await halted()) return { dueFound: 0, executed: 0, results: [] };
     const dueRes = await this.db.query<{
       id: string;
       skill_id: CertifiedSkillId;
@@ -1537,8 +1550,11 @@ export class SkillFactoryEngine {
       executions_count: number;
       input_json: string;
       next_run_at: string;
+      cron_expression: string;
+      timezone: string;
+      missed_run_policy: string;
     }>(
-      `SELECT id, skill_id, max_executions, executions_count, input_json, next_run_at
+      `SELECT id, skill_id, max_executions, executions_count, input_json, next_run_at, cron_expression, timezone, missed_run_policy
        FROM skill_schedules
        WHERE workspace_id = $1 AND paused = FALSE AND next_run_at <= $2 AND executions_count < max_executions
        ORDER BY next_run_at ASC`,
@@ -1546,7 +1562,19 @@ export class SkillFactoryEngine {
     );
 
     const results: Array<{ scheduleId: string; skillId: string; status: string }> = [];
+    let executed = 0;
     for (const row of dueRes.rows) {
+      if (await halted()) break;
+      const nextRunIso = nextAutonomousOccurrence(row.cron_expression, row.timezone, nowDate).toISOString();
+      const nextAfterDue = nextAutonomousOccurrence(row.cron_expression, row.timezone, new Date(row.next_run_at));
+      if (row.missed_run_policy === "skip" && nextAfterDue <= nowDate) {
+        await this.db.query(
+          "UPDATE skill_schedules SET next_run_at = $1, updated_at = $2 WHERE id = $3 AND workspace_id = $4 AND next_run_at = $5",
+          [nextRunIso, nowIso, row.id, params.workspaceId, row.next_run_at],
+        );
+        results.push({ scheduleId: row.id, skillId: row.skill_id, status: "skipped_missed_run" });
+        continue;
+      }
       const envelope = await this.invokeCertifiedSkill({
         workspaceId: params.workspaceId,
         actorUserId: params.actorUserId,
@@ -1555,17 +1583,17 @@ export class SkillFactoryEngine {
         input: JSON.parse(row.input_json) as Record<string, unknown>,
         now: nowDate,
       });
-      // Advance next_run_at by 24h deterministically (single missed-run execution, never runaway catch-up!)
-      const nextRunIso = new Date(nowDate.getTime() + 86_400_000).toISOString();
-      await this.db.query(
+      // Advance to the next actual cron occurrence; never run a catch-up loop.
+      const advanced = await this.db.query(
         `UPDATE skill_schedules
          SET executions_count = executions_count + 1, last_run_at = $1, next_run_at = $2, updated_at = $1
-         WHERE id = $3 AND workspace_id = $4`,
-        [nowIso, nextRunIso, row.id, params.workspaceId],
+         WHERE id = $3 AND workspace_id = $4 AND next_run_at = $5`,
+        [nowIso, nextRunIso, row.id, params.workspaceId, row.next_run_at],
       );
+      if (advanced.rowCount === 1) executed += 1;
       results.push({ scheduleId: row.id, skillId: row.skill_id, status: envelope.status });
     }
-    return { dueFound: dueRes.rows.length, executed: results.length, results };
+    return { dueFound: dueRes.rows.length, executed, results };
   }
 
   public async getDashboard(workspaceId: string, actorUserId: string) {

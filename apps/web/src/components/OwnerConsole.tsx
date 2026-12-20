@@ -145,6 +145,7 @@ export function OwnerConsole() {
   const [wealthCenter, setWealthCenter] = useState<{
     operatingStage: string;
     netProfitCents: number;
+    monthlyProfitCents: number;
     nextMilestone: string;
     fullyAutonomousReady: boolean;
     unreadInboxCount: number;
@@ -398,6 +399,7 @@ export function OwnerConsole() {
       setWealthCenter({
         operatingStage: wealthRes.report.operatingStage,
         netProfitCents: wealthRes.report.verifiedFinancials.netProfitCents,
+        monthlyProfitCents: wealthRes.report.monthlyVerifiedProfitCents,
         nextMilestone: nextMs ? nextMs.label : "All milestones verified",
         fullyAutonomousReady: readyRes.readiness.fullyAutonomousReady,
         unreadInboxCount: inboxRes.conversations.length,
@@ -561,9 +563,10 @@ export function OwnerConsole() {
             {wealthCenter && (
               <div className="status-row">
                 <div className="status-chip">
-                  Wealth Stage: {wealthCenter.operatingStage} · Verified Profit: $
+                  Wealth Stage: {wealthCenter.operatingStage} · Lifetime ledger profit: $
                   {(wealthCenter.netProfitCents / 100).toFixed(2)}
                 </div>
+                <div className="status-chip">Month-to-date profit (Colombia): ${(wealthCenter.monthlyProfitCents / 100).toFixed(2)}</div>
                 <div className="status-chip">Next Milestone: {wealthCenter.nextMilestone}</div>
                 <div className="status-chip">
                   Autonomous Ready: {wealthCenter.fullyAutonomousReady ? "YES" : "NO"} · Unread

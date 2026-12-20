@@ -1508,7 +1508,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
-        const recovered = await services.financial.recoverExpiredReservations(body.maxAgeSeconds);
+        const recovered = await services.financial.recoverExpiredReservations(body.maxAgeSeconds, new Date(), body.workspaceId);
         sendJson(ctx.res, 200, { recovered });
       },
     },

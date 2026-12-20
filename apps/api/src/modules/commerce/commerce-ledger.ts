@@ -178,7 +178,7 @@ export class CommerceAndFinancialLedger {
         created_at: string;
       }>(
         `SELECT id, workspace_id, product_id, customer_ref, amount_cents, status, external_payment_id, created_at
-         FROM orders WHERE id = $1 AND workspace_id = $2`,
+         FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
         [params.orderId, params.workspaceId],
       );
       const orderRow = orderRes.rows[0];
@@ -337,7 +337,7 @@ export class CommerceAndFinancialLedger {
     stripeAdapter: StripeHttpAdapter;
     now?: Date;
   }): Promise<
-    | { eventType: "checkout.session.completed"; orderId: string; entitlementId: string; deduplicated: boolean }
+    | { eventType: "checkout.session.completed" | "checkout.session.async_payment_succeeded"; orderId: string; entitlementId: string; deduplicated: boolean }
     | { eventType: "charge.refunded"; orderId: string; refundAmountCents: number }
     | { eventType: "charge.dispute.created"; orderId: string; disputeAmountCents: number }
   > {
@@ -360,6 +360,8 @@ export class CommerceAndFinancialLedger {
         object?: {
           id?: string;
           amount_total?: number;
+          payment_status?: string;
+          currency?: string;
           amount_refunded?: number;
           amount?: number;
           payment_fee_cents?: number;
@@ -380,7 +382,14 @@ export class CommerceAndFinancialLedger {
       throw new ValidationError("Signed Stripe event missing metadata.workspaceId, metadata.orderId, or object.id");
     }
 
-    if (parsed.type === "checkout.session.completed") {
+    if (parsed.type === "checkout.session.completed" || parsed.type === "checkout.session.async_payment_succeeded") {
+      // Checkout completion is not proof of payment for asynchronous methods.
+      if (obj.payment_status !== "paid") {
+        throw new ConflictError("Stripe checkout payment is not paid; entitlement grant blocked");
+      }
+      if (obj.currency !== "usd") {
+        throw new ConflictError("Stripe payment currency does not match USD order");
+      }
       const orderRes = await this.db.query<{ amount_cents: number | string }>(
         "SELECT amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
         [orderId, workspaceId],
@@ -389,10 +398,10 @@ export class CommerceAndFinancialLedger {
       if (expectedAmountCents < 0) {
         throw new NotFoundError("Order not found in workspace");
       }
-      const paidCents = obj.amount_total ?? 0;
-      if (paidCents < expectedAmountCents) {
+      const paidCents = obj.amount_total;
+      if (paidCents === undefined || !Number.isSafeInteger(paidCents) || paidCents !== expectedAmountCents) {
         throw new ConflictError(
-          `Partial payment detected (${paidCents}¢ < ${expectedAmountCents}¢); entitlement grant blocked`,
+          `Payment amount mismatch (${paidCents}¢ != ${expectedAmountCents}¢); entitlement grant blocked`,
         );
       }
       const result = await this.verifyPaymentAndGrantEntitlement({
@@ -404,7 +413,7 @@ export class CommerceAndFinancialLedger {
         now,
       });
       return {
-        eventType: "checkout.session.completed",
+        eventType: parsed.type,
         orderId: result.order.id,
         entitlementId: result.entitlement.id,
         deduplicated: result.deduplicated,
@@ -528,13 +537,17 @@ export class CommerceAndFinancialLedger {
     });
   }
 
-  public async computeVerifiedProfitLoss(workspaceId: string): Promise<VerifiedProfitLossSummary> {
+  public async computeVerifiedProfitLoss(
+    workspaceId: string,
+    period?: { from: Date; through: Date },
+  ): Promise<VerifiedProfitLossSummary> {
     const res = await this.db.query<{ category: string; total: number | string }>(
       `SELECT category, COALESCE(SUM(amount_cents), 0) AS total
        FROM financial_transactions
        WHERE workspace_id = $1 AND verified = $2
+       ${period ? "AND occurred_at >= $3 AND occurred_at <= $4" : ""}
        GROUP BY category`,
-      [workspaceId, true],
+      period ? [workspaceId, true, period.from.toISOString(), period.through.toISOString()] : [workspaceId, true],
     );
 
     const byCategory = new Map<string, number>();

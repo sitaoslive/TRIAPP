@@ -829,3 +829,14 @@ Append-only engineering evidence log. Every phase and work package records exact
   - Embedded `DesignShowroomStudio` directly inside the main Trinity HQ `STUDIO` tab sharing the live authenticated `workspaceId` and `bearerToken`, in addition to the standalone `/showroom` route.
 - **Exhaustive Function & Branch Coverage (`design-showroom.test.ts`, `external-integrations-adapters.test.ts`, `part2-unified-commercial-journeys.test.ts`):**
   - Covered all 8 Showroom room categories × 3 concept tiers across USD & COP presets, revision updates (`v1 -> v2`), duplicate/unknown room validation, empty-selection share blocking, share TTL expiry (`403`), non-existent session `404`, Render unconfigured + broken backup failover (`502`), and 3-node circular GHL workflow loops.
+
+## Milestone 56 — Commercial and autonomous execution hardening
+
+- **Status:** Implemented and locally tested; provider commissioning and production certification remain pending.
+- Reviewed the current source tree (255 matching tracked blobs at upstream commit `2bc704e1fe396bea646db2e1f2bcb2469b878ce5`), without replacing existing engines or uploading private requirements.
+- FINANCE: serialize PostgreSQL aggregate reservations with a transaction-scoped advisory lock, protect held-state transitions with conditional updates, and scope authenticated reservation recovery to its authorized workspace. SQLite tests establish scoped recovery; a real multi-connection PostgreSQL integration run is still required.
+- Commerce: signed checkout events must report paid status, USD currency and the exact canonical order amount. Accept asynchronous successful payment events; serialize payment application to one order. No payment provider was contacted.
+- Autonomous execution: honor global and workspace halts in scheduler and skill runner; use numeric five-field cron and the requested timezone, honor missed-run policy, and advance a schedule conditionally rather than always adding 24 hours. One-year bounded search; no unbounded catch-up.
+- Wealth Center: display lifetime ledger P&L and Colombia calendar month-to-date ledger P&L separately. Monthly milestone gaps use only the current month's verified ledger entries; future-dated entries are excluded.
+- Regression evidence: 52 Vitest files, 148 tests passed, including five new focused regressions; strict TypeScript typecheck, static guards and architecture audit passed (233 routes, 86 tables, no circular dependencies or fitness violations). These are local/synthetic results, not production or revenue verification.
+- Outstanding: provider-native checkout session creation/binding, actual settlement/fee/refund reconciliation, independently confirmed delivery and live first profitable sale, production reservation concurrency test, provider balances and credentials, native-device acceptance, and independent review of remaining capabilities. No deployment, charge or publication performed.

@@ -224,6 +224,7 @@ export function buildApiApplication(deps: {
     commerce,
     assets,
     protocol,
+    emergency,
   });
   const acquisition = new ClientAcquisitionFactory({
     db: deps.db,

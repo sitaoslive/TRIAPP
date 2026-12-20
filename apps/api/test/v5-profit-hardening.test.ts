@@ -1,0 +1,122 @@
+import { createHmac } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildApiApplication } from "../src/app.js";
+import { loadConfig } from "../src/config/env.js";
+import { applyCoreSchema } from "../src/db/schema.js";
+import { SqliteDatabaseClient } from "../src/db/sqlite.js";
+import { createLogger } from "../src/logging/logger.js";
+import { StripeHttpAdapter } from "../src/modules/integrations/external-adapters.js";
+import { runCentralScheduleDispatcher } from "../src/workers/render-cron-dispatcher.js";
+
+describe("V5 profit engine safety regression", () => {
+  const clients: SqliteDatabaseClient[] = [];
+  afterEach(async () => {
+    for (const db of clients.splice(0)) await db.close();
+  });
+
+  async function setup() {
+    const db = new SqliteDatabaseClient(":memory:");
+    clients.push(db);
+    await applyCoreSchema(db);
+    const logger = createLogger("error");
+    const app = buildApiApplication({ db, logger, config: loadConfig({ NODE_ENV: "test" }) });
+    const makeWorkspace = async (slug: string) => (await app.services.workspaces.createWorkspace({
+      slug, name: slug, ownerUserId: "owner",
+    })).workspace;
+    return { db, logger, app, makeWorkspace };
+  }
+
+  it("rejects signed unpaid, foreign-currency and overpaid sessions; accepts paid async completion and deduplicates", async () => {
+    const { app, makeWorkspace } = await setup();
+    const ws = await makeWorkspace("v5-payments");
+    const commerce = app.services.commerce;
+    const product = await commerce.registerProduct({ workspaceId: ws.id, code: "SKU-A", name: "Test product",
+      priceCents: 1300, stripePriceId: "price_sandbox", checkoutEnabled: true });
+    const order = await commerce.createOrder({ workspaceId: ws.id, productId: product.id, customerRef: "sandbox-buyer" });
+    const secret = "whsec_sandbox_v5_test";
+    const stripeAdapter = new StripeHttpAdapter({ webhookSecret: secret });
+    const now = new Date("2026-12-19T12:00:00Z");
+    const timestamp = Math.floor(now.getTime() / 1000);
+    const send = (payment_status: string, currency: string, amount_total: number, type = "checkout.session.completed") => {
+      const rawBody = JSON.stringify({ type, data: { object: { id: "cs_sandbox", payment_status, currency, amount_total,
+        metadata: { workspaceId: ws.id, orderId: order.id } } } });
+      const signature = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
+      return commerce.ingestSignedStripePaymentWebhook({ rawBody, stripeSignatureHeader: `t=${timestamp},v1=${signature}`, stripeAdapter, now });
+    };
+    await expect(send("unpaid", "usd", 1300)).rejects.toThrow(/not paid/);
+    await expect(send("paid", "cop", 1300)).rejects.toThrow(/currency/);
+    await expect(send("paid", "usd", 1400)).rejects.toThrow(/amount mismatch/);
+    expect((await commerce.computeVerifiedProfitLoss(ws.id)).collectedRevenueCents).toBe(0);
+    const event = await send("paid", "usd", 1300, "checkout.session.async_payment_succeeded");
+    expect(event).toMatchObject({ deduplicated: false, orderId: order.id });
+    expect(await send("paid", "usd", 1300)).toMatchObject({ deduplicated: true });
+    expect((await commerce.computeVerifiedProfitLoss(ws.id)).collectedRevenueCents).toBe(1300);
+  });
+
+  it("scopes stale reservation recovery to the requested business", async () => {
+    const { app, db, makeWorkspace } = await setup();
+    const a = await makeWorkspace("v5-budget-a");
+    const b = await makeWorkspace("v5-budget-b");
+    const now = new Date("2026-12-19T12:00:00Z");
+    for (const ws of [a, b]) {
+      await app.services.financial.setPolicy({ workspaceId: ws.id, prepaidOnly: true,
+        dailyCapCents: 500, weeklyCapCents: 500, monthlyCapCents: 500 });
+      await app.services.financial.reserveBudget({ workspaceId: ws.id, idempotencyKey: "held", provider: "sandbox",
+        estimatedCostCents: 100, prepaidWalletVerified: true, now });
+    }
+    expect(await app.services.financial.recoverExpiredReservations(900, new Date(now.getTime() + 901000), a.id))
+      .toEqual({ recoveredCount: 1, releasedCents: 100 });
+    const result = await db.query<{ status: string }>("SELECT status FROM budget_reservations WHERE workspace_id = $1", [b.id]);
+    expect(result.rows[0]?.status).toBe("held");
+  });
+
+  it("does not execute due skills under global or workspace emergency pause", async () => {
+    const { app, db, logger, makeWorkspace } = await setup();
+    const ws = await makeWorkspace("v5-scheduler");
+    const now = new Date("2026-12-19T12:00:00Z");
+    const runner = vi.spyOn(app.services.skillFactory, "runDueSchedules");
+    for (const scopeType of ["global_autonomous_missions", "workspace"] as const) {
+      const scopeId = scopeType === "workspace" ? ws.id : "global";
+      await app.services.emergency.setControl({ scopeType, scopeId, halted: true, reason: "sandbox pause", updatedBy: "owner" });
+      const summary = await runCentralScheduleDispatcher({ db, logger, skillFactory: app.services.skillFactory,
+        emergency: app.services.emergency, now });
+      expect(summary.totalExecuted).toBe(0);
+      expect(runner).not.toHaveBeenCalled();
+      await app.services.emergency.setControl({ scopeType, scopeId, halted: false, reason: "sandbox resume", updatedBy: "owner" });
+    }
+    await runCentralScheduleDispatcher({ db, logger, skillFactory: app.services.skillFactory, emergency: app.services.emergency, now });
+    expect(runner).toHaveBeenCalledOnce();
+  });
+
+  it("uses Colombia month-to-date rather than lifetime profit for monthly goals", async () => {
+    const { app, db, makeWorkspace } = await setup();
+    const ws = await makeWorkspace("v5-monthly");
+    const add = async (ref: string, cents: number, timestamp: string) => {
+      await db.query(
+        "INSERT INTO financial_transactions (id, workspace_id, category, amount_cents, currency, external_ref, verified, occurred_at) VALUES ($1, $2, 'collected_revenue', $3, 'USD', $4, TRUE, $5)",
+        [ref, ws.id, cents, ref, timestamp],
+      );
+    };
+    await add("prior", 200000, "2026-12-01T04:59:59.000Z");
+    await add("current", 3000, "2026-12-01T05:00:00.000Z");
+    await add("future", 500000, "2026-12-25T00:00:00.000Z");
+    const report = await app.services.wealthExpansion.getWealthCenterReport({ workspaceId: ws.id, actorUserId: "owner",
+      now: new Date("2026-12-20T12:00:00Z") });
+    expect(report.verifiedFinancials.netProfitCents).toBe(203000);
+    expect(report.monthlyVerifiedProfitCents).toBe(3000);
+    expect(report.monthlyPeriod.fromUtc).toBe("2026-12-01T05:00:00.000Z");
+    expect(report.milestones[0]?.achieved).toBe(true);
+    expect(report.milestones[1]).toMatchObject({ achieved: false, remainingGapCents: 97000 });
+  });
+});
+
+describe("autonomous cadence", () => {
+  it("honors 15-minute and weekly cron cadences in the Colombia timezone", async () => {
+    const { nextAutonomousOccurrence } = await import("../src/modules/workflows/autonomous-scheduler.js");
+    expect(nextAutonomousOccurrence("*/15 * * * *", "America/Bogota", new Date("2026-12-19T12:20:00Z")).toISOString())
+      .toBe("2026-12-19T12:30:00.000Z");
+    expect(nextAutonomousOccurrence("0 9 * * 0", "America/Bogota", new Date("2026-12-19T12:20:00Z")).toISOString())
+      .toBe("2026-12-20T14:00:00.000Z");
+    expect(() => nextAutonomousOccurrence("*/0 * * * *", "America/Bogota", new Date())).toThrow();
+  });
+});

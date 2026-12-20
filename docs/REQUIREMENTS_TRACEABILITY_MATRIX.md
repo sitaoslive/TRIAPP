@@ -29,3 +29,12 @@
 | `RTM-025` | WP-5B | TRI Native Android Application (`apps/android`, Kotlin + Jetpack Compose) | `apps/android/app/src/main/java/studio/trinityai/tri/` | Source implemented; APK build requires JDK 17 + Android SDK | `IMPLEMENTED_SDK_PENDING` |
 | `RTM-026` | WP-5C | Python 3.12 / FastAPI Persistent Worker, PostgreSQL/Supabase Pool, NEXUS Runtime, Outbox Drain, Audit Logger & Governed Hermes Adapter | `services/python-worker/src/triapp_worker/`, `services/python-worker/tests/test_worker.py` | `pytest -q` (12/12 passed) | `VERIFIED` |
 | `RTM-027` | WP-3B | Live Supabase `triapp` isolated schema (22 tables, 22 RLS policies, `updated_at` triggers, 0 security advisor findings) | `supabase/migrations/20261218000003_triapp_isolated_schema.sql`, `20261218000004_triapp_governance_and_rls.sql` | Live Supabase MCP `list_tables`, `get_advisors`, and role-impersonation RLS SQL test | `LIVE_VERIFIED` |
+
+### Milestone 56 — commercial hardening verification
+
+| Requirement | Existing implementation enhanced | Test evidence | Status |
+|---|---|---|---|
+| Signed settled-payment boundary | `commerce/commerce-ledger.ts` | `v5-profit-hardening.test.ts`: unpaid, wrong currency, mismatched amount, async success and replay | LOCAL_TESTED; live processor commissioning pending |
+| Aggregate budget and workspace recovery | `financial/financial-governor.ts`, `http/routes.ts` | scoped stale recovery + existing SQLite concurrency tests | LOCAL_TESTED; multi-connection PostgreSQL verification pending |
+| Emergency halt and recurring cadence | `workflows/autonomous-scheduler.ts`, `skills/skill-factory.ts`, `workers/render-cron-dispatcher.ts` | global/workspace pause, 15-minute and weekly timezone cadence | LOCAL_TESTED |
+| Accurate monthly milestones | `wealth/wealth-expansion-service.ts`, owner console | prior month/current month/future ledger boundary regression | LOCAL_TESTED; provider settlement/cost completeness pending |

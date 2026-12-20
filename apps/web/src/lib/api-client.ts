@@ -1017,6 +1017,7 @@ export async function fetchWealthCenterReport(
     workspaceId: string;
     operatingStage: string;
     verifiedFinancials: { netProfitCents: number; collectedRevenueCents: number };
+    monthlyVerifiedProfitCents: number;
     milestones: Array<{ id: string; label: string; achieved: boolean; remainingGapCents: number }>;
   };
 }> {
@@ -1033,6 +1034,7 @@ export async function fetchWealthCenterReport(
       workspaceId: string;
       operatingStage: string;
       verifiedFinancials: { netProfitCents: number; collectedRevenueCents: number };
+    monthlyVerifiedProfitCents: number;
       milestones: Array<{ id: string; label: string; achieved: boolean; remainingGapCents: number }>;
     };
   };
