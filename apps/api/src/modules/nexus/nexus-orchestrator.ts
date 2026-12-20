@@ -230,14 +230,8 @@ export class NexusOrchestrator {
     if (job.reservationId === null && (job.estimatedCostCents > 0 || (params.actualCostCents ?? 0) > 0)) {
       throw new ConflictError("Paid job completion requires a held reservation");
     }
-    if (job.reservationId !== null) {
-      if (params.actualCostCents === undefined) throw new ValidationError("A paid job requires actual cost evidence before settlement");
-      const settled = params.actualCostCents;
-      await this.financialGovernor.commitReservation(
-        params.workspaceId,
-        job.reservationId,
-        settled,
-      );
+    if (job.reservationId !== null && params.actualCostCents === undefined) {
+      throw new ValidationError("A paid job requires actual cost evidence before settlement");
     }
 
     const now = params.now ?? new Date();
@@ -250,6 +244,9 @@ export class NexusOrchestrator {
         [JSON.stringify(params.result), nowIso, params.jobId, params.workspaceId, params.workerId, job.leaseExpiresAt],
       );
       if (updated.rowCount !== 1) throw new ConflictError("Job lease changed before completion; reconcile current state");
+      if (job.reservationId !== null && params.actualCostCents !== undefined) {
+        await this.financialGovernor.commitReservation(params.workspaceId, job.reservationId, params.actualCostCents, tx);
+      }
       await this.outbox.enqueue(
         {
           eventId: `nexus.job.completed:${params.jobId}`,
@@ -278,19 +275,19 @@ export class NexusOrchestrator {
       throw new ConflictError("Job is not actively leased by this worker");
     }
 
-    if (job.reservationId !== null && params.releaseBudget === true) {
-      await this.financialGovernor.releaseReservation(params.workspaceId, job.reservationId);
-    }
-
-    const now = params.now ?? new Date();
-    const nowIso = now.toISOString();
-    const updated = await this.db.query(
-      `UPDATE nexus_jobs
-       SET status = 'failed', last_error = $1, lease_expires_at = NULL, updated_at = $2
-       WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5 AND lease_expires_at = $6`,
-      [params.errorMessage.slice(0, 1000), nowIso, params.jobId, params.workspaceId, params.workerId, job.leaseExpiresAt],
-    );
-    if (updated.rowCount !== 1) throw new ConflictError("Job lease changed before failure; reconcile current state");
+    const nowIso = (params.now ?? new Date()).toISOString();
+    await this.db.withTransaction(async (tx) => {
+      const updated = await tx.query(
+        `UPDATE nexus_jobs
+         SET status = 'failed', last_error = $1, lease_expires_at = NULL, updated_at = $2
+         WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5 AND lease_expires_at = $6`,
+        [params.errorMessage.slice(0, 1000), nowIso, params.jobId, params.workspaceId, params.workerId, job.leaseExpiresAt],
+      );
+      if (updated.rowCount !== 1) throw new ConflictError("Job lease changed before failure; reconcile current state");
+      if (job.reservationId !== null && params.releaseBudget === true) {
+        await this.financialGovernor.releaseReservation(params.workspaceId, job.reservationId, tx);
+      }
+    });
 
     return this.getJob(params.workspaceId, params.jobId);
   }
@@ -410,8 +407,7 @@ export class NexusOrchestrator {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
-    let releaseReservationId: string | null = null;
-    const cancelled = await this.db.withTransaction(async (tx) => {
+    return this.db.withTransaction(async (tx) => {
       const res = await tx.query<NexusJobRow>(
         `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
                 reservation_id, leased_by, lease_expires_at, payload_json, result_json,
@@ -439,7 +435,7 @@ export class NexusOrchestrator {
         [reason, nowIso, params.jobId, params.workspaceId, row.status],
       );
       if (updatedStatus.rowCount !== 1) throw new ConflictError("Job state changed before cancellation");
-      releaseReservationId = row.reservation_id;
+      if (row.reservation_id) await this.financialGovernor.releaseReservation(params.workspaceId, row.reservation_id, tx);
       await this.outbox.enqueue(
         {
           eventId: `nexus.job.cancelled:${params.jobId}`,
@@ -460,10 +456,6 @@ export class NexusOrchestrator {
       );
       return this.mapJobRow(updated.rows[0]!);
     });
-    // Cancellation is durable before releasing a never-dispatched reservation.
-    // If this second step fails, retain the hold for reconciliation.
-    if (releaseReservationId) await this.financialGovernor.releaseReservation(params.workspaceId, releaseReservationId);
-    return cancelled;
   }
 
   /** Read-only, tenant-scoped queue telemetry; heartbeat counts are not live commissioning proof. */

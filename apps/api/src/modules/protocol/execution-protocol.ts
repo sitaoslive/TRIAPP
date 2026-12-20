@@ -473,6 +473,7 @@ export class GovernedExecutionProtocol {
 
     let nexusJobId: string | null = null;
     let financeReservationId: string | null = null;
+    let acquiredWorkerId: string | null = null;
 
     try {
       // 1. APEX Executive Authority & Workspace Boundary
@@ -657,6 +658,8 @@ export class GovernedExecutionProtocol {
           timestamp: now.toISOString(),
         };
       }
+
+      acquiredWorkerId = workerId;
 
       // 4. HERMES Scoped Capability & Memory Execution (Fail-closed if capability unregistered)
       authoritiesInvolved.push("HERMES");
@@ -846,6 +849,7 @@ export class GovernedExecutionProtocol {
         now,
       });
 
+      acquiredWorkerId = null;
       await this.memory.store({
         workspaceId: req.workspaceId,
         actorUserId: req.actorUserId,
@@ -884,6 +888,17 @@ export class GovernedExecutionProtocol {
       // A failed / interrupted execution is not evidence of zero external cost.
       // Keep the reservation until independent reconciliation establishes the charge.
       const protocolError = classifyProtocolError(err, "NEXUS");
+      if (nexusJobId && acquiredWorkerId) {
+        try {
+          await this.nexus.failJob({
+            workspaceId: req.workspaceId, jobId: nexusJobId, workerId: acquiredWorkerId,
+            errorMessage: `Execution interrupted: ${protocolError.code}`, releaseBudget: false, now,
+          });
+        } catch {
+          // A competing terminal transition or database failure requires reconciliation.
+          protocolError.recoveryAction += " Durable job failure could not be recorded; reconcile the current lease before retry.";
+        }
+      }
       return {
         protocolVersion: "1.0.0",
         executionId,

@@ -71,3 +71,10 @@ fail closed and need explicit reconciliation; no migration or destructive
 cleanup is performed. TypeScript payment-settlement versus terminal-state
 atomicity and interrupted execution recovery still require additional review.
 These improvements do not establish semantic equivalence for all older PRs.
+
+The subsequent transaction hardening makes terminal NEXUS state, budget
+settlement/release and relevant outbox events atomic. Injected event failures
+verify rollback of both job and reservation. Caught executor exceptions
+retire the acquired lease as failed without releasing uncertain costs.
+Hard process interruption and external-effect ambiguity remain separate
+reconciliation requirements. No live deployment gate has been waived.

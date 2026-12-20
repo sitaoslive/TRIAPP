@@ -110,6 +110,27 @@ describe("WP-2E: NexusOrchestrator", () => {
     ]);
   });
 
+  it("rolls back job result and settlement together if the completion event cannot persist", async () => {
+    const { db, workspace, governor, nexus, outbox } = await setup();
+    await governor.setPolicy({workspaceId:workspace.id,prepaidOnly:true,dailyCapCents:50,weeklyCapCents:100,monthlyCapCents:200});
+    const job = await nexus.submitJob({workspaceId:workspace.id,jobType:"paid.fixture",idempotencyKey:"atomic-settlement",payload:{},estimatedCostCents:10,provider:"neokens",prepaidWalletVerified:true});
+    await nexus.leaseSpecificJob(workspace.id,job.id,"worker-a");
+    const completion = {workspaceId:workspace.id,jobId:job.id,workerId:"worker-a",result:{verified:true},actualCostCents:7};
+    vi.spyOn(outbox,"enqueue").mockRejectedValueOnce(new Error("outbox write failure"));
+    await expect(nexus.completeJob(completion)).rejects.toThrow("outbox write failure");
+    expect((await nexus.getJob(workspace.id,job.id)).status).toBe("leased");
+    expect((await db.query("SELECT status, settled_cents FROM budget_reservations WHERE id=$1",[job.reservationId])).rows[0]).toMatchObject({status:"held",settled_cents:null});
+    expect((await nexus.completeJob(completion)).status).toBe("completed");
+    expect((await db.query("SELECT status, settled_cents FROM budget_reservations WHERE id=$1",[job.reservationId])).rows[0]).toMatchObject({status:"committed",settled_cents:7});
+    const pending = await nexus.submitJob({workspaceId:workspace.id,jobType:"paid.fixture",idempotencyKey:"atomic-cancellation",payload:{},estimatedCostCents:10,provider:"neokens",prepaidWalletVerified:true});
+    vi.spyOn(outbox,"enqueue").mockRejectedValueOnce(new Error("cancellation event write failure"));
+    await expect(nexus.cancelJob({workspaceId:workspace.id,jobId:pending.id})).rejects.toThrow("cancellation event write failure");
+    expect((await nexus.getJob(workspace.id,pending.id)).status).toBe("pending");
+    expect((await db.query("SELECT status FROM budget_reservations WHERE id=$1",[pending.reservationId])).rows[0]).toMatchObject({status:"held"});
+    expect((await nexus.cancelJob({workspaceId:workspace.id,jobId:pending.id}))?.status).toBe("cancelled");
+    expect((await db.query("SELECT status FROM budget_reservations WHERE id=$1",[pending.reservationId])).rows[0]).toMatchObject({status:"released"});
+  });
+
   it("retains uncertain paid reservations and prevents expired paid dispatch replay", async () => {
     const { db, workspace, governor, nexus } = await setup();
     await governor.setPolicy({workspaceId:workspace.id,prepaidOnly:true,dailyCapCents:50,weeklyCapCents:100,monthlyCapCents:200});

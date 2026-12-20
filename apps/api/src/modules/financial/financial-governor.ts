@@ -5,7 +5,7 @@ import {
   type BudgetPolicy,
   type BudgetReservation,
 } from "@triapp/contracts";
-import type { DatabaseClient } from "../../db/types.js";
+import type { DatabaseClient, QueryExecutor } from "../../db/types.js";
 import {
   BudgetPolicyError,
   ConflictError,
@@ -377,13 +377,14 @@ export class FinancialGovernor {
     workspaceId: string,
     reservationId: string,
     actualCostCents: number,
+    transaction?: QueryExecutor,
   ): Promise<BudgetReservation> {
     if (!Number.isInteger(actualCostCents) || actualCostCents < 0) {
       throw new ValidationError("actualCostCents must be a non-negative integer");
     }
     const now = new Date().toISOString();
 
-    return this.db.withTransaction(async (tx) => {
+    const settle = async (tx: QueryExecutor): Promise<BudgetReservation> => {
       // One transaction-scoped lock across every API replica and workspace.
       if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const found = await tx.query<{
@@ -429,16 +430,18 @@ export class FinancialGovernor {
         createdAt: row.created_at,
         updatedAt: now,
       });
-    });
+    };
+    return transaction ? settle(transaction) : this.db.withTransaction(settle);
   }
 
   public async releaseReservation(
     workspaceId: string,
     reservationId: string,
+    transaction?: QueryExecutor,
   ): Promise<BudgetReservation> {
     const now = new Date().toISOString();
 
-    return this.db.withTransaction(async (tx) => {
+    const settle = async (tx: QueryExecutor): Promise<BudgetReservation> => {
       // One transaction-scoped lock across every API replica and workspace.
       if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const found = await tx.query<{
@@ -481,7 +484,8 @@ export class FinancialGovernor {
         createdAt: row.created_at,
         updatedAt: now,
       });
-    });
+    };
+    return transaction ? settle(transaction) : this.db.withTransaction(settle);
   }
 
   /**

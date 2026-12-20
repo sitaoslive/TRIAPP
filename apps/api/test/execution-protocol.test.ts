@@ -46,6 +46,12 @@ describe("Governed 5-Authority Execution Protocol (APEX -> NEXUS -> FINANCE -> H
     await app.services.missions.recordSentinelInspection({workspaceId:workspace.id,targetType:"mission_output",targetId:job.id,criticalDefects:["new evidence invalidates previous approval"],evidenceSummary:"Independent follow-up"});
     expect(await app.services.nexus.readVerifiedCheckReceipt(workspace.id,job.id)).toBeNull();
 
+    const interrupted = await app.services.protocol.executeStep({...base,idempotencyKey:"interrupted",hermesExecutor:async()=>{throw new Error("executor interrupted");}});
+    expect(interrupted.status).toBe("failed");
+    expect((await app.services.nexus.getJob(workspace.id,interrupted.nexusJobId!)).status).toBe("failed");
+    expect((await app.services.protocol.executeStep({...base,idempotencyKey:"interrupted",hermesExecutor})).status).toBe("blocked");
+    expect(calls).toBe(1);
+
     await new Promise<void>(resolve=>app.server.listen(0,"127.0.0.1",resolve));
     openServers.push(app.server);
     const url = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/v1/nexus/jobs`;
