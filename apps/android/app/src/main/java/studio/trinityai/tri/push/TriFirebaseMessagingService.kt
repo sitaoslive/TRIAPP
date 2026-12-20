@@ -48,12 +48,18 @@ object TriPushRegistrar {
 
     fun availability(context: Context): PushAvailability =
         availability(FirebaseApp.getApps(context).size)
+
+    /** Locally stored FCM token (registered with server after login). */
+    fun storedToken(context: Context): String? =
+        context.getSharedPreferences("tri_push", Context.MODE_PRIVATE)
+            .getString("fcm_token", null)?.takeIf { it.isNotBlank() }
 }
 
 class TriFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        // Stored locally only. There is no server endpoint to register the
-        // device token yet — do not fake registration; see README gap list.
+        // Stored locally; MainActivity registers it with
+        // POST /v1/devices/push-token after owner login (hash-only server
+        // storage). Without a session nothing is sent — never faked.
         getSharedPreferences("tri_push", Context.MODE_PRIVATE)
             .edit().putString("fcm_token", token).apply()
     }

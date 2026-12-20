@@ -10,12 +10,12 @@ import {
 } from "../errors/app-error.js";
 import type { Logger } from "../logging/logger.js";
 import {
-  InMemoryRateLimitStore,
+  rateLimitStoreForEngine,
   type RateLimitStore,
 } from "../modules/security/rate-limit-store.js";
 import {
+  AlertDispatcher,
   MetricsRegistry,
-  dispatchAlertHook,
   evaluateAlerts,
   formatTraceparent,
   newTraceContext,
@@ -50,8 +50,9 @@ export interface ApiServerDependencies {
   rateLimitMaxRequests?: number;
   rateLimitWindowMs?: number;
   corsAllowedOrigins?: string;
-  /** A-019: inject a shared store for multi-instance limits; default is
-   *  single-instance in-memory and is labeled as such. */
+  /** A-019: inject a store to override; default is the shared Postgres
+   *  store when db.engine is postgres, else in-memory labeled
+   *  single_instance (never claimed consistent across instances). */
   rateLimitStore?: RateLimitStore;
   /** C-023: trusted proxy hops for X-Forwarded-For (0 = ignore header). */
   trustProxyHops?: number;
@@ -102,6 +103,8 @@ export function setSecurityHeaders(
   res.setHeader("Vary", "Origin");
   if (requestOrigin && allowedOrigins.has(requestOrigin.replace(/\/$/, ""))) {
     res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+    // C-021: allow the HttpOnly session cookie on exact allowlisted origins.
+    res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     res.setHeader("Access-Control-Max-Age", "600");
@@ -136,14 +139,16 @@ export function sendJson(res: ServerResponse, statusCode: number, body: unknown)
   res.end(payload);
 }
 
-export async function readRawBody(req: IncomingMessage): Promise<string> {
+export async function readRawBody(
+  req: IncomingMessage, maxBytes: number = MAX_JSON_BODY_BYTES,
+): Promise<string> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
 
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     totalBytes += buf.length;
-    if (totalBytes > MAX_JSON_BODY_BYTES) {
+    if (totalBytes > maxBytes) {
       throw new ValidationError("Request payload exceeds maximum allowed size");
     }
     chunks.push(buf);
@@ -152,8 +157,10 @@ export async function readRawBody(req: IncomingMessage): Promise<string> {
   return totalBytes === 0 ? "" : Buffer.concat(chunks).toString("utf8");
 }
 
-export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
-  const raw = await readRawBody(req);
+export async function readJsonBody(
+  req: IncomingMessage, maxBytes: number = MAX_JSON_BODY_BYTES,
+): Promise<unknown> {
+  const raw = await readRawBody(req, maxBytes);
   if (!raw) {
     return {};
   }
@@ -188,7 +195,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   const extraRoutes = deps.routes ?? [];
   const rateLimitMax = deps.rateLimitMaxRequests ?? 120;
   const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
-  const rateLimitStore: RateLimitStore = deps.rateLimitStore ?? new InMemoryRateLimitStore();
+  const rateLimitStore: RateLimitStore = deps.rateLimitStore ?? rateLimitStoreForEngine(deps.db.engine, deps.db);
   const trustProxyHops = deps.trustProxyHops ??
     (deps.config as unknown as Record<string, unknown>).TRINITY_TRUST_PROXY_HOPS as number ?? 0;
   const allowedOrigins = corsAllowedOrigins(
@@ -197,7 +204,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   const metrics = deps.metrics ?? new MetricsRegistry();
   const metricsToken = deps.metricsToken ?? deps.config.INTERNAL_WORKER_SECRET;
   const alertWebhookUrl = deps.alertWebhookUrl ?? deps.config.ALERT_WEBHOOK_URL;
-  let lastAlertDispatchMs = 0;
+  const alertDispatcher = new AlertDispatcher(alertWebhookUrl, 15 * 60_000, fetch, metricsToken);
 
   const server = createServer((req, res) => {
     const incomingId = req.headers["x-request-id"];
@@ -226,20 +233,24 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         statusCode: res.statusCode,
         durationMs,
       });
-      // Alert hook, throttled to once per minute, fail-soft.
-      const nowMs = Date.now();
-      if (res.statusCode >= 500 && nowMs - lastAlertDispatchMs > 60_000) {
-        lastAlertDispatchMs = nowMs;
-        const alerts = evaluateAlerts({
-          snapshot: metrics.snapshot(),
-          p95Ms: metrics.p95Ms(),
-          readinessUp: true,
-        });
-        if (alerts.length > 0) {
-          void dispatchAlertHook(alerts, alertWebhookUrl).then((status) =>
-            deps.logger.warn("alert_hook", { status, alerts: alerts.map((a) => a.name) }),
-          );
-        }
+      // Alert hook with per-alert cooldown/dedupe (D-008). Readiness is
+      // probed for real so readiness_down can actually fire.
+      if (res.statusCode >= 500) {
+        void (async () => {
+          const dbHealth = await deps.db.healthCheck(deps.config.DATABASE_HEALTH_TIMEOUT_MS)
+            .catch(() => ({ status: "down" as const }));
+          const alerts = evaluateAlerts({
+            snapshot: metrics.snapshot(),
+            p95Ms: metrics.p95Ms(),
+            readinessUp: dbHealth.status === "up",
+          });
+          if (alerts.length === 0) return;
+          const status = await alertDispatcher.dispatch(alerts);
+          metrics.recordCounter("triapp_alert_dispatch_total", { status });
+          const log = status === "delivered" || status === "suppressed"
+            ? deps.logger.warn : deps.logger.error;
+          log("alert_hook", { status, alerts: alerts.map((a) => a.name) });
+        })();
       }
     });
     const originHeader = req.headers.origin;
@@ -270,7 +281,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         // traffic cannot starve signed webhooks (and vice versa).
         const bucket = method === "OPTIONS" ? "preflight"
           : path.includes("/webhooks/") ? "webhook"
-          : path === "/v1/auth/login" ? "auth" : "api";
+          : path.startsWith("/v1/auth/") ? "auth" : "api";
         const limit = bucket === "webhook" ? rateLimitMax * 5
           : bucket === "auth" ? Math.min(rateLimitMax, 20)
           : rateLimitMax;
@@ -279,6 +290,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         try {
           decision = await rateLimitStore.hit(key, limit, rateLimitWindowMs);
         } catch {
+          metrics.recordCounter("triapp_rate_limit_total", { outcome: "store_unavailable", scope: rateLimitStore.scope });
           // Shared-store failure fails closed, never silently unlimited.
           sendJson(res, 503, { error: { code: "RATE_LIMIT_STORE_UNAVAILABLE",
             message: "Rate-limit store unavailable; request blocked (fail-closed).",
@@ -288,6 +300,9 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         res.setHeader("X-RateLimit-Limit", String(decision.limit));
         res.setHeader("X-RateLimit-Remaining", String(Math.max(0, decision.limit - decision.count)));
         res.setHeader("X-RateLimit-Scope", rateLimitStore.scope);
+        metrics.recordCounter("triapp_rate_limit_total", {
+          outcome: decision.allowed ? "allowed" : "denied", scope: rateLimitStore.scope,
+        });
         if (!decision.allowed) {
           res.setHeader("Retry-After", String(decision.retryAfterSeconds));
           sendJson(res, 429, {
@@ -354,10 +369,16 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         }
         if ((req.headers.accept ?? "").includes("application/json")) {
           const snapshot = metrics.snapshot();
+          const dbHealth = await deps.db.healthCheck(deps.config.DATABASE_HEALTH_TIMEOUT_MS)
+            .catch(() => ({ status: "down" as const }));
           sendJson(res, 200, {
             ...snapshot,
             p95Ms: metrics.p95Ms(),
-            alerts: evaluateAlerts({ snapshot, p95Ms: metrics.p95Ms(), readinessUp: true }),
+            rateLimitScope: rateLimitStore.scope,
+            readinessUp: dbHealth.status === "up",
+            alerts: evaluateAlerts({
+              snapshot, p95Ms: metrics.p95Ms(), readinessUp: dbHealth.status === "up",
+            }),
           });
           return;
         }
@@ -369,6 +390,22 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         return;
       }
 
+      // C-021 CSRF guard: cookie-authenticated mutations (no Bearer) must
+      // come from an allowlisted Origin when one is presented. SameSite=
+      // Strict on the cookie is the first line; this is the second.
+      const hasBearer = typeof req.headers.authorization === "string" &&
+        req.headers.authorization.startsWith("Bearer ");
+      const hasSessionCookie = typeof req.headers.cookie === "string" &&
+        /(?:^|;\s*)tri_session=/.test(req.headers.cookie);
+      if (!hasBearer && hasSessionCookie && method !== "GET" && method !== "OPTIONS") {
+        const origin = typeof req.headers.origin === "string" ? req.headers.origin.replace(/\/$/, "") : null;
+        if (origin !== null && !allowedOrigins.has(origin)) {
+          sendJson(res, 403, { error: { code: "CSRF_ORIGIN_REJECTED",
+            message: "Cookie-authenticated request from a non-allowlisted origin",
+            requestId, retryable: false } });
+          return;
+        }
+      }
       const matched = extraRoutes.find((r) => r.method === method && r.path === path);
       if (matched) {
         await matched.handler({ requestId, traceId: trace.traceId, method, path, url, req, res });

@@ -5,6 +5,7 @@ import type { Logger } from "../../logging/logger.js";
 import type { CanonicalModelGateway, ModelTaskTier } from "../providers/model-gateway.js";
 import type { ToolGateway } from "../tools/tool-gateway.js";
 import type { AgentManifestRegistry } from "./agent-registry.js";
+import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface AgentRunRequest {
   agentId: string;
@@ -16,7 +17,13 @@ export interface AgentRunRequest {
   maxTurns?: number;
   maxCostCents?: number;
   approvalId?: string;
+  /** Single-use approvals consumed in order, one per approval-gated tool
+   * call. Each must bind actionType `tool:<toolId>` and targetId
+   * `<idempotencyKey>:<toolId>` (payload-bound or unbound-sentinel). */
+  approvalIds?: readonly string[];
   approvedByOwner?: boolean;
+  maxToolCalls?: number;
+  hermesSessionId?: string;
   prepaidWalletVerified?: boolean;
   correlationId?: string;
   /** Wall-clock ceiling for the whole run (bounded loop, AGENTS rule 9). */
@@ -69,6 +76,9 @@ export class GovernedAgentRuntime {
   private readonly db: DatabaseClient | undefined;
   private readonly logger: Logger | undefined;
   private readonly promptHints: ((workspaceId: string, actorUserId: string) => Promise<string[]>) | undefined;
+  private readonly workspaces: WorkspaceService | undefined;
+  private readonly checkpoint: ((params: { workspaceId: string; actorUserId: string;
+    sessionId: string; turn: { role: string; content: string } }) => Promise<void>) | undefined;
 
   public constructor(deps: {
     agents: AgentManifestRegistry;
@@ -78,6 +88,12 @@ export class GovernedAgentRuntime {
     logger?: Logger;
     /** Closed learning loop (B-009): applied prompt_hint adjustments. */
     promptHints?: (workspaceId: string, actorUserId: string) => Promise<string[]>;
+    /** When wired (production composition), membership is verified before
+     * any model spend; route layer also checks. */
+    workspaces?: WorkspaceService;
+    /** Hermes session checkpoint per turn (session recovery, B-004). */
+    checkpoint?: (params: { workspaceId: string; actorUserId: string;
+      sessionId: string; turn: { role: string; content: string } }) => Promise<void>;
   }) {
     this.agents = deps.agents;
     this.tools = deps.tools;
@@ -85,6 +101,8 @@ export class GovernedAgentRuntime {
     this.db = deps.db;
     this.logger = deps.logger;
     this.promptHints = deps.promptHints;
+    this.workspaces = deps.workspaces;
+    this.checkpoint = deps.checkpoint;
   }
 
   public readiness(): {
@@ -109,9 +127,12 @@ export class GovernedAgentRuntime {
   public async run(request: AgentRunRequest): Promise<{
     runId: string; agentId: string; status: "completed" | "blocked";
     finalText: string; turnsUsed: number; totalCostCents: number;
-    evidence: AgentRunEvidence[]; correlationId: string;
+    evidence: AgentRunEvidence[]; correlationId: string; evidenceSha256: string;
   }> {
     const manifest = this.agents.get(request.agentId);
+    if (this.workspaces) {
+      await this.workspaces.assertWorkspaceAccess(request.workspaceId, request.actorUserId, "member");
+    }
     if (!request.objective.trim() || !request.idempotencyKey.trim()) {
       throw new ValidationError("objective and idempotencyKey are required");
     }
@@ -130,10 +151,14 @@ export class GovernedAgentRuntime {
       + `\nRespond ONLY with JSON: {"type":"final","text":"..."} or {"type":"tool","toolId":"...","input":{...}}`;
     const deadlineAt = Date.now() + Math.max(1000, Math.min(request.deadlineMs ?? 120000, 600000));
     const toolCallCounts = new Map<string, number>();
-
     const finish = async (status: "completed" | "blocked", finalText: string, turns: number) => {
+      const hash = createHash("sha256").update(JSON.stringify({ runId, evidence, finalText })).digest("hex");
+      if (request.hermesSessionId && this.checkpoint) {
+        await this.checkpoint({ workspaceId: request.workspaceId, actorUserId: request.actorUserId,
+          sessionId: request.hermesSessionId,
+          turn: { role: "agent", content: `${status}: ${finalText}`.slice(0, 4000) } }).catch(() => undefined);
+      }
       if (this.db) {
-        const hash = createHash("sha256").update(JSON.stringify({ runId, evidence, finalText })).digest("hex");
         await this.db.query(
           `INSERT INTO execution_traces
             (id, workspace_id, project_id, agent_id, capability_id, status, cost_cents,
@@ -148,8 +173,28 @@ export class GovernedAgentRuntime {
       this.logger?.info("agent_run_finished", { correlationId, runId, agentId: request.agentId,
         status, turnsUsed: turns, totalCostCents: totalCost });
       return { runId, agentId: request.agentId, status, finalText, turnsUsed: turns,
-        totalCostCents: totalCost, evidence, correlationId };
+        totalCostCents: totalCost, evidence, correlationId, evidenceSha256: hash };
     };
+
+    const approvalQueue = [...(request.approvalId ? [request.approvalId] : []),
+      ...(request.approvalIds ?? [])];
+    const maxToolCalls = Math.max(0, Math.min(request.maxToolCalls ?? maxTurns, 25));
+    let toolCallsUsed = 0;
+    if (this.db) {
+      const claim = await this.db.query(
+        `INSERT INTO audit_logs (id, workspace_id, actor_id, action, resource_type, resource_id, outcome, metadata_json, created_at)
+         VALUES ($1,$2,$3,'agent.run.claimed','agent_run',$4,'allowed',$5,$6)
+         ON CONFLICT (id) DO NOTHING`,
+        [`agent-run:${request.workspaceId}:${request.idempotencyKey}`, request.workspaceId,
+         request.actorUserId, runId,
+         JSON.stringify({ agentId: request.agentId, correlationId }), new Date().toISOString()],
+      ).catch(() => ({ rowCount: 1 }));
+      if (claim.rowCount === 0) {
+        evidence.push({ turn: 0, kind: "blocked", detail: "duplicate idempotencyKey", costCents: 0 });
+        return finish("blocked",
+          "Duplicate agent run idempotencyKey; refusing to re-spend (use a new key to retry)", 0);
+      }
+    }
 
     for (let turn = 1; turn <= maxTurns; turn += 1) {
       if (Date.now() > deadlineAt) {
@@ -210,12 +255,20 @@ export class GovernedAgentRuntime {
         evidence.push({ turn, kind: "blocked", detail: `repeated identical tool call: ${toolId}`, costCents: 0 });
         return finish("blocked", `Loop detected: identical ${toolId} call repeated ${repeats} times`, turn);
       }
+      toolCallsUsed += 1;
+      if (toolCallsUsed > maxToolCalls) {
+        evidence.push({ turn, kind: "blocked", detail: `maxToolCalls=${maxToolCalls} exceeded`, costCents: 0 });
+        return finish("blocked", `Bounded loop halted: maxToolCalls=${maxToolCalls} exceeded`, turn);
+      }
+      const toolSpec = this.tools.listTools().find((t) => t.toolId === toolId);
+      const nextApprovalId = toolSpec?.requiresApproval ? approvalQueue.shift() : undefined;
       try {
         const toolResult = await this.tools.invoke({
           toolId, workspaceId: request.workspaceId, actorUserId: request.actorUserId,
           agentId: request.agentId,
           idempotencyKey: `${request.idempotencyKey}:tool:${turn}`,
-          ...(request.approvalId !== undefined ? { approvalId: request.approvalId } : {}),
+          approvalTargetId: `${request.idempotencyKey}:${toolId}`,
+          ...(nextApprovalId !== undefined ? { approvalId: nextApprovalId } : {}),
           approvedByOwner: request.approvedByOwner ?? false,
           prepaidWalletVerified: request.prepaidWalletVerified ?? false,
           input: action.input ?? {},

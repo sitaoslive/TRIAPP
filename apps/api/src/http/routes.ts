@@ -7,11 +7,12 @@ import {
   MissionContractSchema,
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
-import { AuthorizationError, ValidationError } from "../errors/app-error.js";
+import { AuthorizationError, PolicyBlockedError, ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
 import {
   COMMERCIAL_DEPARTMENT_MANIFESTS,
+  CORE_AGENT_MANIFESTS,
   type AgentManifestRegistry,
 } from "../modules/agents/agent-registry.js";
 import { APPROVED_APIFY_ACTORS } from "../modules/integrations/external-adapters.js";
@@ -19,9 +20,16 @@ import {
   SPECIALIST_TEAMS,
   type SpecialistDelegationService,
 } from "../modules/agents/team-delegation.js";
-import type { ApexExecutiveEngine } from "../modules/apex/apex-executive-engine.js";
+import type { ApexDecisionKind, ApexExecutiveEngine } from "../modules/apex/apex-executive-engine.js";
+import type { GovernedAgentRuntime } from "../modules/agents/agent-runtime.js";
+import { hermesDispatchApprovalPayload } from "../modules/hermes/hermes-router.js";
+import type { CanonicalModelGateway } from "../modules/providers/model-gateway.js";
+import type { ToolGateway } from "../modules/tools/tool-gateway.js";
 import type { PrivateAssetService } from "../modules/assets/asset-service.js";
-import type { AuthTokenService } from "../modules/auth/token-service.js";
+import {
+  buildClearSessionCookie, buildSessionCookie, type AuthTokenService,
+} from "../modules/auth/token-service.js";
+import type { PushTokenService } from "../modules/push/push-token-service.js";
 import { assertPlatformAdmin, verifyOwnerLogin } from "../modules/auth/platform.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
@@ -145,6 +153,7 @@ const HermesDispatchBodySchema = z
     subject: z.string().optional(),
     body: z.string().min(1),
     respectQuietHours: z.boolean().default(true),
+    approvalId: z.string().min(1).optional(),
   })
   .strict();
 
@@ -465,6 +474,7 @@ const CinemaMediaJobBodySchema = z
     estimatedCostCents: z.number().int().min(0).max(500),
     prepaidWalletVerified: z.boolean().default(false),
     keyframeAssetId: z.string().min(1).nullable().optional(),
+    approvalId: z.string().min(1).optional(),
   })
   .strict();
 
@@ -487,6 +497,7 @@ const CinemaScheduleBodySchema = z
     scheduledForIso: z.string().datetime(),
     timezone: z.string().min(1).default("America/New_York"),
     idempotencyKey: z.string().min(1),
+    approvalId: z.string().min(1).optional(),
   })
   .strict();
 
@@ -1140,6 +1151,9 @@ export interface CoreRouteServices {
   slashCommands: SlashCommandEngine;
   omnirouteAdapter: OmniRouteHttpAdapter;
   neokensAdapter: NeokensHttpAdapter;
+  agentRuntime: GovernedAgentRuntime;
+  modelGateway: CanonicalModelGateway;
+  toolGateway: ToolGateway;
   integrity: SystemIntegrityEngine;
   revenue: RevenueIntelligenceEngine;
   apex: ApexExecutiveEngine;
@@ -1153,6 +1167,7 @@ export interface CoreRouteServices {
   goalAutonomy: GoalAndAutonomyEngine;
   unifiedCommercial: UnifiedCommercialOsService;
   designShowroom: DesignShowroomService;
+  pushTokens: PushTokenService;
   wealthExpansion: WealthAndExpansionService;
   platformOps: UniversalPlatformOpsService;
   integrations: {
@@ -1165,6 +1180,49 @@ export interface CoreRouteServices {
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
+  /**
+   * C-008 gate for historical direct side-effect routes (external send,
+   * paid execution, publishing, financial commitment): a consumable
+   * hash/TTL/single-use approval, OR an authenticated workspace-owner
+   * direct action (explicitly audited as owner authorization). Non-owner
+   * actors without approval are blocked. Agent/autonomous execution never
+   * uses this helper — tool gateway/outbox always require approvals.
+   */
+  const requireApprovalOrOwnerDirect = async (params: {
+    workspaceId: string; actorUserId: string; approvalId?: string;
+    actionType: string; targetId: string; payload?: unknown; maxCostCents?: number;
+    /** false when a downstream governor consumes the approval (nexus paid
+     * jobs): route asserts validity, governor consumes single-use. */
+    consumeApproval?: boolean;
+  }): Promise<"approval_consumed" | "owner_direct"> => {
+    const membership = await services.workspaces.assertWorkspaceAccess(
+      params.workspaceId, params.actorUserId, "member");
+    if (params.approvalId) {
+      const gate = params.consumeApproval === false
+        ? services.governance.assertApprovedForExecution.bind(services.governance)
+        : services.governance.consumeApprovalForExecution.bind(services.governance);
+      await gate({
+        workspaceId: params.workspaceId, approvalId: params.approvalId,
+        consumedBy: params.actorUserId, actionType: params.actionType,
+        targetId: params.targetId,
+        ...(params.payload !== undefined ? { payload: params.payload } : {}),
+        ...(params.maxCostCents !== undefined ? { maxCostCents: params.maxCostCents } : {}),
+      });
+      return "approval_consumed";
+    }
+    if (membership.role === "owner") {
+      await services.governance.recordAudit({
+        workspaceId: params.workspaceId, actorId: params.actorUserId,
+        action: "owner_direct_authorization", resourceType: params.actionType,
+        resourceId: params.targetId, outcome: "allowed",
+        metadata: { maxCostCents: params.maxCostCents ?? 0 },
+      });
+      return "owner_direct";
+    }
+    throw new PolicyBlockedError(
+      `Action "${params.actionType}" requires a consumable owner approval (approvalId)`,
+      "APPROVAL_REQUIRED", 403);
+  };
   return [
     {
       method: "POST",
@@ -1183,12 +1241,129 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         );
         const owner = verifyOwnerLogin(body);
         const token = services.auth.signToken(owner.userId, 900);
+        // C-021: HttpOnly cookie for web + bearer in body for Android/API.
+        const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
+          process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
+        ctx.res.setHeader("Set-Cookie", buildSessionCookie(token, 900, secure));
         sendJson(ctx.res, 200, {
           token,
           tokenType: "Bearer",
           expiresInSeconds: 900,
           userId: owner.userId,
+          sessionCookie: "tri_session (HttpOnly, SameSite=Strict)",
         });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/auth/session",
+      handler: async (ctx) => {
+        // C-021 visible session state for web/Android (expiry countdown).
+        const principal = services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, {
+          userId: principal.userId,
+          issuedAt: principal.issuedAt,
+          expiresAt: principal.expiresAt,
+          expiresInSeconds: Math.max(0, principal.expiresAt - Math.floor(Date.now() / 1000)),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/auth/refresh",
+      handler: async (ctx) => {
+        // C-021 refresh with rotation: old token revoked immediately.
+        const presented = services.auth.tokenFromRequest(ctx.req);
+        if (!presented) {
+          throw new AuthorizationError("Missing session token to refresh");
+        }
+        const refreshed = services.auth.refreshToken(presented, 900);
+        const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
+          process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
+        ctx.res.setHeader("Set-Cookie", buildSessionCookie(refreshed.token, 900, secure));
+        sendJson(ctx.res, 200, {
+          token: refreshed.token,
+          tokenType: "Bearer",
+          expiresInSeconds: refreshed.expiresInSeconds,
+          userId: refreshed.principal.userId,
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/auth/logout",
+      handler: async (ctx) => {
+        // C-021 logout: revoke jti + clear cookie + revoke push tokens.
+        // Idempotent: an already-expired/absent session still clears state.
+        let revokedPushTokens = 0;
+        try {
+          const principal = services.auth.authenticateRequest(ctx.req);
+          services.auth.revokePrincipal(principal);
+          revokedPushTokens = await services.pushTokens.revokeAllForUser(principal.userId);
+        } catch { /* already logged out / expired: still clear cookie */ }
+        const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
+          process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
+        ctx.res.setHeader("Set-Cookie", buildClearSessionCookie(secure));
+        sendJson(ctx.res, 200, { loggedOut: true, revokedPushTokens });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/devices/push-token",
+      handler: async (ctx) => {
+        // C-015 FCM registration (hash-only storage; sending uncommissioned).
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({
+            platform: z.literal("android"),
+            token: z.string().min(32).max(4096),
+          }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const record = await services.pushTokens.register({
+          userId: principal.userId, platform: body.platform, token: body.token,
+        });
+        sendJson(ctx.res, 201, {
+          pushToken: {
+            id: record.id, platform: record.platform, tokenLast4: record.tokenLast4,
+            status: record.status, lastSeenAt: record.lastSeenAt,
+          },
+          pushSending: "uncommissioned_no_firebase_config",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/devices/push-token",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const records = await services.pushTokens.listForUser(principal.userId);
+        sendJson(ctx.res, 200, {
+          pushTokens: records.map((r) => ({
+            id: r.id, platform: r.platform, tokenLast4: r.tokenLast4,
+            status: r.status, createdAt: r.createdAt, lastSeenAt: r.lastSeenAt,
+          })),
+        });
+      },
+    },
+    {
+      method: "DELETE",
+      path: "/v1/devices/push-token",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({
+            token: z.string().min(32).max(4096).optional(),
+            id: z.string().min(1).max(128).optional(),
+          }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const revoked = await services.pushTokens.revoke({
+          userId: principal.userId,
+          ...(body.token ? { token: body.token } : {}),
+          ...(body.id ? { id: body.id } : {}),
+        });
+        sendJson(ctx.res, 200, { revoked });
       },
     },
     {
@@ -1282,16 +1457,13 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await services.flags.assertEnabled(FLAG_PAID_EXECUTION, body.workspaceId, {
             allowWhenUnregistered: true,
           });
-          if (body.approvalId) {
-            await services.governance.assertApprovedForExecution({
-              workspaceId: body.workspaceId,
-              approvalId: body.approvalId,
-              actionType: body.jobType,
-              targetId: body.idempotencyKey,
-              payload: body.payload,
-              maxCostCents: body.estimatedCostCents,
-            });
-          }
+          await requireApprovalOrOwnerDirect({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+            actionType: body.jobType, targetId: body.idempotencyKey,
+            payload: body.payload, maxCostCents: body.estimatedCostCents,
+            consumeApproval: false,
+          });
         }
         const job = await services.nexus.submitJob({
           workspaceId: body.workspaceId,
@@ -1368,6 +1540,17 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.flags.assertEnabled(FLAG_EXTERNAL_COMMS, body.workspaceId, {
           allowWhenUnregistered: true,
         });
+        // Approval is consumed inside HermesRouter after suppression/
+        // quiet-hours/transport checks, so policy blocks never burn it.
+        // Without an approvalId, only an audited owner-direct action passes.
+        if (!body.approvalId) {
+          await requireApprovalOrOwnerDirect({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            actionType: "hermes.dispatch", targetId: body.idempotencyKey,
+            payload: hermesDispatchApprovalPayload({
+              channel: body.channel, recipient: body.recipient, body: body.body }),
+          });
+        }
         const record = await services.hermes.dispatch({
           workspaceId: body.workspaceId,
           idempotencyKey: body.idempotencyKey,
@@ -1376,6 +1559,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           ...(body.subject !== undefined ? { subject: body.subject } : {}),
           body: body.body,
           respectQuietHours: body.respectQuietHours,
+          actorUserId: principal.userId,
+          ...(body.approvalId !== undefined
+            ? { approvalId: body.approvalId }
+            : { approvalAlreadyConsumed: true }),
         });
         sendJson(ctx.res, 201, { dispatch: record });
       },
@@ -1721,7 +1908,246 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/agents",
       handler: async (ctx) => {
         services.auth.authenticateRequest(ctx.req);
-        sendJson(ctx.res, 200, { agents: services.agents.list() });
+        // Back-compat: default lists the 5 core agents; ?scope=all lists
+        // core + 15 commercial specialists, ?scope=commercial only those.
+        const scope = ctx.url.searchParams.get("scope");
+        const all = services.agents.list();
+        const agents = scope === "all" ? all
+          : scope === "commercial"
+            ? all.filter((a) => COMMERCIAL_DEPARTMENT_MANIFESTS.some((c) => c.agentId === a.agentId))
+            : all.filter((a) => CORE_AGENT_MANIFESTS.some((c) => c.agentId === a.agentId));
+        sendJson(ctx.res, 200, { agents, totalRegistered: all.length });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agents/readiness",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { readiness: services.agentRuntime.readiness(),
+          tools: services.toolGateway.listTools(),
+          hermesTransports: services.hermes.transportStatus() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agents/run",
+      handler: async (ctx) => {
+        // B-001 governed LLM loop over HTTP. No approvedByOwner boolean:
+        // approval-gated tools consume single-use approvalIds only.
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({
+            workspaceId: z.string().min(1), agentId: z.string().min(1),
+            objective: z.string().min(1).max(8000), idempotencyKey: z.string().min(1),
+            tier: z.enum(["routine", "standard", "reasoning"]).default("routine"),
+            maxTurns: z.number().int().min(1).max(25).optional(),
+            maxToolCalls: z.number().int().min(0).max(25).optional(),
+            maxCostCents: z.number().int().min(0).max(500).optional(),
+            approvalIds: z.array(z.string().min(1)).max(25).default([]),
+            prepaidWalletVerified: z.boolean().default(false),
+            hermesSessionId: z.string().min(1).optional(),
+          }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        await services.emergency.assertNotHalted([
+          { scopeType: "workspace", scopeId: body.workspaceId },
+          { scopeType: "agent", scopeId: body.agentId },
+        ]);
+        const run = await services.agentRuntime.run({
+          agentId: body.agentId, workspaceId: body.workspaceId,
+          actorUserId: principal.userId, objective: body.objective,
+          idempotencyKey: body.idempotencyKey, tier: body.tier,
+          ...(body.maxTurns !== undefined ? { maxTurns: body.maxTurns } : {}),
+          ...(body.maxToolCalls !== undefined ? { maxToolCalls: body.maxToolCalls } : {}),
+          ...(body.maxCostCents !== undefined ? { maxCostCents: body.maxCostCents } : {}),
+          approvalIds: body.approvalIds,
+          prepaidWalletVerified: body.prepaidWalletVerified,
+          ...(body.hermesSessionId !== undefined ? { hermesSessionId: body.hermesSessionId } : {}),
+        });
+        sendJson(ctx.res, run.status === "completed" ? 200 : 409, { run });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/model-gateway/readiness",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { readiness: services.modelGateway.readiness() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/model-gateway/catalog/verify",
+      handler: async (ctx) => {
+        // B-002 re-verification against provider discovery (platform admin:
+        // it mutates the routable catalog for every workspace).
+        const principal = services.auth.authenticateRequest(ctx.req);
+        assertPlatformAdmin(principal.userId);
+        const catalogVerification = await services.modelGateway.verifyCatalogAgainstDiscovery();
+        sendJson(ctx.res, 200, { catalogVerification,
+          readiness: services.modelGateway.readiness() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/hermes/inbound",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({
+            workspaceId: z.string().min(1), channel: HermesChannelSchema,
+            sender: z.string().min(1), body: z.string().min(1).max(8000),
+            externalMessageId: z.string().min(1),
+            sessionId: z.string().min(1).optional(),
+          }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const receipt = await services.hermes.receiveInbound({
+          workspaceId: body.workspaceId, channel: body.channel, sender: body.sender,
+          body: body.body, externalMessageId: body.externalMessageId,
+          actorUserId: principal.userId,
+          ...(body.sessionId !== undefined ? { sessionId: body.sessionId } : {}),
+        });
+        sendJson(ctx.res, receipt.deduplicated ? 200 : 201, { receipt });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/hermes/sessions/recover",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({ workspaceId: z.string().min(1), sessionId: z.string().min(1) }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const recovered = await services.hermesSessions.recoverSession({
+          sessionId: body.sessionId, workspaceId: body.workspaceId,
+          actorUserId: principal.userId });
+        sendJson(ctx.res, 200, { recovered });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/hermes/sessions/recoverable",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const sessions = await services.hermesSessions.listRecoverableSessions(
+          workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { sessions });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/apex/decision-cycle",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({
+            workspaceId: z.string().min(1),
+            candidates: z.array(z.object({
+              title: z.string().min(1), jobType: z.string().min(1),
+              impactScore: z.number().min(0).max(100), riskScore: z.number().min(0).max(100),
+              estimatedCostCents: z.number().int().min(0).max(500),
+              deadlineDays: z.number().int().min(0).nullable().default(null),
+              requiresApproval: z.boolean().default(false),
+              rationale: z.string().min(1),
+            }).strict()).min(1).max(50),
+            enqueueTop: z.number().int().min(0).max(10).default(0),
+            approvalIds: z.record(z.string(), z.string().min(1)).default({}),
+            modelNarrative: z.object({
+              maxCostCents: z.number().int().min(0).max(500),
+              prepaidWalletVerified: z.boolean().default(false),
+              idempotencyKey: z.string().min(1),
+            }).strict().optional(),
+          }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const cycle = await services.apex.runExecutiveDecisionCycle({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          candidates: body.candidates, enqueueTop: body.enqueueTop,
+          approvalIds: body.approvalIds,
+          ...(body.modelNarrative !== undefined ? { modelNarrative: body.modelNarrative } : {}),
+        });
+        sendJson(ctx.res, 200, { cycle });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/apex/decisions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const kindParam = ctx.url.searchParams.get("kind");
+        const kinds = ["info", "recommendation", "proposed", "authorized",
+          "completed", "failed", "unverified"];
+        const decisions = await services.apex.listDecisionHistory({
+          workspaceId, actorUserId: principal.userId,
+          ...(kindParam && kinds.includes(kindParam)
+            ? { kind: kindParam as ApexDecisionKind } : {}),
+        });
+        const followUpsDue = await services.apex.listFollowUpsDue({
+          workspaceId, actorUserId: principal.userId });
+        sendJson(ctx.res, 200, { decisions, followUpsDue });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/apex/delegate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({
+            workspaceId: z.string().min(1), title: z.string().min(1),
+            jobType: z.string().min(1), assigneeAgentId: z.string().min(1),
+            rationale: z.string().min(1), requiresApproval: z.boolean().default(false),
+            approvalId: z.string().min(1).optional(),
+            dueAt: z.string().datetime().optional(),
+          }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const delegation = await services.apex.delegateDecision({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          title: body.title, jobType: body.jobType,
+          assigneeAgentId: body.assigneeAgentId, rationale: body.rationale,
+          requiresApproval: body.requiresApproval,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          ...(body.dueAt !== undefined ? { dueAt: body.dueAt } : {}),
+        });
+        sendJson(ctx.res, delegation.status === "delegated" ? 201 : 202, { delegation });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/apex/briefing/model",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(
+          z.object({
+            workspaceId: z.string().min(1),
+            briefingType: z.enum(["morning", "end_of_day"]).default("morning"),
+            language: z.enum(["es", "en"]).default("es"),
+            maxCostCents: z.number().int().min(0).max(500),
+            prepaidWalletVerified: z.boolean().default(false),
+            idempotencyKey: z.string().min(1),
+          }).strict(),
+          await readJsonBody(ctx.req),
+        );
+        const briefing = await services.apex.generateBriefing({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          briefingType: body.briefingType, language: body.language,
+          modelNarrative: { maxCostCents: body.maxCostCents,
+            prepaidWalletVerified: body.prepaidWalletVerified,
+            idempotencyKey: body.idempotencyKey },
+        });
+        sendJson(ctx.res, 200, { briefing });
       },
     },
     {
@@ -2069,6 +2495,17 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(CinemaMediaJobBodySchema, await readJsonBody(ctx.req));
+        if (body.estimatedCostCents > 0) {
+          await requireApprovalOrOwnerDirect({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+            actionType: "cinema.media_job", targetId: body.idempotencyKey,
+            payload: { campaignId: body.campaignId, provider: body.provider,
+              model: body.model, generationType: body.generationType,
+              estimatedCostCents: body.estimatedCostCents },
+            maxCostCents: body.estimatedCostCents,
+          });
+        }
         const job = await services.cinema.submitMediaJob({
           workspaceId: body.workspaceId,
           campaignId: body.campaignId,
@@ -2092,8 +2529,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(CinemaScheduleBodySchema, await readJsonBody(ctx.req));
+        await requireApprovalOrOwnerDirect({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "cinema.publication_schedule", targetId: body.idempotencyKey,
+          payload: { campaignId: body.campaignId, channel: body.channel,
+            approvedAssetId: body.approvedAssetId, scheduledForIso: body.scheduledForIso },
+        });
+        const { approvalId: _scheduleApprovalId, ...scheduleBody } = body;
         const schedule = await services.cinema.schedulePublication({
-          ...body,
+          ...scheduleBody,
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, schedule.deduplicated ? 200 : 201, { schedule });
@@ -3399,6 +3844,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               estimatedSaleContributionCents: z.number().int().min(0),
               conservativeSaleProbability: z.number().min(0).max(1),
               conceptSummary: z.string().min(1),
+              approvalId: z.string().min(1).optional(),
               rubric: z.object({
                 brandFidelity: z.number().min(0).max(100),
                 productFidelity: z.number().min(0).max(100),
@@ -3413,6 +3859,13 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             .strict(),
           await readJsonBody(ctx.req),
         );
+        await requireApprovalOrOwnerDirect({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "acquisition.preview.create", targetId: body.prospectId,
+          payload: { previewType: body.previewType, estimatedCostCents: body.estimatedCostCents },
+          maxCostCents: Math.min(body.estimatedCostCents, 500),
+        });
         const preview = await services.acquisition.generateCreativePreview({
           workspaceId: body.workspaceId,
           actorUserId: principal.userId,
@@ -3474,12 +3927,20 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               monthlyPriceCents: z.number().int().positive(),
               contractedDeliverablesPerPeriod: z.number().int().positive(),
               directCostCents: z.number().int().min(0),
+              approvalId: z.string().min(1).optional(),
             })
             .strict(),
           await readJsonBody(ctx.req),
         );
+        await requireApprovalOrOwnerDirect({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "acquisition.subscription.activate", targetId: body.offerCode,
+          payload: { customerName: body.customerName, monthlyPriceCents: body.monthlyPriceCents },
+        });
+        const { approvalId: _subApprovalId, ...subscriptionBody } = body;
         const subscription = await services.acquisition.activateSubscription({
-          ...body,
+          ...subscriptionBody,
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 201, { subscription });
@@ -3699,10 +4160,20 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               evidenceNote: z.string().min(3),
               verifiedPaymentId: z.string().min(1).optional(),
               proposalId: z.string().min(1).optional(),
+              approvalId: z.string().min(1).optional(),
             })
             .strict(),
           await readJsonBody(ctx.req),
         );
+        if (["Contacted", "Proposal Sent", "Paid", "Delivered", "Recurring Customer"]
+          .includes(body.targetStage)) {
+          await requireApprovalOrOwnerDirect({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+            actionType: "acquisition.stage.transition", targetId: body.prospectId,
+            payload: { targetStage: body.targetStage },
+          });
+        }
         const transition = await services.acquisition.transitionProspectStage({
           workspaceId: body.workspaceId,
           actorUserId: principal.userId,
@@ -3881,12 +4352,20 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
                     .strict(),
                 )
                 .min(1),
+              approvalId: z.string().min(1).optional(),
             })
             .strict(),
           await readJsonBody(ctx.req),
         );
+        await requireApprovalOrOwnerDirect({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "acquisition.delivery.manifest", targetId: body.orderId,
+          payload: { contractedDeliverables: body.contractedDeliverables },
+        });
+        const { approvalId: _deliveryApprovalId, ...manifestBody } = body;
         const manifest = await services.acquisition.generateDeliveryManifest({
-          ...body,
+          ...manifestBody,
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 201, { manifest });
@@ -3949,10 +4428,19 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               customerAuthorizationVerified: z.boolean(),
               publishingRestrictions: z.string().min(1).optional(),
               verifiedEvidenceSummary: z.string().optional(),
+              approvalId: z.string().min(1).optional(),
             })
             .strict(),
           await readJsonBody(ctx.req),
         );
+        if (body.ownershipType === "authorized_client_work") {
+          await requireApprovalOrOwnerDirect({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+            actionType: "acquisition.portfolio.register", targetId: body.title,
+            payload: { ownershipType: body.ownershipType, deliverableType: body.deliverableType },
+          });
+        }
         const item = await services.acquisition.registerPortfolioItem({
           workspaceId: body.workspaceId,
           actorUserId: principal.userId,
@@ -4134,11 +4622,19 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               sourceOfTruth: z.enum(["ghl", "triapp", "payment_processor"]),
               verifiedReadAfterWrite: z.boolean(),
               incomingVersion: z.number().int().positive().optional(),
+              approvalId: z.string().min(1).optional(),
             })
             .strict(),
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        await requireApprovalOrOwnerDirect({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "ghl.sync.register", targetId: body.internalEntityId,
+          payload: { entityType: body.entityType, externalEntityId: body.externalEntityId,
+            verifiedReadAfterWrite: body.verifiedReadAfterWrite },
+        });
         const record = await services.ghlSync.recordSyncMapping({
           workspaceId: body.workspaceId,
           locationId: body.locationId,
@@ -4764,9 +5260,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(
-          z.object({ workspaceId: z.string().min(1), funnelId: z.string().min(1) }).strict(),
+          z.object({ workspaceId: z.string().min(1), funnelId: z.string().min(1),
+            approvalId: z.string().min(1).optional() }).strict(),
           await readJsonBody(ctx.req),
         );
+        await requireApprovalOrOwnerDirect({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "funnel.publish", targetId: body.funnelId,
+          payload: { funnelId: body.funnelId },
+        });
         const published = await services.unifiedCommercial.publishFunnel(
           body.workspaceId,
           principal.userId,
@@ -6137,7 +6640,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               consentGranted: z.boolean().default(false),
             })
             .strict(),
-          await readJsonBody(ctx.req),
+          // C-014: photo data URLs need a route-scoped larger cap (the
+          // global 1 MiB limit silently made real photos impossible).
+          await readJsonBody(ctx.req, 15 * 1024 * 1024),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
         const analysis = body.photoDataUrl
