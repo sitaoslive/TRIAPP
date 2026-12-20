@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-20T21:58:03.960Z",
-  "headSha": "839dc0e",
-  "variableCount": 100,
+  "generatedAt": "2026-12-20T22:42:29.750Z",
+  "headSha": "7db14b8",
+  "variableCount": 121,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -698,6 +698,153 @@
     },
     {
       "name": "QUANT_LIVE_TRADING_AUTHORIZED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_MODEL_ID",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_REVISION",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_ENDPOINT_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_FREE_ONLY",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_MAX_CONTEXT_TOKENS",
+      "hasDefault": true,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_MAX_OUTPUT_TOKENS",
+      "hasDefault": true,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QWEN4_TIMEOUT_MS",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "AI_FREE_FIRST",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "AI_PAID_FALLBACK_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "AI_DAILY_BUDGET_USD",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "HF_TOKEN",
+      "hasDefault": true,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "SAPPER_CONCEPTS_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "SELLBIRD_OUTBOUND_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "MARKETING_SKILLS_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "EXTERNAL_PUBLICATION_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_OUTBOUND_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "SECURITY_DYNAMIC_TESTING_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "AGENT_AUTOMATION_MODE",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "AGENT_DAILY_SPEND_BUDGET_USD",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "GROWTH_DAILY_BUDGET_USD",
       "hasDefault": true,
       "secret": false,
       "failClosedWhenMissing": false,

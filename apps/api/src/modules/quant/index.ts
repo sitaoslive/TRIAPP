@@ -38,6 +38,21 @@ export * from "./orders.js";
 export * from "./experiments.js";
 export * from "./reporting.js";
 export * from "./bots.js";
+export * from "./division.js";
+export * from "./data-layer.js";
+export * from "./brokers.js";
+export * from "./strategy-spec.js";
+export * from "./research.js";
+export * from "./strategy-lab.js";
+export * from "./certification.js";
+export * from "./performance.js";
+export * from "./portfolio.js";
+export * from "./sentinel-controls.js";
+export * from "./oms.js";
+export * from "./orchestration.js";
+export * from "./persistence.js";
+export * from "./upstream.js";
+export * from "./quant-desk.js";
 
 export const ALL_STRATEGIES: Strategy[] = [...CORE_STRATEGIES, ...METHODOLOGY_STRATEGIES];
 

@@ -13,6 +13,13 @@ import {
   fetchQuantRiskPolicy,
   fetchQuantStatus,
   fetchQuantStrategies,
+  fetchQuantUpstream,
+  fetchQuantBrokers,
+  fetchQuantDesk,
+  fetchQuantDivision,
+  fetchQwen4Status,
+  fetchGrowthStatus,
+  fetchGrowthPilots,
   fetchRevenueBusinessTypes,
   fetchRevenueFinanceReport,
   fetchRevenueMarketplaces,
@@ -61,6 +68,7 @@ export function RevenueQuantWorkspace(props: {
   const [experiments, setExperiments] = useState<Array<{ id: string; strategyId: string; certified: boolean }>>([]);
   const [riskSummary, setRiskSummary] = useState<string | null>(null);
   const [backtestSummary, setBacktestSummary] = useState<string | null>(null);
+  const [fullSpecSummary, setFullSpecSummary] = useState<string | null>(null);
   const [royalty, setRoyalty] = useState<RoyaltyQuoteResponse["royaltyQuote"] | null>(null);
 
   const [bizType, setBizType] = useState("kdp_publishing");
@@ -103,13 +111,30 @@ export function RevenueQuantWorkspace(props: {
   }, [apiBaseUrl, workspaceId, bearerToken, bookBusinessId, selectedProjectId]);
 
   const loadQuant = useCallback(async () => {
-    const [status, strat, risk, botRes, exp] = await Promise.all([
+    const [status, strat, risk, botRes, exp, upstream, brokers, desk, division, qwen4, growth, pilots] = await Promise.all([
       fetchQuantStatus(apiBaseUrl, workspaceId, bearerToken),
       fetchQuantStrategies(apiBaseUrl, workspaceId, bearerToken),
       fetchQuantRiskPolicy(apiBaseUrl, workspaceId, bearerToken),
       fetchQuantBots(apiBaseUrl, workspaceId, bearerToken),
       fetchQuantExperiments(apiBaseUrl, workspaceId, bearerToken),
+      fetchQuantUpstream(apiBaseUrl, workspaceId, bearerToken),
+      fetchQuantBrokers(apiBaseUrl, workspaceId, bearerToken),
+      fetchQuantDesk(apiBaseUrl, workspaceId, bearerToken),
+      fetchQuantDivision(apiBaseUrl, workspaceId, bearerToken),
+      fetchQwen4Status(apiBaseUrl, workspaceId, bearerToken),
+      fetchGrowthStatus(apiBaseUrl, workspaceId, bearerToken),
+      fetchGrowthPilots(apiBaseUrl, workspaceId, bearerToken),
     ]);
+    setFullSpecSummary(
+      `Carm1ne6 upstream pinned ${upstream.pinnedSha.slice(0, 7)}: ${upstream.strategies.length} strategies / ` +
+      `${upstream.bots.length} bots / ${upstream.desks.length} desks (isolated adapter, none live-certified) · ` +
+      `brokers: ${brokers.brokers.map((b) => b.id).join(", ")} (not_configured, live disabled) · ` +
+      `${desk.coordinator}: ${desk.workflows.map((w) => w.cadence).join("/")} workflows · ` +
+      `division baseline USD 0 (deposits != revenue) · ` +
+      `Qwen4 ${qwen4.controlCenter.qwen4.modelId}: ${qwen4.config.status}, connected=${qwen4.controlCenter.qwen4.connected}, ` +
+      `free-only=${qwen4.config.freeOnly}, paid fallback=${qwen4.config.aiPaidFallbackEnabled}, budget USD ${qwen4.config.aiDailyBudgetUsd}/day. ` +
+      `${qwen4.honesty} Growth: ${growth.automationMode}, outbound=${growth.outboundEnabled}, publication=${growth.externalPublicationEnabled}, Sellbird ${growth.sellbirdLicenseReview}, pilots ${pilots.pilots.length} sandbox.`,
+    );
     setQuantStatus(status); setStrategies(strat.strategies); setBots(botRes.bots);
     setExperiments(exp.experiments);
     const limits = risk.riskLimits as { maxOrderNotional?: number; maxDailyLoss?: number; universe?: string[] };
@@ -450,6 +475,9 @@ export function RevenueQuantWorkspace(props: {
               ? "none registered yet."
               : experiments.map((e) => `${e.id} (${e.strategyId}${e.certified ? ", certified" : ""})`).join(" · ")}
           </p>
+
+          <h3>Full-spec: upstream, brokers, desk, division, Qwen4</h3>
+          <p className="muted">{fullSpecSummary ?? "not loaded"}</p>
 
           <h3>Emergency controls (owner-only)</h3>
           <div className="status-row">

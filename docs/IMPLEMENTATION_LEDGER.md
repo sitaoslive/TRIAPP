@@ -863,3 +863,33 @@ Data: migration 20261222000000, +30 tables (119), RLS isolation proven on
 ephemeral PostgreSQL 19. Routes 307. Vitest 381 passed/2 skipped, Python 30
 passed, coverage lines 87.05%. Live verified 0%, revenue USD 0, production
 NO-GO, Android compile BLOCKED (no JDK/SDK in sandbox).
+
+## 2026-12-20 — TRINITY QUANT full spec + Carm1ne6 + Qwen4 (sandbox verified)
+Gap-audit vs owner QUANT §§1-18 (truncated mid-§18), Carm1ne6 integration
+addition, and QWEN4 §§25-35; implemented only gaps on
+trinity-omni/revenue-quant-20261220: division accounting (§2), OSS
+evaluation of 12 repos + SBOM (§3, adopt none now), normalized market-data
+layer + broker adapters (§5/§15), strategy spec/lab/research (§6-8),
+certification gates + full performance analytics (§9-11), portfolio +
+SENTINEL controls + emergency expansion (§12-14), NEXUS OMS + APEX/HERMES
+orchestration + persistence mapping (§16-18), Carm1ne6 upstream re-audit
+(pinned 0338f66b88e6244a773ae98d2e17332cb0e8c92e, MIT, isolated adapter +
+original reimplementation, 14/10/10, none live-certified), Qwen/Qwen4-35B-A3B
+OmniRoute registration + free-first routing (not_configured, no verified
+free hosted inference, paid fallback off, budget USD 0). Routes 313,
+tables 119 (no schema change), env manifest 136. Paper default, live
+disabled everywhere, revenue USD 0, production NO-GO, Android compile
+BLOCKED (no JDK/SDK). Verification numbers in QUANT_FULL_SPEC_REPORT.md
+(implementation files dir).
+
+## 2026-12-20 — Business Growth / Sales / Marketing / Multi-Agent (sandbox verified)
+Upstreams audited read-only, never executed: Sapper V2 d6641ea (MIT,
+non-offensive concepts only), Sellbird b9787e4 (AGPL-3.0-only,
+awaiting_license_review, outbound disabled, independent compatible
+implementation), Marketing Skills 90606af (MIT, 53-skill registry derived).
+Implemented modules/growth: workforce/knowledge/learning, execution +
+automation (supervised default), marketing context/workflow/analytics/
+experimentation/finance, sales/compliance/CRM/GHL descriptors, SENTINEL
+QA + defensive security, pilots A-F sandbox, NL command mapping.
+Routes +4, env manifest 145. No outbound/publication/spend/offensive
+capability; revenue USD 0; production NO-GO; Android compile BLOCKED.

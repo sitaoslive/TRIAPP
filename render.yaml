@@ -105,6 +105,48 @@ envVarGroups:
         sync: false
       - key: QUANT_LIVE_TRADING_AUTHORIZED
         value: "false"
+      - key: SAPPER_CONCEPTS_ENABLED
+        value: "false"
+      - key: SELLBIRD_OUTBOUND_ENABLED
+        value: "false"
+      - key: MARKETING_SKILLS_ENABLED
+        value: "false"
+      - key: EXTERNAL_PUBLICATION_ENABLED
+        value: "false"
+      - key: TRINITY_OUTBOUND_ENABLED
+        value: "false"
+      - key: SECURITY_DYNAMIC_TESTING_ENABLED
+        value: "false"
+      - key: AGENT_AUTOMATION_MODE
+        value: "supervised"
+      - key: AGENT_DAILY_SPEND_BUDGET_USD
+        value: "0"
+      - key: GROWTH_DAILY_BUDGET_USD
+        value: "0"
+      - key: QWEN4_ENABLED
+        value: "false"
+      - key: QWEN4_MODEL_ID
+        value: "Qwen/Qwen4-35B-A3B"
+      - key: QWEN4_REVISION
+        sync: false
+      - key: QWEN4_ENDPOINT_URL
+        sync: false
+      - key: QWEN4_FREE_ONLY
+        value: "true"
+      - key: QWEN4_MAX_CONTEXT_TOKENS
+        value: "262144"
+      - key: QWEN4_MAX_OUTPUT_TOKENS
+        value: "8192"
+      - key: QWEN4_TIMEOUT_MS
+        value: "120000"
+      - key: AI_FREE_FIRST
+        value: "true"
+      - key: AI_PAID_FALLBACK_ENABLED
+        value: "false"
+      - key: AI_DAILY_BUDGET_USD
+        value: "0"
+      - key: HF_TOKEN
+        sync: false
       - key: OMNIROUTE_VERIFIED_MODELS_JSON
         sync: false
       - key: NEOKENS_VERIFIED_MODELS_JSON

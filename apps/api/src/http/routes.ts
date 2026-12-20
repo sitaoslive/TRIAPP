@@ -100,9 +100,20 @@ import {
   buildPilotCatalogue, generateAiDisclosure, importKdpReportCsv, reconcileKdpReport,
 } from "../modules/revenue-engine/index.js";
 import {
-  ALL_STRATEGIES, DEFAULT_RISK_LIMITS, QuantError, QuantService, analyzePerformance,
-  createBotAdapters, environmentOf, runBacktest, type RiskLimits,
+  ALL_STRATEGIES, DEFAULT_RISK_LIMITS, DESK_WORKFLOWS, OMNIROUTE_POLICY, QuantDivisionAccount,
+  QuantError, QuantService, SENTINEL_CHECKLIST, UPSTREAM_BOTS, UPSTREAM_DESKS, UPSTREAM_LICENSE,
+  UPSTREAM_PINNED_SHA, UPSTREAM_REPO, UPSTREAM_STRATEGIES, analyzePerformance, certificationMatrix,
+  createBotAdapters, environmentOf, listBrokerCapabilities, mapNaturalLanguageCommand, runBacktest,
+  type RiskLimits,
 } from "../modules/quant/index.js";
+import {
+  QWEN4_BENCHMARK_FIXTURES, QWEN4_CAPABILITY_TESTS, QWEN4_REGISTRY_ENTRY, parseQwen4Config,
+} from "../modules/providers/qwen4.js";
+import { buildControlCenterState } from "../modules/providers/model-routing.js";
+import {
+  DEFAULT_AUTOMATION_MODE, GROWTH_UPSTREAMS, SELLBIRD_LICENSE_REVIEW_STATUS,
+  SELLBIRD_OUTBOUND_ENABLED, growthRegistryCounts, mapGrowthCommand, runAllPilots,
+} from "../modules/growth/index.js";
 import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
 
 const CreateWorkspaceBodySchema = z
@@ -2610,6 +2621,142 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           ...input, createdAt: new Date().toISOString(),
         }));
         sendJson(ctx.res, 201, { experiment });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/upstream",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          repo: UPSTREAM_REPO, pinnedSha: UPSTREAM_PINNED_SHA, license: UPSTREAM_LICENSE,
+          integration: "isolated_adapter_original_reimplementation",
+          strategies: UPSTREAM_STRATEGIES, certificationMatrix: certificationMatrix(),
+          bots: UPSTREAM_BOTS, desks: UPSTREAM_DESKS,
+          honesty: "Upstream code is never executed or vendored; no strategy is live-certified; results not_run until independently reproduced.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/brokers",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          brokers: listBrokerCapabilities(), mode: quant.mode(), liveEnabled: quant.liveEnabled(),
+          honesty: "All brokers not_configured; paper first; live disabled; no credentials held by research models.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/desk",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          coordinator: "APEX Head of Quant Desk", mode: quant.mode(), liveEnabled: false,
+          workflows: DESK_WORKFLOWS, sentinelChecklist: SENTINEL_CHECKLIST, omniRoutePolicy: OMNIROUTE_POLICY,
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/division",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        const division = new QuantDivisionAccount({
+          riskBudget: { maxTradingCapital: 0, maxOperationalExpenses: 0, maxVerifiedLoss: 0 },
+        });
+        sendJson(ctx.res, 200, {
+          report: division.report(),
+          honesty: "Independent TRINITY QUANT division; deposits are not revenue; simulated P&L never combines with verified revenue; baseline USD 0.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/command/map",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, command: z.string().min(1).max(2000),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          mapped: mapNaturalLanguageCommand(body.command), executed: false,
+          honesty: "Mapping only; ambiguous or real-money language requires owner approval and never authorizes trades.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/model-gateway/qwen4",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const config = parseQwen4Config(process.env);
+        sendJson(ctx.res, 200, {
+          registry: QWEN4_REGISTRY_ENTRY, config,
+          controlCenter: buildControlCenterState({ mode: "auto", candidates: [] }),
+          capabilityTests: QWEN4_CAPABILITY_TESTS,
+          benchmarkFixtures: QWEN4_BENCHMARK_FIXTURES.map((f) => ({ id: f.id, status: "not_run" })),
+          honesty: "Qwen4 not_configured; never shown connected until real capability tests pass on a pinned revision; no verified free hosted inference; paid fallback disabled by default.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/growth/status",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          automationMode: DEFAULT_AUTOMATION_MODE,
+          outboundEnabled: false, externalPublicationEnabled: false,
+          sellbirdOutboundEnabled: SELLBIRD_OUTBOUND_ENABLED,
+          sellbirdLicenseReview: SELLBIRD_LICENSE_REVIEW_STATUS,
+          securityDynamicTestingEnabled: false,
+          dailySpendBudgetUsd: 0, verifiedRevenueUsd: 0,
+          registryCounts: growthRegistryCounts(),
+          honesty: "Supervised default; no outbound/publication/spend authorized; pipeline and simulated results are not revenue.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/growth/upstreams",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          upstreams: GROWTH_UPSTREAMS, registryCounts: growthRegistryCounts(),
+          honesty: "Upstreams audited read-only, never executed; Sapper concepts only (offensive excluded); Sellbird AGPL awaiting license review; Marketing Skills MIT registry.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/growth/pilots",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          pilots: runAllPilots(),
+          honesty: "Sandbox pilots A-F only; zero publication/outbound/spend/network side effects.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/growth/command/map",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, command: z.string().min(1).max(2000),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          mapped: mapGrowthCommand(body.command), executed: false,
+          honesty: "Mapping only; ambiguous or spend/publish/send language requires owner approval and never authorizes external action.",
+        });
       },
     },
     {

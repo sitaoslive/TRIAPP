@@ -1911,3 +1911,29 @@ export const runQuantBacktest = (
   input: { workspaceId: string; strategyId: string; initialCash: number; series: unknown[] },
 ) => rqRequest<{ backtest: { report: Record<string, number | string>; finalCash: number }; environment: string; note: string }>(
   apiBaseUrl, bearerToken, "/v1/quant/backtest", input);
+
+export const fetchQuantUpstream = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ repo: string; pinnedSha: string; strategies: unknown[]; bots: unknown[]; desks: unknown[]; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/quant/upstream?${rqWs(workspaceId)}`);
+export const fetchQuantBrokers = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ brokers: Array<{ id: string; displayName?: string }>; liveEnabled: boolean; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/quant/brokers?${rqWs(workspaceId)}`);
+export const fetchQuantDesk = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ coordinator: string; workflows: Array<{ cadence: string }>; liveEnabled: boolean }>(
+    apiBaseUrl, bearerToken, `/v1/quant/desk?${rqWs(workspaceId)}`);
+export const fetchQuantDivision = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ report: Record<string, unknown>; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/quant/division?${rqWs(workspaceId)}`);
+export const fetchQwen4Status = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ config: { status: string; enabled: boolean; freeOnly: boolean; aiPaidFallbackEnabled: boolean; aiDailyBudgetUsd: number };
+    controlCenter: { qwen4: { modelId: string; availability: string; connected: boolean; freeQuotaVerified: boolean; revisionPinned: boolean } };
+    honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/model-gateway/qwen4?${rqWs(workspaceId)}`);
+
+export const fetchGrowthStatus = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ automationMode: string; outboundEnabled: boolean; externalPublicationEnabled: boolean;
+    sellbirdLicenseReview: string; verifiedRevenueUsd: number; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/growth/status?${rqWs(workspaceId)}`);
+export const fetchGrowthPilots = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ pilots: Array<{ id: string; classification: string }>; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/growth/pilots?${rqWs(workspaceId)}`);
