@@ -28,6 +28,11 @@ const DESTRUCTIVE = [
   { name: "SET NOT NULL", re: /\bALTER\s+COLUMN\s+\w+\s+SET\s+NOT\s+NULL\b/i },
   { name: "TRUNCATE", re: /^\s*TRUNCATE\s+(TABLE\s+)?[\w."]/i },
   { name: "DROP POLICY", re: /\bDROP\s+POLICY\s+(?!IF\s+EXISTS)/i }, // IF EXISTS = idempotent recreate, not a contract step
+  { name: "DROP VIEW", re: /\bDROP\s+(MATERIALIZED\s+)?VIEW\b/i },
+  { name: "DROP FUNCTION", re: /\bDROP\s+FUNCTION\b/i },
+  { name: "DROP INDEX", re: /\bDROP\s+INDEX\b/i },
+  { name: "DROP CONSTRAINT", re: /\bDROP\s+CONSTRAINT\b/i },
+  { name: "DELETE FROM", re: /^\s*DELETE\s+FROM\b/i },
 ];
 
 export function scanMigrations(dir) {
@@ -67,6 +72,19 @@ const baseline = existsSync(baselinePath)
 const violations = findings
   .filter((f) => !f.approved && !baseline.has(key(f)))
   .map((f) => `${f.file}:${f.line} destructive ${f.kind} without expand-contract approval annotation`);
+
+// D-011: migrations from 20261221 onward must declare their class and
+// rollback path in header annotations (see EXPAND_CONTRACT_ROLLBACK.md).
+for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
+  if (file.slice(0, 8) < "20261221") continue;
+  const raw = readFileSync(resolve(migrationsDir, file), "utf8");
+  if (!/--\s*expand-contract:\s*(expand|contract-approved)\b/.test(raw)) {
+    violations.push(`${file}: missing '-- expand-contract: expand|contract-approved' annotation`);
+  }
+  if (!/--\s*rollback:/i.test(raw)) {
+    violations.push(`${file}: missing '-- rollback:' annotation`);
+  }
+}
 
 if (violations.length > 0) {
   console.error(JSON.stringify({ status: "failed", violations }, null, 2));
