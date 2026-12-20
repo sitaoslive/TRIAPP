@@ -1,5 +1,5 @@
 import type { DatabaseClient } from "../../db/types.js";
-import { ValidationError } from "../../errors/app-error.js";
+import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 export type FeatureFlagScope =
   | "global"
@@ -24,6 +24,12 @@ export interface FeatureFlagRecord {
  * Prompt 02 Section 12: Controlled Feature Activation.
  * Unverified or unregistered capabilities default to disabled (fail-closed).
  */
+/** Canonical kill-switch / activation keys consulted by production routes (D-002). */
+export const FLAG_PAID_EXECUTION = "paid_execution";
+export const FLAG_EXTERNAL_COMMS = "external_comms";
+export const FLAG_AUTONOMOUS_MISSIONS = "autonomous_missions";
+export const FLAG_COMMERCE_CHECKOUT = "commerce_checkout";
+
 export class FeatureFlagService {
   private readonly db: DatabaseClient;
 
@@ -102,5 +108,50 @@ export class FeatureFlagService {
       [flagKey, scopeType, scopeId],
     );
     return Boolean(res.rows[0]?.enabled);
+  }
+
+  /**
+   * D-002 kill switch: throws unless the flag is explicitly enabled for the
+   * workspace (and not globally disabled). Routes for paid/external actions
+   * call this so flags actually govern execution. To avoid breaking
+   * unconfigured deployments silently, callers may pass
+   * `allowWhenUnregistered` only for non-spending paths.
+   */
+  public async assertEnabled(
+    flagKey: string,
+    workspaceId: string,
+    options: { allowWhenUnregistered?: boolean } = {},
+  ): Promise<void> {
+    const globalRow = await this.db.query<{ enabled: boolean | number }>(
+      `SELECT enabled FROM feature_flags WHERE flag_key = $1 AND scope_type = 'global' AND scope_id = 'global'`,
+      [flagKey],
+    );
+    if (globalRow.rows[0] && !Boolean(globalRow.rows[0].enabled)) {
+      throw new PolicyBlockedError(
+        `Feature flag "${flagKey}" is globally disabled (kill switch)`,
+        "EMERGENCY_HALT_ACTIVE",
+        403,
+      );
+    }
+    const res = await this.db.query<{ enabled: boolean | number }>(
+      `SELECT enabled FROM feature_flags WHERE flag_key = $1 AND scope_type = 'workspace' AND scope_id = $2`,
+      [flagKey, workspaceId],
+    );
+    const row = res.rows[0];
+    if (!row) {
+      if (options.allowWhenUnregistered) return;
+      throw new PolicyBlockedError(
+        `Feature flag "${flagKey}" is not enabled for this workspace (fail-closed)`,
+        "EMERGENCY_HALT_ACTIVE",
+        403,
+      );
+    }
+    if (!Boolean(row.enabled)) {
+      throw new PolicyBlockedError(
+        `Feature flag "${flagKey}" is disabled for this workspace`,
+        "EMERGENCY_HALT_ACTIVE",
+        403,
+      );
+    }
   }
 }

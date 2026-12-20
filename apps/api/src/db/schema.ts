@@ -276,7 +276,11 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   decided_by TEXT,
   decision_reason TEXT,
   created_at TEXT NOT NULL,
-  decided_at TEXT
+  decided_at TEXT,
+  payload_hash TEXT,
+  expires_at TEXT,
+  consumed_at TEXT,
+  consumed_by TEXT
 );
 
 CREATE TABLE IF NOT EXISTS model_usage_logs (
@@ -1300,8 +1304,36 @@ CREATE TABLE IF NOT EXISTS design_showroom_shares (
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS prepaid_wallets (
+  provider TEXT PRIMARY KEY,
+  balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+  verified_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_budget_reservations_status_created
+  ON budget_reservations (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_financial_transactions_ws_category_ref
+  ON financial_transactions (workspace_id, category, external_ref);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_financial_transactions_replay_guard
+  ON financial_transactions (workspace_id, category, external_ref)
+  WHERE external_ref IS NOT NULL
+    AND category IN ('refund', 'chargeback', 'gross_sale', 'collected_revenue');
+CREATE INDEX IF NOT EXISTS idx_approval_requests_ws_status
+  ON approval_requests (workspace_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_memory_records_ws_archived
+  ON memory_records (workspace_id, archived, created_at);
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {
   await db.exec(CORE_SQLITE_SCHEMA);
+  // C-008: approval binding/expiry/single-use columns on pre-existing DBs.
+  for (const col of ["payload_hash", "expires_at", "consumed_at", "consumed_by"]) {
+    if (db.engine === "postgres") {
+      await db.exec(`ALTER TABLE approval_requests ADD COLUMN IF NOT EXISTS ${col} TEXT`);
+    } else {
+      await db.exec(`ALTER TABLE approval_requests ADD COLUMN ${col} TEXT`).catch(() => undefined);
+    }
+  }
 }

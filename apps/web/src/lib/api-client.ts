@@ -5,6 +5,62 @@ import {
   type HealthReadyResponse,
 } from "@triapp/contracts";
 
+/**
+ * C-012/C-021: every API call has a hard timeout + abort, and an expired
+ * owner session is cleared before any authenticated call is attempted.
+ * Errors are thrown to callers (never swallowed silently).
+ */
+export const API_TIMEOUT_MS = 20_000;
+export async function apiFetch(
+  input: string, init: RequestInit = {}, timeoutMs: number = API_TIMEOUT_MS,
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (headers.has("authorization")) {
+    const session = loadOwnerSession();
+    // Only enforce when a stored session exists and has expired; explicit
+    // tokens in tests/kiosk flows without stored session still go through
+    // and the server remains the authority (401 surfaces to the caller).
+    if (session === null && typeof window !== "undefined" &&
+        window.sessionStorage.getItem("triapp.owner.session") !== null) {
+      throw new Error("Owner session expired; log in again (fail-closed).");
+    }
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onCallerAbort = () => controller.abort();
+  init.signal?.addEventListener("abort", onCallerAbort, { once: true });
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted && !init.signal?.aborted) {
+      throw new Error(`API request timed out after ${timeoutMs}ms: ${input.split("?")[0]}`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    init.signal?.removeEventListener("abort", onCallerAbort);
+  }
+}
+
+/** C-012: settle panels independently; failures are reported per panel. */
+export async function settlePanels<T extends Record<string, Promise<unknown>>>(
+  panels: T,
+): Promise<{ values: { [K in keyof T]: Awaited<T[K]> | null }; errors: string[] }> {
+  const entries = Object.entries(panels);
+  const settled = await Promise.allSettled(entries.map(([, v]) => v));
+  const values = {} as { [K in keyof T]: Awaited<T[K]> | null };
+  const errors: string[] = [];
+  settled.forEach((r, i) => {
+    const key = entries[i]![0] as keyof T;
+    if (r.status === "fulfilled") values[key] = r.value as Awaited<T[typeof key]>;
+    else {
+      values[key] = null;
+      errors.push(`${String(key)}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
+    }
+  });
+  return { values, errors };
+}
+
 export interface LiveBackendProbe {
   live: HealthLiveResponse | null;
   ready: HealthReadyResponse | null;
@@ -14,19 +70,20 @@ export interface LiveBackendProbe {
 export async function probeBackendHealth(apiBaseUrl: string): Promise<LiveBackendProbe> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
   try {
-    const [liveRes, readyRes] = await Promise.all([
-      fetch(`${normalized}/health/live`, { cache: "no-store" }),
-      fetch(`${normalized}/health/ready`, { cache: "no-store" }),
+    const [liveR, readyR] = await Promise.allSettled([
+      apiFetch(`${normalized}/health/live`, { cache: "no-store" }),
+      apiFetch(`${normalized}/health/ready`, { cache: "no-store" }),
     ]);
-
-    const liveJson = (await liveRes.json()) as unknown;
-    const readyJson = (await readyRes.json()) as unknown;
-
-    return {
-      live: HealthLiveResponseSchema.parse(liveJson),
-      ready: HealthReadyResponseSchema.parse(readyJson),
-      error: null,
-    };
+    const errors: string[] = [];
+    let live: HealthLiveResponse | null = null;
+    let ready: HealthReadyResponse | null = null;
+    if (liveR.status === "fulfilled") {
+      live = HealthLiveResponseSchema.parse(await liveR.value.json());
+    } else errors.push(`live: ${liveR.reason instanceof Error ? liveR.reason.message : "unreachable"}`);
+    if (readyR.status === "fulfilled") {
+      ready = HealthReadyResponseSchema.parse(await readyR.value.json());
+    } else errors.push(`ready: ${readyR.reason instanceof Error ? readyR.reason.message : "unreachable"}`);
+    return { live, ready, error: errors.length ? errors.join("; ") : null };
   } catch (err) {
     return {
       live: null,
@@ -53,7 +110,7 @@ export async function fetchCapabilitySnapshot(
   bearerToken: string,
 ): Promise<CapabilitySnapshotResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/capabilities?workspaceId=${encodeURIComponent(workspaceId)}`,
     {
       cache: "no-store",
@@ -80,7 +137,7 @@ export async function fetchWorkspaces(
   bearerToken: string,
 ): Promise<WorkspaceListResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/workspaces`, {
+  const res = await apiFetch(`${normalized}/v1/workspaces`, {
     cache: "no-store",
     headers: { authorization: `Bearer ${bearerToken}` },
   });
@@ -107,7 +164,7 @@ export async function sendJarvisCommand(
   bearerToken: string,
 ): Promise<JarvisCommandApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/jarvis/command`, {
+  const res = await apiFetch(`${normalized}/v1/jarvis/command`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -139,7 +196,7 @@ export async function fetchRoutingDashboard(
   bearerToken: string,
 ): Promise<RoutingDashboardResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/agent-manager/dashboard?workspaceId=${encodeURIComponent(workspaceId)}`,
     {
       cache: "no-store",
@@ -186,7 +243,7 @@ export async function fetchIntegrityDashboard(
   bearerToken: string,
 ): Promise<IntegrityDashboardResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/integrity/dashboard?workspaceId=${encodeURIComponent(workspaceId)}`,
     {
       cache: "no-store",
@@ -205,7 +262,7 @@ export async function triggerSyntheticProbes(
   bearerToken: string,
 ): Promise<void> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/integrity/synthetic-probe`, {
+  const res = await apiFetch(`${normalized}/v1/integrity/synthetic-probe`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -249,7 +306,7 @@ export async function fetchApexBriefing(
   language: "es" | "en" = "es",
 ): Promise<ApexBriefingApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/apex/briefing?workspaceId=${encodeURIComponent(workspaceId)}&type=morning&lang=${language}`,
     {
       cache: "no-store",
@@ -276,7 +333,7 @@ export async function fetchIntegrationsHealth(
   bearerToken: string,
 ): Promise<IntegrationsHealthApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/integrations/health`, {
+  const res = await apiFetch(`${normalized}/v1/integrations/health`, {
     cache: "no-store",
     headers: { authorization: `Bearer ${bearerToken}` },
   });
@@ -302,7 +359,7 @@ export async function fetchRevenueOffers(
   bearerToken: string,
 ): Promise<RevenueOffersApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/revenue/offers?workspaceId=${encodeURIComponent(workspaceId)}`,
     {
       cache: "no-store",
@@ -334,7 +391,7 @@ export async function runGovernedProtocolCheck(
   bearerToken: string,
 ): Promise<ProtocolExecutionApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/protocol/execute`, {
+  const res = await apiFetch(`${normalized}/v1/protocol/execute`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -373,7 +430,7 @@ export async function fetchSkillFactoryDashboard(
   bearerToken: string,
 ): Promise<SkillFactoryDashboardApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/skill-factory/dashboard?workspaceId=${encodeURIComponent(workspaceId)}`,
     {
       cache: "no-store",
@@ -401,7 +458,7 @@ export async function fetchSkillTemplates(
   bearerToken: string,
 ): Promise<AutomationTemplateApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/skill-factory/templates`, {
+  const res = await apiFetch(`${normalized}/v1/skill-factory/templates`, {
     cache: "no-store",
     headers: { authorization: `Bearer ${bearerToken}` },
   });
@@ -418,7 +475,7 @@ export async function emergencyPauseWorkspaceSkills(
   bearerToken: string,
 ): Promise<{ paused: { pausedCount: number; scope: string; workspaceId: string } }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/skill-factory/emergency/pause`, {
+  const res = await apiFetch(`${normalized}/v1/skill-factory/emergency/pause`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -452,7 +509,7 @@ export async function autoBuildSkillFromRequest(
   bearerToken: string,
 ): Promise<AutoBuildSkillApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/skill-factory/auto-build`, {
+  const res = await apiFetch(`${normalized}/v1/skill-factory/auto-build`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -473,7 +530,7 @@ export async function runDueSkillSchedules(
   bearerToken: string,
 ): Promise<{ run: { dueFound: number; executed: number } }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/skill-factory/schedules/run-due`, {
+  const res = await apiFetch(`${normalized}/v1/skill-factory/schedules/run-due`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -501,7 +558,7 @@ export async function fetchRenderReadiness(
   bearerToken: string,
 ): Promise<RenderReadinessApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/render/readiness`, {
+  const res = await apiFetch(`${normalized}/v1/render/readiness`, {
     cache: "no-store",
     headers: { authorization: `Bearer ${bearerToken}` },
   });
@@ -523,7 +580,7 @@ export async function fetchWorkflowCatalog(
   bearerToken: string,
 ): Promise<NativeWorkflowCatalogApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/workflows/catalog`, {
+  const res = await apiFetch(`${normalized}/v1/workflows/catalog`, {
     cache: "no-store",
     headers: { authorization: `Bearer ${bearerToken}` },
   });
@@ -557,7 +614,7 @@ export async function fetchAcquisitionDashboard(
   bearerToken: string,
 ): Promise<AcquisitionDashboardApiResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/acquisition/dashboard?workspaceId=${encodeURIComponent(workspaceId)}`,
     {
       cache: "no-store",
@@ -582,7 +639,7 @@ export async function upsertProspectBusiness(
   bearerToken: string,
 ): Promise<{ prospect: { id: string; canonicalDomain: string; deduplicated: boolean } }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/acquisition/prospects`, {
+  const res = await apiFetch(`${normalized}/v1/acquisition/prospects`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -605,7 +662,7 @@ export async function fetchRealtimeEventStreamSnapshot(
   bearerToken: string,
 ): Promise<{ contentType: string; rawSsePayload: string }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/events/stream?workspaceId=${encodeURIComponent(workspaceId)}&once=true`,
     {
       cache: "no-store",
@@ -635,7 +692,7 @@ export async function fetchPlatformCapabilityRegistry(
   }>;
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/integrity/capabilities?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -667,7 +724,7 @@ export async function explainWorkspaceKnowledge(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/memory/explain`, {
+  const res = await apiFetch(`${normalized}/v1/memory/explain`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -696,7 +753,7 @@ export async function fetchGhlCapabilityMatrix(
   capabilities: Array<{ capability: string; support: string; sourceOfTruth: string }>;
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/ghl/capabilities`, {
+  const res = await apiFetch(`${normalized}/v1/ghl/capabilities`, {
     cache: "no-store",
     headers: { authorization: `Bearer ${bearerToken}` },
   });
@@ -717,7 +774,7 @@ export async function fetchAutonomousScheduleCatalog(
   schedules: Array<{ scheduleKey: string; name: string; cronExpression: string }>;
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/schedules/catalog`, {
+  const res = await apiFetch(`${normalized}/v1/schedules/catalog`, {
     cache: "no-store",
     headers: { authorization: `Bearer ${bearerToken}` },
   });
@@ -744,7 +801,7 @@ export async function createYouTubeProductionPlan(
   bearerToken: string,
 ): Promise<{ plan: { id: string; rightsValidated: boolean; revenueStatus: string } }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/youtube/plans`, {
+  const res = await apiFetch(`${normalized}/v1/youtube/plans`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -768,7 +825,7 @@ export async function exportSkillPackage(
   bearerToken: string,
 ): Promise<{ package: { skillKey: string; version: string; skillMarkdown: string } }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/skill-factory/packages/export?workspaceId=${encodeURIComponent(workspaceId)}&skillKey=${encodeURIComponent(skillKey)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -792,7 +849,7 @@ export async function runSkillTestLabFixtures(
   report: { externalSideEffectsBlocked: boolean; actualCostCents: number; passedCases: number; totalCases: number };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/skill-factory/test-lab/run`, {
+  const res = await apiFetch(`${normalized}/v1/skill-factory/test-lab/run`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -821,7 +878,7 @@ export async function analyzeSkillDependencyImpact(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/skill-factory/dependencies/impact?workspaceId=${encodeURIComponent(workspaceId)}&capabilityId=${encodeURIComponent(capabilityId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -852,7 +909,7 @@ export async function fetchAcquisitionProspects(
   }>;
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/acquisition/prospects?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -887,7 +944,7 @@ export async function fetchSevenDayPilotReport(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/acquisition/pilot/report?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -924,7 +981,7 @@ export async function fetchUniversalInbox(
   }>;
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/inbox?workspaceId=${encodeURIComponent(workspaceId)}&unreadOnly=${String(unreadOnly)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -958,7 +1015,7 @@ export async function fetchCustomer360(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/customers/360?workspaceId=${encodeURIComponent(workspaceId)}&customerId=${encodeURIComponent(customerId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -987,7 +1044,7 @@ export async function runGlobalSearch(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/search/global`, {
+  const res = await apiFetch(`${normalized}/v1/search/global`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -1021,7 +1078,7 @@ export async function fetchWealthCenterReport(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/wealth/center?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1050,7 +1107,7 @@ export async function fetchCommercialReadiness(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/wealth/readiness?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1080,7 +1137,7 @@ export async function fetchWeeklyExecutiveReview(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/wealth/weekly-review?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1110,7 +1167,7 @@ export async function captureOwnerIdea(
   duplicateDetected: boolean;
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/wealth/ideas`, {
+  const res = await apiFetch(`${normalized}/v1/wealth/ideas`, {
     method: "POST",
     cache: "no-store",
     headers: {
@@ -1149,7 +1206,7 @@ export async function fetchExecutionTraces(
   }>;
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/observability/traces?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1181,7 +1238,7 @@ export async function fetchDisasterRecoveryStatus(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/observability/dr-status?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1211,7 +1268,7 @@ export async function fetchTraceIntelligenceAnalysis(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/observability/traces/analyze?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1240,7 +1297,7 @@ export async function fetchAgenticCommerceCatalog(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/agentic-commerce/catalog?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1271,7 +1328,7 @@ export async function fetchCreativeTasteProfile(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/learning/creative-taste/profile?workspaceId=${encodeURIComponent(workspaceId)}&brandProfile=${encodeURIComponent(brandProfile)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1306,7 +1363,7 @@ export async function fetchCorrelatedIncidents(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/observability/incidents/correlate?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1345,7 +1402,7 @@ export async function fetchSecurityPosture(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/sentinel/security-posture?workspaceId=${encodeURIComponent(workspaceId)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1416,7 +1473,7 @@ export async function fetchShowroomCatalog(
   bearerToken: string,
 ): Promise<ShowroomCatalogResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(
+  const res = await apiFetch(
     `${normalized}/v1/showroom/catalog?workspaceId=${encodeURIComponent(workspaceId)}&brandPreset=${encodeURIComponent(brandPreset)}`,
     { cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` } },
   );
@@ -1442,7 +1499,7 @@ export async function recommendShowroomLayout(
   bearerToken: string,
 ): Promise<ShowroomRecommendationResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/showroom/recommend`, {
+  const res = await apiFetch(`${normalized}/v1/showroom/recommend`, {
     method: "POST",
     cache: "no-store",
     headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
@@ -1480,7 +1537,7 @@ export async function saveShowroomSession(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/showroom/sessions`, {
+  const res = await apiFetch(`${normalized}/v1/showroom/sessions`, {
     method: "POST",
     cache: "no-store",
     headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
@@ -1507,7 +1564,7 @@ export async function createShowroomShareQr(
   bearerToken: string,
 ): Promise<{ share: { shareId: string; shareToken: string; expiresAt: string; readOnly: true } }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/showroom/shares`, {
+  const res = await apiFetch(`${normalized}/v1/showroom/shares`, {
     method: "POST",
     cache: "no-store",
     headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
@@ -1523,7 +1580,7 @@ export async function createShowroomShareQr(
 
 export async function analyzeShowroomRoom(
   apiBaseUrl: string,
-  input: { workspaceId: string; currentRoom: string; notes?: string; hasPhoto?: boolean },
+  input: { workspaceId: string; currentRoom: string; notes?: string; hasPhoto?: boolean; photoDataUrl?: string; consentGranted?: boolean },
   bearerToken: string,
 ): Promise<{
   analysis: {
@@ -1534,10 +1591,11 @@ export async function analyzeShowroomRoom(
     materials: string[];
     reason: string;
     confidence: "media" | "referencia";
+    source?: "notes_only" | "authorized_vision_provider";
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/showroom/analyze-room`, {
+  const res = await apiFetch(`${normalized}/v1/showroom/analyze-room`, {
     method: "POST",
     cache: "no-store",
     headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
@@ -1580,7 +1638,7 @@ export async function convertShowroomToLeadAndOrder(
   };
 }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
-  const res = await fetch(`${normalized}/v1/showroom/convert-to-order`, {
+  const res = await apiFetch(`${normalized}/v1/showroom/convert-to-order`, {
     method: "POST",
     cache: "no-store",
     headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
@@ -1597,4 +1655,54 @@ export async function convertShowroomToLeadAndOrder(
       status: "lead_captured" | "lead_and_order_created";
     };
   };
+}
+
+export interface OwnerLoginResponse { token: string; tokenType: string; expiresInSeconds: number; userId: string }
+
+/** A-003/C-010: owner login against env-configured server credential. Fail-closed. */
+export async function loginOwner(apiBaseUrl: string, email: string, password: string): Promise<OwnerLoginResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await apiFetch(`${normalized}/v1/auth/login`, {
+    method: "POST", cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error(`Owner login failed with HTTP ${res.status}`);
+  return (await res.json()) as OwnerLoginResponse;
+}
+
+const SESSION_KEY = "triapp.owner.session";
+export interface OwnerSession { token: string; expiresAtEpochMs: number; userId: string }
+export function saveOwnerSession(session: OwnerSession): void {
+  try { window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* in-memory only */ }
+}
+export function loadOwnerSession(nowEpochMs: number = Date.now()): OwnerSession | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as OwnerSession;
+    if (!parsed.token || parsed.expiresAtEpochMs <= nowEpochMs) { clearOwnerSession(); return null; }
+    return parsed;
+  } catch { return null; }
+}
+export function sessionSecondsRemaining(
+  session: OwnerSession | null, nowEpochMs: number = Date.now(),
+): number {
+  if (!session) return 0;
+  return Math.max(0, Math.floor((session.expiresAtEpochMs - nowEpochMs) / 1000));
+}
+export function clearOwnerSession(): void {
+  try { window.sessionStorage.removeItem(SESSION_KEY); } catch { /* noop */ }
+}
+
+/** A-018/C-013: public showroom share resolve — share token only, no bearer/workspace. */
+export async function resolveShowroomShare(apiBaseUrl: string, shareToken: string): Promise<{ share: unknown }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await apiFetch(`${normalized}/v1/showroom/shares/resolve`, {
+    method: "POST", cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ shareToken }),
+  });
+  if (!res.ok) throw new Error(`Share resolve failed with HTTP ${res.status}`);
+  return (await res.json()) as { share: unknown };
 }

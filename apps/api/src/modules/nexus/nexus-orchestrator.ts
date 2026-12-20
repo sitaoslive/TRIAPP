@@ -22,6 +22,8 @@ export interface SubmitNexusJobInput {
   estimatedCostCents: number;
   provider?: string;
   prepaidWalletVerified?: boolean;
+  approvalId?: string;
+  actorUserId?: string;
   now?: Date;
 }
 
@@ -70,6 +72,13 @@ export class NexusOrchestrator {
         provider: input.provider.trim(),
         estimatedCostCents: input.estimatedCostCents,
         prepaidWalletVerified: input.prepaidWalletVerified ?? false,
+        ...(input.approvalId !== undefined ? {
+          approvalId: input.approvalId,
+          approvalActionType: input.jobType.trim(),
+          approvalTargetId: input.idempotencyKey.trim(),
+          approvalPayload: input.payload,
+        } : {}),
+        ...(input.actorUserId !== undefined ? { actorUserId: input.actorUserId } : {}),
         ...(input.now !== undefined ? { now: input.now } : {}),
       });
       reservationId = reservation.id;
@@ -135,7 +144,7 @@ export class NexusOrchestrator {
       const candidate = await tx.query<{ id: string }>(
         `SELECT id FROM nexus_jobs
          WHERE workspace_id = $1
-           AND (status = 'pending' OR (status = 'leased' AND lease_expires_at <= $2))
+           AND ((status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= $2)) OR (status = 'leased' AND lease_expires_at <= $2))
          ORDER BY created_at ASC
          LIMIT 1`,
         [workspaceId, nowIso],
@@ -181,7 +190,7 @@ export class NexusOrchestrator {
         `UPDATE nexus_jobs
          SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
          WHERE id = $4 AND workspace_id = $5
-           AND (status = 'pending' OR (status = 'leased' AND lease_expires_at <= $3))`,
+           AND ((status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= $3)) OR (status = 'leased' AND lease_expires_at <= $3))`,
         [workerId.trim(), leaseExpiresAt, nowIso, jobId, workspaceId],
       );
       if (updated.rowCount === 0) {
@@ -250,27 +259,67 @@ export class NexusOrchestrator {
     workerId: string;
     errorMessage: string;
     releaseBudget?: boolean;
+    retryable?: boolean;
+    attempt?: number;
+    maxAttempts?: number;
     now?: Date;
-  }): Promise<NexusJob> {
+  }): Promise<NexusJob & { retryScheduled: boolean; nextAttemptAt: string | null }> {
     const job = await this.getJob(params.workspaceId, params.jobId);
     if (job.status !== "leased" || job.leasedBy !== params.workerId) {
       throw new ConflictError("Job is not actively leased by this worker");
     }
-
-    if (job.reservationId !== null && (params.releaseBudget ?? true)) {
-      await this.financialGovernor.releaseReservation(params.workspaceId, job.reservationId);
-    }
-
+    const attempt = Math.max(1, Math.floor(params.attempt ?? 1));
+    const maxAttempts = Math.max(1, Math.min(params.maxAttempts ?? 5, 20));
+    const willRetry = (params.retryable ?? false) && attempt < maxAttempts;
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
-    await this.db.query(
-      `UPDATE nexus_jobs
-       SET status = 'failed', last_error = $1, lease_expires_at = NULL, updated_at = $2
-       WHERE id = $3 AND workspace_id = $4`,
-      [params.errorMessage.slice(0, 1000), nowIso, params.jobId, params.workspaceId],
-    );
+    const nextAttemptAt = willRetry
+      ? new Date(now.getTime() + Math.min(3600, 5 * 2 ** (attempt - 1)) * 1000).toISOString()
+      : null;
+    const stored = `attempt:${attempt}/${maxAttempts}:${params.errorMessage}`.slice(0, 1000);
+    if (job.reservationId !== null && (params.releaseBudget ?? true) && !willRetry) {
+      await this.financialGovernor.releaseReservation(params.workspaceId, job.reservationId);
+    }
+    if (willRetry) {
+      await this.db.query(
+        `UPDATE nexus_jobs SET status = 'pending', leased_by = NULL, lease_expires_at = $1,
+                last_error = $2, updated_at = $3 WHERE id = $4 AND workspace_id = $5`,
+        [nextAttemptAt, stored, nowIso, params.jobId, params.workspaceId],
+      );
+    } else {
+      const terminal = params.retryable ? `dead_letter:${stored}`.slice(0, 1000) : stored;
+      await this.db.withTransaction(async (tx) => {
+        await tx.query(
+          `UPDATE nexus_jobs SET status = 'failed', last_error = $1, lease_expires_at = NULL,
+                  updated_at = $2 WHERE id = $3 AND workspace_id = $4`,
+          [terminal, nowIso, params.jobId, params.workspaceId],
+        );
+        await this.outbox.enqueue({
+          eventId: `nexus.job.dead_letter:${params.jobId}`,
+          workspaceId: params.workspaceId,
+          eventType: "nexus.job.dead_letter",
+          payload: { jobId: params.jobId, attempt, error: params.errorMessage.slice(0, 500) },
+          now,
+        }, tx);
+      });
+    }
+    const updated = await this.getJob(params.workspaceId, params.jobId);
+    return { ...updated, retryScheduled: willRetry, nextAttemptAt };
+  }
 
-    return this.getJob(params.workspaceId, params.jobId);
+  public async extendLease(params: {
+    workspaceId: string; jobId: string; workerId: string; leaseSeconds?: number; now?: Date;
+  }): Promise<string> {
+    const now = params.now ?? new Date();
+    const expires = new Date(now.getTime() + (params.leaseSeconds ?? 60) * 1000).toISOString();
+    const res = await this.db.query(
+      `UPDATE nexus_jobs SET lease_expires_at = $1, updated_at = $2
+       WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5`,
+      [expires, now.toISOString(), params.jobId, params.workspaceId, params.workerId],
+    );
+    if (res.rowCount === 0) throw new ConflictError("Job is not actively leased by this worker");
+    await this.recordHeartbeat({ workerId: params.workerId, workspaceId: params.workspaceId, status: "healthy", now });
+    return expires;
   }
 
   public async recordHeartbeat(input: {
@@ -319,7 +368,8 @@ export class NexusOrchestrator {
       `SELECT worker_id, workspace_id, status, last_seen_at, metadata_json
        FROM worker_heartbeats
        WHERE last_seen_at >= $1
-       ORDER BY last_seen_at DESC`,
+       ORDER BY last_seen_at DESC
+       LIMIT 100`,
       [cutoff],
     );
     return res.rows.map((row) =>
@@ -341,7 +391,7 @@ export class NexusOrchestrator {
       const stale = await tx.query<{ id: string; workspace_id: string; leased_by: string | null }>(
         `SELECT id, workspace_id, leased_by
          FROM nexus_jobs
-         WHERE status = 'leased' AND lease_expires_at IS NOT NULL AND lease_expires_at <= $1`,
+         WHERE status = 'leased' AND lease_expires_at IS NOT NULL AND lease_expires_at <= $1 LIMIT 100`,
         [nowIso],
       );
       if (stale.rows.length === 0) {

@@ -1,8 +1,12 @@
+import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceRole } from "@triapp/contracts";
 import type { z } from "zod";
-import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import type { DatabaseClient } from "../../db/types.js";
+import { BudgetPolicyError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import type { Logger } from "../../logging/logger.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import type { GovernanceService } from "../governance/governance-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface GovernedToolSpec<TInput, TOutput> {
@@ -26,6 +30,8 @@ export interface ToolInvocationRequest {
   actorUserId: string;
   agentId?: string;
   idempotencyKey: string;
+  /** C-007/C-008: single-use approval id; approvedByOwner boolean is test-sandbox only. */
+  approvalId?: string;
   approvedByOwner?: boolean;
   prepaidWalletVerified?: boolean;
   input: unknown;
@@ -36,6 +42,10 @@ export interface ToolInvocationResult<TOutput = unknown> {
   workspaceId: string;
   reservationId: string | null;
   output: TOutput;
+  actualCostCents: number;
+  costSource: "verified_free" | "provider_reported" | "conservative_estimate";
+  evidenceId: string | null;
+  correlationId: string;
 }
 
 export class ToolGateway {
@@ -43,15 +53,54 @@ export class ToolGateway {
   private readonly workspaces: WorkspaceService;
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
+  private readonly db: DatabaseClient | undefined;
+  private readonly logger: Logger | undefined;
+  private readonly governance: GovernanceService | undefined;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
     financial: FinancialGovernor;
     emergency: EmergencyControlsService;
+    db?: DatabaseClient;
+    logger?: Logger;
+    governance?: GovernanceService;
   }) {
     this.workspaces = deps.workspaces;
     this.financial = deps.financial;
     this.emergency = deps.emergency;
+    this.db = deps.db;
+    this.logger = deps.logger;
+    this.governance = deps.governance;
+  }
+
+  public listTools(): Array<{ toolId: string; description: string; estimatedMaxCostCents: number; requiresApproval: boolean }> {
+    return [...this.tools.values()].map((t) => ({
+      toolId: t.toolId, description: t.description,
+      estimatedMaxCostCents: t.estimatedMaxCostCents, requiresApproval: t.requiresApproval,
+    })).sort((a, b) => a.toolId.localeCompare(b.toolId));
+  }
+
+  public hasTool(toolId: string): boolean { return this.tools.has(toolId); }
+
+  private async recordEvidence(params: {
+    workspaceId: string; actorUserId: string; toolId: string;
+    status: "succeeded" | "blocked" | "failed"; reservationId: string | null;
+    input: unknown; output?: unknown; errorCode?: string;
+  }): Promise<string | null> {
+    if (!this.db) return null;
+    const id = randomUUID();
+    const inputHash = createHash("sha256").update(JSON.stringify(params.input ?? null)).digest("hex");
+    await this.db.query(
+      `INSERT INTO tool_invocations
+        (id, workspace_id, actor_id, tool_name, risk_level, status, reservation_id,
+         input_hash, output_json, error_code, created_at)
+       VALUES ($1,$2,$3,$4,'write_internal',$5,$6,$7,$8,$9,$10)`,
+      [id, params.workspaceId, params.actorUserId, params.toolId, params.status,
+       params.reservationId, inputHash,
+       params.output !== undefined ? JSON.stringify(params.output).slice(0, 8000) : null,
+       params.errorCode ?? null, new Date().toISOString()],
+    ).catch(() => undefined);
+    return id;
   }
 
   public register<TInput, TOutput>(spec: GovernedToolSpec<TInput, TOutput>): void {
@@ -99,21 +148,32 @@ export class ToolGateway {
     }
     await this.emergency.assertNotHalted(haltChecks);
 
-    // 3. Explicit approval gate
-    if (spec.requiresApproval && !req.approvedByOwner) {
-      throw new PolicyBlockedError(
-        `Tool "${spec.toolId}" requires explicit owner approval`,
-        "APPROVAL_REQUIRED",
-        403,
-      );
-    }
-
-    // 4. Strict input validation
+    // 3. Strict input validation (before approval consumption, so a
+    // malformed call never burns a single-use approval)
     const parsedInput = spec.inputSchema.safeParse(req.input);
     if (!parsedInput.success) {
       throw new ValidationError(`Invalid input for tool "${spec.toolId}"`, {
         issues: parsedInput.error.issues.map((i) => i.message),
       });
+    }
+
+    // 4. C-008 approval gate: a consumable approval bound to this tool +
+    // input. The caller boolean is honored ONLY in the test sandbox.
+    if (spec.requiresApproval) {
+      if (req.approvalId && this.governance) {
+        await this.governance.consumeApprovalForExecution({
+          workspaceId: req.workspaceId, approvalId: req.approvalId,
+          consumedBy: req.actorUserId, actionType: `tool:${spec.toolId}`,
+          targetId: req.idempotencyKey, payload: parsedInput.data,
+          maxCostCents: spec.estimatedMaxCostCents,
+        });
+      } else if (!(req.approvedByOwner && process.env.NODE_ENV === "test")) {
+        throw new PolicyBlockedError(
+          `Tool "${spec.toolId}" requires a consumable owner approval (approvalId)`,
+          "APPROVAL_REQUIRED",
+          403,
+        );
+      }
     }
 
     // 5. Financial reservation if paid
@@ -141,24 +201,44 @@ export class ToolGateway {
         throw new ValidationError(`Tool "${spec.toolId}" returned invalid output contract`);
       }
 
-      if (reservationId !== null) {
-        await this.financial.commitReservation(
-          req.workspaceId,
-          reservationId,
-          executed.actualCostCents ?? spec.estimatedMaxCostCents,
-        );
+      let actualCostCents = 0;
+      let costSource: "verified_free" | "provider_reported" | "conservative_estimate" = "verified_free";
+      if (spec.estimatedMaxCostCents > 0) {
+        if (executed.actualCostCents !== undefined) {
+          if (!Number.isInteger(executed.actualCostCents) || executed.actualCostCents < 0
+              || executed.actualCostCents > spec.estimatedMaxCostCents) {
+            throw new BudgetPolicyError("Tool reported invalid/over-ceiling cost", "UNKNOWN_COST_BLOCKED");
+          }
+          actualCostCents = executed.actualCostCents;
+          costSource = "provider_reported";
+        } else {
+          actualCostCents = spec.estimatedMaxCostCents;
+          costSource = "conservative_estimate";
+        }
       }
-
+      if (reservationId !== null) {
+        await this.financial.commitReservation(req.workspaceId, reservationId, actualCostCents);
+      }
+      const evidenceId = await this.recordEvidence({
+        workspaceId: req.workspaceId, actorUserId: req.actorUserId, toolId: spec.toolId,
+        status: "succeeded", reservationId, input: req.input, output: parsedOutput.data,
+      });
+      this.logger?.info("tool_invocation", { correlationId: req.idempotencyKey, toolId: spec.toolId,
+        workspaceId: req.workspaceId, actualCostCents, costSource, evidenceId });
       return {
-        toolId: spec.toolId,
-        workspaceId: req.workspaceId,
-        reservationId,
-        output: parsedOutput.data as TOutput,
+        toolId: spec.toolId, workspaceId: req.workspaceId, reservationId,
+        output: parsedOutput.data as TOutput, actualCostCents, costSource,
+        evidenceId, correlationId: req.idempotencyKey,
       };
     } catch (error) {
       if (reservationId !== null) {
-        await this.financial.releaseReservation(req.workspaceId, reservationId);
+        await this.financial.releaseReservation(req.workspaceId, reservationId).catch(() => undefined);
       }
+      await this.recordEvidence({
+        workspaceId: req.workspaceId, actorUserId: req.actorUserId, toolId: spec.toolId,
+        status: "failed", reservationId, input: req.input,
+        errorCode: error instanceof Error ? error.name : "UNKNOWN",
+      });
       throw error;
     }
   }

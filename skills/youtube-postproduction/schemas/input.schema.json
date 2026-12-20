@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "youtube-postproductionInput",
+  "type": "object",
+  "required": [
+    "masterAssetId",
+    "rightsEvidenceSha256",
+    "channelHandle"
+  ],
+  "properties": {
+    "masterAssetId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rightsEvidenceSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "channelHandle": {
+      "type": "string",
+      "minLength": 1
+    },
+    "transcript": {
+      "type": "string",
+      "minLength": 10
+    }
+  },
+  "additionalProperties": false
+}

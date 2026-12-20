@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "daily-reconciliationOutput",
+  "type": "object",
+  "required": [
+    "reportRef",
+    "verifiedRevenueCents",
+    "providerCostCents",
+    "discrepancies"
+  ],
+  "properties": {
+    "reportRef": {
+      "type": "string"
+    },
+    "verifiedRevenueCents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "providerCostCents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "discrepancies": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "additionalProperties": false
+}

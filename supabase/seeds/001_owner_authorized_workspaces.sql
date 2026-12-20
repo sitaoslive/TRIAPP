@@ -3,14 +3,27 @@
 -- Zero invented sales, zero fake customers, zero fabricated financial metrics.
 -- Preserves all legacy public.* tables and unrelated projects untouched.
 
+-- A-011: owner identity must be explicit, never "the first auth user".
+-- Set exactly one before running, e.g.:
+--   SET app.seed_owner_email = 'owner@example.com';   -- or
+--   SET app.seed_owner_user_id = '<auth.users uuid>';
+-- (mirrors TRINITY_SEED_OWNER_EMAIL / TRINITY_SEED_OWNER_USER_ID env vars)
 DO $$
 DECLARE
   v_owner_id text;
+  v_owner_email text := nullif(current_setting('app.seed_owner_email', true), '');
+  v_owner_uuid text := nullif(current_setting('app.seed_owner_user_id', true), '');
   v_now timestamptz := now();
 BEGIN
-  SELECT id::text INTO v_owner_id FROM auth.users ORDER BY created_at ASC LIMIT 1;
+  IF v_owner_uuid IS NOT NULL THEN
+    SELECT id::text INTO v_owner_id FROM auth.users WHERE id::text = v_owner_uuid;
+  ELSIF v_owner_email IS NOT NULL THEN
+    SELECT id::text INTO v_owner_id FROM auth.users WHERE lower(email) = lower(v_owner_email);
+  ELSE
+    RAISE EXCEPTION 'Seed owner not configured: SET app.seed_owner_email or app.seed_owner_user_id (fail-closed, A-011)';
+  END IF;
   IF v_owner_id IS NULL THEN
-    RAISE EXCEPTION 'No authenticated owner user found in auth.users';
+    RAISE EXCEPTION 'Configured seed owner not found in auth.users';
   END IF;
 
   INSERT INTO triapp.workspaces (id, slug, name, created_at) VALUES

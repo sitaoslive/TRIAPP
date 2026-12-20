@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T17:34:36.166Z",
-  "headSha": "5d6b7ef",
-  "eventCount": 33,
+  "generatedAt": "2026-12-20T16:38:18.826Z",
+  "headSha": "47bfbb8",
+  "eventCount": 37,
   "events": [
     {
       "eventType": "approval.requested",
@@ -76,6 +76,30 @@
       "transport": "transactional_outbox"
     },
     {
+      "eventType": "learning.applied",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/learning/learning-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "learning.challenger.promoted",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/learning/learning-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "learning.experiment.rolled_back",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/learning/learning-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
       "eventType": "learning.record.created",
       "schemaVersion": "1.0.0",
       "producers": [
@@ -101,6 +125,14 @@
     },
     {
       "eventType": "nexus.job.completed",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/nexus/nexus-orchestrator.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "nexus.job.dead_letter",
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/nexus/nexus-orchestrator.ts"

@@ -14,3 +14,13 @@
 | `TM-007` | Elevation of Privilege | Workspace RBAC | Viewer or Member executes Owner/Admin actions (policy change, billing, member elevation) | Explicit role hierarchy check (`owner > admin > member > viewer`) enforced on every mutation | WP-2B RBAC matrix tests |
 | `TM-008` | Tampering / Spam | Hermes Dispatch | Unverified external send, quiet-hours violation, or messaging opted-out recipients | Mandatory suppression check, timezone quiet-hours window (`20:00–06:00 America/New_York`), fail-closed when transport unverified | WP-2F Hermes tests |
 | `TM-009` | Supply Chain / Repo Loss | Git & Dependencies | Remote repo compromise, accidental force-push, or malicious npm dependency | Private repo, lockfile pinning, minimal dependencies, CI checks, independent offline `git bundle` backups with SHA-256 verification | Phase 0/1 CI & backup script |
+
+## Residual risk & verification honesty (C-022)
+
+The mitigations above are **implemented + sandbox-tested** where tests exist;
+none is **live-verified** against Supabase/Render/providers. Known residuals:
+single-instance rate limiting until a shared store is injected (A-019);
+LEX workspace designation pending owner configuration (C-016); prompt-injection
+scanning is defense-in-depth, not a proof (C-017); RLS live effect unproven
+until migrations are applied and checked with owner authorization. Counts in
+this document must come from `docs/operations/COUNTS.generated.json`.

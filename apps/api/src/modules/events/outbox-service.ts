@@ -6,7 +6,8 @@ import {
   type OutboxRecord,
 } from "@triapp/contracts";
 import type { DatabaseClient, QueryExecutor } from "../../db/types.js";
-import { NotFoundError, ValidationError } from "../../errors/app-error.js";
+import { NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import type { Logger } from "../../logging/logger.js";
 
 export interface EnqueueEventInput {
   eventId?: string;
@@ -17,11 +18,20 @@ export interface EnqueueEventInput {
   now?: Date;
 }
 
+export type OutboxSink = (event: OutboxRecord & { payload: Record<string, unknown> }) => Promise<void>;
+
 export class EventOutboxService {
   private readonly db: DatabaseClient;
+  private readonly logger: Logger | undefined;
+  private readonly alertHook: ((kind: string, detail: Record<string, unknown>) => void) | undefined;
 
-  public constructor(db: DatabaseClient) {
+  public constructor(db: DatabaseClient, opts?: {
+    logger?: Logger;
+    alertHook?: (kind: string, detail: Record<string, unknown>) => void;
+  }) {
     this.db = db;
+    this.logger = opts?.logger;
+    this.alertHook = opts?.alertHook;
   }
 
   public async enqueue(
@@ -106,7 +116,8 @@ export class EventOutboxService {
     };
   }
 
-  public async listDuePending(limit = 50, now = new Date()): Promise<OutboxRecord[]> {
+  public async listDuePending(limit = 50, now = new Date(), workspaceId?: string): Promise<OutboxRecord[]> {
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
     const res = await this.db.query<{
       event_id: string;
       workspace_id: string;
@@ -123,11 +134,68 @@ export class EventOutboxService {
       `SELECT event_id, workspace_id, event_type, payload_json, status, attempts, max_attempts, next_attempt_at, last_error, created_at, updated_at
        FROM event_outbox
        WHERE status = 'pending' AND next_attempt_at <= $1
+         AND ($3 IS NULL OR workspace_id = $3)
        ORDER BY created_at ASC
        LIMIT $2`,
-      [now.toISOString(), limit],
+      [now.toISOString(), safeLimit, workspaceId ?? null],
     );
     return res.rows.map((row) => this.mapRow(row));
+  }
+
+  /**
+   * Claim + publish due events (D-001). Claim pushes next_attempt_at to a lease
+   * expiry via conditional update; only the winner publishes. Sink must honor
+   * eventId idempotency (at-least-once). No sink -> fail-closed, never fake publish.
+   */
+  public async drain(params: {
+    sink?: OutboxSink;
+    limit?: number;
+    workspaceId?: string;
+    leaseSeconds?: number;
+    now?: Date;
+    correlationId?: string;
+  }): Promise<{ processed: number; published: number; failed: number; deadLettered: number; claimed: number }> {
+    if (!params.sink) {
+      throw new PolicyBlockedError(
+        "Outbox sink not configured; drain fails closed (events remain pending)",
+        "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const now = params.now ?? new Date();
+    const limit = Math.max(1, Math.min(100, Math.floor(params.limit ?? 25)));
+    const leaseUntil = new Date(now.getTime() + Math.max(10, Math.min(params.leaseSeconds ?? 120, 3600)) * 1000).toISOString();
+    const due = await this.listDuePending(limit, now, params.workspaceId);
+    let published = 0, failed = 0, deadLettered = 0, claimed = 0;
+    for (const event of due) {
+      const claim = await this.db.query(
+        `UPDATE event_outbox SET next_attempt_at = $1, updated_at = $2
+         WHERE event_id = $3 AND status = 'pending' AND next_attempt_at = $4`,
+        [leaseUntil, now.toISOString(), event.eventId, event.nextAttemptAt],
+      );
+      if (claim.rowCount === 0) continue;
+      claimed += 1;
+      let payload: Record<string, unknown> = {};
+      try {
+        const parsed = JSON.parse(event.payloadJson) as { payload?: Record<string, unknown> };
+        payload = parsed.payload ?? (parsed as Record<string, unknown>);
+      } catch { payload = {}; }
+      try {
+        await params.sink({ ...event, payload });
+        await this.markPublished(event.eventId, now);
+        published += 1;
+      } catch (error) {
+        const updated = await this.recordFailure(event.eventId,
+          error instanceof Error ? error.message : String(error), now);
+        if (updated.status === "dead_letter") {
+          deadLettered += 1;
+          this.alertHook?.("outbox_dead_letter", { eventId: event.eventId, workspaceId: event.workspaceId });
+        } else failed += 1;
+        this.logger?.warn("outbox_publish_failed", { correlationId: params.correlationId,
+          eventId: event.eventId, status: updated.status });
+      }
+    }
+    this.logger?.info("outbox_drain_completed", { correlationId: params.correlationId,
+      processed: due.length, claimed, published, failed, deadLettered });
+    return { processed: due.length, published, failed, deadLettered, claimed };
   }
 
   public async markPublished(eventId: string, now = new Date()): Promise<OutboxRecord> {
@@ -135,7 +203,7 @@ export class EventOutboxService {
     const res = await this.db.query(
       `UPDATE event_outbox
        SET status = 'published', last_error = NULL, updated_at = $1
-       WHERE event_id = $2`,
+       WHERE event_id = $2 AND status = 'pending'`,
       [nowIso, eventId],
     );
     if (res.rowCount === 0) {

@@ -1,0 +1,33 @@
+id: commercial.opportunity-review
+version: 1.0.0
+entrypoint: SKILL.md
+scope: workspace
+department: commercial
+risk: moderate
+triggers:
+  commands:
+    - /opportunity-review
+  intents:
+    - review pipeline
+    - revisar oportunidades
+execution:
+  durable: true
+  timeout_seconds: 900
+  max_attempts: 3
+capabilities:
+  required:
+    - crm.opportunity.read
+    - crm.pipeline.read
+    - document.render
+permissions:
+  external_delivery: approval_required
+  destructive_actions: denied
+budget:
+  policy: inherited_workspace_budget
+  reserve_before_execution: true
+quality:
+  independent_review: true
+  hard_gates:
+    - verified_source_data
+    - no_unsupported_claims
+    - owner_approval_before_external_effect

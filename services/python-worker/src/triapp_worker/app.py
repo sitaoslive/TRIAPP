@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import asyncio
+import hmac
+from typing import Any
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -30,179 +33,15 @@ from .db import PostgresDatabase, WorkerDatabase
 from .emergency import EmergencyControlsGuard, EmergencyHaltError
 from .finance import FinancialReservationVerifier, ReservationError
 from .logging_utils import StructuredRedactingLogger
-from .nexus_worker import JobHandler, LeasedNexusJob, NexusWorkerRuntime
-from .outbox import OutboxConsumer, OutboxEvent
+from .handlers import build_default_handlers
+from .nexus_worker import BlockedJobError, JobHandler, LeasedNexusJob, NexusWorkerRuntime
+from .outbox import HttpOutboxSink, OutboxConsumer, OutboxEvent, claim_due_events
 
 DAILY_PREPAID_CEILING_CENTS = MAX_AUTHORIZED_DAILY_CEILING_CENTS
 
 
-def _default_handlers() -> dict[str, JobHandler]:
-    """Built-in zero-cost deterministic NEXUS job handlers."""
-
-    def handle_diagnostic_ping(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        return (
-            {
-                "ok": True,
-                "job_id": job.id,
-                "workspace_id": job.workspace_id,
-                "echo": job.payload.get("echo", "pong"),
-            },
-            0,
-        )
-
-    def handle_fulfillment_recovery(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        order_id = str(job.payload.get("orderId", "")).strip()
-        customer_ref = str(job.payload.get("customerRef", "")).strip()
-        if not order_id:
-            raise ValueError("commerce.fulfillment_recovery requires payload.orderId")
-        return (
-            {
-                "ok": True,
-                "handler": "commerce.fulfillment_recovery",
-                "order_id": order_id,
-                "customer_ref": customer_ref,
-                "action": "queued_delivery_manifest_verification",
-                "requires_artifact_checksum": True,
-            },
-            0,
-        )
-
-    def handle_urgent_inbox_triage(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        conversation_id = str(job.payload.get("conversationId", "")).strip()
-        intent = str(job.payload.get("intent", "general_inquiry")).strip()
-        urgency = str(job.payload.get("urgency", "high")).strip()
-        if not conversation_id:
-            raise ValueError("inbox.urgent_triage requires payload.conversationId")
-        return (
-            {
-                "ok": True,
-                "handler": "inbox.urgent_triage",
-                "conversation_id": conversation_id,
-                "intent": intent,
-                "urgency": urgency,
-                "action": "owner_escalation_and_draft_prepared",
-                "requires_owner_approval": intent in {"refund_request", "high_ticket_opportunity"},
-            },
-            0,
-        )
-
-    def handle_wealth_weekly_review(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        return (
-            {
-                "ok": True,
-                "handler": "wealth.weekly_review",
-                "workspace_id": job.workspace_id,
-                "trigger": str(job.payload.get("trigger", "scheduled_autopilot")),
-                "ready_for_owner_briefing": True,
-            },
-            0,
-        )
-
-    def handle_finance_daily_reconciliation(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        date_key = str(job.payload.get("date", datetime.now(timezone.utc).date().isoformat())).strip()
-        return (
-            {
-                "ok": True,
-                "handler": "finance.daily_reconciliation",
-                "workspace_id": job.workspace_id,
-                "date": date_key,
-                "authorized_daily_ceiling_cents": DAILY_PREPAID_CEILING_CENTS,
-                "prepaid_only_enforced": True,
-            },
-            0,
-        )
-
-    def handle_sentinel_integrity_audit(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        target_ref = str(job.payload.get("targetRef", "")).strip()
-        if not target_ref:
-            raise ValueError("sentinel.integrity_audit requires payload.targetRef")
-        audit_hash = hashlib.sha256(
-            json.dumps({"job_id": job.id, "target_ref": target_ref}, sort_keys=True).encode("utf-8")
-        ).hexdigest()
-        return (
-            {
-                "ok": True,
-                "handler": "sentinel.integrity_audit",
-                "target_ref": target_ref,
-                "audit_evidence_sha256": audit_hash,
-                "independent_evaluator": "SENTINEL_PYTHON_WORKER_V1",
-            },
-            0,
-        )
-
-    def handle_memory_hygiene_sweep(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        retention_days = int(job.payload.get("retentionDays", 90))
-        if retention_days < 1:
-            raise ValueError("memory.hygiene_sweep requires retentionDays >= 1")
-        return (
-            {
-                "ok": True,
-                "handler": "memory.hygiene_sweep",
-                "workspace_id": job.workspace_id,
-                "retention_days": retention_days,
-                "owner_private_preserved": True,
-            },
-            0,
-        )
-
-    def handle_revenue_pipeline_health_check(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        return (
-            {
-                "ok": True,
-                "handler": "revenue.pipeline_health_check",
-                "workspace_id": job.workspace_id,
-                "baseline_policy": "verified_transactions_only",
-                "fabricated_metrics_blocked": True,
-            },
-            0,
-        )
-
-    def handle_youtube_production_pipeline_tick(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        plan_id = str(job.payload.get("planId", "")).strip()
-        rights_validated = bool(job.payload.get("rightsValidated", False))
-        if not plan_id:
-            raise ValueError("youtube.production_pipeline_tick requires payload.planId")
-        if not rights_validated:
-            raise ValueError("youtube.production_pipeline_tick blocked: asset-level rightsValidated must be True")
-        return (
-            {
-                "ok": True,
-                "handler": "youtube.production_pipeline_tick",
-                "plan_id": plan_id,
-                "rights_validated": True,
-                "next_gate": "sentinel_verification",
-            },
-            0,
-        )
-
-    def handle_social_distribution_reconcile(job: LeasedNexusJob) -> tuple[dict[str, object], int | None]:
-        post_id = str(job.payload.get("postId", "")).strip()
-        platform_receipt_id = str(job.payload.get("platformReceiptId", "")).strip()
-        if not post_id:
-            raise ValueError("social.distribution_reconcile requires payload.postId")
-        return (
-            {
-                "ok": True,
-                "handler": "social.distribution_reconcile",
-                "post_id": post_id,
-                "publication_status": "verified_published" if platform_receipt_id else "scheduled_unverified",
-                "platform_receipt_id": platform_receipt_id or None,
-            },
-            0,
-        )
-
-    return {
-        "system.diagnostic.ping": handle_diagnostic_ping,
-        "commerce.fulfillment_recovery": handle_fulfillment_recovery,
-        "inbox.urgent_triage": handle_urgent_inbox_triage,
-        "wealth.weekly_review": handle_wealth_weekly_review,
-        "finance.daily_reconciliation": handle_finance_daily_reconciliation,
-        "sentinel.integrity_audit": handle_sentinel_integrity_audit,
-        "memory.hygiene_sweep": handle_memory_hygiene_sweep,
-        "revenue.pipeline_health_check": handle_revenue_pipeline_health_check,
-        "youtube.production_pipeline_tick": handle_youtube_production_pipeline_tick,
-        "social.distribution_reconcile": handle_social_distribution_reconcile,
-    }
+def _default_handlers(db: WorkerDatabase | None = None) -> dict[str, JobHandler]:
+    return build_default_handlers(db)
 
 
 def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
@@ -216,10 +55,12 @@ def create_app(
     db: WorkerDatabase | None = None,
     handlers: dict[str, JobHandler] | None = None,
     outbox_sink: object | None = None,
+    hermes_transport: object | None = None,
+    alert_hook: object | None = None,
 ) -> FastAPI:
     cfg = config or WorkerConfig.from_env()
     logger = StructuredRedactingLogger(level=cfg.log_level)
-    registered_handlers = handlers if handlers is not None else _default_handlers()
+    registered_handlers = handlers if handlers is not None else _default_handlers(db)
 
     owned_db: WorkerDatabase | None = None
     active_db: WorkerDatabase | None = db
@@ -233,6 +74,93 @@ def create_app(
         )
         active_db = owned_db
 
+    if handlers is None:
+        registered_handlers = _default_handlers(active_db)
+    effective_sink = outbox_sink
+    if effective_sink is None and cfg.outbox_sink_url:
+        effective_sink = HttpOutboxSink(cfg.outbox_sink_url, cfg.outbox_sink_secret, cfg.http_timeout_seconds)
+    metrics: dict[str, int] = {"requests": 0, "auth_rejected": 0, "jobs_completed": 0,
+                               "jobs_blocked": 0, "jobs_retry_scheduled": 0, "outbox_published": 0,
+                               "outbox_dead_lettered": 0, "scheduler_cycles": 0, "scheduler_errors": 0}
+
+    def emit_alert(kind: str, detail: dict[str, object]) -> None:
+        logger.error("worker_alert", alert_kind=kind, **detail)
+        if callable(alert_hook):
+            try:
+                alert_hook(kind, detail)
+            except Exception:
+                logger.error("alert_hook_failed", alert_kind=kind)
+        elif cfg.alert_webhook_url:
+            try:
+                import urllib.request
+                body = json.dumps({"kind": kind, "worker_id": cfg.worker_id, **detail}, default=str).encode()
+                req = urllib.request.Request(cfg.alert_webhook_url, data=body,
+                                             headers={"Content-Type": "application/json"}, method="POST")
+                urllib.request.urlopen(req, timeout=cfg.http_timeout_seconds).close()
+            except Exception as exc:
+                logger.error("alert_webhook_failed", alert_kind=kind, error=str(exc)[:200])
+
+    def drain_workspace(workspace_id: str, limit: int) -> dict[str, int]:
+        if active_db is None or effective_sink is None or not callable(effective_sink):
+            return {"processed": 0, "published": 0, "failed": 0, "dead_lettered": 0, "blocked": 1}
+        consumer = OutboxConsumer(active_db)
+        auditor = WorkerAuditLogger(active_db, actor_id=cfg.worker_id)
+        due = claim_due_events(consumer, workspace_id, limit=limit)
+        published = failed = dead = 0
+        for event in due:
+            try:
+                effective_sink(event)
+                consumer.mark_published(workspace_id, event.event_id)
+                auditor.record(workspace_id=workspace_id, action="outbox.event.published",
+                               resource_type="event_outbox", resource_id=event.event_id,
+                               outcome="allowed", metadata={"event_type": event.event_type})
+                published += 1
+            except Exception as exc:
+                nxt = consumer.mark_failed(workspace_id, event.event_id, str(exc) or exc.__class__.__name__)
+                auditor.record(workspace_id=workspace_id, action="outbox.event.failed",
+                               resource_type="event_outbox", resource_id=event.event_id,
+                               outcome="failed", metadata={"next_status": nxt})
+                if nxt == "dead_letter":
+                    dead += 1
+                    emit_alert("outbox_dead_letter", {"workspace_id": workspace_id, "event_id": event.event_id})
+                else:
+                    failed += 1
+        metrics["outbox_published"] += published
+        metrics["outbox_dead_lettered"] += dead
+        return {"processed": len(due), "published": published, "failed": failed, "dead_lettered": dead, "blocked": 0}
+
+    def scheduler_cycle() -> dict[str, object]:
+        if active_db is None:
+            return {"blocked": "database_unconfigured"}
+        if not cfg.internal_worker_secret:
+            return {"blocked": "worker_auth_unconfigured"}
+        runtime = NexusWorkerRuntime(active_db, worker_id=cfg.worker_id,
+                                     lease_seconds=cfg.lease_seconds, max_attempts=cfg.job_max_attempts)
+        rows = active_db.fetchall("SELECT id FROM workspaces ORDER BY created_at ASC LIMIT $1",
+                                  (cfg.scheduler_max_workspaces,))
+        summary: dict[str, object] = {"workspaces": len(rows), "jobs": 0, "outbox_published": 0, "outbox_blocked": 0}
+        for row in rows:
+            ws = str(row["id"])
+            runtime.record_heartbeat(status="healthy", workspace_id=ws,
+                                     metadata={"scheduler": True, "correlation_id": str(uuid.uuid4())})
+            for _ in range(cfg.scheduler_max_jobs_per_workspace):
+                outcome = runtime.process_next_job(ws, registered_handlers)
+                if outcome["outcome"] == "idle":
+                    break
+                summary["jobs"] = int(summary["jobs"]) + 1
+                if outcome["outcome"] == "completed":
+                    metrics["jobs_completed"] += 1
+                elif outcome["outcome"] == "blocked":
+                    metrics["jobs_blocked"] += 1
+                elif outcome["outcome"] == "retry_scheduled":
+                    metrics["jobs_retry_scheduled"] += 1
+            drained = drain_workspace(ws, cfg.scheduler_outbox_limit)
+            summary["outbox_published"] = int(summary["outbox_published"]) + drained["published"]
+            summary["outbox_blocked"] = int(summary["outbox_blocked"]) + drained["blocked"]
+        metrics["scheduler_cycles"] += 1
+        logger.info("scheduler_cycle_completed", **summary)
+        return summary
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         logger.info(
@@ -240,9 +168,26 @@ def create_app(
             worker_id=cfg.worker_id,
             database_configured=active_db is not None,
         )
+        task: asyncio.Task[None] | None = None
+        if cfg.scheduler_enabled and active_db is not None:
+            async def _loop() -> None:
+                while True:
+                    try:
+                        await asyncio.to_thread(scheduler_cycle)
+                    except Exception as exc:
+                        metrics["scheduler_errors"] += 1
+                        emit_alert("scheduler_cycle_failed", {"error": str(exc)[:300]})
+                    await asyncio.sleep(cfg.scheduler_interval_seconds)
+            task = asyncio.create_task(_loop())
         try:
             yield
         finally:
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
             if owned_db is not None:
                 owned_db.close()
 
@@ -255,16 +200,34 @@ def create_app(
     )
 
     @app.middleware("http")
-    async def add_tracing_headers(
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        req_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    async def auth_and_tracing(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        req_id = request.headers.get("x-request-id") or request.headers.get("x-correlation-id") or str(uuid.uuid4())
         started = time.perf_counter()
+        metrics["requests"] += 1
+        if request.url.path.startswith("/v1/"):
+            if not cfg.internal_worker_secret:
+                metrics["auth_rejected"] += 1
+                response = _error_response(503, "WORKER_AUTH_UNCONFIGURED",
+                                           "INTERNAL_WORKER_SECRET is required; /v1 routes fail closed")
+                response.headers["X-Request-Id"] = req_id
+                return response
+            presented = request.headers.get("x-internal-worker-secret") or ""
+            auth = request.headers.get("authorization") or ""
+            if not presented and auth.lower().startswith("bearer "):
+                presented = auth[7:].strip()
+            if not presented or not hmac.compare_digest(presented, cfg.internal_worker_secret):
+                metrics["auth_rejected"] += 1
+                response = _error_response(401, "WORKER_UNAUTHORIZED", "invalid internal worker secret")
+                response.headers["X-Request-Id"] = req_id
+                logger.warning("worker_auth_rejected", correlation_id=req_id, path=request.url.path)
+                return response
         response = await call_next(request)
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
         response.headers["X-Request-Id"] = req_id
+        response.headers["X-Correlation-Id"] = req_id
         response.headers["X-Response-Time-Ms"] = str(elapsed_ms)
+        logger.info("worker_request", correlation_id=req_id, method=request.method,
+                    path=request.url.path, status=response.status_code, duration_ms=elapsed_ms)
         return response
 
     @app.get("/v1/worker/metrics")
@@ -288,7 +251,7 @@ def create_app(
                 "leased_jobs": int(leased_jobs["c"]) if leased_jobs else 0,
                 "pending_outbox_events": int(pending_outbox["c"]) if pending_outbox else 0,
                 "dead_letter_events": int(dead_letter["c"]) if dead_letter else 0,
-                "registered_handler_count": len(registered_handlers),
+                "registered_handler_count": len(registered_handlers), "counters": dict(metrics), "scheduler_enabled": cfg.scheduler_enabled, "outbox_sink_configured": effective_sink is not None,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             },
         )
@@ -351,7 +314,7 @@ def create_app(
         runtime = NexusWorkerRuntime(
             active_db,
             worker_id=cfg.worker_id,
-            lease_seconds=cfg.lease_seconds,
+            lease_seconds=cfg.lease_seconds, max_attempts=cfg.job_max_attempts,
         )
         recorded = runtime.record_heartbeat(
             status=payload.status,
@@ -374,7 +337,7 @@ def create_app(
         runtime = NexusWorkerRuntime(
             active_db,
             worker_id=cfg.worker_id,
-            lease_seconds=cfg.lease_seconds,
+            lease_seconds=cfg.lease_seconds, max_attempts=cfg.job_max_attempts,
         )
         try:
             outcome = runtime.process_next_job(payload.workspace_id, registered_handlers)
@@ -396,61 +359,13 @@ def create_app(
                 "DATABASE_UNCONFIGURED",
                 "DATABASE_URL is required to drain outbox events.",
             )
-        if outbox_sink is None or not callable(outbox_sink):
-            return _error_response(
-                503,
-                "TRANSPORT_UNCONFIGURED",
-                "No verified event sink is configured; outbox drain fails closed.",
-            )
-
-        consumer = OutboxConsumer(active_db)
-        auditor = WorkerAuditLogger(active_db, actor_id=cfg.worker_id)
-        due: list[OutboxEvent] = consumer.list_due_events(payload.workspace_id, limit=payload.limit)
-
-        published = 0
-        failed = 0
-        dead_lettered = 0
-        for event in due:
-            try:
-                outbox_sink(event)
-                consumer.mark_published(payload.workspace_id, event.event_id)
-                auditor.record(
-                    workspace_id=payload.workspace_id,
-                    action="outbox.event.published",
-                    resource_type="event_outbox",
-                    resource_id=event.event_id,
-                    outcome="allowed",
-                    metadata={"event_type": event.event_type},
-                )
-                published += 1
-            except Exception as exc:
-                next_status = consumer.mark_failed(
-                    payload.workspace_id,
-                    event.event_id,
-                    str(exc) or exc.__class__.__name__,
-                )
-                auditor.record(
-                    workspace_id=payload.workspace_id,
-                    action="outbox.event.failed",
-                    resource_type="event_outbox",
-                    resource_id=event.event_id,
-                    outcome="failed",
-                    metadata={"next_status": next_status},
-                )
-                if next_status == "dead_letter":
-                    dead_lettered += 1
-                else:
-                    failed += 1
-
-        return JSONResponse(
-            status_code=200,
-            content=OutboxDrainResponse(
-                processed=len(due),
-                published=published,
-                failed=failed,
-                dead_lettered=dead_lettered,
-            ).model_dump(),
-        )
+        if effective_sink is None or not callable(effective_sink):
+            return _error_response(503, "TRANSPORT_UNCONFIGURED",
+                                   "No verified event sink is configured (OUTBOX_SINK_URL); outbox drain fails closed.")
+        result = drain_workspace(payload.workspace_id, payload.limit)
+        return JSONResponse(status_code=200, content=OutboxDrainResponse(
+            processed=result["processed"], published=result["published"],
+            failed=result["failed"], dead_lettered=result["dead_lettered"]).model_dump())
 
     @app.post("/v1/hermes/execute")
     def execute_hermes_task(payload: HermesTaskRequest) -> JSONResponse:
@@ -494,91 +409,75 @@ def create_app(
                 except ReservationError as exc:
                     return _error_response(402, exc.code, exc.message)
 
-        # Section 21: Fail closed when no upstream verified Hermes runtime is configured
-        if not cfg.hermes_upstream_enabled:
-            return _error_response(
-                503,
-                "TRANSPORT_UNCONFIGURED",
-                "Upstream Hermes runtime is not commissioned; execution fails closed.",
-            )
-
-        # APEX OMNI 12.0 Section 6: Governed multi-turn reasoning & evidence-linked execution
-        execution_id = str(uuid.uuid4())
-        now_iso = datetime.now(timezone.utc).isoformat()
+        if not cfg.hermes_upstream_enabled or (hermes_transport is None and not cfg.hermes_upstream_url):
+            return _error_response(503, "TRANSPORT_UNCONFIGURED",
+                "Hermes upstream not configured (TRINITY_HERMES_UPSTREAM_ENABLED + HERMES_UPSTREAM_URL); execution fails closed, no fake completion.")
         retrieved_memories: list[dict[str, object]] = []
         if active_db is not None:
             rows = active_db.fetchall(
-                """
-                SELECT id, category, content, archived
-                FROM memory_records
-                WHERE workspace_id = $1 AND sensitivity <> 'owner_private'
-                ORDER BY created_at DESC
-                LIMIT 10
-                """,
-                (payload.workspace_id,),
-            )
-            retrieved_memories = [
-                {
-                    "id": str(r["id"]),
-                    "category": str(r["category"]),
-                    "content": str(r["content"]),
-                }
-                for r in rows
-                if not bool(r.get("archived", False))
-            ][:5]
-
-        plan_steps = [
-            f"1. Scoped context compiled ({len(retrieved_memories)} authorized workspace memories).",
-            f"2. Governed plan prepared for mission {payload.mission_id} (autonomy={payload.autonomy_level}, max_turns={payload.max_turns}).",
-            "3. Tool & budget boundaries verified prior to external dispatch.",
-        ]
-        evidence_payload = json.dumps(
-            {
-                "execution_id": execution_id,
-                "workspace_id": payload.workspace_id,
-                "mission_id": payload.mission_id,
-                "idempotency_key": payload.idempotency_key,
-                "plan_steps": plan_steps,
-                "retrieved_memory_ids": [m["id"] for m in retrieved_memories],
-            },
-            sort_keys=True,
-        )
-        evidence_hash = hashlib.sha256(evidence_payload.encode("utf-8")).hexdigest()
-
+                """SELECT id, category, content FROM memory_records
+                   WHERE workspace_id = $1 AND sensitivity <> 'owner_private' AND archived = 0
+                   ORDER BY created_at DESC LIMIT 5""", (payload.workspace_id,))
+            retrieved_memories = [{"id": str(r["id"]), "category": str(r["category"]),
+                                   "content": str(r["content"])} for r in rows]
+        upstream_payload = {
+            "workspace_id": payload.workspace_id, "mission_id": payload.mission_id,
+            "idempotency_key": payload.idempotency_key, "autonomy_level": payload.autonomy_level,
+            "max_turns": payload.max_turns, "estimated_cost_cents": payload.estimated_cost_cents,
+            "reservation_id": payload.reservation_id, "prompt": payload.prompt,
+            "memories": retrieved_memories,
+        }
+        started = time.perf_counter()
+        try:
+            if callable(hermes_transport):
+                upstream = hermes_transport(upstream_payload)
+            else:
+                import urllib.request
+                headers = {"Content-Type": "application/json", "Idempotency-Key": payload.idempotency_key}
+                if cfg.hermes_upstream_secret:
+                    headers["X-Internal-Worker-Secret"] = cfg.hermes_upstream_secret
+                req = urllib.request.Request(str(cfg.hermes_upstream_url),
+                    data=json.dumps(upstream_payload).encode(), headers=headers, method="POST")
+                with urllib.request.urlopen(req, timeout=cfg.http_timeout_seconds) as resp:
+                    if resp.status < 200 or resp.status >= 300:
+                        return _error_response(502, "HERMES_UPSTREAM_ERROR", f"Hermes upstream HTTP {resp.status}")
+                    upstream = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            emit_alert("hermes_upstream_failed", {"workspace_id": payload.workspace_id, "error": str(exc)[:200]})
+            return _error_response(502, "HERMES_UPSTREAM_ERROR", str(exc)[:300])
+        if not isinstance(upstream, dict) or upstream.get("status") != "completed" or not upstream.get("execution_id"):
+            return _error_response(502, "HERMES_UPSTREAM_MALFORMED",
+                                   "Hermes upstream must return status=completed and execution_id")
+        actual_cost = upstream.get("actual_cost_cents")
+        if not isinstance(actual_cost, int) or actual_cost < 0 or actual_cost > payload.estimated_cost_cents:
+            return _error_response(502, "UNKNOWN_COST_BLOCKED",
+                                   "Hermes upstream actual_cost_cents missing or exceeds estimate; not settled silently")
+        execution_id = str(upstream["execution_id"])
+        now_iso = datetime.now(timezone.utc).isoformat()
+        duration_ms = max(1, round((time.perf_counter() - started) * 1000))
+        evidence_hash = hashlib.sha256(json.dumps(
+            {"execution_id": execution_id, "idempotency_key": payload.idempotency_key,
+             "memory_ids": [m["id"] for m in retrieved_memories],
+             "upstream_evidence": upstream.get("evidence_hash")}, sort_keys=True).encode()).hexdigest()
         if active_db is not None:
             active_db.execute(
-                """
-                INSERT INTO execution_traces (
-                  id, workspace_id, project_id, agent_id, capability_id,
-                  status, cost_cents, duration_ms, error_classification, evidence_ref, recorded_at
-                ) VALUES ($1, $2, NULL, 'hermes-runtime', 'hermes.governed_execute',
-                          'completed', $3, 1, NULL, $4, $5)
-                """,
-                (
-                    execution_id,
-                    payload.workspace_id,
-                    payload.estimated_cost_cents,
-                    f"sha256:{evidence_hash}",
-                    now_iso,
-                ),
-            )
-
-        return JSONResponse(
-            status_code=200,
-            content={
-                "status": "completed",
-                "execution_id": execution_id,
-                "workspace_id": payload.workspace_id,
-                "mission_id": payload.mission_id,
-                "idempotency_key": payload.idempotency_key,
-                "bounded_turns_used": 1,
-                "retrieved_memory_count": len(retrieved_memories),
-                "plan_steps": plan_steps,
-                "evidence_hash": evidence_hash,
-                "actual_cost_cents": payload.estimated_cost_cents,
-                "completed_at": now_iso,
-            },
-        )
+                """INSERT INTO execution_traces
+                   (id, workspace_id, project_id, agent_id, capability_id, status, cost_cents,
+                    duration_ms, error_classification, evidence_ref, recorded_at)
+                   VALUES ($1,$2,NULL,'hermes-runtime','hermes.governed_execute','completed',$3,$4,NULL,$5,$6)
+                   ON CONFLICT (id) DO NOTHING""",
+                (execution_id, payload.workspace_id, actual_cost, duration_ms,
+                 f"sha256:{evidence_hash}", now_iso))
+        return JSONResponse(status_code=200, content={
+            "status": "completed", "execution_id": execution_id,
+            "workspace_id": payload.workspace_id, "mission_id": payload.mission_id,
+            "idempotency_key": payload.idempotency_key,
+            "bounded_turns_used": int(upstream.get("bounded_turns_used", 1)),
+            "retrieved_memory_count": len(retrieved_memories),
+            "evidence_hash": evidence_hash, "actual_cost_cents": actual_cost,
+            "cost_source": "provider_reported", "completed_at": now_iso,
+            "upstream_result": upstream.get("result"),
+        })
 
     @app.get("/v1/worker/integrity")
     def worker_integrity() -> JSONResponse:
@@ -811,16 +710,31 @@ def create_app(
                 )
 
         if capability_id in registered_handlers:
-            output = registered_handlers[capability_id](payload.get("input", {}))
+            raw_input = payload.get("input", {})
+            job = LeasedNexusJob(id=str(payload.get("job_id") or uuid.uuid4()), workspace_id=workspace_id,
+                                 job_type=capability_id, idempotency_key=str(payload.get("idempotency_key") or uuid.uuid4()),
+                                 status="leased", estimated_cost_cents=estimated_cost,
+                                 reservation_id=str(reservation_id) if reservation_id else None,
+                                 leased_by=cfg.worker_id, lease_expires_at=None,
+                                 payload=raw_input if isinstance(raw_input, dict) else {"value": raw_input})
+            try:
+                raw_output = registered_handlers[capability_id](job)
+                output, actual_cost = raw_output if isinstance(raw_output, tuple) else (raw_output, 0)
+            except BlockedJobError as exc:
+                return JSONResponse(status_code=422, content={
+                    "protocol_version": "1.0.0", "status": "blocked",
+                    "sentinel_verified": False, "finance_verified": estimated_cost == 0,
+                    "error": {"code": exc.code, "category": "not_configured",
+                              "authority": "HERMES", "message": str(exc)}})
             return JSONResponse(
                 status_code=200,
                 content={
                     "protocol_version": "1.0.0",
                     "status": "completed",
                     "authorities_involved": ["APEX", "FINANCE", "NEXUS", "HERMES", "SENTINEL"],
-                    "sentinel_verified": True,
-                    "finance_verified": True,
-                    "actual_cost_cents": 0,
+                    "sentinel_verified": False,
+                    "finance_verified": estimated_cost == 0 or bool(reservation_id),
+                    "actual_cost_cents": actual_cost or 0,
                     "data": output,
                     "error": None,
                 },

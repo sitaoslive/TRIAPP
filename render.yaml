@@ -49,6 +49,96 @@ envVarGroups:
         sync: false
       - key: RENDER_WORKFLOW_SERVICE_ID
         sync: false
+      - key: INTERNAL_WORKER_SECRET
+        sync: false
+      - key: INTERNAL_WORKER_URL
+        sync: false
+      - key: TRINITY_CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: TRINITY_PLATFORM_ADMIN_USER_IDS
+        sync: false
+      - key: TRINITY_OWNER_EMAIL
+        sync: false
+      - key: TRINITY_OWNER_USER_ID
+        sync: false
+      - key: TRINITY_OWNER_PASSWORD_HASH
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: STRIPE_CHECKOUT_SUCCESS_URL
+        sync: false
+      - key: STRIPE_CHECKOUT_CANCEL_URL
+        sync: false
+      - key: STRIPE_ALLOW_LIVE
+        value: "false"
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_REFRESH_TOKEN
+        sync: false
+      - key: OMNIROUTE_VERIFIED_MODELS_JSON
+        sync: false
+      - key: NEOKENS_VERIFIED_MODELS_JSON
+        sync: false
+      - key: NEOKENS_MODEL_POLICY_JSON
+        sync: false
+      - key: NEOKENS_VERIFIED_BALANCE_CENTS
+        sync: false
+      - key: NEOKENS_BALANCE_VERIFIED_AT
+        sync: false
+      - key: HERMES_WEBHOOK_URL
+        sync: false
+      - key: OUTBOX_SINK_URL
+        sync: false
+
+      - key: APP_VERSION
+        value: "0.1.0"
+      - key: DATABASE_POOL_MAX
+        value: "10"
+      - key: DATABASE_CONNECT_TIMEOUT_MS
+        value: "5000"
+      - key: DATABASE_HEALTH_TIMEOUT_MS
+        value: "2000"
+      - key: TRINITY_MAX_DAILY_BUDGET_CENTS
+        value: "500"
+      - key: TRINITY_AUTH_ISSUER
+        value: trinity-rebirth
+      - key: TRINITY_AUTH_AUDIENCE
+        value: trinity-api
+      - key: PROVIDER_HTTP_TIMEOUT_MS
+        value: "30000"
+      - key: NEOKENS_PROTOCOL
+        value: anthropic
+      - key: ELEVENLABS_VOICE_ID
+        sync: false
+      - key: TELEGRAM_ACADEMY_CHANNEL_ID
+        sync: false
+      - key: ALERT_WEBHOOK_URL
+        sync: false
+      - key: TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: YOUTUBE_ACCESS_TOKEN
+        sync: false
+      - key: GHL_WEBHOOK_SECRET
+        sync: false
+      - key: LTX_API_BASE_URL
+        sync: false
+      - key: RENDER_API_BASE_URL
+        value: https://api.render.com/v1
+
+      - key: TRINITY_WEBHOOK_SECRETS_JSON
+        sync: false
+      - key: TRINITY_PROVIDER_HOST_ALLOWLIST
+        sync: false
+      - key: TRINITY_LEX_WORKSPACE_IDS
+        sync: false
+      - key: TRINITY_TRUST_PROXY_HOPS
+        value: "0"
 
 services:
   - type: web
@@ -59,7 +149,7 @@ services:
     autoDeploy: false
     buildCommand: npm ci && npm run build
     startCommand: node apps/api/dist/index.js
-    healthCheckPath: /health/live
+    healthCheckPath: /health/ready
     envVars:
       - fromGroup: trinity-core-secrets
       - key: HOST
@@ -101,6 +191,8 @@ services:
         value: render-nexus-worker-1
       - key: TRINITY_DAILY_CEILING_CENTS
         value: "500"
+      - key: TRINITY_WORKER_SCHEDULER_ENABLED
+        value: "true"
 
   - type: cron
     name: trinity-scheduler-dispatcher

@@ -119,6 +119,13 @@ export class HermesSessionService {
     if (row.status === "closed") {
       throw new ConflictError(`Cannot resume closed Hermes session: ${params.sessionId}`);
     }
+    if (row.status === "paused") {
+      await this.db.query(
+        "UPDATE hermes_sessions SET status = 'active', updated_at = $1 WHERE id = $2 AND workspace_id = $3",
+        [new Date().toISOString(), params.sessionId, params.expectedWorkspaceId],
+      );
+      row.status = "active";
+    }
 
     return {
       id: row.id,
@@ -133,6 +140,41 @@ export class HermesSessionService {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
+  }
+
+  /** Persist bounded checkpoint (turns) inside model_config_json; survives restart. */
+  public async checkpointSession(params: {
+    sessionId: string; workspaceId: string; actorUserId: string;
+    turn: { role: string; content: string }; now?: Date;
+  }): Promise<{ id: string; turnsStored: number; updatedAt: string }> {
+    const session = await this.resumeSession({
+      sessionId: params.sessionId, expectedWorkspaceId: params.workspaceId,
+      actorUserId: params.actorUserId,
+    });
+    const turns = Array.isArray(session.modelConfig.turns)
+      ? [...(session.modelConfig.turns as unknown[])] : [];
+    turns.push({ role: params.turn.role.slice(0, 40),
+      content: params.turn.content.slice(0, 4000),
+      at: (params.now ?? new Date()).toISOString() });
+    const bounded = turns.slice(-50);
+    const nowIso = (params.now ?? new Date()).toISOString();
+    await this.db.query(
+      "UPDATE hermes_sessions SET model_config_json = $1, status = 'active', updated_at = $2 WHERE id = $3 AND workspace_id = $4",
+      [JSON.stringify({ ...session.modelConfig, turns: bounded }), nowIso, params.sessionId, params.workspaceId],
+    );
+    return { id: params.sessionId, turnsStored: bounded.length, updatedAt: nowIso };
+  }
+
+  public async pauseSession(params: {
+    sessionId: string; workspaceId: string; actorUserId: string; now?: Date;
+  }): Promise<{ id: string; status: "paused" }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    const res = await this.db.query(
+      "UPDATE hermes_sessions SET status = 'paused', updated_at = $1 WHERE id = $2 AND workspace_id = $3 AND status = 'active'",
+      [(params.now ?? new Date()).toISOString(), params.sessionId, params.workspaceId],
+    );
+    if (res.rowCount === 0) throw new NotFoundError(`Active Hermes session not found: ${params.sessionId}`);
+    return { id: params.sessionId, status: "paused" };
   }
 
   public async closeSession(params: {
@@ -175,7 +217,8 @@ export class HermesSessionService {
               hermes_session_ref, model_config_json, status, created_at, updated_at
        FROM hermes_sessions
        WHERE workspace_id = $1
-       ORDER BY created_at DESC`,
+       ORDER BY created_at DESC
+       LIMIT 100`,
       [workspaceId],
     );
     return res.rows.map((row) => ({

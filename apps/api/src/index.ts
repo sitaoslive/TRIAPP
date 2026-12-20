@@ -1,6 +1,7 @@
 import { buildApiApplication } from "./app.js";
 import { loadConfig, loadLocalDotEnv } from "./config/env.js";
 import { PostgresDatabaseClient, UnconfiguredDatabaseClient } from "./db/postgres.js";
+import { closeServerGracefully } from "./http/server.js";
 import { createLogger } from "./logging/logger.js";
 
 async function main(): Promise<void> {
@@ -44,9 +45,7 @@ async function main(): Promise<void> {
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info("Shutting down triapp-api", { signal });
-    await new Promise<void>((resolve) => {
-      server.close(() => resolve());
-    });
+    await closeServerGracefully(server, 10000);
     await db.close();
     process.exit(0);
   };

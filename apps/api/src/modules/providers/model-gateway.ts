@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { BudgetPolicyError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import type { Logger } from "../../logging/logger.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
 
 export type ModelTaskTier = "routine" | "standard" | "reasoning";
+export type CostSource = "provider_reported" | "usage_priced" | "conservative_estimate" | "verified_free";
 
 export interface VerifiedModelDescriptor {
   provider: string;
@@ -12,18 +15,36 @@ export interface VerifiedModelDescriptor {
   supportsStructuredOutput: boolean;
   maxCostCentsPerCall: number;
   catalogueVerified: boolean;
+  /** True only when operator verified a genuinely free quota/local route. */
+  verifiedFree?: boolean;
+  inputCentsPer1kTokens?: number;
+  outputCentsPer1kTokens?: number;
+  contextWindow?: number;
+  billingCategory?: string;
+}
+
+export interface ModelInvokeResult {
+  text: string;
+  actualCostCents: number;
+  costSource?: CostSource;
+  usage?: { promptTokens: number; completionTokens: number };
+  providerRequestId?: string | null;
 }
 
 export interface ModelProviderAdapter {
   readonly provider: string;
   healthCheck(): Promise<{ healthy: boolean; reason?: string }>;
   listVerifiedModels(): readonly VerifiedModelDescriptor[];
+  /** Optional live catalog discovery used to verify operator catalogs. */
+  discoverModels?(): Promise<string[]>;
+  setVerifiedModels?(models: readonly VerifiedModelDescriptor[]): void;
   invoke(request: {
     modelId: string;
     prompt: string;
     maxOutputTokens: number;
     idempotencyKey: string;
-  }): Promise<{ text: string; actualCostCents: number }>;
+    correlationId?: string;
+  }): Promise<ModelInvokeResult>;
 }
 
 export interface ModelExecutionRequest {
@@ -36,123 +57,279 @@ export interface ModelExecutionRequest {
   maxOutputTokens: number;
   prompt: string;
   prepaidWalletVerified: boolean;
+  correlationId?: string;
+  maxFallbacks?: number;
+}
+
+export interface CircuitPersistenceHook {
+  onSuccess(provider: string, modelId: string): Promise<void> | void;
+  onFailure(provider: string, modelId: string, error: unknown): Promise<void> | void;
+  isOpen?(provider: string, modelId: string): Promise<boolean> | boolean;
+}
+
+/** Parse operator-supplied verified catalog JSON. Never invents models:
+ * entries must be explicit and are marked catalogueVerified only here. */
+export function parseVerifiedModelCatalog(
+  raw: string | undefined,
+  provider: string,
+): VerifiedModelDescriptor[] {
+  if (!raw?.trim()) return [];
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch {
+    throw new ValidationError(`Verified model catalog for ${provider} is not valid JSON`);
+  }
+  if (!Array.isArray(parsed)) throw new ValidationError(`Verified model catalog for ${provider} must be a JSON array`);
+  const seen = new Set<string>();
+  return parsed.slice(0, 100).map((item, i) => {
+    const m = item as Record<string, unknown>;
+    const modelId = String(m.modelId ?? "").trim();
+    const tier = String(m.tier ?? "routine") as ModelTaskTier;
+    const maxCost = Number(m.maxCostCentsPerCall);
+    if (!modelId || !["routine", "standard", "reasoning"].includes(tier)
+      || !Number.isInteger(maxCost) || maxCost < 0 || maxCost > 500) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] invalid modelId/tier/maxCostCentsPerCall`);
+    }
+    if (seen.has(modelId)) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] duplicates modelId ${modelId}`);
+    }
+    seen.add(modelId);
+    const pricing = [m.inputCentsPer1kTokens, m.outputCentsPer1kTokens];
+    if (pricing.some((v) => v !== undefined && (typeof v !== "number" || !Number.isFinite(v) || v < 0))) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] invalid token pricing`);
+    }
+    if (m.verifiedFree === true && maxCost > 0) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] verifiedFree requires maxCostCentsPerCall=0`);
+    }
+    return {
+      provider, modelId, tier,
+      supportsTools: m.supportsTools === true,
+      supportsStructuredOutput: m.supportsStructuredOutput === true,
+      maxCostCentsPerCall: maxCost,
+      catalogueVerified: true,
+      verifiedFree: m.verifiedFree === true && maxCost === 0,
+      ...(typeof m.inputCentsPer1kTokens === "number" ? { inputCentsPer1kTokens: m.inputCentsPer1kTokens } : {}),
+      ...(typeof m.outputCentsPer1kTokens === "number" ? { outputCentsPer1kTokens: m.outputCentsPer1kTokens } : {}),
+      ...(typeof m.contextWindow === "number" ? { contextWindow: m.contextWindow } : {}),
+      billingCategory: String(m.billingCategory ?? (maxCost === 0 ? "free_quota" : "prepaid_credits")),
+    };
+  });
 }
 
 export class CanonicalModelGateway {
   private readonly adapters = new Map<string, ModelProviderAdapter>();
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
+  private readonly logger: Logger | undefined;
+  private readonly circuit: CircuitPersistenceHook | undefined;
+  private readonly alertHook: ((kind: string, detail: Record<string, unknown>) => void) | undefined;
 
   public constructor(deps: {
     financial: FinancialGovernor;
     emergency: EmergencyControlsService;
+    logger?: Logger;
+    circuit?: CircuitPersistenceHook;
+    alertHook?: (kind: string, detail: Record<string, unknown>) => void;
   }) {
     this.financial = deps.financial;
     this.emergency = deps.emergency;
+    this.logger = deps.logger;
+    this.circuit = deps.circuit;
+    this.alertHook = deps.alertHook;
   }
 
   public registerAdapter(adapter: ModelProviderAdapter): void {
-    if (!adapter.provider.trim()) {
-      throw new ValidationError("Provider name is required");
-    }
+    if (!adapter.provider.trim()) throw new ValidationError("Provider name is required");
     this.adapters.set(adapter.provider, adapter);
   }
 
-  public selectModel(criteria: {
-    tier: ModelTaskTier;
-    requireTools?: boolean;
-    requireStructuredOutput?: boolean;
-    maxCostCents: number;
-  }): { adapter: ModelProviderAdapter; model: VerifiedModelDescriptor } {
-    const candidates: Array<{ adapter: ModelProviderAdapter; model: VerifiedModelDescriptor }> = [];
+  /**
+   * Verify operator catalogs against live provider discovery (B-002): models
+   * the provider does not list are dropped from the adapter catalog (never
+   * routed). Adapters without discovery keep operator catalog but are
+   * reported as unverified-by-discovery. No discovery call is made for
+   * unconfigured adapters (they are not registered).
+   */
+  public async verifyCatalogAgainstDiscovery(): Promise<Array<{
+    provider: string; kept: string[]; dropped: string[];
+    verification: "discovery_intersected" | "operator_catalog_only" | "discovery_failed";
+  }>> {
+    const report = [];
+    for (const adapter of this.adapters.values()) {
+      const catalog = adapter.listVerifiedModels();
+      if (!adapter.discoverModels) {
+        report.push({ provider: adapter.provider, kept: catalog.map((m) => m.modelId),
+          dropped: [], verification: "operator_catalog_only" as const });
+        continue;
+      }
+      try {
+        const discovered = new Set(await adapter.discoverModels());
+        const kept = catalog.filter((m) => discovered.has(m.modelId));
+        const dropped = catalog.filter((m) => !discovered.has(m.modelId)).map((m) => m.modelId);
+        adapter.setVerifiedModels?.(kept);
+        report.push({ provider: adapter.provider, kept: kept.map((m) => m.modelId),
+          dropped, verification: "discovery_intersected" as const });
+      } catch {
+        // Discovery failure: fail closed by clearing the routable catalog.
+        adapter.setVerifiedModels?.([]);
+        report.push({ provider: adapter.provider, kept: [],
+          dropped: catalog.map((m) => m.modelId), verification: "discovery_failed" as const });
+      }
+    }
+    return report;
+  }
 
+  public listVerifiedModels(): VerifiedModelDescriptor[] {
+    return [...this.adapters.values()].flatMap((a) => a.listVerifiedModels().filter((m) => m.catalogueVerified));
+  }
+
+  public readiness(): { configuredProviders: string[]; verifiedModelCount: number; freeModelCount: number; status: "ready" | "blocked_not_configured" } {
+    const models = this.listVerifiedModels();
+    return {
+      configuredProviders: [...this.adapters.keys()],
+      verifiedModelCount: models.length,
+      freeModelCount: models.filter((m) => m.maxCostCentsPerCall === 0 && m.verifiedFree).length,
+      status: models.length > 0 ? "ready" : "blocked_not_configured",
+    };
+  }
+
+  public listCandidates(criteria: {
+    tier: ModelTaskTier; requireTools?: boolean; requireStructuredOutput?: boolean; maxCostCents: number;
+  }): Array<{ adapter: ModelProviderAdapter; model: VerifiedModelDescriptor }> {
+    const candidates: Array<{ adapter: ModelProviderAdapter; model: VerifiedModelDescriptor }> = [];
     for (const adapter of this.adapters.values()) {
       for (const model of adapter.listVerifiedModels()) {
-        if (!model.catalogueVerified) continue;
-        if (model.tier !== criteria.tier) continue;
+        if (!model.catalogueVerified || model.tier !== criteria.tier) continue;
         if (criteria.requireTools && !model.supportsTools) continue;
         if (criteria.requireStructuredOutput && !model.supportsStructuredOutput) continue;
         if (model.maxCostCentsPerCall > criteria.maxCostCents) continue;
+        if (model.maxCostCentsPerCall === 0 && !model.verifiedFree) continue; // unknown-cost zero blocked
         candidates.push({ adapter, model });
       }
     }
+    // Free-first, then cheapest conservative ceiling.
+    candidates.sort((a, b) => a.model.maxCostCentsPerCall - b.model.maxCostCentsPerCall
+      || a.model.provider.localeCompare(b.model.provider) || a.model.modelId.localeCompare(b.model.modelId));
+    return candidates;
+  }
 
-    candidates.sort((a, b) => a.model.maxCostCentsPerCall - b.model.maxCostCentsPerCall);
-    const chosen = candidates[0];
+  public selectModel(criteria: {
+    tier: ModelTaskTier; requireTools?: boolean; requireStructuredOutput?: boolean; maxCostCents: number;
+  }): { adapter: ModelProviderAdapter; model: VerifiedModelDescriptor } {
+    const chosen = this.listCandidates(criteria)[0];
     if (!chosen) {
       throw new PolicyBlockedError(
-        `No verified model available for tier "${criteria.tier}" within ${criteria.maxCostCents} cents`,
-        "TRANSPORT_UNCONFIGURED",
-        503,
-      );
+        `No verified model available for tier "${criteria.tier}" within ${criteria.maxCostCents} cents (catalog empty or unconfigured; fail-closed)`,
+        "TRANSPORT_UNCONFIGURED", 503);
     }
     return chosen;
   }
 
-  public async execute(request: ModelExecutionRequest): Promise<{
-    provider: string;
-    modelId: string;
-    reservationId: string;
-    text: string;
-    actualCostCents: number;
-  }> {
-    if (!request.prompt.trim() || request.maxOutputTokens <= 0) {
-      throw new ValidationError("prompt and positive maxOutputTokens are required");
+  private settleCost(model: VerifiedModelDescriptor, response: ModelInvokeResult): { cents: number; source: CostSource } {
+    if (response.costSource === "provider_reported" || response.costSource === "usage_priced" || response.costSource === "verified_free") {
+      if (!Number.isInteger(response.actualCostCents) || response.actualCostCents < 0) {
+        throw new BudgetPolicyError("Provider reported invalid cost", "UNKNOWN_COST_BLOCKED");
+      }
+      return { cents: response.actualCostCents, source: response.costSource };
     }
-    if (!Number.isInteger(request.maxCostCents) || request.maxCostCents <= 0) {
-      throw new BudgetPolicyError(
-        "Model execution requires positive integer maxCostCents",
-        "UNKNOWN_COST_BLOCKED",
-      );
+    if (model.verifiedFree && model.maxCostCentsPerCall === 0) return { cents: 0, source: "verified_free" };
+    if (response.usage && model.inputCentsPer1kTokens !== undefined && model.outputCentsPer1kTokens !== undefined) {
+      const cents = Math.ceil((response.usage.promptTokens * model.inputCentsPer1kTokens
+        + response.usage.completionTokens * model.outputCentsPer1kTokens) / 1000);
+      return { cents: Math.max(1, cents), source: "usage_priced" };
     }
+    if (Number.isInteger(response.actualCostCents) && response.actualCostCents > 0) {
+      return { cents: response.actualCostCents, source: "provider_reported" };
+    }
+    // B-007: never silently settle 0 for a paid/unknown route.
+    if (model.maxCostCentsPerCall > 0) {
+      return { cents: model.maxCostCentsPerCall, source: "conservative_estimate" };
+    }
+    throw new BudgetPolicyError(
+      `Unknown cost for ${model.provider}/${model.modelId}: no provider usage, pricing, or verified-free flag`,
+      "UNKNOWN_COST_BLOCKED");
+  }
 
-    const { adapter, model } = this.selectModel({
+  public async execute(request: ModelExecutionRequest): Promise<{
+    provider: string; modelId: string; reservationId: string | null; text: string;
+    actualCostCents: number; costSource: CostSource; correlationId: string;
+    attempts: Array<{ provider: string; modelId: string; outcome: string }>;
+  }> {
+    if (!request.prompt.trim() || request.maxOutputTokens <= 0 || request.maxOutputTokens > 32000) {
+      throw new ValidationError("prompt and maxOutputTokens 1..32000 are required");
+    }
+    if (!Number.isInteger(request.maxCostCents) || request.maxCostCents < 0 || request.maxCostCents > 500) {
+      throw new BudgetPolicyError("Model execution requires integer maxCostCents 0..500", "UNKNOWN_COST_BLOCKED");
+    }
+    const correlationId = request.correlationId ?? randomUUID();
+    const candidates = this.listCandidates({
       tier: request.tier,
       ...(request.requireTools !== undefined ? { requireTools: request.requireTools } : {}),
-      ...(request.requireStructuredOutput !== undefined
-        ? { requireStructuredOutput: request.requireStructuredOutput }
-        : {}),
+      ...(request.requireStructuredOutput !== undefined ? { requireStructuredOutput: request.requireStructuredOutput } : {}),
       maxCostCents: request.maxCostCents,
     });
-
-    await this.emergency.assertNotHalted([
-      { scopeType: "global_paid_execution", scopeId: "global" },
-      { scopeType: "workspace", scopeId: request.workspaceId },
-      { scopeType: "provider", scopeId: adapter.provider },
-    ]);
-
-    const reservation = await this.financial.reserveBudget({
-      workspaceId: request.workspaceId,
-      idempotencyKey: `model:${request.idempotencyKey}`,
-      provider: adapter.provider,
-      estimatedCostCents: model.maxCostCentsPerCall,
-      prepaidWalletVerified: request.prepaidWalletVerified,
-    });
-
-    try {
-      const response = await adapter.invoke({
-        modelId: model.modelId,
-        prompt: request.prompt,
-        maxOutputTokens: request.maxOutputTokens,
-        idempotencyKey: request.idempotencyKey,
-      });
-
-      await this.financial.commitReservation(
-        request.workspaceId,
-        reservation.id,
-        response.actualCostCents,
-      );
-
-      return {
-        provider: adapter.provider,
-        modelId: model.modelId,
-        reservationId: reservation.id,
-        text: response.text,
-        actualCostCents: response.actualCostCents,
-      };
-    } catch (error) {
-      await this.financial.releaseReservation(request.workspaceId, reservation.id);
-      throw error;
+    if (candidates.length === 0) {
+      throw new PolicyBlockedError(
+        `No verified model for tier "${request.tier}" within ${request.maxCostCents} cents; fail-closed without keys/catalog`,
+        "TRANSPORT_UNCONFIGURED", 503);
     }
+    const maxAttempts = Math.min(candidates.length, 1 + Math.max(0, Math.min(request.maxFallbacks ?? 2, 5)));
+    const attempts: Array<{ provider: string; modelId: string; outcome: string }> = [];
+    let lastError: unknown;
+    for (const { adapter, model } of candidates.slice(0, maxAttempts)) {
+      if (this.circuit?.isOpen && await this.circuit.isOpen(adapter.provider, model.modelId)) {
+        attempts.push({ provider: adapter.provider, modelId: model.modelId, outcome: "circuit_open" });
+        continue;
+      }
+      await this.emergency.assertNotHalted([
+        ...(model.maxCostCentsPerCall > 0 ? [{ scopeType: "global_paid_execution" as const, scopeId: "global" }] : []),
+        { scopeType: "workspace", scopeId: request.workspaceId },
+        { scopeType: "provider", scopeId: adapter.provider },
+      ]);
+      let reservationId: string | null = null;
+      if (model.maxCostCentsPerCall > 0) {
+        const reservation = await this.financial.reserveBudget({
+          workspaceId: request.workspaceId,
+          idempotencyKey: `model:${request.idempotencyKey}:${adapter.provider}:${model.modelId}`,
+          provider: adapter.provider,
+          estimatedCostCents: model.maxCostCentsPerCall,
+          prepaidWalletVerified: request.prepaidWalletVerified,
+        });
+        reservationId = reservation.id;
+      }
+      try {
+        const response = await adapter.invoke({
+          modelId: model.modelId, prompt: request.prompt,
+          maxOutputTokens: request.maxOutputTokens,
+          idempotencyKey: `${request.idempotencyKey}:${adapter.provider}:${model.modelId}`,
+          correlationId,
+        });
+        const settled = this.settleCost(model, response);
+        if (settled.cents > request.maxCostCents || settled.cents > model.maxCostCentsPerCall) {
+          throw new BudgetPolicyError(
+            `Settled cost ${settled.cents} exceeds ceiling ${Math.min(request.maxCostCents, model.maxCostCentsPerCall)}`,
+            "BUDGET_EXCEEDED");
+        }
+        if (reservationId) await this.financial.commitReservation(request.workspaceId, reservationId, settled.cents);
+        await this.circuit?.onSuccess(adapter.provider, model.modelId);
+        attempts.push({ provider: adapter.provider, modelId: model.modelId, outcome: "succeeded" });
+        this.logger?.info("model_gateway_execution", { correlationId, provider: adapter.provider,
+          modelId: model.modelId, actualCostCents: settled.cents, costSource: settled.source });
+        return { provider: adapter.provider, modelId: model.modelId, reservationId,
+          text: response.text, actualCostCents: settled.cents, costSource: settled.source,
+          correlationId, attempts };
+      } catch (error) {
+        lastError = error;
+        attempts.push({ provider: adapter.provider, modelId: model.modelId, outcome: "failed" });
+        if (reservationId) await this.financial.releaseReservation(request.workspaceId, reservationId).catch(() => undefined);
+        await this.circuit?.onFailure(adapter.provider, model.modelId, error);
+        this.logger?.warn("model_gateway_attempt_failed", { correlationId, provider: adapter.provider,
+          modelId: model.modelId, error: error instanceof Error ? error.message : String(error) });
+        // Budget/policy blocks are terminal; transport failures fall back.
+        if (error instanceof BudgetPolicyError || error instanceof PolicyBlockedError) throw error;
+      }
+    }
+    this.alertHook?.("model_gateway_all_candidates_failed", { correlationId, attempts });
+    throw lastError instanceof Error ? lastError
+      : new PolicyBlockedError("All model candidates failed or circuit-open", "TRANSPORT_UNCONFIGURED", 503);
   }
 }

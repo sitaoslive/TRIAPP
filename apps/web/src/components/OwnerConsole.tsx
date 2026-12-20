@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DesignShowroomStudio } from "./DesignShowroomStudio";
 import {
   autoBuildSkillFromRequest,
@@ -35,6 +35,11 @@ import {
   fetchWeeklyExecutiveReview,
   fetchWorkflowCatalog,
   fetchWorkspaces,
+  loginOwner,
+  saveOwnerSession,
+  loadOwnerSession,
+  clearOwnerSession,
+  settlePanels,
   probeBackendHealth,
   runDueSkillSchedules,
   runGovernedProtocolCheck,
@@ -81,6 +86,28 @@ export function OwnerConsole() {
 
   // Ephemeral in-memory session state (never persisted to localStorage)
   const [bearerToken, setBearerToken] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  useEffect(() => {
+    const existing = loadOwnerSession();
+    if (existing) { setBearerToken(existing.token); setSessionExpiresAt(existing.expiresAtEpochMs); }
+  }, []);
+  const handleOwnerLogin = async () => {
+    setLoginError(null);
+    try {
+      const res = await loginOwner(API_BASE_URL, ownerEmail.trim(), ownerPassword);
+      const expiresAtEpochMs = Date.now() + res.expiresInSeconds * 1000;
+      saveOwnerSession({ token: res.token, expiresAtEpochMs, userId: res.userId });
+      setBearerToken(res.token); setSessionExpiresAt(expiresAtEpochMs); setOwnerPassword("");
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : "Login failed (fail-closed).");
+    }
+  };
+  const handleOwnerLogout = () => {
+    clearOwnerSession(); setBearerToken(""); setSessionExpiresAt(null); setOwnerPassword("");
+  };
   const [workspaceId, setWorkspaceId] = useState("");
   const [workspaces, setWorkspaces] = useState<WorkspaceListResponse["workspaces"]>([]);
   const [capabilities, setCapabilities] = useState<CapabilitySnapshotResponse["capabilities"] | null>(
@@ -167,6 +194,38 @@ export function OwnerConsole() {
     null,
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  // C-012: in-flight guard — double click can never duplicate a mutation.
+  const inFlight = useRef<Set<string>>(new Set());
+  const [busyCount, setBusyCount] = useState(0);
+  const runOnce = useCallback(async (name: string, fn: () => Promise<void>) => {
+    if (inFlight.current.has(name)) return;
+    inFlight.current.add(name); setBusyCount(inFlight.current.size);
+    try { await fn(); } finally {
+      inFlight.current.delete(name); setBusyCount(inFlight.current.size);
+    }
+  }, []);
+  // C-021: visible expiry + automatic logout when the session lapses.
+  useEffect(() => {
+    if (!sessionExpiresAt) return;
+    const tick = () => {
+      if (Date.now() >= sessionExpiresAt) {
+        clearOwnerSession(); setBearerToken(""); setSessionExpiresAt(null);
+        setActionError("Owner session expired; log in again (fail-closed).");
+        setActive("APEX");
+      }
+    };
+    tick();
+    const id = setInterval(tick, 15_000);
+    return () => clearInterval(id);
+  }, [sessionExpiresAt]);
+  // C-012: switching workspace clears panel data so stale cross-workspace
+  // results can never be shown as current.
+  const changeWorkspace = useCallback((next: string) => {
+    setWorkspaceId(next);
+    setCapabilities(null); setRoutingDashboard(null); setIntegrityDashboard(null);
+    setApexBriefing(null); setWealthCenter(null); setWeeklyReview(null);
+    setProtocolEnvelope(null); setAcquisitionDash(null); setPilotReport(null);
+  }, []);
 
   const refreshHealth = useCallback(async () => {
     setLoading(true);
@@ -182,7 +241,7 @@ export function OwnerConsole() {
   const handleLoadSkillTemplates = async () => {
     setActionError(null);
     if (!bearerToken.trim()) {
-      setActionError("Owner bearer token is required to load automation templates.");
+      setActionError("Owner login is required to load automation templates.");
       return;
     }
     try {
@@ -197,7 +256,7 @@ export function OwnerConsole() {
     setActionError(null);
     setPauseStatus(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and Workspace ID are required for Emergency Pause.");
+      setActionError("Owner login and Workspace ID are required for Emergency Pause.");
       return;
     }
     try {
@@ -238,7 +297,7 @@ export function OwnerConsole() {
     setActionError(null);
     setScheduleRunStatus(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and Workspace ID are required to run due schedules.");
+      setActionError("Owner login and Workspace ID are required to run due schedules.");
       return;
     }
     try {
@@ -252,42 +311,39 @@ export function OwnerConsole() {
   const handleLoadRenderReadiness = async () => {
     setActionError(null);
     if (!bearerToken.trim()) {
-      setActionError("Owner bearer token is required to inspect Render readiness.");
+      setActionError("Owner login is required to inspect Render readiness.");
       return;
     }
-    try {
-      const [readiness, catalog] = await Promise.all([
-        fetchRenderReadiness(API_BASE_URL, bearerToken.trim()),
-        fetchWorkflowCatalog(API_BASE_URL, bearerToken.trim()),
-      ]);
-      setRenderReadiness(readiness);
-      setWorkflowCatalog(catalog);
-      if (workspaceId.trim()) {
-        const [acq, pilot, prospectsRes] = await Promise.all([
-          fetchAcquisitionDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-          fetchSevenDayPilotReport(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-          fetchAcquisitionProspects(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        ]);
-        setAcquisitionDash(acq.dashboard);
-        setPilotReport(pilot.report);
-        setProspectCount(prospectsRes.prospects.length);
-      }
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to load Render readiness");
-    }
+    const tok = bearerToken.trim(); const ws = workspaceId.trim();
+    const { values, errors } = await settlePanels({
+      readiness: fetchRenderReadiness(API_BASE_URL, tok),
+      catalog: fetchWorkflowCatalog(API_BASE_URL, tok),
+      ...(ws ? {
+        acquisition: fetchAcquisitionDashboard(API_BASE_URL, ws, tok),
+        pilot: fetchSevenDayPilotReport(API_BASE_URL, ws, tok),
+        prospects: fetchAcquisitionProspects(API_BASE_URL, ws, tok),
+      } : {}),
+    });
+    if (values.readiness) setRenderReadiness(values.readiness);
+    if (values.catalog) setWorkflowCatalog(values.catalog);
+    const v = values as Record<string, { dashboard?: never; report?: never; prospects?: unknown[] } | null>;
+    if (v.acquisition?.dashboard) setAcquisitionDash(v.acquisition.dashboard);
+    if (v.pilot?.report) setPilotReport(v.pilot.report);
+    if (v.prospects?.prospects) setProspectCount(v.prospects.prospects.length);
+    if (errors.length > 0) setActionError(`Some panels failed to load — ${errors.join("; ")}`);
   };
 
   const handleLoadWorkspaces = async () => {
     setActionError(null);
     if (!bearerToken.trim()) {
-      setActionError("Owner bearer token is required (fail-closed).");
+      setActionError("Owner login is required (fail-closed).");
       return;
     }
     try {
       const data = await fetchWorkspaces(API_BASE_URL, bearerToken.trim());
       setWorkspaces(data.workspaces);
       if (data.workspaces[0] && !workspaceId) {
-        setWorkspaceId(data.workspaces[0].workspace.id);
+        changeWorkspace(data.workspaces[0].workspace.id);
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load workspaces");
@@ -297,73 +353,64 @@ export function OwnerConsole() {
   const handleLoadCapabilities = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
-    try {
-      const [
-        capData,
-        dashData,
-        intData,
-        extHealth,
-        offersData,
-        sfData,
-        platCapData,
-        schedData,
-        ghlData,
-        drData,
-        tracesData,
-        traceIntelData,
-        agenticCatData,
-        incidentsData,
-        securityData,
-      ] = await Promise.all([
-        fetchCapabilitySnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchRoutingDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchIntegrityDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchIntegrationsHealth(API_BASE_URL, bearerToken.trim()),
-        fetchRevenueOffers(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchSkillFactoryDashboard(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchPlatformCapabilityRegistry(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchAutonomousScheduleCatalog(API_BASE_URL, bearerToken.trim()),
-        fetchGhlCapabilityMatrix(API_BASE_URL, bearerToken.trim()),
-        fetchDisasterRecoveryStatus(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchExecutionTraces(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchTraceIntelligenceAnalysis(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchAgenticCommerceCatalog(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchCorrelatedIncidents(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchSecurityPosture(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-      ]);
-      setCapabilities(capData.capabilities);
-      setRoutingDashboard(dashData.dashboard);
-      setIntegrityDashboard(intData.dashboard);
-      setIntegrationsHealth(extHealth.integrations);
-      setRevenueOffers(offersData.offers);
-      setSkillFactoryDash(sfData.dashboard);
-      setPlatformCaps(platCapData.capabilities);
-      setScheduleCount(schedData.totalSchedules);
-      setGhlCapCount(ghlData.capabilities.length);
+    const ws = workspaceId.trim(); const tok = bearerToken.trim();
+    // C-012: panels settle independently; one failure never blanks the rest
+    // and every failure is surfaced by name (no silent all-or-nothing).
+    const { values, errors } = await settlePanels({
+      capabilities: fetchCapabilitySnapshot(API_BASE_URL, ws, tok),
+      routing: fetchRoutingDashboard(API_BASE_URL, ws, tok),
+      integrity: fetchIntegrityDashboard(API_BASE_URL, ws, tok),
+      integrations: fetchIntegrationsHealth(API_BASE_URL, tok),
+      offers: fetchRevenueOffers(API_BASE_URL, ws, tok),
+      skillFactory: fetchSkillFactoryDashboard(API_BASE_URL, ws, tok),
+      platformCaps: fetchPlatformCapabilityRegistry(API_BASE_URL, ws, tok),
+      schedules: fetchAutonomousScheduleCatalog(API_BASE_URL, tok),
+      ghl: fetchGhlCapabilityMatrix(API_BASE_URL, tok),
+      dr: fetchDisasterRecoveryStatus(API_BASE_URL, ws, tok),
+      traces: fetchExecutionTraces(API_BASE_URL, ws, tok),
+      traceIntel: fetchTraceIntelligenceAnalysis(API_BASE_URL, ws, tok),
+      agentic: fetchAgenticCommerceCatalog(API_BASE_URL, ws, tok),
+      incidents: fetchCorrelatedIncidents(API_BASE_URL, ws, tok),
+      security: fetchSecurityPosture(API_BASE_URL, ws, tok),
+    });
+    if (workspaceId.trim() !== ws) return; // stale workspace response discarded
+    if (values.capabilities) setCapabilities(values.capabilities.capabilities);
+    if (values.routing) setRoutingDashboard(values.routing.dashboard);
+    if (values.integrity) setIntegrityDashboard(values.integrity.dashboard);
+    if (values.integrations) setIntegrationsHealth(values.integrations.integrations);
+    if (values.offers) setRevenueOffers(values.offers.offers);
+    if (values.skillFactory) setSkillFactoryDash(values.skillFactory.dashboard);
+    if (values.platformCaps) setPlatformCaps(values.platformCaps.capabilities);
+    if (values.schedules) setScheduleCount(values.schedules.totalSchedules);
+    if (values.ghl) setGhlCapCount(values.ghl.capabilities.length);
+    if (values.dr || values.traces || values.traceIntel) {
       setDrPosture({
-        rpoTargetMinutes: drData.drStatus.rpoTargetMinutes,
-        rtoTargetMinutes: drData.drStatus.rtoTargetMinutes,
-        tracesCount: tracesData.traces.length,
+        rpoTargetMinutes: values.dr?.drStatus.rpoTargetMinutes ?? 0,
+        rtoTargetMinutes: values.dr?.drStatus.rtoTargetMinutes ?? 0,
+        tracesCount: values.traces?.traces.length ?? 0,
       });
+    }
+    if (values.agentic || values.incidents || values.security) {
       setAutonomousOsPulse({
-        skillCandidates: traceIntelData.analysis.skillFoundryCandidates.length,
-        repeatedErrors: traceIntelData.analysis.repeatedErrors.length,
-        agenticOffers: agenticCatData.catalog.offers.length,
-        confirmedIncidents: incidentsData.incidents.confirmedIncidents.length,
-        blockedSecurityEvents: securityData.posture.blockedOrQuarantinedEvents,
+        skillCandidates: values.traceIntel?.analysis.skillFoundryCandidates.length ?? 0,
+        repeatedErrors: values.traceIntel?.analysis.repeatedErrors.length ?? 0,
+        agenticOffers: values.agentic?.catalog.offers.length ?? 0,
+        confirmedIncidents: values.incidents?.incidents.confirmedIncidents.length ?? 0,
+        blockedSecurityEvents: values.security?.posture.blockedOrQuarantinedEvents ?? 0,
       });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to load capability store");
+    }
+    if (errors.length > 0) {
+      setActionError(`Some panels failed to load — ${errors.join("; ")}`);
     }
   };
 
   const handleRunSyntheticProbes = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
     try {
@@ -382,33 +429,36 @@ export function OwnerConsole() {
   const handleLoadApexBriefing = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
-    try {
-      const [res, wealthRes, readyRes, inboxRes, weeklyRes] = await Promise.all([
-        fetchApexBriefing(API_BASE_URL, workspaceId.trim(), bearerToken.trim(), "es"),
-        fetchWealthCenterReport(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchCommercialReadiness(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        fetchUniversalInbox(API_BASE_URL, workspaceId.trim(), bearerToken.trim(), true),
-        fetchWeeklyExecutiveReview(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-      ]);
-      setApexBriefing(res.briefing);
-      const nextMs = wealthRes.report.milestones.find((m) => !m.achieved);
+    const ws = workspaceId.trim(); const tok = bearerToken.trim();
+    const { values, errors } = await settlePanels({
+      briefing: fetchApexBriefing(API_BASE_URL, ws, tok, "es"),
+      wealth: fetchWealthCenterReport(API_BASE_URL, ws, tok),
+      readiness: fetchCommercialReadiness(API_BASE_URL, ws, tok),
+      inbox: fetchUniversalInbox(API_BASE_URL, ws, tok, true),
+      weekly: fetchWeeklyExecutiveReview(API_BASE_URL, ws, tok),
+    });
+    if (workspaceId.trim() !== ws) return;
+    if (values.briefing) setApexBriefing(values.briefing.briefing);
+    if (values.wealth || values.readiness || values.inbox) {
+      const nextMs = values.wealth?.report.milestones.find((m) => !m.achieved);
       setWealthCenter({
-        operatingStage: wealthRes.report.operatingStage,
-        netProfitCents: wealthRes.report.verifiedFinancials.netProfitCents,
+        operatingStage: values.wealth?.report.operatingStage ?? "unknown",
+        netProfitCents: values.wealth?.report.verifiedFinancials.netProfitCents ?? 0,
         nextMilestone: nextMs ? nextMs.label : "All milestones verified",
-        fullyAutonomousReady: readyRes.readiness.fullyAutonomousReady,
-        unreadInboxCount: inboxRes.conversations.length,
+        fullyAutonomousReady: values.readiness?.readiness.fullyAutonomousReady ?? false,
+        unreadInboxCount: values.inbox?.conversations.length ?? 0,
       });
-      setWeeklyReview({
-        nextMilestone: weeklyRes.review.nextMilestone,
-        recommendedPriorityActions: weeklyRes.review.recommendedPriorityActions,
-      });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to load APEX briefing");
     }
+    if (values.weekly) {
+      setWeeklyReview({
+        nextMilestone: values.weekly.review.nextMilestone,
+        recommendedPriorityActions: values.weekly.review.recommendedPriorityActions,
+      });
+    }
+    if (errors.length > 0) setActionError(`Some panels failed to load — ${errors.join("; ")}`);
   };
 
   const handleQuickCaptureIdea = async () => {
@@ -441,26 +491,19 @@ export function OwnerConsole() {
   const handleRunGovernedProtocol = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
-    try {
-      const [res, knowledge, sse] = await Promise.all([
-        runGovernedProtocolCheck(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-        explainWorkspaceKnowledge(
-          API_BASE_URL,
-          workspaceId.trim(),
-          "verified execution",
-          bearerToken.trim(),
-        ),
-        fetchRealtimeEventStreamSnapshot(API_BASE_URL, workspaceId.trim(), bearerToken.trim()),
-      ]);
-      setProtocolEnvelope(res.envelope);
-      setKnowledgeSummary(knowledge.explanation.explanationSummary);
-      setSseSnapshotOk(sse.contentType.includes("text/event-stream"));
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Protocol execution failed");
-    }
+    const ws = workspaceId.trim(); const tok = bearerToken.trim();
+    const { values, errors } = await settlePanels({
+      protocol: runGovernedProtocolCheck(API_BASE_URL, ws, tok),
+      knowledge: explainWorkspaceKnowledge(API_BASE_URL, ws, "verified execution", tok),
+      sse: fetchRealtimeEventStreamSnapshot(API_BASE_URL, ws, tok),
+    });
+    if (values.protocol) setProtocolEnvelope(values.protocol.envelope);
+    if (values.knowledge) setKnowledgeSummary(values.knowledge.explanation.explanationSummary);
+    if (values.sse) setSseSnapshotOk(values.sse.contentType.includes("text/event-stream"));
+    if (errors.length > 0) setActionError(`Some panels failed — ${errors.join("; ")}`);
   };
 
   const handleSendCommand = async () => {
@@ -490,10 +533,17 @@ export function OwnerConsole() {
           <h1>TRINITY REBIRTH</h1>
           <span className="editorial-accent">APEX OMNI</span>
         </div>
-        <div className="workspace-pill" role="status">
-          {bearerToken.trim()
-            ? `Session Active · Workspace: ${workspaceId || "unselected"}`
-            : "Context: Owner Session Required (Fail-Closed)"}
+        <div className="workspace-pill" role="status" aria-live="polite">
+          {bearerToken.trim() && sessionExpiresAt && sessionExpiresAt > Date.now()
+            ? `Session active until ${new Date(sessionExpiresAt).toLocaleTimeString()} · Workspace: ${workspaceId || "unselected"}`
+            : "Owner session required (fail-closed)"}
+          {bearerToken.trim() ? (
+            <button type="button" className="nav-btn" onClick={handleOwnerLogout}>Log out</button>
+          ) : (
+            <button type="button" className="nav-btn" onClick={() => setActive("APEX")}>
+              Connect session
+            </button>
+          )}
         </div>
       </header>
 
@@ -513,7 +563,7 @@ export function OwnerConsole() {
 
       <section className="panel" aria-live="polite">
         <h2>{active}</h2>
-        {actionError && <p className="muted">Error: {actionError}</p>}
+        {actionError && <p className="muted" role="alert">Error: {actionError}</p>}
 
         {active === "HOME" && (
           <>
@@ -543,7 +593,7 @@ export function OwnerConsole() {
             <button
               type="button"
               className="action-btn"
-              onClick={() => void handleLoadApexBriefing()}
+              disabled={busyCount > 0} onClick={() => void runOnce("handleLoadApexBriefing", handleLoadApexBriefing)}
             >
               Load APEX Briefing (ES)
             </button>
@@ -586,12 +636,12 @@ export function OwnerConsole() {
                 placeholder="Quick Idea Capture (saved to Idea Inbox with dedup)"
                 value={quickIdeaTitle}
                 onChange={(e) => setQuickIdeaTitle(e.target.value)}
-                aria-label="Quick Idea Title"
+                aria-label="Quick Idea Title" onKeyDown={(e) => { if (e.key === "Enter") void runOnce("handleQuickCaptureIdea", handleQuickCaptureIdea); }}
               />
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleQuickCaptureIdea()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleQuickCaptureIdea", handleQuickCaptureIdea)}
               >
                 Capture Idea
               </button>
@@ -608,18 +658,24 @@ export function OwnerConsole() {
               is uncommissioned.
             </p>
             <div className="status-row">
-              <input
-                type="password"
-                placeholder="Owner Bearer Token (in-memory only)"
-                value={bearerToken}
-                onChange={(e) => setBearerToken(e.target.value)}
-                aria-label="Owner Bearer Token"
-              />
+              {bearerToken ? (
+                <>
+                  <span className="status-chip">Owner session active{sessionExpiresAt ? ` until ${new Date(sessionExpiresAt).toLocaleTimeString()}` : ""}</span>
+                  <button type="button" className="nav-btn" onClick={handleOwnerLogout}>Log out</button>
+                </>
+              ) : (
+                <>
+                  <label>Owner email <input type="email" placeholder="Owner email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} aria-label="Owner email" autoComplete="username" onKeyDown={(e) => { if (e.key === "Enter") void runOnce("handleOwnerLogin", handleOwnerLogin); }} /></label>
+                  <label>Owner password <input type="password" placeholder="Owner password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} aria-label="Owner password" autoComplete="current-password" onKeyDown={(e) => { if (e.key === "Enter") void runOnce("handleOwnerLogin", handleOwnerLogin); }} /></label>
+                  <button type="button" className="nav-btn" disabled={busyCount > 0} onClick={() => void runOnce("handleOwnerLogin", handleOwnerLogin)}>Log in</button>
+                  {loginError && <span role="alert">{loginError}</span>}
+                </>
+              )}
               <input
                 type="text"
                 placeholder="Workspace ID"
                 value={workspaceId}
-                onChange={(e) => setWorkspaceId(e.target.value)}
+                onChange={(e) => changeWorkspace(e.target.value)}
                 aria-label="Workspace ID"
               />
               <input
@@ -627,7 +683,7 @@ export function OwnerConsole() {
                 placeholder="Command (e.g. Which agents are working?)"
                 value={commandInput}
                 onChange={(e) => setCommandInput(e.target.value)}
-                aria-label="APEX Command"
+                aria-label="APEX Command" onKeyDown={(e) => { if (e.key === "Enter") void runOnce("handleSendCommand", handleSendCommand); }}
               />
             </div>
             <div className="status-row">
@@ -650,7 +706,7 @@ export function OwnerConsole() {
             <button
               type="button"
               className="action-btn"
-              onClick={() => void handleSendCommand()}
+              disabled={busyCount > 0} onClick={() => void runOnce("handleSendCommand", handleSendCommand)}
             >
               Send Command to APEX
             </button>
@@ -674,7 +730,7 @@ export function OwnerConsole() {
             <button
               type="button"
               className="action-btn"
-              onClick={() => void handleLoadWorkspaces()}
+              disabled={busyCount > 0} onClick={() => void runOnce("handleLoadWorkspaces", handleLoadWorkspaces)}
             >
               Load Workspaces
             </button>
@@ -685,7 +741,7 @@ export function OwnerConsole() {
                     key={item.workspace.id}
                     type="button"
                     className="status-chip"
-                    onClick={() => setWorkspaceId(item.workspace.id)}
+                    onClick={() => changeWorkspace(item.workspace.id)}
                   >
                     {item.workspace.name} ({item.role})
                   </button>
@@ -714,7 +770,7 @@ export function OwnerConsole() {
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleAutoBuildSkill()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleAutoBuildSkill", handleAutoBuildSkill)}
               >
                 Auto-Build Certified Skill
               </button>
@@ -723,21 +779,21 @@ export function OwnerConsole() {
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleLoadSkillTemplates()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleLoadSkillTemplates", handleLoadSkillTemplates)}
               >
                 Load Automation Templates
               </button>
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleRunDueSchedules()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleRunDueSchedules", handleRunDueSchedules)}
               >
                 Run Due Schedules
               </button>
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handlePauseWorkspaceSkills()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handlePauseWorkspaceSkills", handlePauseWorkspaceSkills)}
               >
                 Emergency Pause Workspace Skills
               </button>
@@ -794,28 +850,28 @@ export function OwnerConsole() {
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleLoadCapabilities()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleLoadCapabilities", handleLoadCapabilities)}
               >
                 Load Capabilities &amp; Integrity Center
               </button>
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleRunSyntheticProbes()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleRunSyntheticProbes", handleRunSyntheticProbes)}
               >
                 Run Synthetic Probes ($0)
               </button>
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleRunGovernedProtocol()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleRunGovernedProtocol", handleRunGovernedProtocol)}
               >
                 Verify 5-Authority Protocol ($0)
               </button>
               <button
                 type="button"
                 className="action-btn"
-                onClick={() => void handleLoadRenderReadiness()}
+                disabled={busyCount > 0} onClick={() => void runOnce("handleLoadRenderReadiness", handleLoadRenderReadiness)}
               >
                 Inspect Render Cloud &amp; Workflows
               </button>

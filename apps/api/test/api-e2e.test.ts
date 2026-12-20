@@ -133,7 +133,9 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
     expect(leased.job.status).toBe("leased");
     expect(leased.job.leasedBy).toBe("worker-e2e");
 
-    // 6. Owner activates emergency halt -> subsequent paid NEXUS job fails with 423
+    // 6. Platform admin activates emergency halt -> subsequent paid NEXUS job fails with 423
+    // (C-001 remediation: global scope is platform-admin only, not workspace-owner.)
+    process.env.TRINITY_PLATFORM_ADMIN_USER_IDS = "owner-daniela";
     const haltRes = await fetch(`${baseUrl}/v1/controls/emergency`, {
       method: "POST",
       headers: {

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "opportunity-reviewOutput",
+  "type": "object",
+  "required": [
+    "reviewRef",
+    "staleOpportunities",
+    "writeStatus"
+  ],
+  "properties": {
+    "reviewRef": {
+      "type": "string"
+    },
+    "staleOpportunities": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "writeStatus": {
+      "type": "string",
+      "enum": [
+        "draft_awaiting_owner_approval"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

@@ -290,9 +290,16 @@ describe("Provider HTTP Adapters Resilience & Commissioning Verifier", () => {
     expect(readyOut.renderFailoverBackup.enabled).toBe(false);
     expect(readyOut.renderFailoverBackup.mode).toBe("disabled_render_only");
 
-    // 2. Exceeding $5/day cap (9999 cents) MUST fail financialCeilingCompliant!
-    const overCapOut = JSON.parse(
+    // 2. Exceeding $5/day cap (9999 cents) MUST fail financialCeilingCompliant
+    // and the gate MUST exit non-zero (D-007; --allow-missing is report-only).
+    expect(() =>
       execFileSync(process.execPath, [scriptPath], {
+        env: { ...fullEnv, TRINITY_MAX_DAILY_BUDGET_CENTS: "9999" },
+        encoding: "utf8",
+      }),
+    ).toThrow();
+    const overCapOut = JSON.parse(
+      execFileSync(process.execPath, [scriptPath, "--allow-missing"], {
         env: { ...fullEnv, TRINITY_MAX_DAILY_BUDGET_CENTS: "9999" },
         encoding: "utf8",
       }),

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { ValidationError } from "../errors/app-error.js";
+import { isSafeOutboundUrl } from "../modules/security/outbound-url.js";
 
 const BooleanEnvSchema = z
   .union([z.boolean(), z.string()])
@@ -32,6 +33,19 @@ const OptionalNonEmptyStringSchema = z
     return trimmed.length > 0 ? trimmed : undefined;
   });
 
+/**
+ * C-018 SSRF guard for provider base URLs — single implementation in
+ * modules/security/outbound-url.ts (https, public host, no credentials).
+ */
+export function isSafeProviderUrl(raw: string): boolean {
+  return isSafeOutboundUrl(raw);
+}
+
+const SafeProviderUrlSchema = OptionalNonEmptyStringSchema.refine(
+  (v) => v === undefined || isSafeProviderUrl(v),
+  { message: "Provider base URL must be https with a public host (SSRF guard)" },
+);
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
@@ -48,25 +62,66 @@ export const EnvSchema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
     DATABASE_HEALTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000),
-    SUPABASE_URL: OptionalNonEmptyStringSchema,
+    SUPABASE_URL: SafeProviderUrlSchema,
     SUPABASE_ANON_KEY: OptionalNonEmptyStringSchema,
     TRINITY_PREPAID_ONLY: BooleanEnvSchema.default(true),
     TRINITY_MAX_DAILY_BUDGET_CENTS: z.coerce.number().int().min(1).max(500).default(500),
     TRINITY_AUTH_TOKEN_SECRET: OptionalNonEmptyStringSchema,
     INTERNAL_WORKER_SECRET: OptionalNonEmptyStringSchema,
+    INTERNAL_WORKER_URL: SafeProviderUrlSchema,
+    OMNIROUTE_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_MODEL_POLICY_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_VERIFIED_BALANCE_CENTS: z.coerce.number().int().min(0).optional(),
+    NEOKENS_BALANCE_VERIFIED_AT: OptionalNonEmptyStringSchema,
+    HERMES_WEBHOOK_URL: SafeProviderUrlSchema,
+    OUTBOX_SINK_URL: SafeProviderUrlSchema,
+    // D-008: optional owner alert webhook (https). Unset = alerts logged only.
+    ALERT_WEBHOOK_URL: SafeProviderUrlSchema,
+    STRIPE_CHECKOUT_SUCCESS_URL: OptionalNonEmptyStringSchema,
+    STRIPE_CHECKOUT_CANCEL_URL: OptionalNonEmptyStringSchema,
+    STRIPE_ALLOW_LIVE: BooleanEnvSchema.default(false),
+    YOUTUBE_ACCESS_TOKEN: OptionalNonEmptyStringSchema,
+    YOUTUBE_CLIENT_ID: OptionalNonEmptyStringSchema,
+    YOUTUBE_CLIENT_SECRET: OptionalNonEmptyStringSchema,
+    YOUTUBE_REFRESH_TOKEN: OptionalNonEmptyStringSchema,
+    YOUTUBE_API_KEY: OptionalNonEmptyStringSchema,
+    SUPABASE_SERVICE_ROLE_KEY: OptionalNonEmptyStringSchema,
     TRINITY_AUTH_ISSUER: z.string().trim().min(1).default("trinity-rebirth"),
     TRINITY_AUTH_AUDIENCE: z.string().trim().min(1).default("trinity-api"),
-    OMNIROUTE_BASE_URL: OptionalNonEmptyStringSchema,
+    // A-007/C-023: comma-separated CORS origin allowlist (exact origins).
+    TRINITY_CORS_ALLOWED_ORIGINS: OptionalNonEmptyStringSchema,
+    // C-007: server-side webhook secrets JSON {"provider":"secret"}.
+    TRINITY_WEBHOOK_SECRETS_JSON: OptionalNonEmptyStringSchema,
+    // C-018: extra provider host allowlist suffixes (comma-separated).
+    TRINITY_PROVIDER_HOST_ALLOWLIST: OptionalNonEmptyStringSchema,
+    // C-023: trust X-Forwarded-For only behind a known proxy (exact hop count).
+    TRINITY_LEX_WORKSPACE_IDS: OptionalNonEmptyStringSchema,
+    TRINITY_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    // C-001: platform/global admins, separate from workspace owners.
+    TRINITY_PLATFORM_ADMIN_USER_IDS: OptionalNonEmptyStringSchema,
+    // A-003/C-010: owner login (scrypt hash; never a plaintext password).
+    TRINITY_OWNER_EMAIL: OptionalNonEmptyStringSchema,
+    TRINITY_OWNER_USER_ID: OptionalNonEmptyStringSchema,
+    TRINITY_OWNER_PASSWORD_HASH: OptionalNonEmptyStringSchema,
+    // C-008: paid reservations above this need an approved approval request.
+    TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS: z.coerce.number().int().min(0).max(500).optional(),
+    // A-011: explicit seed owner identity (never "first auth user").
+    TRINITY_SEED_OWNER_EMAIL: OptionalNonEmptyStringSchema,
+    TRINITY_SEED_OWNER_USER_ID: OptionalNonEmptyStringSchema,
+    OMNIROUTE_BASE_URL: SafeProviderUrlSchema,
     OMNIROUTE_API_KEY: OptionalNonEmptyStringSchema,
-    NEOKENS_BASE_URL: OptionalNonEmptyStringSchema,
+    NEOKENS_BASE_URL: SafeProviderUrlSchema,
     NEOKENS_API_KEY: OptionalNonEmptyStringSchema,
     NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("anthropic"),
     OPENAI_API_KEY: OptionalNonEmptyStringSchema,
     LTX_API_KEY: OptionalNonEmptyStringSchema,
+    LTX_API_BASE_URL: SafeProviderUrlSchema,
     PROVIDER_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
     GHL_API_KEY: OptionalNonEmptyStringSchema,
     GHL_LOCATION_ID: OptionalNonEmptyStringSchema,
     GHL_WEBHOOK_PUBLIC_KEY: OptionalNonEmptyStringSchema,
+    GHL_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,
     STRIPE_SECRET_KEY: OptionalNonEmptyStringSchema,
     STRIPE_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,
     TELEGRAM_BOT_TOKEN: OptionalNonEmptyStringSchema,
@@ -74,12 +129,12 @@ export const EnvSchema = z
     ELEVENLABS_API_KEY: OptionalNonEmptyStringSchema,
     ELEVENLABS_VOICE_ID: OptionalNonEmptyStringSchema,
     APIFY_API_TOKEN: OptionalNonEmptyStringSchema,
-    RENDER_API_BASE_URL: OptionalNonEmptyStringSchema,
+    RENDER_API_BASE_URL: SafeProviderUrlSchema,
     RENDER_API_KEY: OptionalNonEmptyStringSchema,
     RENDER_WORKFLOW_SERVICE_ID: OptionalNonEmptyStringSchema,
     // Strictly opt-in emergency failover backup to Render (disabled by default; Render is always primary)
     N8N_BACKUP_ENABLED: BooleanEnvSchema.default(false),
-    N8N_BACKUP_WEBHOOK_URL: OptionalNonEmptyStringSchema,
+    N8N_BACKUP_WEBHOOK_URL: SafeProviderUrlSchema,
     N8N_BACKUP_SIGNING_SECRET: OptionalNonEmptyStringSchema,
   })
   .superRefine((env, ctx) => {
@@ -94,6 +149,13 @@ export const EnvSchema = z
       }
     }
 
+    if (env.TRINITY_CORS_ALLOWED_ORIGINS?.split(",").some((o) => o.trim() === "*")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["TRINITY_CORS_ALLOWED_ORIGINS"],
+        message: "Wildcard CORS origin is forbidden; list exact origins",
+      });
+    }
     if (env.NODE_ENV === "production" || env.NODE_ENV === "staging") {
       if (!env.DATABASE_URL) {
         ctx.addIssue({

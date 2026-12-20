@@ -124,3 +124,9 @@ export class AgentManifestRegistry {
     return manifest.toolAllowlist.includes(toolName);
   }
 }
+
+/** Core + commercial department manifests (20 agents). Commercial tools that
+ * are not registered stay blocked in runtime readiness — never fake-run. */
+export function createFullAgentRegistry(): AgentManifestRegistry {
+  return new AgentManifestRegistry([...CORE_AGENT_MANIFESTS, ...COMMERCIAL_DEPARTMENT_MANIFESTS]);
+}

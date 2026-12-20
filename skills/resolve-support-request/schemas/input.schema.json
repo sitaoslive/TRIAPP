@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "resolve-support-requestInput",
+  "type": "object",
+  "required": [
+    "customerEmail",
+    "requestText"
+  ],
+  "properties": {
+    "customerEmail": {
+      "type": "string",
+      "format": "email"
+    },
+    "requestText": {
+      "type": "string",
+      "minLength": 5
+    },
+    "orderRef": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}
