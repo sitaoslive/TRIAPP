@@ -20,3 +20,26 @@ apps/android/build/
 apps/android/app/build/
 *.tsbuildinfo
 *.egg-info/
+# Secrets / device config (C-019)
+google-services.json
+**/google-services.json
+*.keystore
+*.jks
+key.properties
+.env.*
+!.env.example
+# C-019 secret hygiene (continued)
+gradle.properties
+**/gradle.properties
+local.properties
+*service-account*.json
+*service_account*.json
+*.p12
+*.pfx
+*.pem
+*.key
+id_rsa*
+.aws/
+.gnupg/
+.netrc
+credentials*.json

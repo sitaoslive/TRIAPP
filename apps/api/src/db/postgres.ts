@@ -31,7 +31,7 @@ export class PostgresDatabaseClient implements DatabaseClient {
       connectionString: options.connectionString,
       max: options.maxConnections ?? 10,
       connectionTimeoutMillis: options.connectionTimeoutMs ?? 5000,
-      options: `-c search_path=${schema},public`,
+      options: `-c search_path=${schema}`,
     });
   }
 

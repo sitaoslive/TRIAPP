@@ -2,6 +2,8 @@ package studio.trinityai.tri.network
 
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONObject
 
 /**
  * Master Directive Part X (Sections 19, 21, 28):
@@ -9,32 +11,82 @@ import java.net.URL
  * Strictly owner-authenticated via ephemeral bearer token; never embeds provider or administrative database keys.
  */
 class TriApiClient(private val baseUrl: String) {
-    private val normalizedBase = baseUrl.trimEnd('/')
+    // C-018: bearer <redacted> only to https public hosts; no credentials in URL,
+    // no loopback/private/link-local/metadata hosts.
+    private val normalizedBase: String = validateBaseUrl(baseUrl)
+
+    companion object {
+        fun validateBaseUrl(raw: String): String {
+            val trimmed = raw.trim().trimEnd('/')
+            val url = try { URL(trimmed) } catch (e: Exception) {
+                throw IllegalArgumentException("apiBaseUrl is not a valid URL")
+            }
+            require(url.protocol == "https") { "apiBaseUrl must use https (SSRF guard)" }
+            require(url.userInfo.isNullOrBlank()) { "apiBaseUrl must not embed credentials" }
+            val host = url.host.lowercase()
+            require(host.isNotBlank() && host.contains('.')) { "apiBaseUrl host must be a public FQDN" }
+            require(host != "localhost" && !host.endsWith(".localhost") &&
+                !host.endsWith(".local") && !host.endsWith(".internal")) {
+                "apiBaseUrl host must not be internal (SSRF guard)"
+            }
+            val ipv4 = host.split('.').map { it.toIntOrNull() }
+            if (ipv4.size == 4 && ipv4.all { it != null }) {
+                val a = ipv4[0]!!; val b = ipv4[1]!!
+                require(!(a == 0 || a == 10 || a == 127 || a >= 224 ||
+                    (a == 172 && b in 16..31) || (a == 192 && b == 168) ||
+                    (a == 169 && b == 254) || (a == 100 && b in 64..127))) {
+                    "apiBaseUrl host must not be a private IP (SSRF guard)"
+                }
+            }
+            require(!host.contains(':')) { "apiBaseUrl IPv6 literals are not allowed" }
+            return trimmed
+        }
+    }
 
     fun checkLiveness(): Pair<Int, String> = request("GET", "/health/live", null, null)
+
+    /** Owner login (A-003/C-010): env-configured server credential, no embedded secrets. */
+    fun login(email: String, password: String): Pair<Int, String> =
+        request("POST", "/v1/auth/login", null, json("email" to email, "password" to password))
+
+    private fun enc(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
+
+    private fun json(vararg pairs: Pair<String, Any?>): String {
+        val obj = JSONObject()
+        for ((k, v) in pairs) obj.put(k, v)
+        return obj.toString()
+    }
 
     fun fetchApexBriefing(workspaceId: String, bearerToken: String, language: String = "es"): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/apex/briefing?workspaceId=$workspaceId&type=morning&lang=$language",
+            path = "/v1/apex/briefing?workspaceId=${enc(workspaceId)}&type=morning&lang=${enc(language)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
 
-    fun sendApexCommand(workspaceId: String, command: String, bearerToken: String): Pair<Int, String> {
-        val escaped = command.replace("\\", "\\\\").replace("\"", "\\\"")
+    fun sendApexCommand(
+        workspaceId: String,
+        command: String,
+        bearerToken: String,
+        idempotencyKey: String? = null,
+    ): Pair<Int, String> {
+        // C-015: key travels as a header because /v1/jarvis/command body
+        // schema is strict; server-side dedupe on this header is a backend gap.
         return request(
             method = "POST",
             path = "/v1/jarvis/command",
             bearerToken = bearerToken,
-            jsonBody = """{"workspaceId":"$workspaceId","command":"$escaped"}""",
+            jsonBody = json("workspaceId" to workspaceId, "command" to command),
+            extraHeaders = if (idempotencyKey.isNullOrBlank()) emptyMap()
+                else mapOf("Idempotency-Key" to idempotencyKey),
         )
     }
 
     fun fetchIntegrityDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/integrity/dashboard?workspaceId=$workspaceId",
+            path = "/v1/integrity/dashboard?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -42,7 +94,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchSkillFactoryDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/skill-factory/dashboard?workspaceId=$workspaceId",
+            path = "/v1/skill-factory/dashboard?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -50,7 +102,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchAcquisitionDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/acquisition/dashboard?workspaceId=$workspaceId",
+            path = "/v1/acquisition/dashboard?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -60,27 +112,18 @@ class TriApiClient(private val baseUrl: String) {
         reason: String,
         bearerToken: String,
     ): Pair<Int, String> {
-        val escapedReason = reason.replace("\\", "\\\\").replace("\"", "\\\"")
-        return request(
+                return request(
             method = "POST",
             path = "/v1/skill-factory/emergency/pause",
             bearerToken = bearerToken,
-            jsonBody = """{"workspaceId":"$workspaceId","scope":"workspace","reason":"$escapedReason"}""",
+            jsonBody = json("workspaceId" to workspaceId, "scope" to "workspace", "reason" to reason),
         )
     }
 
     fun fetchPlatformCapabilities(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/integrity/capabilities?workspaceId=$workspaceId",
-            bearerToken = bearerToken,
-            jsonBody = null,
-        )
-
-    fun fetchAcquisitionDashboard(workspaceId: String, bearerToken: String): Pair<Int, String> =
-        request(
-            method = "GET",
-            path = "/v1/acquisition/dashboard?workspaceId=$workspaceId",
+            path = "/v1/integrity/capabilities?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -94,19 +137,18 @@ class TriApiClient(private val baseUrl: String) {
         )
 
     fun explainKnowledge(workspaceId: String, query: String, bearerToken: String): Pair<Int, String> {
-        val escapedQuery = query.replace("\\", "\\\\").replace("\"", "\\\"")
-        return request(
+                return request(
             method = "POST",
             path = "/v1/memory/explain",
             bearerToken = bearerToken,
-            jsonBody = """{"workspaceId":"$workspaceId","query":"$escapedQuery"}""",
+            jsonBody = json("workspaceId" to workspaceId, "query" to query),
         )
     }
 
     fun exportSkillPackage(workspaceId: String, skillKey: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/skill-factory/packages/export?workspaceId=$workspaceId&skillKey=$skillKey",
+            path = "/v1/skill-factory/packages/export?workspaceId=${enc(workspaceId)}&skillKey=${enc(skillKey)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -114,7 +156,7 @@ class TriApiClient(private val baseUrl: String) {
     fun analyzeSkillDependencies(workspaceId: String, capabilityId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/skill-factory/dependencies/impact?workspaceId=$workspaceId&capabilityId=$capabilityId",
+            path = "/v1/skill-factory/dependencies/impact?workspaceId=${enc(workspaceId)}&capabilityId=${enc(capabilityId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -122,7 +164,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchAcquisitionProspects(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/acquisition/prospects?workspaceId=$workspaceId",
+            path = "/v1/acquisition/prospects?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -130,7 +172,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchProspectDetail(workspaceId: String, prospectId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/acquisition/prospects/detail?workspaceId=$workspaceId&prospectId=$prospectId",
+            path = "/v1/acquisition/prospects/detail?workspaceId=${enc(workspaceId)}&prospectId=${enc(prospectId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -138,7 +180,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchSevenDayPilotReport(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/acquisition/pilot/report?workspaceId=$workspaceId",
+            path = "/v1/acquisition/pilot/report?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -146,7 +188,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchUniversalInbox(workspaceId: String, unreadOnly: Boolean, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/inbox?workspaceId=$workspaceId&unreadOnly=$unreadOnly",
+            path = "/v1/inbox?workspaceId=${enc(workspaceId)}&unreadOnly=$unreadOnly",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -154,25 +196,24 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchCustomer360(workspaceId: String, customerId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/customers/360?workspaceId=$workspaceId&customerId=$customerId",
+            path = "/v1/customers/360?workspaceId=${enc(workspaceId)}&customerId=${enc(customerId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
 
     fun globalSearch(workspaceId: String, query: String, bearerToken: String): Pair<Int, String> {
-        val escaped = query.replace("\\", "\\\\").replace("\"", "\\\"")
-        return request(
+                return request(
             method = "POST",
             path = "/v1/search/global",
             bearerToken = bearerToken,
-            jsonBody = """{"workspaceId":"$workspaceId","query":"$escaped"}""",
+            jsonBody = json("workspaceId" to workspaceId, "query" to query),
         )
     }
 
     fun fetchWealthCenter(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/wealth/center?workspaceId=$workspaceId",
+            path = "/v1/wealth/center?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -184,21 +225,18 @@ class TriApiClient(private val baseUrl: String) {
         businessArea: String,
         bearerToken: String,
     ): Pair<Int, String> {
-        val t = title.replace("\\", "\\\\").replace("\"", "\\\"")
-        val d = description.replace("\\", "\\\\").replace("\"", "\\\"")
-        val a = businessArea.replace("\\", "\\\\").replace("\"", "\\\"")
-        return request(
+                                return request(
             method = "POST",
             path = "/v1/wealth/ideas",
             bearerToken = bearerToken,
-            jsonBody = """{"workspaceId":"$workspaceId","title":"$t","description":"$d","businessArea":"$a","sourceChannel":"tri_voice"}""",
+            jsonBody = json("workspaceId" to workspaceId, "title" to title, "description" to description, "businessArea" to businessArea, "sourceChannel" to "tri_voice"),
         )
     }
 
     fun fetchCommercialReadiness(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/wealth/readiness?workspaceId=$workspaceId",
+            path = "/v1/wealth/readiness?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -206,7 +244,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchWeeklyExecutiveReview(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/wealth/weekly-review?workspaceId=$workspaceId",
+            path = "/v1/wealth/weekly-review?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -214,7 +252,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchExecutionTraces(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/observability/traces?workspaceId=$workspaceId",
+            path = "/v1/observability/traces?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -222,7 +260,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchOssEvaluations(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/platform/oss-evaluations?workspaceId=$workspaceId",
+            path = "/v1/platform/oss-evaluations?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -230,7 +268,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchDisasterRecoveryStatus(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/observability/dr-status?workspaceId=$workspaceId",
+            path = "/v1/observability/dr-status?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -238,7 +276,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchTraceIntelligenceAnalysis(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/observability/traces/analyze?workspaceId=$workspaceId",
+            path = "/v1/observability/traces/analyze?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -246,7 +284,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchAgenticCommerceCatalog(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/agentic-commerce/catalog?workspaceId=$workspaceId",
+            path = "/v1/agentic-commerce/catalog?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -258,7 +296,7 @@ class TriApiClient(private val baseUrl: String) {
     ): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/learning/creative-taste/profile?workspaceId=$workspaceId&brandProfile=$brandProfile",
+            path = "/v1/learning/creative-taste/profile?workspaceId=${enc(workspaceId)}&brandProfile=${enc(brandProfile)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -271,8 +309,7 @@ class TriApiClient(private val baseUrl: String) {
         severity: String,
         bearerToken: String,
     ): Pair<Int, String> {
-        val safeSummary = summary.replace("\\", "\\\\").replace("\"", "\\\"")
-        val body = """{"workspaceId":"$workspaceId","source":"$source","affectedService":"$affectedService","summary":"$safeSummary","severity":"$severity"}"""
+                val body = json("workspaceId" to workspaceId, "source" to source, "affectedService" to affectedService, "summary" to summary, "severity" to severity)
         return request(
             method = "POST",
             path = "/v1/software-factory/signals",
@@ -284,7 +321,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchCorrelatedIncidents(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/observability/incidents/correlate?workspaceId=$workspaceId",
+            path = "/v1/observability/incidents/correlate?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -292,7 +329,7 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchSecurityPosture(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/sentinel/security-posture?workspaceId=$workspaceId",
+            path = "/v1/sentinel/security-posture?workspaceId=${enc(workspaceId)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -305,8 +342,7 @@ class TriApiClient(private val baseUrl: String) {
         confidential: Boolean,
         bearerToken: String,
     ): Pair<Int, String> {
-        val safeText = contentText.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-        val body = """{"workspaceId":"$workspaceId","filename":"$filename","mimeType":"$mimeType","contentText":"$safeText","confidential":$confidential}"""
+                val body = json("workspaceId" to workspaceId, "filename" to filename, "mimeType" to mimeType, "contentText" to contentText, "confidential" to confidential)
         return request(
             method = "POST",
             path = "/v1/assets/documents/ingest",
@@ -322,7 +358,7 @@ class TriApiClient(private val baseUrl: String) {
     ): Pair<Int, String> =
         request(
             method = "GET",
-            path = "/v1/showroom/catalog?workspaceId=$workspaceId&brandPreset=$brandPreset",
+            path = "/v1/showroom/catalog?workspaceId=${enc(workspaceId)}&brandPreset=${enc(brandPreset)}",
             bearerToken = bearerToken,
             jsonBody = null,
         )
@@ -337,7 +373,7 @@ class TriApiClient(private val baseUrl: String) {
         strictBudget: Boolean,
         bearerToken: String,
     ): Pair<Int, String> {
-        val body = """{"workspaceId":"$workspaceId","brandPreset":"$brandPreset","roomCategory":"$roomCategory","style":"$style","conceptTier":"$conceptTier","budgetAmount":$budgetAmount,"strictBudget":$strictBudget}"""
+        val body = json("workspaceId" to workspaceId, "brandPreset" to brandPreset, "roomCategory" to roomCategory, "style" to style, "conceptTier" to conceptTier, "budgetAmount" to budgetAmount, "strictBudget" to strictBudget)
         return request(
             method = "POST",
             path = "/v1/showroom/recommend",
@@ -351,12 +387,15 @@ class TriApiClient(private val baseUrl: String) {
         path: String,
         bearerToken: String?,
         jsonBody: String?,
+        extraHeaders: Map<String, String> = emptyMap(),
     ): Pair<Int, String> {
         val connection = (URL("$normalizedBase$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            instanceFollowRedirects = false // C-018: never follow to another origin with Authorization
             connectTimeout = 10_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/json")
+            extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
             if (!bearerToken.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }
