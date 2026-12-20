@@ -11,6 +11,7 @@ import type { FinancialGovernor } from "../modules/financial/financial-governor.
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { UniversalPlatformOpsService } from "../modules/platform/universal-platform-ops.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
+import type { ProductRevenueIntelligence } from "../modules/revenue/product-revenue-intelligence.js";
 import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansion-service.js";
 
 export interface CronDispatchSummary {
@@ -25,6 +26,7 @@ export interface CronDispatchSummary {
   autopilotIncidentsEscalated: number;
   autopilotSkillCandidatesDetected: number;
   autopilotHalted: boolean;
+  productRevenueReviewsRecorded: number;
   wealthSnapshots: Array<{
     workspaceId: string;
     operatingStage: string;
@@ -51,6 +53,7 @@ export async function runCentralScheduleDispatcher(deps: {
   nexus?: NexusOrchestrator;
   emergency?: EmergencyControlsService;
   wealthExpansion?: WealthAndExpansionService;
+  productRevenue?: ProductRevenueIntelligence;
   platformOps?: UniversalPlatformOpsService;
   outbox?: EventOutboxService;
   logger: Logger;
@@ -76,6 +79,7 @@ export async function runCentralScheduleDispatcher(deps: {
   );
 
   let totalDueFound = 0;
+  let productRevenueReviewsRecorded = 0;
   let totalExecuted = 0;
   let autopilotFulfillmentRecoveriesQueued = 0;
   let autopilotInboxTriagesQueued = 0;
@@ -211,6 +215,11 @@ export async function runCentralScheduleDispatcher(deps: {
         }
       }
 
+      if (deps.productRevenue && !autopilotHalted) {
+        const review = await deps.productRevenue.captureOptimizationReview(row.id, row.owner_user_id);
+        productRevenueReviewsRecorded += review.newEvidenceRecords;
+      }
+
       if (deps.wealthExpansion) {
         const review = await deps.wealthExpansion.generateWeeklyExecutiveReview({
           workspaceId: row.id,
@@ -245,6 +254,7 @@ export async function runCentralScheduleDispatcher(deps: {
     autopilotIncidentsEscalated,
     autopilotSkillCandidatesDetected,
     autopilotHalted,
+    productRevenueReviewsRecorded,
     wealthSnapshots,
     errors,
     dispatchedAtUtc: nowDate.toISOString(),
@@ -274,6 +284,7 @@ async function runCli(): Promise<void> {
       nexus: app.services.nexus,
       emergency: app.services.emergency,
       wealthExpansion: app.services.wealthExpansion,
+      productRevenue: app.services.productRevenue,
       platformOps: app.services.platformOps,
       outbox: app.services.outbox,
       logger,

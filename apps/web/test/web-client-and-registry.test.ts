@@ -31,6 +31,8 @@ import {
   fetchRealtimeEventStreamSnapshot,
   fetchRenderReadiness,
   fetchRevenueOffers,
+  fetchProductRevenuePortfolio,
+  registerDraftRevenueProduct,
   fetchRoutingDashboard,
   fetchSecurityPosture,
   fetchShowroomCatalog,
@@ -129,6 +131,9 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
     expect(intHealth.integrations.length).toBeGreaterThanOrEqual(7);
     const offers = await fetchRevenueOffers(baseUrl, workspaceId, token);
     expect(Array.isArray(offers.offers)).toBe(true);
+    await registerDraftRevenueProduct(baseUrl, token, { workspaceId, code: "WEB-SANDBOX-PRODUCT", name: "Synthetic web product", priceCents: 1000 });
+    const productRevenue = await fetchProductRevenuePortfolio(baseUrl, workspaceId, token);
+    expect(productRevenue.portfolio.products.find(p => p.code === "WEB-SANDBOX-PRODUCT")).toMatchObject({ checkoutEnabled: false, collectedRevenueCents: 0, liveExecutionAuthorized: false });
 
     // 5. Governed 5-Authority Protocol & Jarvis Command
     const proto = await runGovernedProtocolCheck(baseUrl, workspaceId, token);

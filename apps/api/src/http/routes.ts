@@ -73,6 +73,7 @@ import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-e
 import type { GovernedExecutionProtocol } from "../modules/protocol/execution-protocol.js";
 import type { NeokensHttpAdapter, OmniRouteHttpAdapter } from "../modules/providers/http-adapters.js";
 import type { ClientAcquisitionFactory } from "../modules/revenue/acquisition-factory.js";
+import { PRODUCT_COMMERCIAL_POLICY, type ProductRevenueIntelligence } from "../modules/revenue/product-revenue-intelligence.js";
 import type { RevenueIntelligenceEngine } from "../modules/revenue/revenue-engine.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 import type { SkillRegistryService } from "../modules/skills/skill-registry.js";
@@ -1100,6 +1101,9 @@ function requireQueryParam(url: URL, name: string): string {
 }
 
 export interface CoreRouteServices {
+  ghlRevenueWorkspaceId: string | undefined;
+  allowSyntheticPaymentVerification: boolean;
+  expectedStripeLiveMode: boolean | undefined;
   auth: AuthTokenService;
   workspaces: WorkspaceService;
   outbox: EventOutboxService;
@@ -1131,6 +1135,7 @@ export interface CoreRouteServices {
   neokensAdapter: NeokensHttpAdapter;
   integrity: SystemIntegrityEngine;
   revenue: RevenueIntelligenceEngine;
+  productRevenue: ProductRevenueIntelligence;
   apex: ApexExecutiveEngine;
   learning: ContinuousLearningEngine;
   protocol: GovernedExecutionProtocol;
@@ -1435,7 +1440,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           ...(body.stripePriceId !== undefined ? { stripePriceId: body.stripePriceId } : {}),
           checkoutEnabled: body.checkoutEnabled,
         });
-        sendJson(ctx.res, 201, { product });
+        sendJson(ctx.res, 201, { product, commercialPolicy: PRODUCT_COMMERCIAL_POLICY });
       },
     },
     {
@@ -1458,7 +1463,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/commerce/orders/verify-payment",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
-        if (process.env.NODE_ENV === "production" || services.integrations.stripe.isConfigured()) {
+        if (!services.allowSyntheticPaymentVerification || services.integrations.stripe.isConfigured()) {
           throw new AuthorizationError(
             "Caller-supplied payment verification is forbidden in live/configured mode; use cryptographically signed POST /v1/commerce/webhooks/stripe",
             "AUTHORIZATION_DENIED",
@@ -1489,6 +1494,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           rawBody,
           stripeSignatureHeader,
           stripeAdapter: services.integrations.stripe,
+          ...(services.expectedStripeLiveMode !== undefined ? { expectedLiveMode: services.expectedStripeLiveMode } : {}),
         });
         sendJson(ctx.res, 200, { verified: true, result });
       },
@@ -1519,6 +1525,30 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         services.auth.authenticateRequest(ctx.req);
         const capabilities = services.protocol.listRegisteredCapabilities();
         sendJson(ctx.res, 200, { capabilities });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/product-portfolio",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const portfolio = await services.productRevenue.evaluatePortfolio(workspaceId, principal.userId);
+        sendJson(ctx.res, 200, { portfolio });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/product-cost-allocation",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          productId: z.string().min(1),
+          transactionId: z.string().min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        const allocation = await services.productRevenue.allocateVerifiedCost({ ...body, actorUserId: principal.userId });
+        sendJson(ctx.res, 200, { allocation });
       },
     },
     {
@@ -3985,6 +4015,45 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         services.auth.authenticateRequest(ctx.req);
         sendJson(ctx.res, 200, { capabilities: services.ghlSync.getCapabilityMatrix() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/ghl/revenue-pipeline",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          apply: z.boolean().default(false),
+          confirmation: z.literal("CREATE SHARED REVENUE PIPELINE").optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        if (!services.ghlRevenueWorkspaceId || body.workspaceId !== services.ghlRevenueWorkspaceId) {
+          throw new AuthorizationError("No GHL revenue pipeline binding for this workspace", "WORKSPACE_ACCESS_DENIED");
+        }
+        if (body.apply) {
+          if (body.confirmation !== "CREATE SHARED REVENUE PIPELINE") {
+            throw new ValidationError("Explicit shared pipeline creation confirmation is required");
+          }
+          await services.emergency.assertNotHalted([
+            { scopeType: "workspace", scopeId: body.workspaceId },
+            { scopeType: "global_external_comms", scopeId: "global" },
+          ]);
+        }
+        const pipeline = await services.integrations.ghl.ensureSharedRevenuePipeline({
+          name: PRODUCT_COMMERCIAL_POLICY.ghlSharedPipelineName,
+          stages: PRODUCT_COMMERCIAL_POLICY.pipelineStages,
+          apply: body.apply,
+        });
+        if ("pipelineId" in pipeline) {
+          await services.governance.recordAudit({
+            workspaceId: body.workspaceId, actorId: principal.userId,
+            action: "revenue.ghl_pipeline_verified", resourceType: "ghl_pipeline",
+            resourceId: pipeline.pipelineId, outcome: "allowed",
+            metadata: { locationId: pipeline.locationId, stageIds: pipeline.stageIds, status: pipeline.status },
+          });
+        }
+        sendJson(ctx.res, 200, { pipeline });
       },
     },
     {

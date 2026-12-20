@@ -191,7 +191,8 @@ CREATE TABLE IF NOT EXISTS products (
   checkout_enabled INTEGER NOT NULL DEFAULT 0,
   stripe_price_id TEXT,
   created_at TEXT NOT NULL,
-  UNIQUE (workspace_id, code)
+  UNIQUE (workspace_id, code),
+  UNIQUE (workspace_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -223,6 +224,7 @@ CREATE TABLE IF NOT EXISTS financial_transactions (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  product_id TEXT,
   category TEXT NOT NULL CHECK (
     category IN (
       'gross_sale', 'collected_revenue', 'settled_cash', 'refund', 'chargeback',
@@ -235,7 +237,8 @@ CREATE TABLE IF NOT EXISTS financial_transactions (
   external_ref TEXT NOT NULL,
   verified INTEGER NOT NULL DEFAULT 0,
   occurred_at TEXT NOT NULL,
-  UNIQUE (workspace_id, category, external_ref)
+  UNIQUE (workspace_id, category, external_ref),
+  FOREIGN KEY (workspace_id, product_id) REFERENCES products(workspace_id, id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (

@@ -51,6 +51,7 @@ import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol
 import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
 import { CanonicalModelGateway } from "./modules/providers/model-gateway.js";
 import { ClientAcquisitionFactory } from "./modules/revenue/acquisition-factory.js";
+import { ProductRevenueIntelligence } from "./modules/revenue/product-revenue-intelligence.js";
 import { RevenueIntelligenceEngine } from "./modules/revenue/revenue-engine.js";
 import { SkillFactoryEngine } from "./modules/skills/skill-factory.js";
 import { SkillRegistryService } from "./modules/skills/skill-registry.js";
@@ -97,6 +98,7 @@ export interface BuiltApiApplication {
     neokensAdapter: NeokensHttpAdapter;
     integrity: SystemIntegrityEngine;
     revenue: RevenueIntelligenceEngine;
+    productRevenue: ProductRevenueIntelligence;
     apex: ApexExecutiveEngine;
     learning: ContinuousLearningEngine;
     protocol: GovernedExecutionProtocol;
@@ -307,6 +309,7 @@ export function buildApiApplication(deps: {
     outbox,
   });
   const ghlSync = new GhlSyncRegistryService(deps.db);
+  const productRevenue = new ProductRevenueIntelligence({ db: deps.db, workspaces, financial, emergency, ghlSync });
   const youtube = new YouTubeBusinessEngine(deps.db);
   const contextCompiler = new KnowledgeContextCompiler(deps.db);
   const goalAutonomy = new GoalAndAutonomyEngine(deps.db);
@@ -328,6 +331,9 @@ export function buildApiApplication(deps: {
   });
 
   const routes = createCoreRoutes({
+    ghlRevenueWorkspaceId: deps.config.GHL_REVENUE_WORKSPACE_ID,
+    allowSyntheticPaymentVerification: deps.config.NODE_ENV === "test",
+    expectedStripeLiveMode: deps.config.NODE_ENV === "production" ? true : deps.config.NODE_ENV === "staging" ? false : undefined,
     auth,
     workspaces,
     outbox,
@@ -365,6 +371,7 @@ export function buildApiApplication(deps: {
     skillFactory,
     acquisition,
     ghlSync,
+    productRevenue,
     youtube,
     contextCompiler,
     goalAutonomy,
@@ -425,6 +432,7 @@ export function buildApiApplication(deps: {
       skillFactory,
       acquisition,
       ghlSync,
+      productRevenue,
       youtube,
       contextCompiler,
       goalAutonomy,

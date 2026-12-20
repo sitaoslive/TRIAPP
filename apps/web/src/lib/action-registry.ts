@@ -14,6 +14,38 @@ export interface FrontendActionSpec {
 
 export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
   {
+    actionId: "PRODUCT_REVENUE_PORTFOLIO",
+    intent: "Load the canonical product-level collected revenue and optimization guidance",
+    requiredPermission: "owner",
+    target: "GET /v1/revenue/product-portfolio",
+    errorBehavior: "Clears stale metrics and shows an HTTP error on failure",
+    testReference: "apps/api/test/product-revenue-sandbox.test.ts",
+  },
+  {
+    actionId: "CHECK_SHARED_GHL_REVENUE_PIPELINE",
+    intent: "Dry-run the one-time shared pipeline provisioning in the bound GHL location",
+    requiredPermission: "owner",
+    target: "POST /v1/ghl/revenue-pipeline",
+    errorBehavior: "Refuses unbound workspace, missing scope, and template drift",
+    testReference: "apps/api/test/product-revenue-sandbox.test.ts",
+  },
+  {
+    actionId: "CREATE_SHARED_GHL_REVENUE_PIPELINE",
+    intent: "Explicitly authorize creation only after checking the bound GHL location",
+    requiredPermission: "owner",
+    target: "POST /v1/ghl/revenue-pipeline",
+    errorBehavior: "Requires owner confirmation, no overwrite, reads back resulting pipeline",
+    testReference: "apps/api/test/product-revenue-sandbox.test.ts",
+  },
+  {
+    actionId: "REGISTER_DRAFT_REVENUE_PRODUCT",
+    intent: "Register a draft product inheriting the shared commercial policy",
+    requiredPermission: "owner",
+    target: "POST /v1/commerce/products",
+    errorBehavior: "Checkout remains disabled; reports registration and refresh errors separately",
+    testReference: "apps/api/test/product-revenue-sandbox.test.ts",
+  },
+  {
     actionId: "NAV_HOME",
     intent: "Switch to Executive Home & Live System Integrity view",
     requiredPermission: "public",

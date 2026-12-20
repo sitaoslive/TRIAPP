@@ -1,0 +1,10 @@
+# Revenue Engine — Milestone Evidence
+
+## Milestone 56 — Shared Product Revenue Intelligence & Isolated Sandbox
+
+- **Implemented, integrated and sandbox-tested; NOT live-verified.** All canonical products inherit one versioned commercial policy, a shared GHL pipeline template, FINANCE budget/halts and verified-ledger monitoring. Product registration remains checkout-disabled by default; no campaign is activated.
+- Product-attributed receipt, fee, refund and dispute entries use the existing ledger. Owner-only cost allocation attaches an already-verified expense once; unallocated deductions and receipts remain visible. Recommendation-only optimization is recalculated from actual evidence and deduplicated in the canonical audit log through the existing Render dispatcher.
+- GHL v3 provisioning is explicitly bound to a configured workspace and location, dry-run by default, refuses drift, requires an owner confirmation for one-time creation and a read-back check before audit evidence. The shared pipeline does not clone per-product workflows. External GHL was tested against an in-memory contract fixture only; no live mutation occurred.
+- The sandbox launcher uses a fresh in-memory DB, generated local credentials, zero-dollar caps, synthetic order and loopback-only API. Provider fetches outside loopback are blocked. No production credentials/database/data are loaded. Signed USD paid events match the exact order amount; staging and production reject opposite Stripe event modes.
+- Verification: npm lint guards, production build, strict typecheck, Vitest 52/52 files and 145/145 assertions, Python pytest 23/23 (one dependency deprecation warning), Render blueprint validation, static integrity scan with no circular dependencies or fitness violations, and a clean standalone sandbox HTTP readiness check (one product, $0 receipts/$0 budget, liveExecutionAuthorized=false). No external provider or production PostgreSQL migration was executed.
+- See `docs/operations/REVENUE_ENGINE_SANDBOX.md` for setup, test commands, limitations and staging promotion gates.

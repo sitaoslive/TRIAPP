@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ProductRevenuePortfolio } from "./ProductRevenuePortfolio";
 import { DesignShowroomStudio } from "./DesignShowroomStudio";
 import {
   autoBuildSkillFromRequest,
@@ -924,6 +925,7 @@ export function OwnerConsole() {
                 ))}
               </div>
             )}
+            <ProductRevenuePortfolio key={workspaceId + ":" + bearerToken} apiBaseUrl={API_BASE_URL} workspaceId={workspaceId} bearerToken={bearerToken} />
             {revenueOffers.length > 0 && (
               <div className="status-row">
                 {revenueOffers.map((o) => (

@@ -1598,3 +1598,49 @@ export async function convertShowroomToLeadAndOrder(
     };
   };
 }
+
+export interface ProductRevenuePortfolioApiResponse {
+  portfolio: {
+    workspaceId: string;
+    policy: { version: number; pipelineStages: string[]; automaticPaidExecution: boolean; automaticExternalMessages: boolean };
+    budget: { dailyCapCents: number; prepaidOnly: boolean } | null;
+    halted: boolean;
+    sharedGhlPipeline: { state: string; pipelineId: string | null; lastVerifiedAt: string | null };
+    unallocatedDeductionsCents: number;
+    unallocatedCollectedRevenueCents: number;
+    products: Array<{
+      productId: string; code: string; name: string; priceCents: number; checkoutEnabled: boolean;
+      paidOrders: number; collectedRevenueCents: number; deductionsCents: number; contributionCents: number;
+      marginBps: number | null; ghl: { state: string; recordedVerificationAt: string | null };
+      recommendation: string; blockers: string[]; liveExecutionAuthorized: boolean;
+    }>;
+  };
+}
+
+export async function fetchProductRevenuePortfolio(apiBaseUrl: string, workspaceId: string, bearerToken: string): Promise<ProductRevenuePortfolioApiResponse> {
+  const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/v1/revenue/product-portfolio?workspaceId=${encodeURIComponent(workspaceId)}`, {
+    cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) throw new Error(`Product portfolio request failed (HTTP ${res.status})`);
+  return (await res.json()) as ProductRevenuePortfolioApiResponse;
+}
+
+export async function registerDraftRevenueProduct(apiBaseUrl: string, bearerToken: string, input: {
+  workspaceId: string; code: string; name: string; priceCents: number;
+}): Promise<void> {
+  const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/v1/commerce/products`, {
+    method: "POST", headers: { authorization: `Bearer ${bearerToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ ...input, checkoutEnabled: false }),
+  });
+  if (!res.ok) throw new Error(`Product registration failed (HTTP ${res.status})`);
+}
+
+
+export async function reconcileSharedRevenuePipeline(apiBaseUrl: string, workspaceId: string, bearerToken: string, apply = false): Promise<{ pipeline: { status: string; locationId: string; pipelineId?: string; name?: string } }> {
+  const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/v1/ghl/revenue-pipeline`, {
+    method: "POST", headers: { authorization: `Bearer ${bearerToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ workspaceId, apply, ...(apply ? { confirmation: "CREATE SHARED REVENUE PIPELINE" } : {}) }),
+  });
+  if (!res.ok) throw new Error(`Shared GHL pipeline request failed (HTTP ${res.status}); check workspace binding, credentials and scopes.`);
+  return (await res.json()) as { pipeline: { status: string; locationId: string; pipelineId?: string; name?: string } };
+}

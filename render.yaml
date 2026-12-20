@@ -37,6 +37,8 @@ envVarGroups:
         sync: false
       - key: GHL_LOCATION_ID
         sync: false
+      - key: GHL_REVENUE_WORKSPACE_ID
+        sync: false
       - key: GHL_WEBHOOK_PUBLIC_KEY
         sync: false
       - key: STRIPE_SECRET_KEY

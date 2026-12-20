@@ -66,6 +66,7 @@ export const EnvSchema = z
     PROVIDER_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
     GHL_API_KEY: OptionalNonEmptyStringSchema,
     GHL_LOCATION_ID: OptionalNonEmptyStringSchema,
+    GHL_REVENUE_WORKSPACE_ID: OptionalNonEmptyStringSchema,
     GHL_WEBHOOK_PUBLIC_KEY: OptionalNonEmptyStringSchema,
     STRIPE_SECRET_KEY: OptionalNonEmptyStringSchema,
     STRIPE_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,

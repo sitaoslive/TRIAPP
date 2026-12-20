@@ -18,6 +18,7 @@ export interface GhlCapabilityEntry {
 export const GHL_CAPABILITY_MATRIX: readonly GhlCapabilityEntry[] = [
   { capability: "contacts.upsert", support: "supported_api", sourceOfTruth: "ghl", notes: "GHL REST v2 /contacts/upsert" },
   { capability: "opportunities.manage", support: "supported_api", sourceOfTruth: "ghl", notes: "GHL REST v2 /opportunities/" },
+  { capability: "pipelines.ensure_shared_revenue", support: "supported_api", sourceOfTruth: "ghl", notes: "v3 scoped pipeline creation with dry run and read-back verification; workspace binding required" },
   { capability: "pipelines.list", support: "read_only", sourceOfTruth: "ghl", notes: "Discover existing stages before creating records" },
   { capability: "social_planner.schedule_post", support: "supported_api", sourceOfTruth: "ghl", notes: "Requires read-after-write verification before reporting published" },
   { capability: "conversations.send_message", support: "supported_api", sourceOfTruth: "ghl", notes: "Consent & suppression enforced by TRIAPP prior to send" },

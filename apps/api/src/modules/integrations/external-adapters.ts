@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { AppError, AuthorizationError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { AppError, AuthorizationError, ConflictError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -66,6 +66,47 @@ export class GhlRestV2Adapter {
       );
     }
     return { apiKey: this.apiKey, locationId: this.locationId };
+  }
+
+  /** HighLevel documented v3 pipelines API. Reuse one workspace pipeline,
+   * never overwrite a conflicting existing pipeline or create per-product copies. */
+  public async ensureSharedRevenuePipeline(input: { name: string; stages: readonly string[]; apply: boolean }) {
+    const { apiKey, locationId } = this.requireAuth();
+    const headers = { Authorization: `Bearer ${apiKey}`, Version: "v3", "Content-Type": "application/json" };
+    type Pipeline = { id: string; name: string; locationId: string; stages: Array<{ id: string; name: string; position: number }> };
+    const list = async (): Promise<Pipeline[]> => {
+      const response = await this.fetchImpl(`${this.baseUrl}/opportunities/pipelines?locationId=${encodeURIComponent(locationId)}`, {
+        method: "GET", headers, signal: AbortSignal.timeout(this.timeoutMs), redirect: "error",
+      });
+      if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: `GHL pipeline discovery failed (HTTP ${response.status})` });
+      const payload = await response.json() as { pipelines?: Pipeline[] };
+      if (!Array.isArray(payload.pipelines)) throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "Invalid GHL pipelines response" });
+      return payload.pipelines;
+    };
+    const match = (pipelines: Pipeline[]) => {
+      const matching = pipelines.filter(p => p.name?.trim().toLowerCase() === input.name.trim().toLowerCase());
+      if (matching.length > 1) throw new ConflictError("Multiple existing revenue pipelines; manual reconciliation required");
+      const pipeline = matching[0];
+      if (!pipeline) return null;
+      if (pipeline.locationId !== locationId || !pipeline.id || !Array.isArray(pipeline.stages)) throw new ConflictError("Pipeline has invalid or mismatched location metadata");
+      const stages = [...pipeline.stages].sort((a,b) => a.position - b.position);
+      if (stages.length !== input.stages.length || stages.some((stage, index) => !stage.id || stage.name !== input.stages[index])) {
+        throw new ConflictError("Existing revenue pipeline differs from the canonical template; no changes made");
+      }
+      return { pipelineId: pipeline.id, stageIds: stages.map(stage => ({ name: stage.name, id: stage.id })) };
+    };
+    const existing = match(await list());
+    if (existing) return { status: "verified_existing" as const, locationId, ...existing };
+    if (!input.apply) return { status: "would_create" as const, locationId, name: input.name, stages: input.stages };
+    const response = await this.fetchImpl(`${this.baseUrl}/opportunities/pipelines`, {
+      method: "POST", headers, signal: AbortSignal.timeout(this.timeoutMs), redirect: "error",
+      body: JSON.stringify({ locationId, name: input.name, stages: input.stages.map((name, index) => ({ name, position: index + 1, showInFunnel: true })), showInFunnel: true, showInPieChart: true }),
+    });
+    // Do not blindly retry writes. Even an error response can race with another
+    // initializer, so independently reread the unique pipeline name.
+    const verified = match(await list());
+    if (!verified) throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: `GHL pipeline creation could not be read-back verified (HTTP ${response.status})` });
+    return { status: "verified_after_create" as const, locationId, ...verified };
   }
 
   public async upsertContact(input: {
