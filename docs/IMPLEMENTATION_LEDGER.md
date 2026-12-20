@@ -842,3 +842,8 @@ Append-only engineering evidence log. Every phase and work package records exact
 - Implemented signed, pinned contact/opportunity webhook intake with trusted mapping, exact replay receipt, atomic outbox and sync invalidation; rejects caller routing and payment claims. Explicit server-side CRM reconciliation performs scoped readback and opt-out only. Immutable/versioned sync bindings reject stale conflicts; HTTP callers cannot assert verification.
 - Read-only core catalog price audit verifies exactly one USD one-time price of $13/$29 for each named core offer, fails closed on incomplete, conflicting or ambiguous evidence; no catalog mutation.
 - Commercial sandbox: 4 files, 12 passing tests; full Vitest 53 files, 152 passing tests; build, typecheck and guards passed. This is fixture-based implementation, not live commissioning; external webhook subscription, outbox reconciliation consumer, checkout/fulfillment, remaining catalog and native workflow runtime remain pending.
+
+## GitHub isolated system sandbox (2026-12-20)
+
+- Added dedicated Actions workflow and reusable shell gate runner; full existing suite plus commercial, coverage, Python, compiled preflight, backup/restore, and separate Android debug/static gate. Loopback-only application test namespace, scrubbed environment, no live provider secrets or deployment. Per-gate evidence and JUnit verification fail closed.
+- YAML parse and shell syntax verified locally; new remote run and actual provider/device certification pending. No full fresh local pre-commit suite due clone TLS failure. See `docs/operations/GITHUB_SYSTEM_SANDBOX.md`.

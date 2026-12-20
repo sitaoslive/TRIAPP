@@ -36,3 +36,6 @@
 | `RTM-GHL-04` | Commercial | Signed mapped CRM intake, receipt/outbox replay and version guards | `webhook-gateway.ts`, `ghl-sync-registry.ts`, `ghl-webhook-reconciliation.test.ts` | Synthetic signature, replay, location and mapping tests | `SANDBOX_VERIFIED` |
 | `RTM-GHL-05` | Commercial | Trusted credentialed CRM readback, negative consent, no payment authorization | `ghl-reconciliation.ts`, `scripts/ghl-reconcile.ts` | Mocked provider readback; live operator binding pending | `SANDBOX_VERIFIED` |
 | `RTM-GHL-06` | Commercial | Owner-defined core catalog price reconciliation | `ghl-commercial-audit.ts`, `ghl-commercial-inventory.test.ts` | Exact amount, duplicate, incomplete and foreign account checks | `SANDBOX_VERIFIED` |
+
+| `RTM-SANDBOX-01` | System | Dedicated isolated GitHub Actions test and evidence workflow | `.github/workflows/system-sandbox.yml`, `scripts/run-isolated-sandbox.sh` | YAML parse + shell syntax; full independent CI execution pending | `IMPLEMENTED_CI_PENDING` |
+| `RTM-SANDBOX-02` | Android | Debug build, available JVM tests and lint gate without production signing | `.github/workflows/system-sandbox.yml` | Execution pending; emulator/device not certified | `IMPLEMENTED_CI_PENDING` |

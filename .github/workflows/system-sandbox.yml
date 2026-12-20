@@ -1,0 +1,112 @@
+name: TRIAPP — Isolated System Sandbox
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'sandbox/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: triapp-isolated-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-system:
+    name: Isolated system and commercial acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare evidence directory
+        run: mkdir -p "$RUNNER_TEMP/tri-sandbox-evidence"
+      - name: Install dependencies (no production credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          python -m venv "$RUNNER_TEMP/tri-sandbox-venv"
+          "$RUNNER_TEMP/tri-sandbox-venv/bin/python" -m pip install -e "services/python-worker[dev]"
+      - name: Execute all mandatory sandbox gates with loopback only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tri-sandbox-home" "$RUNNER_TEMP/tri-sandbox-tmp"
+          sudo unshare --net -- bash -ceu '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip -4 route show default)"
+            test -z "$(ip -6 route show default)"
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" TMPDIR="$4" CI=true NEXT_TELEMETRY_DISABLED=1 SANDBOX_EVIDENCE_DIR="$5" SANDBOX_EXPECTED_SHA="$6" bash scripts/run-isolated-sandbox.sh
+          ' sandbox "$(id -un)" "$RUNNER_TEMP/tri-sandbox-home" "$RUNNER_TEMP/tri-sandbox-venv/bin:$PATH" "$RUNNER_TEMP/tri-sandbox-tmp" "$RUNNER_TEMP/tri-sandbox-evidence" "$GITHUB_SHA"
+      - name: Publish sandbox status summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Isolated system sandbox"
+            echo "Commit: `$GITHUB_SHA`"
+            if [[ -f "$RUNNER_TEMP/tri-sandbox-evidence/summary.md" ]]; then
+              cat "$RUNNER_TEMP/tri-sandbox-evidence/summary.md"
+            else
+              echo "BLOCKED: setup or isolation failed before tests completed."
+            fi
+            echo ""
+            echo "Live payment settlement, real GHL automation execution, Telegram access, physical Android/device acceptance and production release are not certified by this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tri-sandbox-evidence/
+          if-no-files-found: error
+          retention-days: 14
+
+  android-debug:
+    name: Android debug build and static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Verify Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build debug, JVM unit tests and lint (no signing credentials)
+        working-directory: apps/android
+        run: gradle --no-daemon --console=plain :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Android scope notice
+        if: always()
+        run: |
+          echo "Android debug compilation/static checks only; no production signing, emulator/device acceptance or live backend connection is certified. Gradle can use the network to resolve build dependencies. A NO-SOURCE unit test task is not device-test evidence." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Android reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            apps/android/app/build/reports/
+            apps/android/app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
