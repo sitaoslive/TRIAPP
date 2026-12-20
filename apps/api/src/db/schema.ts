@@ -1331,6 +1331,411 @@ CREATE TABLE IF NOT EXISTS rate_limit_buckets (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS revenue_businesses (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_type text NOT NULL,
+  brand_code text NOT NULL,
+  name text NOT NULL,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused','emergency_stopped','archived')),
+  automation_mode text NOT NULL DEFAULT 'supervised' CHECK (automation_mode IN ('supervised','controlled','advanced')),
+  daily_spend_limit_minor INTEGER NOT NULL DEFAULT 0 CHECK (daily_spend_limit_minor >= 0),
+  monthly_budget_minor INTEGER NOT NULL DEFAULT 0 CHECK (monthly_budget_minor >= 0),
+  currency text NOT NULL DEFAULT 'USD',
+  snapshot TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS revenue_opportunities (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  title text NOT NULL,
+  score_bps integer CHECK (score_bps BETWEEN 0 AND 10000),
+  decision text NOT NULL DEFAULT 'insufficient_evidence' CHECK (decision IN ('insufficient_evidence','rejected_compliance','rejected_budget','candidate','approved','rejected')),
+  evidence TEXT NOT NULL DEFAULT '[]',
+  scenarios TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS revenue_research_evidence (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  opportunity_id text ,
+  source text NOT NULL,
+  retrieved_at TEXT NOT NULL,
+  confidence_bps integer NOT NULL CHECK (confidence_bps BETWEEN 0 AND 10000),
+  claim text NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS asset_provenance (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  private_asset_id text,
+  business_id text ,
+  provider text,
+  model text,
+  generated_at TEXT,
+  commercial_rights text NOT NULL DEFAULT 'unknown' CHECK (commercial_rights IN ('unknown','restricted','commercial_allowed','owner_created')),
+  is_sample INTEGER NOT NULL DEFAULT 0,
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS asset_licenses (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  asset_id text NOT NULL ,
+  tier text NOT NULL,
+  terms text NOT NULL,
+  price_minor INTEGER NOT NULL DEFAULT 0 CHECK (price_minor >= 0),
+  currency text NOT NULL DEFAULT 'USD',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS asset_derivatives (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  parent_asset_id text NOT NULL ,
+  child_asset_id text NOT NULL ,
+  derivative_kind text NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (parent_asset_id, child_asset_id, derivative_kind)
+
+);
+
+CREATE TABLE IF NOT EXISTS kdp_book_projects (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  title text NOT NULL,
+  category text NOT NULL,
+  stage text NOT NULL DEFAULT 'opportunity',
+  spec TEXT NOT NULL DEFAULT '{}',
+  asin text,
+  isbn text,
+  listing_url text,
+  snapshot TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS kdp_book_pages (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  project_id text NOT NULL ,
+  page_number integer NOT NULL CHECK (page_number > 0),
+  kind text NOT NULL,
+  asset_id text ,
+  qa_status text NOT NULL DEFAULT 'pending' CHECK (qa_status IN ('pending','passed','rejected')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (project_id, page_number)
+
+);
+
+CREATE TABLE IF NOT EXISTS kdp_publication_packages (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  project_id text NOT NULL ,
+  manifest TEXT NOT NULL,
+  manifest_sha256 text NOT NULL,
+  checklist TEXT NOT NULL DEFAULT '[]',
+  status text NOT NULL DEFAULT 'manual_required' CHECK (status IN ('manual_required','owner_submitted','confirmed','rejected')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS digital_product_variants (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  product_id text NOT NULL ,
+  business_id text ,
+  sku text NOT NULL,
+  format text NOT NULL,
+  price_minor INTEGER NOT NULL DEFAULT 0 CHECK (price_minor >= 0),
+  currency text NOT NULL DEFAULT 'USD',
+  file_sha256 text,
+  version text NOT NULL DEFAULT '1.0.0',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, sku)
+
+);
+
+CREATE TABLE IF NOT EXISTS digital_product_bundles (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  name text NOT NULL,
+  discount_bps integer NOT NULL DEFAULT 0 CHECK (discount_bps BETWEEN 0 AND 10000),
+  snapshot TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_connections (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  marketplace text NOT NULL CHECK (marketplace IN ('kdp','etsy','gumroad','payhip','shopify','own_store','printful','printify','framer','affiliates')),
+  state text NOT NULL DEFAULT 'not_configured' CHECK (state IN ('not_configured','authorization_required','connected','read_only','manual_required','sandbox_verified','production_verified','error','restricted')),
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, marketplace, business_id)
+
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_listings (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  connection_id text ,
+  business_id text ,
+  product_ref text NOT NULL,
+  external_id text,
+  status text NOT NULL DEFAULT 'prepared',
+  listing_hash text NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, listing_hash)
+
+);
+
+CREATE TABLE IF NOT EXISTS revenue_royalties (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  marketplace text NOT NULL,
+  asin text,
+  period text NOT NULL,
+  units integer NOT NULL DEFAULT 0 CHECK (units >= 0),
+  royalty_minor INTEGER NOT NULL DEFAULT 0,
+  currency text NOT NULL DEFAULT 'USD',
+  idempotency_key text NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, idempotency_key)
+
+);
+
+CREATE TABLE IF NOT EXISTS revenue_payouts (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  marketplace text NOT NULL,
+  amount_minor INTEGER NOT NULL,
+  currency text NOT NULL DEFAULT 'USD',
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','received','failed')),
+  idempotency_key text NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, idempotency_key)
+
+);
+
+CREATE TABLE IF NOT EXISTS revenue_portfolio_entries (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  kind text NOT NULL,
+  amount_minor INTEGER NOT NULL,
+  currency text NOT NULL DEFAULT 'USD',
+  marketplace text,
+  product_ref text,
+  period_month text NOT NULL,
+  is_forecast INTEGER NOT NULL DEFAULT 0,
+  idempotency_key text NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, idempotency_key)
+
+);
+
+CREATE TABLE IF NOT EXISTS revenue_campaigns (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  name text NOT NULL,
+  channel text NOT NULL,
+  status text NOT NULL DEFAULT 'prepared' CHECK (status IN ('prepared','approved','published','rejected')),
+  approval_id text,
+  snapshot TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS automation_policies (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  business_id text ,
+  mode text NOT NULL DEFAULT 'supervised' CHECK (mode IN ('supervised','controlled','advanced')),
+  daily_spend_limit_minor INTEGER NOT NULL DEFAULT 0 CHECK (daily_spend_limit_minor >= 0),
+  publication_allowed INTEGER NOT NULL DEFAULT 0,
+  snapshot TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS revenue_qa_results (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  subject_ref text NOT NULL,
+  check_kind text NOT NULL,
+  passed INTEGER NOT NULL,
+  evidence TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_accounts (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  name text NOT NULL,
+  environment text NOT NULL DEFAULT 'paper' CHECK (environment IN ('paper','live')),
+  mode text NOT NULL DEFAULT 'paper' CHECK (mode IN ('research','backtest','paper','shadow','restricted_live')),
+  live_authorized INTEGER NOT NULL DEFAULT 0,
+  certification_expires_at TEXT,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused','killed')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_strategies (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  code text NOT NULL,
+  version text NOT NULL,
+  methodology text NOT NULL,
+  params TEXT NOT NULL DEFAULT '{}',
+  certification_status text NOT NULL DEFAULT 'research' CHECK (certification_status IN ('research','backtested','paper','certified','rejected')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, code, version)
+
+);
+
+CREATE TABLE IF NOT EXISTS quant_experiments (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  strategy_id text ,
+  dataset_fingerprint text NOT NULL,
+  code_version text NOT NULL,
+  params TEXT NOT NULL DEFAULT '{}',
+  seed INTEGER NOT NULL DEFAULT 0,
+  assumptions TEXT NOT NULL DEFAULT '{}',
+  results TEXT NOT NULL DEFAULT '{}',
+  certified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_backtests (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  experiment_id text ,
+  metrics TEXT NOT NULL DEFAULT '{}',
+  is_simulated INTEGER NOT NULL DEFAULT 1 CHECK (is_simulated = 1),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_signals (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  strategy_id text ,
+  symbol text NOT NULL,
+  side text NOT NULL CHECK (side IN ('buy','sell','hold')),
+  data_timestamp TEXT NOT NULL,
+  payload TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_risk_policies (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  account_id text ,
+  limits TEXT NOT NULL DEFAULT '{}',
+  leverage_allowed INTEGER NOT NULL DEFAULT 0 CHECK (leverage_allowed = 0),
+  short_allowed INTEGER NOT NULL DEFAULT 0 CHECK (short_allowed = 0),
+  derivatives_allowed INTEGER NOT NULL DEFAULT 0 CHECK (derivatives_allowed = 0),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_order_intents (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  account_id text ,
+  strategy_id text ,
+  symbol text NOT NULL,
+  side text NOT NULL CHECK (side IN ('buy','sell')),
+  quantity REAL NOT NULL CHECK (quantity > 0),
+  environment text NOT NULL DEFAULT 'paper' CHECK (environment IN ('paper','live')),
+  status text NOT NULL DEFAULT 'proposed',
+  idempotency_key text NOT NULL,
+  risk_decision TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, idempotency_key)
+
+);
+
+CREATE TABLE IF NOT EXISTS quant_orders (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  intent_id text ,
+  broker_ref text,
+  status text NOT NULL DEFAULT 'submitted',
+  filled_quantity REAL NOT NULL DEFAULT 0 CHECK (filled_quantity >= 0),
+  avg_fill_price_minor INTEGER,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_positions (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  account_id text ,
+  symbol text NOT NULL,
+  quantity REAL NOT NULL DEFAULT 0,
+  environment text NOT NULL DEFAULT 'paper' CHECK (environment IN ('paper','live')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (workspace_id, account_id, symbol, environment)
+
+);
+
+CREATE TABLE IF NOT EXISTS quant_risk_events (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  account_id text ,
+  kind text NOT NULL,
+  detail TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS quant_market_snapshots (
+  id text PRIMARY KEY,
+  workspace_id text NOT NULL ,
+  symbol text NOT NULL,
+  source text NOT NULL,
+  data_timestamp TEXT NOT NULL,
+  bars TEXT NOT NULL DEFAULT '[]',
+  provenance TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- BEGIN GENERATED INDEXES (scripts/generate-schema-mirrors.mjs; source: supabase/migrations)
 CREATE INDEX IF NOT EXISTS idx_triapp_workspace_memberships_user_id ON workspace_memberships (user_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_budget_reservations_workspace_created ON budget_reservations (workspace_id, created_at DESC);
@@ -1403,6 +1808,36 @@ CREATE INDEX IF NOT EXISTS idx_triapp_approval_requests_ws_status ON approval_re
 CREATE INDEX IF NOT EXISTS idx_triapp_approval_requests_expiry ON approval_requests (workspace_id, status, expires_at);
 CREATE INDEX IF NOT EXISTS idx_triapp_device_push_tokens_user_status ON device_push_tokens (user_id, status);
 CREATE INDEX IF NOT EXISTS idx_triapp_rate_limit_buckets_reset ON rate_limit_buckets (window_reset_at_ms);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_businesses_workspace ON revenue_businesses (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_opportunities_workspace ON revenue_opportunities (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_research_evidence_workspace ON revenue_research_evidence (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_asset_provenance_workspace ON asset_provenance (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_asset_licenses_workspace ON asset_licenses (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_asset_derivatives_workspace ON asset_derivatives (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_kdp_book_projects_workspace ON kdp_book_projects (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_kdp_book_pages_workspace ON kdp_book_pages (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_kdp_publication_packages_workspace ON kdp_publication_packages (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_digital_product_variants_workspace ON digital_product_variants (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_digital_product_bundles_workspace ON digital_product_bundles (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_marketplace_connections_workspace ON marketplace_connections (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_marketplace_listings_workspace ON marketplace_listings (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_royalties_workspace ON revenue_royalties (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_payouts_workspace ON revenue_payouts (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_portfolio_entries_workspace ON revenue_portfolio_entries (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_campaigns_workspace ON revenue_campaigns (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_automation_policies_workspace ON automation_policies (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_revenue_qa_results_workspace ON revenue_qa_results (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_accounts_workspace ON quant_accounts (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_strategies_workspace ON quant_strategies (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_experiments_workspace ON quant_experiments (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_backtests_workspace ON quant_backtests (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_signals_workspace ON quant_signals (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_risk_policies_workspace ON quant_risk_policies (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_order_intents_workspace ON quant_order_intents (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_orders_workspace ON quant_orders (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_positions_workspace ON quant_positions (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_risk_events_workspace ON quant_risk_events (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_quant_market_snapshots_workspace ON quant_market_snapshots (workspace_id);
 -- END GENERATED INDEXES
 `;
 

@@ -46,3 +46,20 @@ Implements Directive Sections 57–60:
   Section 83; emulator or source compilation is never reported as
   physical-device verification. Owner Samsung acceptance remains BLOCKED
   (phase2 scenario S24).
+
+## Partition D: REVENUE + QUANT destinations
+
+- `TriDestination.REVENUE` / `TriDestination.QUANT` added with screens in
+  `TriScreens.kt`, dispatch in `MainActivity.kt` (Revenue → `GET
+  /v1/revenue/overview`, Quant → `GET /v1/quant/status`, owner session
+  required, raw bodies never rendered), and typed client methods in
+  `TriApiClient.kt` (revenue overview/businesses/KDP projects/marketplaces,
+  quant status/strategies/bots, owner emergency pause/kill/resume,
+  revenue-quant command). Server enforces paper mode, live disabled,
+  USD 0 verified revenue, and approval gates — the app fabricates nothing.
+- **Compile status: BLOCKED in this sandbox** — no JDK, Gradle, wrapper, or
+  Android SDK is installed here (`java`/`gradle` absent, `ANDROID_HOME`
+  unset), so `assembleDebug`/`testDebugUnitTest` could not run. Code follows
+  the existing Kotlin/Compose patterns and is type-consistent by inspection;
+  compilation remains gated by CI job `android-integrity` and physical
+  Samsung acceptance remains BLOCKED (not emulator, not static checks).

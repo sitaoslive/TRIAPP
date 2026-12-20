@@ -1,12 +1,14 @@
 package studio.trinityai.tri.model
 
-// Directive Section 59 — Five Primary Destinations
+// Directive Section 59 — Primary Destinations (Partition D adds REVENUE + QUANT)
 enum class TriDestination(val label: String) {
     HOME("HOME"),
     APEX("APEX"),
     WORKSPACES("WORKSPACES"),
     STUDIO("STUDIO"),
     CONTROL("CONTROL"),
+    REVENUE("REVENUE"),
+    QUANT("QUANT"),
 }
 
 sealed interface TriSessionState {

@@ -22,7 +22,8 @@ import studio.trinityai.tri.theme.TrinitySmoke
 
 /**
  * Master Directive Part X (Sections 20–21):
- * Five canonical TRI destinations (HOME, APEX, WORKSPACES, STUDIO, CONTROL)
+ * Canonical TRI destinations (HOME, APEX, WORKSPACES, STUDIO, CONTROL,
+ * plus Partition D REVENUE + QUANT)
  * with explicit fail-closed, empty, error, and offline states — zero fake metrics.
  */
 @Composable
@@ -41,6 +42,10 @@ fun TriDestinationContent(
             "Trinity Cinema, Universal Skill Factory & SENTINEL Gate: Teach APEX, certified SKILL.md automations, OpenAI Images + Direct LTX Video (fal.ai forbidden), and approval queue."
         TriDestination.CONTROL ->
             "Control & Integrity Center: J01–J35 release gate, USD \$5/day prepaid Financial Governor, Skill Factory emergency pause, and integration health."
+        TriDestination.REVENUE ->
+            "Digital Revenue Engine: businesses, KDP studio (guided manual publishing), products, marketplace states, portfolio finance. Verified revenue stays USD 0 until real sales; publish/spend are approval-gated."
+        TriDestination.QUANT ->
+            "TRINITY QUANT: paper mode by default, live disabled without owner authorization + certification + broker. Strategies, risk policy, bots (not_configured honestly), owner kill switch."
     }
 
     val primaryActionLabel = when (state.activeDestination) {
@@ -49,6 +54,8 @@ fun TriDestinationContent(
         TriDestination.WORKSPACES -> "Sync Isolated Workspaces"
         TriDestination.STUDIO -> "Inspect SENTINEL Creative Queue"
         TriDestination.CONTROL -> "Run \$0 Synthetic Integrity Probes"
+        TriDestination.REVENUE -> "Load Revenue Overview (USD 0 verified)"
+        TriDestination.QUANT -> "Load Quant Status (Paper, Live Disabled)"
     }
 
     Surface(
