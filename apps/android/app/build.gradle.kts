@@ -40,5 +40,10 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    // C-015: WorkManager offline sync, BiometricPrompt gate, FCM (inert
+    // without owner google-services.json — no google-services plugin applied).
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.google.firebase:firebase-messaging:24.0.3")
     testImplementation("junit:junit:4.13.2")
 }

@@ -7,4 +7,12 @@
     android:padding="12dp">
     <TextView android:id="@+id/widget_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TRI" />
     <TextView android:id="@+id/widget_body" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <Button android:id="@+id/widget_action_briefing" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Briefing" />
+        <Button android:id="@+id/widget_action_approvals" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Approvals" />
+        <Button android:id="@+id/widget_action_pause" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Pause" />
+    </LinearLayout>
 </LinearLayout>

@@ -11,7 +11,37 @@ import org.json.JSONObject
  * Strictly owner-authenticated via ephemeral bearer token; never embeds provider or administrative database keys.
  */
 class TriApiClient(private val baseUrl: String) {
-    private val normalizedBase = baseUrl.trimEnd('/')
+    // C-018: bearer <redacted> only to https public hosts; no credentials in URL,
+    // no loopback/private/link-local/metadata hosts.
+    private val normalizedBase: String = validateBaseUrl(baseUrl)
+
+    companion object {
+        fun validateBaseUrl(raw: String): String {
+            val trimmed = raw.trim().trimEnd('/')
+            val url = try { URL(trimmed) } catch (e: Exception) {
+                throw IllegalArgumentException("apiBaseUrl is not a valid URL")
+            }
+            require(url.protocol == "https") { "apiBaseUrl must use https (SSRF guard)" }
+            require(url.userInfo.isNullOrBlank()) { "apiBaseUrl must not embed credentials" }
+            val host = url.host.lowercase()
+            require(host.isNotBlank() && host.contains('.')) { "apiBaseUrl host must be a public FQDN" }
+            require(host != "localhost" && !host.endsWith(".localhost") &&
+                !host.endsWith(".local") && !host.endsWith(".internal")) {
+                "apiBaseUrl host must not be internal (SSRF guard)"
+            }
+            val ipv4 = host.split('.').map { it.toIntOrNull() }
+            if (ipv4.size == 4 && ipv4.all { it != null }) {
+                val a = ipv4[0]!!; val b = ipv4[1]!!
+                require(!(a == 0 || a == 10 || a == 127 || a >= 224 ||
+                    (a == 172 && b in 16..31) || (a == 192 && b == 168) ||
+                    (a == 169 && b == 254) || (a == 100 && b in 64..127))) {
+                    "apiBaseUrl host must not be a private IP (SSRF guard)"
+                }
+            }
+            require(!host.contains(':')) { "apiBaseUrl IPv6 literals are not allowed" }
+            return trimmed
+        }
+    }
 
     fun checkLiveness(): Pair<Int, String> = request("GET", "/health/live", null, null)
 
@@ -35,12 +65,21 @@ class TriApiClient(private val baseUrl: String) {
             jsonBody = null,
         )
 
-    fun sendApexCommand(workspaceId: String, command: String, bearerToken: String): Pair<Int, String> {
+    fun sendApexCommand(
+        workspaceId: String,
+        command: String,
+        bearerToken: String,
+        idempotencyKey: String? = null,
+    ): Pair<Int, String> {
+        // C-015: key travels as a header because /v1/jarvis/command body
+        // schema is strict; server-side dedupe on this header is a backend gap.
         return request(
             method = "POST",
             path = "/v1/jarvis/command",
             bearerToken = bearerToken,
             jsonBody = json("workspaceId" to workspaceId, "command" to command),
+            extraHeaders = if (idempotencyKey.isNullOrBlank()) emptyMap()
+                else mapOf("Idempotency-Key" to idempotencyKey),
         )
     }
 
@@ -348,12 +387,15 @@ class TriApiClient(private val baseUrl: String) {
         path: String,
         bearerToken: String?,
         jsonBody: String?,
+        extraHeaders: Map<String, String> = emptyMap(),
     ): Pair<Int, String> {
         val connection = (URL("$normalizedBase$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            instanceFollowRedirects = false // C-018: never follow to another origin with Authorization
             connectTimeout = 10_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/json")
+            extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
             if (!bearerToken.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }

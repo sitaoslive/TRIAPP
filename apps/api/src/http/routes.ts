@@ -242,7 +242,9 @@ const CreateApprovalBodySchema = z
     actionType: z.string().min(1),
     targetId: z.string().min(1),
     summary: z.string().min(1),
-    estimatedCostCents: z.number().int().nonnegative().default(0),
+    estimatedCostCents: z.number().int().nonnegative().max(500).default(0),
+    payload: z.unknown().optional(),
+    ttlSeconds: z.number().int().min(300).max(604800).optional(),
   })
   .strict();
 
@@ -294,7 +296,8 @@ const WebhookIngestBodySchema = z
     rawPayload: z.string().min(1),
     signatureHex: z.string().min(1),
     timestampSeconds: z.number().int().positive(),
-    signingSecret: z.string().min(1),
+    // C-007: no signingSecret field — server config only. Strict schema
+    // rejects callers that try to supply their own secret.
   })
   .strict();
 
@@ -1283,6 +1286,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             await services.governance.assertApprovedForExecution({
               workspaceId: body.workspaceId,
               approvalId: body.approvalId,
+              actionType: body.jobType,
+              targetId: body.idempotencyKey,
+              payload: body.payload,
               maxCostCents: body.estimatedCostCents,
             });
           }
@@ -1295,6 +1301,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           estimatedCostCents: body.estimatedCostCents,
           ...(body.provider !== undefined ? { provider: body.provider } : {}),
           prepaidWalletVerified: body.prepaidWalletVerified,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actorUserId: principal.userId,
         });
         sendJson(ctx.res, 201, { job });
       },
@@ -1651,6 +1659,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           targetId: body.targetId,
           summary: body.summary,
           estimatedCostCents: body.estimatedCostCents,
+          ...(body.payload !== undefined ? { payload: body.payload } : {}),
+          ...(body.ttlSeconds !== undefined ? { ttlSeconds: body.ttlSeconds } : {}),
         });
         sendJson(ctx.res, 201, { approval });
       },
@@ -6123,16 +6133,25 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               currentRoom: z.enum(SHOWROOM_ROOMS).default("Sala"),
               notes: z.string().max(1000).optional(),
               hasPhoto: z.boolean().optional(),
+              photoDataUrl: z.string().max(15_000_000).optional(),
+              consentGranted: z.boolean().default(false),
             })
             .strict(),
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
-        const analysis = services.designShowroom.analyzeRoom({
-          currentRoom: body.currentRoom,
-          ...(body.notes !== undefined ? { notes: body.notes } : {}),
-          ...(body.hasPhoto !== undefined ? { hasPhoto: body.hasPhoto } : {}),
-        });
+        const analysis = body.photoDataUrl
+          ? await services.designShowroom.analyzeRoomPhoto({
+              currentRoom: body.currentRoom,
+              ...(body.notes !== undefined ? { notes: body.notes } : {}),
+              photoDataUrl: body.photoDataUrl,
+              consentGranted: body.consentGranted,
+            })
+          : services.designShowroom.analyzeRoom({
+              currentRoom: body.currentRoom,
+              ...(body.notes !== undefined ? { notes: body.notes } : {}),
+              ...(body.hasPhoto !== undefined ? { hasPhoto: body.hasPhoto } : {}),
+            });
         sendJson(ctx.res, 200, { analysis });
       },
     },

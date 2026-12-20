@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { ValidationError } from "../errors/app-error.js";
+import { isSafeOutboundUrl } from "../modules/security/outbound-url.js";
 
 const BooleanEnvSchema = z
   .union([z.boolean(), z.string()])
@@ -33,44 +34,11 @@ const OptionalNonEmptyStringSchema = z
   });
 
 /**
- * C-018 SSRF guard for provider base URLs: https only, no credentials in URL,
- * no localhost/private/link-local hosts. Local development providers must use
- * a public https tunnel or be left unconfigured (fail-closed).
+ * C-018 SSRF guard for provider base URLs — single implementation in
+ * modules/security/outbound-url.ts (https, public host, no credentials).
  */
 export function isSafeProviderUrl(raw: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "https:") return false;
-  if (url.username || url.password) return false;
-  const host = url.hostname.toLowerCase();
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal") ||
-    host === "::1" ||
-    host === "[::1]"
-  ) {
-    return false;
-  }
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (
-      a === 10 || a === 127 || a === 0 ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 169 && b === 254) ||
-      (a === 100 && b >= 64 && b <= 127)
-    ) {
-      return false;
-    }
-  }
-  return true;
+  return isSafeOutboundUrl(raw);
 }
 
 const SafeProviderUrlSchema = OptionalNonEmptyStringSchema.refine(
@@ -100,11 +68,13 @@ export const EnvSchema = z
     TRINITY_MAX_DAILY_BUDGET_CENTS: z.coerce.number().int().min(1).max(500).default(500),
     TRINITY_AUTH_TOKEN_SECRET: OptionalNonEmptyStringSchema,
     INTERNAL_WORKER_SECRET: OptionalNonEmptyStringSchema,
-    INTERNAL_WORKER_URL: OptionalNonEmptyStringSchema,
+    INTERNAL_WORKER_URL: SafeProviderUrlSchema,
     OMNIROUTE_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
     NEOKENS_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
-    HERMES_WEBHOOK_URL: OptionalNonEmptyStringSchema,
-    OUTBOX_SINK_URL: OptionalNonEmptyStringSchema,
+    HERMES_WEBHOOK_URL: SafeProviderUrlSchema,
+    OUTBOX_SINK_URL: SafeProviderUrlSchema,
+    // D-008: optional owner alert webhook (https). Unset = alerts logged only.
+    ALERT_WEBHOOK_URL: SafeProviderUrlSchema,
     STRIPE_CHECKOUT_SUCCESS_URL: OptionalNonEmptyStringSchema,
     STRIPE_CHECKOUT_CANCEL_URL: OptionalNonEmptyStringSchema,
     STRIPE_ALLOW_LIVE: BooleanEnvSchema.default(false),
@@ -118,6 +88,13 @@ export const EnvSchema = z
     TRINITY_AUTH_AUDIENCE: z.string().trim().min(1).default("trinity-api"),
     // A-007/C-023: comma-separated CORS origin allowlist (exact origins).
     TRINITY_CORS_ALLOWED_ORIGINS: OptionalNonEmptyStringSchema,
+    // C-007: server-side webhook secrets JSON {"provider":"secret"}.
+    TRINITY_WEBHOOK_SECRETS_JSON: OptionalNonEmptyStringSchema,
+    // C-018: extra provider host allowlist suffixes (comma-separated).
+    TRINITY_PROVIDER_HOST_ALLOWLIST: OptionalNonEmptyStringSchema,
+    // C-023: trust X-Forwarded-For only behind a known proxy (exact hop count).
+    TRINITY_LEX_WORKSPACE_IDS: OptionalNonEmptyStringSchema,
+    TRINITY_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     // C-001: platform/global admins, separate from workspace owners.
     TRINITY_PLATFORM_ADMIN_USER_IDS: OptionalNonEmptyStringSchema,
     // A-003/C-010: owner login (scrypt hash; never a plaintext password).
@@ -136,10 +113,12 @@ export const EnvSchema = z
     NEOKENS_PROTOCOL: z.enum(["anthropic", "openai_compatible"]).default("anthropic"),
     OPENAI_API_KEY: OptionalNonEmptyStringSchema,
     LTX_API_KEY: OptionalNonEmptyStringSchema,
+    LTX_API_BASE_URL: SafeProviderUrlSchema,
     PROVIDER_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
     GHL_API_KEY: OptionalNonEmptyStringSchema,
     GHL_LOCATION_ID: OptionalNonEmptyStringSchema,
     GHL_WEBHOOK_PUBLIC_KEY: OptionalNonEmptyStringSchema,
+    GHL_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,
     STRIPE_SECRET_KEY: OptionalNonEmptyStringSchema,
     STRIPE_WEBHOOK_SECRET: OptionalNonEmptyStringSchema,
     TELEGRAM_BOT_TOKEN: OptionalNonEmptyStringSchema,

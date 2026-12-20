@@ -276,7 +276,11 @@ CREATE TABLE IF NOT EXISTS approval_requests (
   decided_by TEXT,
   decision_reason TEXT,
   created_at TEXT NOT NULL,
-  decided_at TEXT
+  decided_at TEXT,
+  payload_hash TEXT,
+  expires_at TEXT,
+  consumed_at TEXT,
+  consumed_by TEXT
 );
 
 CREATE TABLE IF NOT EXISTS model_usage_logs (
@@ -1324,4 +1328,12 @@ CREATE INDEX IF NOT EXISTS idx_memory_records_ws_archived
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {
   await db.exec(CORE_SQLITE_SCHEMA);
+  // C-008: approval binding/expiry/single-use columns on pre-existing DBs.
+  for (const col of ["payload_hash", "expires_at", "consumed_at", "consumed_by"]) {
+    if (db.engine === "postgres") {
+      await db.exec(`ALTER TABLE approval_requests ADD COLUMN IF NOT EXISTS ${col} TEXT`);
+    } else {
+      await db.exec(`ALTER TABLE approval_requests ADD COLUMN ${col} TEXT`).catch(() => undefined);
+    }
+  }
 }

@@ -59,6 +59,8 @@ import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol
 import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
 import { CanonicalModelGateway, parseVerifiedModelCatalog } from "./modules/providers/model-gateway.js";
 import { GovernedAgentRuntime } from "./modules/agents/agent-runtime.js";
+import { registerGovernedTools } from "./modules/agents/governed-tools.js";
+import { createHermesOutboxSink } from "./modules/hermes/hermes-router.js";
 import { NexusWorkerRuntime, buildNexusHandlers } from "./modules/nexus/worker-runtime.js";
 import { ClientAcquisitionFactory } from "./modules/revenue/acquisition-factory.js";
 import { RevenueIntelligenceEngine } from "./modules/revenue/revenue-engine.js";
@@ -69,6 +71,7 @@ import { VoiceSessionService } from "./modules/voice/voice-session-service.js";
 import { WealthAndExpansionService } from "./modules/wealth/wealth-expansion-service.js";
 import { WebhookGateway } from "./modules/webhooks/webhook-gateway.js";
 import { WorkspaceService } from "./modules/workspaces/workspace-service.js";
+import { assertSafeOutboundUrl } from "./modules/security/outbound-url.js";
 
 export interface BuiltApiApplication {
   server: Server;
@@ -178,13 +181,16 @@ export function buildApiApplication(deps: {
     ],
   });
   const emergency = new EmergencyControlsService(deps.db);
-  const toolGateway = new ToolGateway({ workspaces, financial, emergency, db: deps.db, logger: deps.logger });
+  const governance = new GovernanceService(deps.db, workspaces, outbox);
+  const toolGateway = new ToolGateway({ workspaces, financial, emergency, db: deps.db, logger: deps.logger, governance });
   const memory = new ScopedMemoryService(deps.db, workspaces);
   const missions = new MissionAndSentinelEngine(deps.db, workspaces, outbox);
   const commerce = new CommerceAndFinancialLedger(deps.db, outbox);
-  const governance = new GovernanceService(deps.db, workspaces, outbox);
   const flags = new FeatureFlagService(deps.db);
-  const webhooks = new WebhookGateway(deps.db, outbox);
+  const webhooks = new WebhookGateway(deps.db, outbox, {
+    providerSecrets: WebhookGateway.providerSecretsFromEnv(
+      deps.config as unknown as Record<string, string | undefined>),
+  });
   const agents = new AgentManifestRegistry();
   const assets = new PrivateAssetService(deps.db, workspaces);
   const hermesSessions = new HermesSessionService(deps.db, workspaces);
@@ -260,11 +266,14 @@ export function buildApiApplication(deps: {
     integrity,
     revenue,
     modelGateway,
+    nexus,
+    governance,
   });
   const learning = new ContinuousLearningEngine({
     db: deps.db,
     workspaces,
     outbox,
+    governance,
   });
   const protocol = new GovernedExecutionProtocol({
     workspaces,
@@ -508,8 +517,15 @@ export function buildApiApplication(deps: {
       return { output: { status: `queued:${job.id}:requires_independent_sentinel`, targetRef: input.targetRef }, actualCostCents: 0 };
     },
   });
+  registerGovernedTools(toolGateway, { db: deps.db, memory, nexus, apex, commerce, financial });
+  // Non-blocking catalog verification: fail-closed inside gateway if discovery
+  // is unavailable; startup must not depend on live providers.
+  void modelGateway.verifyCatalogAgainstDiscovery().catch(() => undefined);
   const agentRuntime = new GovernedAgentRuntime({
     agents, tools: toolGateway, gateway: modelGateway, db: deps.db, logger: deps.logger,
+    promptHints: async (workspaceId, actorUserId) =>
+      (await learning.getActiveAdjustments({ workspaceId, actorUserId }).catch(() => []))
+        .filter((a) => a.kind === "prompt_hint").map((a) => a.value),
   });
   const nexusWorker = new NexusWorkerRuntime({
     nexus, handlers: buildNexusHandlers(deps.db), logger: deps.logger,
@@ -519,18 +535,13 @@ export function buildApiApplication(deps: {
   const outboxSink = async (event: { eventId: string; workspaceId: string; eventType: string; payload: Record<string, unknown> }): Promise<void> => {
     // Internal consumers first (real work), then optional external webhook.
     if (event.eventType === "hermes.dispatch.requested") {
-      const p = event.payload as { channel?: string; recipient?: string; body?: string; subject?: string };
-      await hermes.dispatch({
-        workspaceId: event.workspaceId, idempotencyKey: event.eventId,
-        channel: (p.channel ?? "webhook") as never, recipient: String(p.recipient ?? ""),
-        body: String(p.body ?? ""), ...(p.subject ? { subject: p.subject } : {}),
-        respectQuietHours: false,
-      });
+      await createHermesOutboxSink(hermes, governance)(event);
       return;
     }
     if (outboxSinkUrl) {
+      assertSafeOutboundUrl(outboxSinkUrl, "outbox-sink");
       const response = await fetch(outboxSinkUrl, {
-        method: "POST",
+        method: "POST", redirect: "error",
         headers: { "Content-Type": "application/json", "Idempotency-Key": event.eventId,
           ...(deps.config.INTERNAL_WORKER_SECRET
             ? { "X-Internal-Worker-Secret": deps.config.INTERNAL_WORKER_SECRET } : {}) },

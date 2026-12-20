@@ -17,7 +17,18 @@ sealed interface TriSessionState {
         val activeWorkspaceName: String,
         val bearerToken: String = "",
         val apiBaseUrl: String = "https://trinityai.studio",
-    ) : TriSessionState
+        /** C-021: 0 = unknown expiry; expired sessions must re-login. */
+        val expiresAtEpochMs: Long = 0L,
+    ) : TriSessionState {
+        fun isExpired(nowEpochMs: Long = System.currentTimeMillis()): Boolean =
+            expiresAtEpochMs in 1..nowEpochMs
+
+        // C-021: token must never appear in logs via toString().
+        override fun toString(): String =
+            "Authenticated(userId=$userId, activeWorkspaceId=$activeWorkspaceId, " +
+                "activeWorkspaceName=$activeWorkspaceName, bearerToken=<redacted>, " +
+                "apiBaseUrl=$apiBaseUrl, expiresAtEpochMs=$expiresAtEpochMs)"
+    }
 }
 
 data class TriUiState(
