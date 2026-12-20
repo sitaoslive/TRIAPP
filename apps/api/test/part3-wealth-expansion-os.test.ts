@@ -64,7 +64,7 @@ describe("Part III — Autonomous Wealth Creation & Business Expansion OS", () =
     };
   }
 
-  it("excludes historical verified sales from current UTC monthly milestones", async () => {
+  it("keeps historical first sale distinct from Colombia monthly milestones", async () => {
     const { app, wsId } = await setupApp();
     const product = await app.services.commerce.registerProduct({
       workspaceId: wsId, code: "HISTORICAL", name: "Historical", priceCents: 1000000,
@@ -77,8 +77,10 @@ describe("Part III — Autonomous Wealth Creation & Business Expansion OS", () =
       now: new Date("2020-01-01T00:00:00Z") });
     expect((await app.services.commerce.computeVerifiedProfitLoss(wsId)).netProfitCents).toBe(1000000);
     const report = await app.services.wealthExpansion.getWealthCenterReport({ workspaceId: wsId, actorUserId: "owner-daniela" });
-    expect(report.verifiedFinancials.netProfitCents).toBe(0);
-    expect(report.milestones.every(m => !m.achieved)).toBe(true);
+    expect(report.verifiedFinancials.netProfitCents).toBe(1000000);
+    expect(report.monthlyVerifiedProfitCents).toBe(0);
+    expect(report.milestones[0]?.achieved).toBe(true);
+    expect(report.milestones.slice(1).every(m => !m.achieved)).toBe(true);
     expect(report.financialPeriod.timezone).toBe("UTC");
   });
 

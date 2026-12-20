@@ -420,8 +420,8 @@ export class CommerceAndFinancialLedger {
       if (expectedAmountCents < 0) {
         throw new NotFoundError("Order not found in workspace");
       }
-      const paidCents = obj.amount_total ?? 0;
-      if (!Number.isSafeInteger(paidCents) || paidCents !== expectedAmountCents) {
+      const paidCents = obj.amount_total;
+      if (paidCents === undefined || !Number.isSafeInteger(paidCents) || paidCents !== expectedAmountCents) {
         throw new ConflictError(
           `Payment amount mismatch (${paidCents}¢ vs ${expectedAmountCents}¢); entitlement grant blocked`,
         );

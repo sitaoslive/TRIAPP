@@ -81,6 +81,8 @@ export interface WealthCenterReport {
     operatingExpensesCents: number;
     netProfitCents: number;
   };
+  monthlyVerifiedProfitCents: number;
+  monthlyPeriod: { fromUtc: string; throughUtc: string; timezone: "America/Bogota" };
   milestones: FinancialMilestoneRecord[];
   activeVenturesCount: number;
   capturedIdeasCount: number;
@@ -364,12 +366,20 @@ export class WealthAndExpansionService {
     workspaceId: string;
     actorUserId: string;
     referenceUnitContributionCents?: number;
+    now?: Date;
   }): Promise<WealthCenterReport> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
-    const now = new Date();
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-    const verified = await this.commerce.computeVerifiedProfitLoss(params.workspaceId, { start, end });
+    const now = params.now ?? new Date();
+    if (!Number.isFinite(now.getTime())) throw new ValidationError("Invalid financial reporting timestamp");
+    // UTC timestamps, with the owner reporting month starting at midnight in Colombia.
+    const local = new Date(now.getTime() - 5 * 3_600_000);
+    const monthStart = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1, 5));
+    const start = new Date(0);
+    const end = new Date(now.getTime() + 1);
+    const [verified, monthly] = await Promise.all([
+      this.commerce.computeVerifiedProfitLoss(params.workspaceId, { start, end }),
+      this.commerce.computeVerifiedProfitLoss(params.workspaceId, { start: monthStart, end }),
+    ]);
 
     const [ventureCountRow, ideaCountRow, artCountRow, playbookCountRow] = await Promise.all([
       this.db.query<{ cnt: number | string }>(
@@ -408,8 +418,9 @@ export class WealthAndExpansionService {
         : null;
 
     const milestones: FinancialMilestoneRecord[] = FINANCIAL_MILESTONE_LADDER.map((step) => {
-      const achieved = verified.netProfitCents >= step.targetCents;
-      const remainingGapCents = Math.max(0, step.targetCents - Math.max(0, verified.netProfitCents));
+      const milestoneProfit = step.id === "m1_first_profitable_sale" ? verified.netProfitCents : monthly.netProfitCents;
+      const achieved = milestoneProfit >= step.targetCents;
+      const remainingGapCents = Math.max(0, step.targetCents - milestoneProfit);
       const requiredSalesVolumeAtUnitMargin =
         unitMargin !== null && remainingGapCents > 0
           ? Math.ceil(remainingGapCents / unitMargin)
@@ -430,7 +441,7 @@ export class WealthAndExpansionService {
         id: step.id,
         label: step.label,
         targetMonthlyProfitCents: step.targetCents,
-        currentVerifiedProfitCents: verified.netProfitCents,
+        currentVerifiedProfitCents: milestoneProfit,
         remainingGapCents,
         achieved,
         aspirationalOnly: step.aspirationalOnly,
@@ -459,14 +470,16 @@ export class WealthAndExpansionService {
         operatingExpensesCents: verified.operatingExpensesCents,
         netProfitCents: verified.netProfitCents,
       },
+      monthlyVerifiedProfitCents: monthly.netProfitCents,
+      monthlyPeriod: { fromUtc: monthStart.toISOString(), throughUtc: now.toISOString(), timezone: "America/Bogota" },
       milestones,
       activeVenturesCount,
       capturedIdeasCount,
       artCollectionsCount,
       validatedPlaybooksCount,
       aspirationalDisclosure:
-        "USD $500,000 monthly net profit is a long-term aspirational portfolio target, never guaranteed income. All figures above reflect verified ledger records starting from a $0 baseline.",
-      generatedAt: new Date().toISOString(),
+        "USD $500,000 monthly net profit is a long-term aspirational portfolio target, never guaranteed income. Lifetime and current calendar-month ledger profit are distinct; monthly milestones use the Colombia reporting month.",
+      generatedAt: now.toISOString(),
     };
   }
 

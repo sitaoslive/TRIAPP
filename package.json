@@ -27,7 +27,10 @@
     "sandbox:test": "node scripts/sandbox.mjs test",
     "sandbox:certify": "node scripts/sandbox.mjs certify",
     "sandbox:down": "node scripts/sandbox.mjs down",
-    "backup:verify": "node scripts/backup-repo.mjs"
+    "backup:verify": "node scripts/backup-repo.mjs",
+    "sandbox:commercial": "npm run build --workspace=@triapp/contracts && vitest run apps/api/test/commercial-sandbox-9-scenarios.test.ts apps/api/test/part2-unified-commercial-journeys.test.ts apps/api/test/ghl-commercial-inventory.test.ts apps/api/test/ghl-webhook-reconciliation.test.ts",
+    "ghl:audit": "tsx scripts/ghl-commercial-audit.ts",
+    "ghl:reconcile": "tsx scripts/ghl-reconcile.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

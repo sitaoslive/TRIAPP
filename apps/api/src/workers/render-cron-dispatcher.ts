@@ -86,16 +86,23 @@ export async function runCentralScheduleDispatcher(deps: {
 
   for (const row of wsRes.rows) {
     try {
-      const outcome = await deps.skillFactory.runDueSchedules({
-        workspaceId: row.id,
-        actorUserId: row.owner_user_id,
-        now: nowDate,
-      });
-      totalDueFound += outcome.dueFound;
-      totalExecuted += outcome.executed;
+      // The owner halt must stop scheduled skills as well as autopilot jobs.
+      const workspaceHalted = deps.emergency
+        ? await deps.emergency.isHalted("workspace", row.id)
+        : false;
+      const executionHalted = autopilotHalted || workspaceHalted;
+      if (!executionHalted) {
+        const outcome = await deps.skillFactory.runDueSchedules({
+          workspaceId: row.id,
+          actorUserId: row.owner_user_id,
+          now: nowDate,
+        });
+        totalDueFound += outcome.dueFound;
+        totalExecuted += outcome.executed;
+      }
 
       // Autonomous Sales & Fulfillment Recovery (Part III Section 46) — idempotent, $0 cost, halt-safe
-      if (deps.nexus && !autopilotHalted) {
+      if (deps.nexus && !executionHalted) {
         const undeliveredOrders = await deps.db.query<{ id: string; customer_ref: string }>(
           `SELECT o.id, o.customer_ref
            FROM orders o
@@ -153,7 +160,7 @@ export async function runCentralScheduleDispatcher(deps: {
         }
       }
 
-      if (deps.platformOps && deps.nexus && !autopilotHalted) {
+      if (deps.platformOps && deps.nexus && !executionHalted) {
         // Closed-Loop Self-Healing: correlate recurring incidents -> Software Factory 2.0 + SENTINEL audit
         const incReport = await deps.platformOps.correlateIncidents({
           workspaceId: row.id,

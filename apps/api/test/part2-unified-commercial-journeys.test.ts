@@ -97,7 +97,7 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
       }),
     });
     expect(c2Res.status).toBe(201);
-    const c2 = ((await c2Res.json()) as { customer: { ambiguousMergeFlagged: boolean } }).customer;
+    const c2 = ((await c2Res.json()) as { customer: { customerId: string; ambiguousMergeFlagged: boolean } }).customer;
     expect(c2.ambiguousMergeFlagged).toBe(true);
 
     // 2. Customer Journey Gate: cannot enter payment_confirmed / active_customer without verified paid order (Section 6)
@@ -166,6 +166,13 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
       body: stripeRaw,
     });
     expect(whRes.status).toBe(200);
+
+    // A paid order for a different customer in the same workspace cannot unlock access.
+    const wrongCustomer = await fetch(`${baseUrl}/v1/customers/journey/transition`, {
+      method: "POST", headers,
+      body: JSON.stringify({ workspaceId: wsA.id, customerId: c2.customerId, targetState: "active_customer", verifiedOrderId: order.id }),
+    });
+    expect(wrongCustomer.status).toBe(403);
 
     // Now journey transition to active_customer succeeds & Customer 360 shows verified LTV = 1300¢
     const paidTransition = await fetch(`${baseUrl}/v1/customers/journey/transition`, {

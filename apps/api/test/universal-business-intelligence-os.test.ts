@@ -7,6 +7,7 @@ import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
+import { WorkspaceService } from "../src/modules/workspaces/workspace-service.js";
 import {
   assertFieldOwnershipWrite,
   assertGhlProjectResourceAuthorized,
@@ -69,8 +70,9 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
     openDbs.push(db);
     await applyCoreSchema(db);
 
+    const { workspace: { id: workspaceId } } = await new WorkspaceService(db).createWorkspace({ slug: "ubios-tts", name: "Trinity To Start", ownerUserId: "daniela" });
     const app = buildApiApplication({
-      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET, GHL_LOCATION_ID: "loc_trinity", GHL_WORKSPACE_ID: workspaceId }),
       db,
       logger: createLogger("error"),
     });
@@ -81,13 +83,6 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
 
     const token = app.services.auth.signToken("daniela");
     const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-
-    const wsRes = await fetch(`${baseUrl}/v1/workspaces`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ slug: "ubios-tts", name: "Trinity To Start" }),
-    });
-    const workspaceId = ((await wsRes.json()) as { workspace: { id: string } }).workspace.id;
 
     // 1. Source of Truth Registry endpoint
     const sotRes = await fetch(`${baseUrl}/v1/intelligence/source-of-truth`, {
@@ -268,6 +263,7 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
       process.env.GHL_WEBHOOK_PUBLIC_KEY = publicKey
         .export({ type: "spki", format: "pem" })
         .toString();
+      await app.services.ghlSync.recordSyncMapping({ workspaceId, locationId: "loc_trinity", entityType: "contact", internalEntityId: "internal-100", externalEntityId: "cnt_100", sourceOfTruth: "ghl", verifiedReadAfterWrite: true });
       const rawGhl = JSON.stringify({
         type: "ContactCreate",
         locationId: "loc_trinity",

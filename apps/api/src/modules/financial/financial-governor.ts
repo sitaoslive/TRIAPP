@@ -417,7 +417,6 @@ export class FinancialGovernor {
          WHERE id = $3 AND workspace_id = $4 AND status = 'held'`,
         [actualCostCents, now, reservationId, workspaceId],
       );
-
       if (updated.rowCount !== 1) throw new ConflictError("Reservation changed concurrently");
       return BudgetReservationSchema.parse({
         id: row.id,
@@ -470,7 +469,6 @@ export class FinancialGovernor {
          WHERE id = $2 AND workspace_id = $3 AND status = 'held'`,
         [now, reservationId, workspaceId],
       );
-
       if (updated.rowCount !== 1) throw new ConflictError("Reservation changed concurrently");
       return BudgetReservationSchema.parse({
         id: row.id,
@@ -492,6 +490,7 @@ export class FinancialGovernor {
   public async recoverExpiredReservations(
     maxAgeSeconds = 900,
     now = new Date(),
+    workspaceId?: string,
   ): Promise<{ recoveredCount: number; releasedCents: number }> {
     if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds <= 0) {
       throw new ValidationError("maxAgeSeconds must be a positive integer");
@@ -506,20 +505,24 @@ export class FinancialGovernor {
       if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const stale = await tx.query<{ id: string; reserved_cents: number | string }>(
         `SELECT id, reserved_cents FROM budget_reservations
-         WHERE status = 'held' AND created_at <= $1`,
-        [cutoffIso],
+         WHERE status = 'held' AND created_at <= $1${workspaceId ? " AND workspace_id = $2" : ""}`,
+        workspaceId ? [cutoffIso, workspaceId] : [cutoffIso],
       );
       let releasedCents = 0;
+      let recoveredCount = 0;
       for (const row of stale.rows) {
-        releasedCents += Number(row.reserved_cents);
-        await tx.query(
+        const updated = await tx.query(
           `UPDATE budget_reservations
            SET status = 'released', settled_cents = 0, updated_at = $1
            WHERE id = $2 AND status = 'held'`,
           [nowIso, row.id],
         );
+        if (updated.rowCount === 1) {
+          recoveredCount += 1;
+          releasedCents += Number(row.reserved_cents);
+        }
       }
-      return { recoveredCount: stale.rows.length, releasedCents };
+      return { recoveredCount, releasedCents };
     });
   }
 }

@@ -24,3 +24,11 @@
 - **GoHighLevel, Stripe, OmniRoute, Neokens, LTX, ElevenLabs, Apify:** `SANDBOX_VERIFIED` / `INTEGRATED` (real HTTP adapters & cryptographic verifiers tested against local HTTP servers) — **BLOCKED (`OWNER_ACTION_REQUIRED`)** pending live `.env` / Render credentials.
 - **Android TRI (`apps/android/`):** `IMPLEMENTED` — **BLOCKED (`OWNER_ACTION_REQUIRED`)** pending local JDK 17 + Android SDK + physical Samsung device.
 - **Commercial Readiness:** `$0.00` verified revenue baseline. Ready for sandbox payment testing (`Trinity To Start`) immediately upon supplying test `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
+
+## 3. Follow-up Correction — SENTINEL HTTP Release Gate
+
+- `POST /v1/sentinel/inspect` no longer accepts caller-supplied defect lists or evidence summaries as proof of a pass. It requires the artifact payload and producer identity, then records the independent SENTINEL content evaluation and artifact hash; detected defects return HTTP `422`.
+- Mission completion now requires the latest inspection to pass. Re-inspections receive monotonically increasing timestamps per target so an older passing inspection cannot override a later failure.
+- `scripts/backup-repo.mjs` now uses path-relative containment checks, allowing safe sibling backup folders such as `/tmp/TRIAPP-backups` without allowing destinations inside the worktree.
+- This is a local sandbox correction, not a production certification. Verification: `npm run build`, `npm run typecheck`, `npm run test` (51 files / 144 tests), `npm run lint:guards`, `npm run deploy:preflight`, and `npm run backup:verify` passed on 2026-12-19.
+- The legacy `POST /v1/sentinel/inspect` request shape is intentionally incompatible: callers must send `producerAgent` and `artifactPayload`.

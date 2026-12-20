@@ -3,7 +3,7 @@
 | Req ID | Phase / WP | Requirement | Architectural Artifact / Code Path | Verification Evidence | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `RTM-001` | Phase 0 | Read-only audit of existing authorized infrastructure without overwriting resources | `docs/INFRASTRUCTURE_PRESERVATION_INVENTORY.md` | Live GitHub & Cloudflare MCP reads + read-only local artifact catalog | `VERIFIED` |
-| `RTM-002` | Phase 0 | Private Git repository with independent verified backup procedure | `sitaoslive/TRIAPP`, `scripts/backup-repo.mjs`, `docs/BACKUP_AND_RECOVERY.md` | `npm run backup:verify` + `git bundle verify` | `VERIFIED` |
+| `RTM-002` | Phase 0 | Private Git repository with independent verified backup procedure | `sitaoslive/TRIAPP`, `scripts/backup-repo.mjs`, `docs/BACKUP_AND_RECOVERY.md` | `npm run backup:verify` + `git bundle verify`; sibling backup paths sharing the repository-name prefix are permitted while in-worktree paths remain blocked | `VERIFIED` |
 | `RTM-003` | Phase 0 | Project constitution, architecture, engineering rules, threat model, dependency & contract policies | `AGENTS.md`, `docs/*.md` | Files authored and reviewed | `VERIFIED` |
 | `RTM-004` | Phase 1 | Shared schema-first contract package | `packages/contracts/` | `npm run build` & `npm run typecheck` | `VERIFIED` |
 | `RTM-005` | Phase 1 | Strict Zod-validated environment configuration with fail-closed defaults | `apps/api/src/config/env.ts` | `apps/api/test/config.test.ts` (5 passed) | `VERIFIED` |
@@ -22,7 +22,7 @@
 | `RTM-018` | WP-2H | Deterministic Tool Gateway (Section 20) & Owner Emergency Controls (Section 84) | `apps/api/src/modules/tools/tool-gateway.ts`, `apps/api/src/modules/control/emergency-controls.ts` | `apps/api/test/tool-gateway-and-controls.test.ts` (1 passed) | `VERIFIED` |
 | `RTM-019` | WP-2I | Automated static CI guards (secrets, placeholders, strict typing) & financial concurrency tests | `scripts/ci-guards.mjs`, `.github/workflows/ci.yml`, `apps/api/test/financial.test.ts` | `npm run lint:guards` PASS + concurrency test PASS | `VERIFIED` |
 | `RTM-020` | WP-3A | Authenticated workspace-scoped `/v1/...` REST API (workspaces, finance, NEXUS, Hermes, projects, missions, SENTINEL, memory, commerce, approvals, audit logs) & E2E HTTP tests | `apps/api/src/http/routes.ts`, `apps/api/src/app.ts`, `apps/api/src/modules/governance/governance-service.ts` | `apps/api/test/api-e2e.test.ts` (2 passed) | `VERIFIED` |
-| `RTM-021` | WP-4A | Scoped Organizational Memory, Universal Project & APEX Mission Engine, SENTINEL verifier | `apps/api/src/modules/memory/memory-service.ts`, `apps/api/src/modules/missions/mission-engine.ts`, `supabase/migrations/20261218000002_projects_missions_memory_commerce.sql` | `apps/api/test/memory-and-missions.test.ts` (2 passed) | `VERIFIED` |
+| `RTM-021` | WP-4A | Scoped Organizational Memory, Universal Project & APEX Mission Engine, SENTINEL verifier | `apps/api/src/modules/memory/memory-service.ts`, `apps/api/src/modules/missions/mission-engine.ts`, `/v1/sentinel/inspect` in `apps/api/src/http/routes.ts`, `supabase/migrations/20261218000002_projects_missions_memory_commerce.sql` | Independent artifact inspection rejects producer-asserted passes; latest failed reinspection blocks mission completion. Verified by `api-e2e.test.ts`, `memory-and-missions.test.ts`, and `part18-production-integrity.test.ts` | `SANDBOX_VERIFIED` |
 | `RTM-022` | WP-4B | Commercial Order-to-Entitlement & Verified Financial P&L Ledger | `apps/api/src/modules/commerce/commerce-ledger.ts`, `supabase/migrations/20261218000002_projects_missions_memory_commerce.sql` | `apps/api/test/commerce-ledger.test.ts` (2 passed) | `VERIFIED` |
 | `RTM-023` | WP-4C | Canonical Provider Adapter Framework & Model Gateway routing policy | `apps/api/src/modules/providers/model-gateway.ts` | `apps/api/test/model-gateway.test.ts` (1 passed) | `VERIFIED` |
 | `RTM-024` | WP-5A | Next.js Owner Web Application (`apps/web`) with Trinity design system & 5 destinations | `apps/web/src/components/OwnerConsole.tsx`, `apps/web/src/lib/api-client.ts` | `next build` PASS + `tsc --noEmit` PASS | `VERIFIED` |
@@ -93,3 +93,30 @@ Implemented dedicated container installation, authenticated model discovery, rev
 |---|---|---|---|
 | P20-04/06/16/20 scoped operational missions | GovernedExecutionProtocol.runOperationalChecks, NEXUS verification receipts, plan-preview | Owner/tenant denial, dependency halt, independent execution, replay, tampered evidence regression | LOCAL_TESTED_PARTIAL |
 | P20-03/36/42/43/44 | Immutable registry metadata, temporal context compiler, JARVIS diagnostic command, existing Owner Console | Override denial, context budget and invalid timestamp regression, bilingual and web-client acceptance | LOCAL_TESTED_PARTIAL |
+
+| `RTM-030` | Part VI follow-up | Independent SENTINEL artifact inspection and current-inspection mission release gate | `apps/api/src/http/routes.ts`, `apps/api/src/modules/missions/mission-engine.ts` | Producer-asserted pass rejected; independent artifact hash and prohibited-claim detection verified; failed latest reinspection blocks completion | `SANDBOX_VERIFIED` |
+
+| P0-02 | PR #7 integrated into Part 20 | 56 local suites / 174 tests; producer-asserted result rejected; latest inspection checked under mission transaction | LOCAL_TESTED_PARTIAL |
+
+
+### Milestone 56 — commercial hardening verification
+
+| Requirement | Existing implementation enhanced | Test evidence | Status |
+|---|---|---|---|
+| Signed settled-payment boundary | `commerce/commerce-ledger.ts` | `v5-profit-hardening.test.ts`: unpaid, wrong currency, mismatched amount, async success and replay | LOCAL_TESTED; live processor commissioning pending |
+| Aggregate budget and workspace recovery | `financial/financial-governor.ts`, `http/routes.ts` | scoped stale recovery + existing SQLite concurrency tests | LOCAL_TESTED; multi-connection PostgreSQL verification pending |
+| Emergency halt and recurring cadence | `workflows/autonomous-scheduler.ts`, `skills/skill-factory.ts`, `workers/render-cron-dispatcher.ts` | global/workspace pause, 15-minute and weekly timezone cadence | LOCAL_TESTED |
+| Accurate monthly milestones | `wealth/wealth-expansion-service.ts`, owner console | prior month/current month/future ledger boundary regression | LOCAL_TESTED; provider settlement/cost completeness pending |
+
+| P0-01/03/07, P1-19 | PR #11 reconciled; capture readback, scoped recovery, halt and monthly profit regressions | 57 suites / 179 tests, build, typecheck, guards; production concurrency and live settlement pending | LOCAL_TESTED_PARTIAL |
+
+
+| `RTM-GHL-01` | Commercial | Read-only live inventory and explicit account/drift guard | `apps/api/src/modules/integrations/ghl-commercial-audit.ts`, `scripts/ghl-commercial-audit.ts` | Four fixture tests; connector inventory independently read | `SANDBOX_VERIFIED` |
+| `RTM-GHL-02` | Commercial | Paid access binds order to same customer and workspace | `unified-commercial-os.ts`, `part2-unified-commercial-journeys.test.ts` | HTTP regression: another customer's verified order rejected with 403 | `SANDBOX_VERIFIED` |
+| `RTM-GHL-03` | Commercial | Repeatable no-network commercial suite | `npm run sandbox:commercial` | 3 files, 7 tests passed; no live payment or delivery | `SANDBOX_VERIFIED` |
+| `RTM-GHL-04` | Commercial | Signed mapped CRM intake, receipt/outbox replay and version guards | `webhook-gateway.ts`, `ghl-sync-registry.ts`, `ghl-webhook-reconciliation.test.ts` | Synthetic signature, replay, location and mapping tests | `SANDBOX_VERIFIED` |
+| `RTM-GHL-05` | Commercial | Trusted credentialed CRM readback, negative consent, no payment authorization | `ghl-reconciliation.ts`, `scripts/ghl-reconcile.ts` | Mocked provider readback; live operator binding pending | `SANDBOX_VERIFIED` |
+| `RTM-GHL-06` | Commercial | Owner-defined core catalog price reconciliation | `ghl-commercial-audit.ts`, `ghl-commercial-inventory.test.ts` | Exact amount, duplicate, incomplete and foreign account checks | `SANDBOX_VERIFIED` |
+
+| P0-06/P1-14 | PR #9 merged with existing GHL publishing/readback; binding checks, signed receipts, identity/version, customer payment isolation | 59 suites / 188 tests; actual GHL account, event consumer and live settlement remain uncommissioned | LOCAL_TESTED_PARTIAL |
+| P0-09 | Android setup-android package override | Upstream v3 action metadata identifies obsolete default "tools"; CI must re-run actual Android compilation/lint/tests | SOURCE_FIXED_UNVERIFIED |
