@@ -13,7 +13,7 @@ const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 const defaultBackupDir = resolve(dirname(repoRoot), "TRIAPP-backups");
 const backupDir = resolve(process.env.TRIAPP_BACKUP_DIR || defaultBackupDir);
 
-if (backupDir.startsWith(repoRoot)) {
+if (backupDir === repoRoot || backupDir.startsWith(`${repoRoot}/`)) {
   throw new Error(
     `Refusing to write backup inside repository working tree: ${backupDir}`,
   );

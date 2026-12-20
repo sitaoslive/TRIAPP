@@ -1,3 +1,9 @@
+> **SUPERSEDED COUNTS (2026-12-20, D-022/A-009):** numeric claims below
+> (tables, routes, tests, migrations) are historical and no longer match the
+> code. Canonical current counts: `docs/operations/COUNTS.generated.json`
+> (regenerate with `node scripts/docs-truth.mjs --write`). `LIVE_VERIFIED`
+> claims below are not re-verified by the current remediation branch.
+
 # TRINITY REBIRTH — PART IV FINAL RELEASE CERTIFICATION & OPERATIONS RUNBOOK
 
 **Canonical Repository:** `https://github.com/sitaoslive/TRIAPP` (`main`)  
