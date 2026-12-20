@@ -431,6 +431,45 @@ class TriApiClient(private val baseUrl: String) {
     fun fetchQuantBots(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request("GET", "/v1/quant/bots?workspaceId=${enc(workspaceId)}", bearerToken, null)
 
+    // Full-spec Quant workspace: Dashboard / Strategy Lab / Market
+    // Intelligence / AI Quant Desk / Trading Control Center + Qwen4
+    // control center. All real backend routes; honest not_configured
+    // states, paper default, live disabled, no fabricated results.
+    fun fetchQuantUpstream(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/quant/upstream?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchQuantBrokers(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/quant/brokers?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchQuantDesk(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/quant/desk?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchQuantDivision(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/quant/division?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchQwen4Status(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/model-gateway/qwen4?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun mapQuantCommand(workspaceId: String, command: String, bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/quant/command/map", bearerToken,
+            json("workspaceId" to workspaceId, "command" to command))
+
+    // Growth & Operations: Executive/Marketing Studio/Sales Command/AI
+    // Workforce/Knowledge/Security/Approval centers (real backend only;
+    // supervised, outbound/publication/spend disabled).
+    fun fetchGrowthStatus(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/growth/status?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchGrowthUpstreams(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/growth/upstreams?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchGrowthPilots(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/growth/pilots?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun mapGrowthCommand(workspaceId: String, command: String, bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/growth/command/map", bearerToken,
+            json("workspaceId" to workspaceId, "command" to command))
+
     fun quantEmergencyPause(workspaceId: String, reason: String, bearerToken: String): Pair<Int, String> =
         request("POST", "/v1/quant/emergency/pause", bearerToken,
             json("workspaceId" to workspaceId, "reason" to reason))

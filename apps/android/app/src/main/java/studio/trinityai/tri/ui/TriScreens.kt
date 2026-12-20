@@ -45,7 +45,7 @@ fun TriDestinationContent(
         TriDestination.REVENUE ->
             "Digital Revenue Engine: businesses, KDP studio (guided manual publishing), products, marketplace states, portfolio finance. Verified revenue stays USD 0 until real sales; publish/spend are approval-gated."
         TriDestination.QUANT ->
-            "TRINITY QUANT: paper mode by default, live disabled without owner authorization + certification + broker. Strategies, risk policy, bots (not_configured honestly), owner kill switch."
+            "TRINITY QUANT — Dashboard, Strategy Lab, Market Intelligence, AI Quant Desk (APEX), Trading Control Center: paper mode by default, live disabled without owner authorization + certification + broker. Carm1ne6 upstream pinned/isolated (14 strategies, 10 bots, 10 desks, none live-certified), SENTINEL risk, brokers not_configured honestly, Qwen4 via OmniRoute free-first (not_configured until capability tests pass), owner kill switch. Simulated results are never revenue."
     }
 
     val primaryActionLabel = when (state.activeDestination) {

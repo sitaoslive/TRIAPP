@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-20T21:58:03.960Z",
-  "headSha": "839dc0e",
-  "nodeCount": 138,
-  "edgeCount": 520,
+  "generatedAt": "2026-12-20T22:42:29.750Z",
+  "headSha": "7db14b8",
+  "nodeCount": 166,
+  "edgeCount": 596,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -46,6 +46,17 @@
     "apps/api/src/modules/financial/financial-governor.ts",
     "apps/api/src/modules/flags/feature-flags.ts",
     "apps/api/src/modules/governance/governance-service.ts",
+    "apps/api/src/modules/growth/automation.ts",
+    "apps/api/src/modules/growth/compliance.ts",
+    "apps/api/src/modules/growth/execution.ts",
+    "apps/api/src/modules/growth/index.ts",
+    "apps/api/src/modules/growth/knowledge.ts",
+    "apps/api/src/modules/growth/marketing.ts",
+    "apps/api/src/modules/growth/pilots.ts",
+    "apps/api/src/modules/growth/sales.ts",
+    "apps/api/src/modules/growth/sentinel-qa.ts",
+    "apps/api/src/modules/growth/upstreams.ts",
+    "apps/api/src/modules/growth/workforce.ts",
     "apps/api/src/modules/hermes/hermes-router.ts",
     "apps/api/src/modules/hermes/hermes-session-service.ts",
     "apps/api/src/modules/integrations/external-adapters.ts",
@@ -75,21 +86,38 @@
     "apps/api/src/modules/protocol/execution-protocol.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
+    "apps/api/src/modules/providers/model-routing.ts",
+    "apps/api/src/modules/providers/qwen4.ts",
     "apps/api/src/modules/push/push-token-service.ts",
     "apps/api/src/modules/quant/analytics.ts",
     "apps/api/src/modules/quant/backtest.ts",
     "apps/api/src/modules/quant/bots.ts",
+    "apps/api/src/modules/quant/brokers.ts",
+    "apps/api/src/modules/quant/certification.ts",
+    "apps/api/src/modules/quant/data-layer.ts",
+    "apps/api/src/modules/quant/division.ts",
     "apps/api/src/modules/quant/emergency.ts",
     "apps/api/src/modules/quant/experiments.ts",
     "apps/api/src/modules/quant/index.ts",
     "apps/api/src/modules/quant/market-data.ts",
     "apps/api/src/modules/quant/methodology.ts",
     "apps/api/src/modules/quant/modes.ts",
+    "apps/api/src/modules/quant/oms.ts",
+    "apps/api/src/modules/quant/orchestration.ts",
     "apps/api/src/modules/quant/orders.ts",
+    "apps/api/src/modules/quant/performance.ts",
+    "apps/api/src/modules/quant/persistence.ts",
+    "apps/api/src/modules/quant/portfolio.ts",
+    "apps/api/src/modules/quant/quant-desk.ts",
     "apps/api/src/modules/quant/reporting.ts",
+    "apps/api/src/modules/quant/research.ts",
     "apps/api/src/modules/quant/risk.ts",
+    "apps/api/src/modules/quant/sentinel-controls.ts",
     "apps/api/src/modules/quant/strategies.ts",
+    "apps/api/src/modules/quant/strategy-lab.ts",
+    "apps/api/src/modules/quant/strategy-spec.ts",
     "apps/api/src/modules/quant/types.ts",
+    "apps/api/src/modules/quant/upstream.ts",
     "apps/api/src/modules/revenue-engine/business-registry.ts",
     "apps/api/src/modules/revenue-engine/digital-products.ts",
     "apps/api/src/modules/revenue-engine/index.ts",
@@ -803,6 +831,21 @@
     },
     {
       "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/providers/qwen4.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/providers/model-routing.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/growth/index.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/http/server.ts",
       "relation": "imports"
     },
@@ -1412,6 +1455,131 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/growth/compliance.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/compliance.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/upstreams.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/workforce.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/knowledge.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/execution.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/automation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/marketing.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/sales.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/compliance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/sentinel-qa.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/index.ts",
+      "to": "apps/api/src/modules/growth/pilots.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/knowledge.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/marketing.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/marketing.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/marketing.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/pilots.ts",
+      "to": "apps/api/src/modules/growth/sentinel-qa.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/sales.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/sales.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/sales.ts",
+      "to": "apps/api/src/modules/growth/compliance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/sentinel-qa.ts",
+      "to": "apps/api/src/modules/security/pii-filter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/workforce.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/workforce.ts",
+      "to": "apps/api/src/modules/agents/team-delegation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/workforce.ts",
+      "to": "apps/api/src/modules/providers/model-routing.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/growth/workforce.ts",
+      "to": "apps/api/src/modules/providers/qwen4.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/hermes/hermes-router.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1882,6 +2050,16 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/providers/model-routing.ts",
+      "to": "apps/api/src/modules/providers/qwen4.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/qwen4.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/push/push-token-service.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1913,6 +2091,56 @@
     },
     {
       "from": "apps/api/src/modules/quant/backtest.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/brokers.ts",
+      "to": "apps/api/src/modules/quant/orders.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/brokers.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/certification.ts",
+      "to": "apps/api/src/modules/quant/analytics.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/certification.ts",
+      "to": "apps/api/src/modules/quant/backtest.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/certification.ts",
+      "to": "apps/api/src/modules/quant/performance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/certification.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/data-layer.ts",
+      "to": "apps/api/src/modules/quant/market-data.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/data-layer.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/division.ts",
+      "to": "apps/api/src/modules/quant/analytics.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/division.ts",
       "to": "apps/api/src/modules/quant/types.ts",
       "relation": "imports"
     },
@@ -2042,6 +2270,81 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/division.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/data-layer.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/brokers.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/strategy-spec.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/research.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/strategy-lab.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/certification.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/performance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/portfolio.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/sentinel-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/oms.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/orchestration.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/persistence.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/upstream.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/quant-desk.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/quant/market-data.ts",
       "to": "apps/api/src/modules/quant/types.ts",
       "relation": "imports"
@@ -2067,6 +2370,21 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/quant/oms.ts",
+      "to": "apps/api/src/modules/quant/risk.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/oms.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/orchestration.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/quant/orders.ts",
       "to": "apps/api/src/modules/quant/risk.ts",
       "relation": "imports"
@@ -2077,12 +2395,52 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/quant/performance.ts",
+      "to": "apps/api/src/modules/quant/analytics.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/performance.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/persistence.ts",
+      "to": "apps/api/src/modules/quant/oms.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/persistence.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/portfolio.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/quant-desk.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/quant/reporting.ts",
       "to": "apps/api/src/modules/quant/analytics.ts",
       "relation": "imports"
     },
     {
       "from": "apps/api/src/modules/quant/reporting.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/research.ts",
+      "to": "apps/api/src/modules/quant/methodology.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/research.ts",
       "to": "apps/api/src/modules/quant/types.ts",
       "relation": "imports"
     },
@@ -2107,12 +2465,62 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/quant/sentinel-controls.ts",
+      "to": "apps/api/src/modules/quant/emergency.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/sentinel-controls.ts",
+      "to": "apps/api/src/modules/quant/risk.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/sentinel-controls.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/quant/strategies.ts",
       "to": "apps/api/src/modules/quant/market-data.ts",
       "relation": "imports"
     },
     {
       "from": "apps/api/src/modules/quant/strategies.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/strategy-lab.ts",
+      "to": "apps/api/src/modules/quant/research.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/strategy-lab.ts",
+      "to": "apps/api/src/modules/quant/strategy-spec.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/strategy-lab.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/strategy-spec.ts",
+      "to": "apps/api/src/modules/quant/strategies.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/strategy-spec.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/upstream.ts",
+      "to": "apps/api/src/modules/quant/bots.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/upstream.ts",
       "to": "apps/api/src/modules/quant/types.ts",
       "relation": "imports"
     },
