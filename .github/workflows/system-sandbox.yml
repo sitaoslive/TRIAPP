@@ -91,11 +91,15 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: true
+      - name: Install Android SDK command-line tools and API 35
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Verify Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager --version
       - name: Build debug, JVM unit tests and lint (no signing credentials)
         working-directory: apps/android
-        run: gradle --no-daemon --console=plain :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+        run: gradle --no-daemon --console=plain -Pandroid.useAndroidX=true :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
       - name: Android scope notice
         if: always()
         run: |

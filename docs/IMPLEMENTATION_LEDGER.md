@@ -847,3 +847,5 @@ Append-only engineering evidence log. Every phase and work package records exact
 
 - Added dedicated Actions workflow and reusable shell gate runner; full existing suite plus commercial, coverage, Python, compiled preflight, backup/restore, and separate Android debug/static gate. Loopback-only application test namespace, scrubbed environment, no live provider secrets or deployment. Per-gate evidence and JUnit verification fail closed.
 - YAML parse and shell syntax verified locally; new remote run and actual provider/device certification pending. No full fresh local pre-commit suite due clone TLS failure. See `docs/operations/GITHUB_SYSTEM_SANDBOX.md`.
+
+- First independent system sandbox job succeeded: 152 Vitest tests, 12 commercial reruns, 23 Python tests, zero skipped across JUnit reports; build, guards, types, coverage, compiled preflight and bundle checksum/restore passed. Android job blocked at missing sdkmanager before compilation; explicitly install SDK command line tools and API 35, then rerun. No production action.
