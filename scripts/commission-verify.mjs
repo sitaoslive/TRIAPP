@@ -40,26 +40,12 @@ function loadDotEnvIfPresent() {
 const dotEnv = loadDotEnvIfPresent();
 const env = { ...dotEnv, ...process.env };
 
-const GROUPS = {
-  core_platform: [
-    "DATABASE_URL",
-    "SUPABASE_URL",
-    "SUPABASE_ANON_KEY",
-    "TRINITY_AUTH_TOKEN_SECRET",
-    "INTERNAL_WORKER_SECRET",
-  ],
-  commerce_stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-  commercial_ghl: ["GHL_API_KEY", "GHL_LOCATION_ID", "GHL_WEBHOOK_PUBLIC_KEY"],
-  prepaid_ai_providers: [
-    "OMNIROUTE_BASE_URL",
-    "NEOKENS_API_KEY",
-    "OPENAI_API_KEY",
-    "LTX_API_KEY",
-    "ELEVENLABS_API_KEY",
-  ],
-  fulfillment_telegram: ["TELEGRAM_BOT_TOKEN"],
-  render_primary_cloud: ["RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID"],
-};
+// D-012: commission groups come from the single env manifest, not a local list.
+const manifest = JSON.parse(readFileSync(resolve(process.cwd(), "scripts/env-manifest.json"), "utf8"));
+const GROUPS = {};
+for (const v of manifest.variables) {
+  if (v.commissionGroup) (GROUPS[v.commissionGroup] ??= []).push(v.key);
+}
 
 const report = {};
 let totalRequired = 0;

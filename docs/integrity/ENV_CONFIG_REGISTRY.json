@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-20T15:49:28.111Z",
-  "headSha": "2bc704e",
-  "variableCount": 92,
+  "generatedAt": "2026-12-20T16:38:18.826Z",
+  "headSha": "47bfbb8",
+  "variableCount": 76,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -88,13 +88,6 @@
       "layer": "backend_api"
     },
     {
-      "name": "SUPABASE_PUBLISHABLE_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
       "name": "SUPABASE_ANON_KEY",
       "hasDefault": false,
       "secret": true,
@@ -117,13 +110,6 @@
     },
     {
       "name": "TRINITY_MAX_DAILY_BUDGET_CENTS",
-      "hasDefault": true,
-      "secret": false,
-      "failClosedWhenMissing": false,
-      "layer": "backend_api"
-    },
-    {
-      "name": "TRINITY_DAILY_CEILING_CENTS",
       "hasDefault": true,
       "secret": false,
       "failClosedWhenMissing": false,
@@ -179,20 +165,6 @@
       "layer": "backend_api"
     },
     {
-      "name": "HERMES_RUNTIME_URL",
-      "hasDefault": true,
-      "secret": false,
-      "failClosedWhenMissing": false,
-      "layer": "python_worker"
-    },
-    {
-      "name": "HERMES_INTERNAL_SECRET",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "python_worker"
-    },
-    {
       "name": "OMNIROUTE_BASE_URL",
       "hasDefault": true,
       "secret": false,
@@ -235,66 +207,10 @@
       "layer": "backend_api"
     },
     {
-      "name": "OPENROUTER_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
       "name": "OPENAI_API_KEY",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "ANTHROPIC_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "GEMINI_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "GROQ_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "DEEPSEEK_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "XAI_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "PERPLEXITY_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "OLLAMA_BASE_URL",
-      "hasDefault": true,
-      "secret": false,
-      "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {
@@ -306,34 +222,6 @@
     },
     {
       "name": "ELEVENLABS_VOICE_ID",
-      "hasDefault": false,
-      "secret": false,
-      "failClosedWhenMissing": false,
-      "layer": "backend_api"
-    },
-    {
-      "name": "LIVEKIT_URL",
-      "hasDefault": false,
-      "secret": false,
-      "failClosedWhenMissing": false,
-      "layer": "backend_api"
-    },
-    {
-      "name": "LIVEKIT_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "LIVEKIT_API_SECRET",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "LTX_API_BASE_URL",
       "hasDefault": false,
       "secret": false,
       "failClosedWhenMissing": false,
@@ -382,21 +270,7 @@
       "layer": "backend_api"
     },
     {
-      "name": "GHL_WEBHOOK_SECRET",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
       "name": "APIFY_API_TOKEN",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "FIRECRAWL_API_KEY",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
@@ -445,31 +319,10 @@
       "layer": "backend_api"
     },
     {
-      "name": "FIREBASE_PROJECT_ID",
-      "hasDefault": false,
-      "secret": false,
-      "failClosedWhenMissing": false,
-      "layer": "backend_api"
-    },
-    {
-      "name": "FIREBASE_SERVICE_ACCOUNT_JSON",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
       "name": "TELEGRAM_BOT_TOKEN",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "TELEGRAM_OWNER_CHAT_ID",
-      "hasDefault": false,
-      "secret": false,
-      "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {
@@ -495,48 +348,6 @@
     },
     {
       "name": "YOUTUBE_CLIENT_SECRET",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "RESEND_API_KEY",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "GOOGLE_WORKSPACE_CLIENT_ID",
-      "hasDefault": false,
-      "secret": false,
-      "failClosedWhenMissing": false,
-      "layer": "backend_api"
-    },
-    {
-      "name": "GOOGLE_WORKSPACE_CLIENT_SECRET",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "GITHUB_TOKEN",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "CLOUDFLARE_API_TOKEN",
-      "hasDefault": false,
-      "secret": true,
-      "failClosedWhenMissing": true,
-      "layer": "backend_api"
-    },
-    {
-      "name": "VERCEL_TOKEN",
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
@@ -642,6 +453,83 @@
     },
     {
       "name": "OUTBOX_SINK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ALERT_WEBHOOK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_SEED_OWNER_EMAIL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_SEED_OWNER_USER_ID",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_WORKER_SCHEDULER_ENABLED",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "python_worker"
+    },
+    {
+      "name": "TRINITY_WEBHOOK_SECRETS_JSON",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_PROVIDER_HOST_ALLOWLIST",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_LEX_WORKSPACE_IDS",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_TRUST_PROXY_HOPS",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "GHL_WEBHOOK_SECRET",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "LTX_API_BASE_URL",
       "hasDefault": false,
       "secret": false,
       "failClosedWhenMissing": false,

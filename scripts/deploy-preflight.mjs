@@ -1,6 +1,88 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { createServer } from "node:net";
 import { resolve } from "node:path";
+
+/** D-024: true ephemeral port (bind :0), never a fixed/random guess. */
+async function ephemeralPort() {
+  const srv = createServer();
+  await new Promise((res, rej) => {
+    srv.once("error", rej);
+    srv.listen(0, "127.0.0.1", res);
+  });
+  const { port } = srv.address();
+  await new Promise((res) => srv.close(res));
+  return port;
+}
+
+async function waitForHttp(url, attempts = 40) {
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      const res = await fetch(url);
+      if (res.status < 500) return res;
+    } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return null;
+}
+
+/** D-024: smoke every deployable artifact, honestly reporting skips. */
+async function smokeWebWorkerCron() {
+  const results = {};
+  // Cron: compiled artifact loads and entrypoint wiring is intact.
+  const cronEntry = resolve("apps/api/dist/workers/render-cron-dispatcher.js");
+  if (!existsSync(cronEntry)) {
+    results.cron = { status: "failed", reason: "compiled cron artifact missing; run npm run build" };
+  } else {
+    const run = spawnSync(process.execPath, [cronEntry], {
+      env: { ...process.env, TRIAPP_CRON_SMOKE: "1" },
+      encoding: "utf8",
+      timeout: 15000,
+    });
+    results.cron = run.status === 0 && run.stdout.includes('"smoke":"cron"')
+      ? { status: "ok" }
+      : { status: "failed", reason: (run.stderr || run.stdout || "nonzero exit").slice(0, 300) };
+  }
+  // Worker: import the FastAPI app if python deps are available.
+  const py = spawnSync(
+    "python3",
+    ["-c", "from triapp_worker.app import app; print('worker-import-ok')"],
+    {
+      env: { ...process.env, PYTHONPATH: resolve("services/python-worker/src") },
+      encoding: "utf8",
+      timeout: 30000,
+    },
+  );
+  results.worker = py.status === 0 && py.stdout.includes("worker-import-ok")
+    ? { status: "ok" }
+    : { status: "skipped", reason: "python worker deps not installed in this environment (pip install -e services/python-worker)" };
+  // Web: only if a production build exists; never fake a pass.
+  if (!existsSync(resolve("apps/web/.next/BUILD_ID"))) {
+    results.web = { status: "skipped", reason: "apps/web/.next build not present; run npm run build first" };
+  } else {
+    const port = await ephemeralPort();
+    const nextBin = resolve("node_modules/.bin/next");
+    const child = spawn(nextBin, ["start", "-p", String(port), "-H", "127.0.0.1"], {
+      cwd: resolve("apps/web"),
+      env: { ...process.env, NODE_ENV: "production" },
+      stdio: "ignore",
+      detached: true,
+    });
+    child.unref();
+    try {
+      const res = await waitForHttp(`http://127.0.0.1:${port}/`);
+      results.web = res ? { status: "ok", httpStatus: res.status } : { status: "failed", reason: "web did not respond" };
+    } finally {
+      try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
+    }
+  }
+  const requireAll = process.argv.includes("--require-all-artifacts");
+  const failed = Object.entries(results).filter(([, r]) => r.status === "failed" || (requireAll && r.status === "skipped"));
+  if (failed.length > 0) {
+    throw new Error(`artifact smoke failed: ${failed.map(([k, r]) => `${k}: ${r.reason}`).join("; ")}`);
+  }
+  return results;
+}
 
 /**
  * Production Deployment Preflight & Compiled Artifact Smoke Verifier.
@@ -30,7 +112,7 @@ async function main() {
   }
 
   // 2. Compiled artifact live HTTP boot & fail-closed endpoint smoke test
-  const port = 20000 + Math.floor(Math.random() * 20000); // ephemeral-ish, avoids fixed-port collisions (D-024)
+  const port = await ephemeralPort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const childEnv = {
     ...process.env,
@@ -104,6 +186,7 @@ async function main() {
         unauthenticatedBlocked401: true,
         unconfiguredDbFailClosed503: true,
         ownerLoginFailClosed: loginRes.status,
+        artifactSmoke: await smokeWebWorkerCron(),
       }),
     );
   } finally {

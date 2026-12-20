@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-20T15:49:28.111Z",
-  "headSha": "2bc704e",
-  "eventCount": 36,
+  "generatedAt": "2026-12-20T16:38:18.826Z",
+  "headSha": "47bfbb8",
+  "eventCount": 37,
   "events": [
     {
       "eventType": "approval.requested",
@@ -77,6 +77,14 @@
     },
     {
       "eventType": "learning.applied",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/learning/learning-engine.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "learning.challenger.promoted",
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/learning/learning-engine.ts"

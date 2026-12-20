@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-20T15:49:28.111Z",
-  "headSha": "2bc704e",
+  "generatedAt": "2026-12-20T16:38:18.826Z",
+  "headSha": "47bfbb8",
   "totals": {
-    "exportedSymbols": 207,
+    "exportedSymbols": 243,
     "httpRoutes": 235,
     "duplicateRoutes": 0,
     "databaseTables": 87,
@@ -1303,6 +1303,13 @@
       "language": "typescript",
       "file": "apps/api/src/http/server.ts",
       "kind": "function",
+      "symbol": "rateLimitClientKey",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/server.ts",
+      "kind": "function",
       "symbol": "createApiServer",
       "classification": "verified"
     },
@@ -1318,6 +1325,55 @@
       "file": "apps/api/src/logging/logger.ts",
       "kind": "function",
       "symbol": "createLogger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
+      "symbol": "normalizeRoutePath",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "class",
+      "symbol": "MetricsRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
+      "symbol": "parseTraceparent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
+      "symbol": "newTraceContext",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
+      "symbol": "formatTraceparent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
+      "symbol": "evaluateAlerts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
+      "symbol": "dispatchAlertHook",
       "classification": "verified"
     },
     {
@@ -1364,9 +1420,30 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/agents/agent-registry.ts",
+      "kind": "function",
+      "symbol": "createFullAgentRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/agents/agent-runtime.ts",
       "kind": "class",
       "symbol": "GovernedAgentRuntime",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/governed-tools.ts",
+      "kind": "function",
+      "symbol": "registerGovernedTools",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/governed-tools.ts",
+      "kind": "function",
+      "symbol": "assertCoreToolsRegistered",
       "classification": "verified"
     },
     {
@@ -1381,6 +1458,13 @@
       "file": "apps/api/src/modules/agents/team-delegation.ts",
       "kind": "class",
       "symbol": "AgentEvaluationRunner",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "kind": "function",
+      "symbol": "scoreApexActions",
       "classification": "verified"
     },
     {
@@ -1554,6 +1638,20 @@
     {
       "language": "typescript",
       "file": "apps/api/src/modules/governance/governance-service.ts",
+      "kind": "function",
+      "symbol": "canonicalJson",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/governance/governance-service.ts",
+      "kind": "function",
+      "symbol": "approvalPayloadHash",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/governance/governance-service.ts",
       "kind": "class",
       "symbol": "GovernanceService",
       "classification": "verified"
@@ -1577,6 +1675,13 @@
       "file": "apps/api/src/modules/hermes/hermes-router.ts",
       "kind": "class",
       "symbol": "HermesRouter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/hermes/hermes-router.ts",
+      "kind": "function",
+      "symbol": "createHermesOutboxSink",
       "classification": "verified"
     },
     {
@@ -1820,6 +1925,20 @@
     {
       "language": "typescript",
       "file": "apps/api/src/modules/learning/learning-engine.ts",
+      "kind": "function",
+      "symbol": "parseLearningAdjustment",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning/learning-engine.ts",
+      "kind": "function",
+      "symbol": "evaluateSelfImprovementProposal",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning/learning-engine.ts",
       "kind": "class",
       "symbol": "ContinuousLearningEngine",
       "classification": "verified"
@@ -1857,6 +1976,41 @@
       "file": "apps/api/src/modules/memory/memory-service.ts",
       "kind": "function",
       "symbol": "isLexWorkspaceSlug",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/memory/memory-service.ts",
+      "kind": "function",
+      "symbol": "foldAccents",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/memory/memory-service.ts",
+      "kind": "function",
+      "symbol": "tokenizeForMemory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/memory/memory-service.ts",
+      "kind": "function",
+      "symbol": "localDeterministicEmbed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/memory/memory-service.ts",
+      "kind": "function",
+      "symbol": "cosineSimilarity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/memory/memory-service.ts",
+      "kind": "function",
+      "symbol": "chunkDocumentText",
       "classification": "verified"
     },
     {
@@ -1990,6 +2144,83 @@
       "file": "apps/api/src/modules/revenue/revenue-engine.ts",
       "kind": "class",
       "symbol": "RevenueIntelligenceEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/outbound-url.ts",
+      "kind": "function",
+      "symbol": "isTestLoopbackUrl",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/outbound-url.ts",
+      "kind": "function",
+      "symbol": "isSafeOutboundUrl",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/outbound-url.ts",
+      "kind": "function",
+      "symbol": "assertSafeOutboundUrl",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/pii-filter.ts",
+      "kind": "function",
+      "symbol": "detectPii",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/pii-filter.ts",
+      "kind": "function",
+      "symbol": "containsPii",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/rate-limit-store.ts",
+      "kind": "class",
+      "symbol": "InMemoryRateLimitStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/untrusted-content.ts",
+      "kind": "function",
+      "symbol": "normalizeUntrustedText",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/untrusted-content.ts",
+      "kind": "function",
+      "symbol": "detectPromptInjection",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/untrusted-content.ts",
+      "kind": "function",
+      "symbol": "containsPromptInjection",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/untrusted-content.ts",
+      "kind": "function",
+      "symbol": "wrapUntrustedContent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/untrusted-content.ts",
+      "kind": "function",
+      "symbol": "sanitizeDocumentText",
       "classification": "verified"
     },
     {
@@ -2130,6 +2361,20 @@
       "file": "apps/web/src/components/OwnerConsole.tsx",
       "kind": "function",
       "symbol": "OwnerConsole",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "apiFetch",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "settlePanels",
       "classification": "verified"
     },
     {
@@ -2508,6 +2753,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "loadOwnerSession",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "sessionSecondsRemaining",
       "classification": "verified"
     },
     {

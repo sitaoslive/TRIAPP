@@ -24,7 +24,12 @@
     "deploy:preflight": "node scripts/deploy-preflight.mjs",
     "commission:verify": "node scripts/commission-verify.mjs",
     "backup:verify": "node scripts/backup-repo.mjs",
-    "backup:db": "node scripts/backup-db.mjs"
+    "backup:db": "node scripts/backup-db.mjs",
+    "env:check": "node scripts/check-env-manifest.mjs",
+    "migrations:guard": "node scripts/migration-guard.mjs",
+    "docs:truth": "node scripts/docs-truth.mjs",
+    "backup:db:dry-run": "node scripts/backup-db.mjs --dry-run",
+    "restore:db": "node scripts/restore-db.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-20T15:49:28.111Z",
-  "headSha": "2bc704e",
-  "nodeCount": 102,
-  "edgeCount": 370,
+  "generatedAt": "2026-12-20T16:38:18.826Z",
+  "headSha": "47bfbb8",
+  "nodeCount": 108,
+  "edgeCount": 402,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -17,6 +17,7 @@
     "apps/api/src/http/server.ts",
     "apps/api/src/index.ts",
     "apps/api/src/logging/logger.ts",
+    "apps/api/src/logging/observability.ts",
     "apps/api/src/modules/agent-manager/agent-manager.ts",
     "apps/api/src/modules/agent-manager/cache-engine.ts",
     "apps/api/src/modules/agent-manager/circuit-breaker.ts",
@@ -24,6 +25,7 @@
     "apps/api/src/modules/agent-manager/slash-commands.ts",
     "apps/api/src/modules/agents/agent-registry.ts",
     "apps/api/src/modules/agents/agent-runtime.ts",
+    "apps/api/src/modules/agents/governed-tools.ts",
     "apps/api/src/modules/agents/team-delegation.ts",
     "apps/api/src/modules/apex/apex-executive-engine.ts",
     "apps/api/src/modules/assets/asset-service.ts",
@@ -74,6 +76,10 @@
     "apps/api/src/modules/revenue/customer-journey.ts",
     "apps/api/src/modules/revenue/profit-engine.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
+    "apps/api/src/modules/security/outbound-url.ts",
+    "apps/api/src/modules/security/pii-filter.ts",
+    "apps/api/src/modules/security/rate-limit-store.ts",
+    "apps/api/src/modules/security/untrusted-content.ts",
     "apps/api/src/modules/skills/skill-factory.ts",
     "apps/api/src/modules/skills/skill-registry.ts",
     "apps/api/src/modules/tools/tool-gateway.ts",
@@ -367,6 +373,16 @@
     },
     {
       "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/agents/governed-tools.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/hermes/hermes-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/nexus/worker-runtime.ts",
       "relation": "imports"
     },
@@ -416,8 +432,18 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/config/env.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/config/env.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
       "relation": "imports"
     },
     {
@@ -726,6 +752,16 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/modules/security/rate-limit-store.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/logging/observability.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/index.ts",
       "to": "apps/api/src/app.ts",
       "relation": "imports"
@@ -881,6 +917,46 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/tools/tool-gateway.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/agents/team-delegation.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -938,6 +1014,26 @@
     {
       "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
       "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/security/pii-filter.ts",
       "relation": "imports"
     },
     {
@@ -1142,6 +1238,11 @@
     },
     {
       "from": "apps/api/src/modules/financial/financial-governor.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/financial/financial-governor.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
@@ -1186,6 +1287,16 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/hermes/hermes-router.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-router.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/hermes/hermes-session-service.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1211,6 +1322,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/integrations/external-adapters.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/integrations/ghl-adapter.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -1233,6 +1349,11 @@
     {
       "from": "apps/api/src/modules/integrations/http-client.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/http-client.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
       "relation": "imports"
     },
     {
@@ -1293,6 +1414,11 @@
     {
       "from": "apps/api/src/modules/intelligence/context-compiler.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/intelligence/context-compiler.ts",
+      "to": "apps/api/src/modules/security/untrusted-content.ts",
       "relation": "imports"
     },
     {
@@ -1387,6 +1513,11 @@
     },
     {
       "from": "apps/api/src/modules/knowledge/document-ingestion.ts",
+      "to": "apps/api/src/modules/security/untrusted-content.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/knowledge/document-ingestion.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },
@@ -1403,6 +1534,11 @@
     {
       "from": "apps/api/src/modules/learning/learning-engine.ts",
       "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning/learning-engine.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
       "relation": "imports"
     },
     {
@@ -1571,6 +1707,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/providers/http-adapters.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/providers/model-gateway.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -1661,6 +1802,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/security/outbound-url.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/skills/skill-factory.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1693,6 +1839,11 @@
     {
       "from": "apps/api/src/modules/skills/skill-factory.ts",
       "to": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/skills/skill-factory.ts",
+      "to": "apps/api/src/modules/security/untrusted-content.ts",
       "relation": "imports"
     },
     {
@@ -1743,6 +1894,11 @@
     {
       "from": "apps/api/src/modules/tools/tool-gateway.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/tools/tool-gateway.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
       "relation": "imports"
     },
     {
@@ -1817,7 +1973,17 @@
     },
     {
       "from": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/workflows/workflow-executor.ts",
       "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "to": "apps/api/src/modules/nexus/worker-runtime.ts",
       "relation": "imports"
     },
     {

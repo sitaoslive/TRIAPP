@@ -33,3 +33,29 @@ git log -n 5
 
 - Run `npm run backup:verify` after every verified phase/work-package milestone commit.
 - Periodically copy `TRIAPP-backups/` to independent encrypted offline/cloud storage owned by the operator.
+
+## 5. Database Backup & Restore (D-010)
+
+```bash
+# Dry-run (validates config + pg_dump presence, takes no dump):
+DATABASE_URL=... node scripts/backup-db.mjs --dry-run
+# Real dump (custom format) + .sha256 sidecar into ../TRIAPP-backups/:
+DATABASE_URL=... npm run backup:db
+# Verify a dump against its sidecar (fail-closed on mismatch/missing):
+node scripts/backup-db.mjs --verify ../TRIAPP-backups/triapp-db-<stamp>.dump
+# Restore dry-run (checksum + pg_restore --list; restores nothing):
+node scripts/restore-db.mjs ../TRIAPP-backups/triapp-db-<stamp>.dump
+# Real restore — owner-run, STAGING FIRST, explicit confirmation required:
+TRIAPP_RESTORE_CONFIRM=RESTORE DATABASE_URL=<staging> \
+  node scripts/restore-db.mjs ../TRIAPP-backups/triapp-db-<stamp>.dump --execute
+```
+
+Fail-closed rules: no `DATABASE_URL`, no `pg_dump`/`pg_restore`, missing or
+mismatched checksum, or missing confirmation => exit 1, nothing written.
+The connection URL is never printed.
+
+**Honest status:** scripts + dry-run/checksum paths are sandbox-verified.
+No live backup or staging restore drill has been executed, so RPO/RTO are
+NOT yet demonstrated. Owner drill: take a backup, restore to staging, time
+it, and record date/duration/RPO/RTO here. Supabase PITR, if enabled on the
+plan, is a separate owner-verified setting — not claimed by this repo.
