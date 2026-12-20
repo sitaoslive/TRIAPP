@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { AuthorizationError, ValidationError } from "../../errors/app-error.js";
+import { AuthorizationError, ConflictError, ValidationError } from "../../errors/app-error.js";
+import { verifyGhlEd25519WebhookSignature } from "../intelligence/source-of-truth-registry.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 
 export interface WebhookIngestInput {
@@ -38,6 +39,47 @@ export class WebhookGateway {
 
   public static signPayload(timestampSeconds: number, rawPayload: string, secret: string): string {
     return createHmac("sha256", secret).update(`${timestampSeconds}.${rawPayload}`).digest("hex");
+  }
+
+  /** GHL signed notifications invalidate mapped state; they never authorize payment or fulfillment. */
+  public async ingestGhl(input: { rawBody: string; signatureBase64: string; publicKeyPem: string; expectedLocationId?: string; now?: Date }) {
+    if (!input.expectedLocationId || !verifyGhlEd25519WebhookSignature(input)) throw new AuthorizationError("GHL signature or configured location missing/invalid");
+    let body: unknown;
+    try { body = JSON.parse(input.rawBody); } catch { throw new ValidationError("Malformed signed GHL JSON"); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new ValidationError("Invalid GHL webhook body");
+    const data = body as Record<string, unknown>;
+    if (data.locationId !== input.expectedLocationId) throw new AuthorizationError("GHL location mismatch");
+    const type = data.type;
+    const supported = ["ContactCreate", "ContactUpdate", "ContactDelete", "ContactDndUpdate", "OpportunityCreate", "OpportunityUpdate", "OpportunityDelete", "OpportunityStageUpdate", "OpportunityStatusUpdate"];
+    if (typeof type !== "string" || !supported.includes(type)) throw new ValidationError("Unsupported GHL notification type; payment authority remains with processor");
+    if (data.origin === "triapp_sync") return { accepted: true, ignoredLoop: true, verifiedEd25519: true, status: "ignored_loop" as const };
+    if (typeof data.id !== "string" || !data.id.trim() || data.id.length > 200) throw new ValidationError("GHL external entity id required");
+    const entityType = type.startsWith("Contact") ? "contact" : "opportunity";
+    const externalId = data.id;
+    const locationId = input.expectedLocationId;
+    const now = input.now ?? new Date();
+    const digest = createHash("sha256").update(input.rawBody).digest("hex");
+    const eventId = `${locationId}:${digest}`;
+    return this.db.withTransaction(async tx => {
+      const mappings = await tx.query<{ id: string; workspace_id: string; internal_entity_id: string; sync_status: string; last_verified_at: string | null }>(
+        `SELECT id, workspace_id, internal_entity_id, sync_status, last_verified_at FROM integration_sync_mappings
+         WHERE external_provider = 'ghl' AND external_account_id = $1 AND external_entity_type = $2 AND external_entity_id = $3 AND source_of_truth = 'ghl' AND last_verified_at IS NOT NULL`,
+        [locationId, entityType, externalId],
+      );
+      const mapping = mappings.rows[0];
+      if (mappings.rows.length !== 1 || !mapping || !["synced", "pending_verification"].includes(mapping.sync_status)) throw new ConflictError("GHL entity has no unique trusted workspace mapping; reconciliation required");
+      if (data.workspaceId !== undefined && data.workspaceId !== mapping.workspace_id) throw new AuthorizationError("Webhook workspace conflicts with trusted mapping");
+      const receiptId = randomUUID();
+      const inserted = await tx.query(
+        `INSERT INTO webhook_receipts (id, provider, external_event_id, workspace_id, signature_verified, payload_sha256, status, received_at)
+         VALUES ($1, 'ghl', $2, $3, $4, $5, 'accepted', $6) ON CONFLICT (provider, external_event_id) DO NOTHING`,
+        [receiptId, eventId, mapping.workspace_id, true, digest, now.toISOString()],
+      );
+      if (inserted.rowCount === 0) return { accepted: true, ignoredLoop: false, verifiedEd25519: true, status: "duplicate" as const };
+      await tx.query("UPDATE integration_sync_mappings SET sync_status = 'pending_verification', last_known_version = last_known_version + 1, conflict_state = NULL WHERE id = $1 AND workspace_id = $2", [mapping.id, mapping.workspace_id]);
+      await this.outbox.enqueue({ eventId: `webhook.ghl:${eventId}`, workspaceId: mapping.workspace_id, eventType: "webhook.ghl.received", payload: { receiptId, locationId, entityType, externalId, internalEntityId: mapping.internal_entity_id, notificationType: type, payloadSha256: digest, requiresReadback: true }, now }, tx);
+      return { accepted: true, ignoredLoop: false, verifiedEd25519: true, status: "accepted" as const, receiptId, reconciliationRequired: true };
+    });
   }
 
   public async ingest(input: WebhookIngestInput): Promise<WebhookIngestResult> {

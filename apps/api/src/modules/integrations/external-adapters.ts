@@ -18,7 +18,7 @@ export interface IntegrationHealthSnapshot {
 
 /**
  * Master Directive Part IX (Section 18): GoHighLevel REST v2 Adapter.
- * Supports contacts upsert, opportunity creation, and Social Planner scheduling.
+ * Supports contacts upsert, CRM readback, inventory and Social Planner scheduling.
  * Fails closed when GHL_API_KEY or GHL_LOCATION_ID is missing.
  */
 export class GhlRestV2Adapter {
@@ -41,6 +41,8 @@ export class GhlRestV2Adapter {
     this.timeoutMs = config.timeoutMs ?? 20_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
+
+  public getConfiguredLocationId(): string | undefined { return this.locationId; }
 
   public isConfigured(): boolean {
     return Boolean(this.apiKey && this.locationId);
@@ -66,6 +68,24 @@ export class GhlRestV2Adapter {
       );
     }
     return { apiKey: this.apiKey, locationId: this.locationId };
+  }
+
+  /** Provider readback for a mapped CRM record, returning no private contact fields. */
+  public async readMappedCrmEntity(entityType: "contact" | "opportunity", externalId: string) {
+    const {apiKey, locationId} = this.requireAuth();
+    if (!externalId.trim() || externalId.length > 200) throw new ValidationError("Invalid external entity identifier");
+    const collection = entityType === "contact" ? "contacts" : "opportunities";
+    const response = await this.fetchImpl(`${this.baseUrl}/${collection}/${encodeURIComponent(externalId)}`, {
+      method: "GET", headers: {Authorization: `Bearer ${apiKey}`, Version: "2021-07-28"}, redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new AppError({code:"INTERNAL_ERROR", statusCode: response.status === 429 ? 429 : 502, message:`GHL CRM readback failed (HTTP ${response.status})`});
+    const payload: unknown = await response.json();
+    if (!payload || typeof payload !== "object") throw new ValidationError("Invalid CRM readback response");
+    const row = (payload as Record<string, unknown>)[entityType];
+    if (!row || typeof row !== "object") throw new ValidationError("Missing CRM readback entity");
+    const record = row as Record<string, unknown>;
+    if (record.id !== externalId || record.locationId !== locationId) throw new AuthorizationError("CRM readback identity/location mismatch");
+    return {locationId, externalId, entityType, dnd: entityType === "contact" && record.dnd === true};
   }
 
   /** Strictly read-only commercial inventory. No contacts, payment records or credentials are returned. */
@@ -113,6 +133,36 @@ export class GhlRestV2Adapter {
       && typeof funnelData.count === "number" && funnelData.count === funnels.length
       && Array.isArray(productData.total) && (productData.total[0] as { total?: number } | undefined)?.total === products.length;
     return { locationId, complete, workflows, funnels, products, pipelines };
+  }
+
+  /** Bounded price readback, in integer minor units; never alters a live catalog. */
+  public async readProductPrices(productId: string) {
+    const {apiKey, locationId} = this.requireAuth();
+    if (!productId.trim() || productId.length > 200) throw new ValidationError("Invalid product identifier");
+    const url = new URL(`${this.baseUrl}/products/${encodeURIComponent(productId)}/price`);
+    url.searchParams.set("locationId", locationId);
+    url.searchParams.set("limit", "100");
+    url.searchParams.set("offset", "0");
+    const response = await this.fetchImpl(url, {method:"GET", headers:{Authorization:`Bearer ${apiKey}`, Version:"2021-07-28"}, redirect:"error", signal:AbortSignal.timeout(this.timeoutMs)});
+    if (!response.ok) throw new AppError({code:"INTERNAL_ERROR", statusCode:response.status === 429 ? 429 : 502, message:`GHL price readback failed (HTTP ${response.status})`});
+    const data = await response.json() as {prices?: unknown; total?: unknown} | null;
+    if (!data || !Array.isArray(data.prices)) throw new ValidationError("Missing product prices");
+    const prices = data.prices.map((item: unknown) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw new ValidationError("Malformed price");
+      const row = item as Record<string, unknown>;
+      const id = row._id ?? row.id;
+      if (row.locationId !== undefined && row.locationId !== locationId) throw new AuthorizationError("Price location mismatch");
+      const product = row.productId ?? row.product;
+      if (product !== undefined && product !== productId && (!(typeof product === "object" && product !== null) || (product as Record<string,unknown>)._id !== productId)) throw new AuthorizationError("Price product mismatch");
+      if (typeof id !== "string" || !id || typeof row.currency !== "string" || typeof row.type !== "string" || typeof row.amount !== "number" || !Number.isFinite(row.amount) || row.amount < 0) throw new ValidationError("Malformed price fields");
+      const currency = row.currency.toUpperCase();
+      // The audit currently certifies USD only. Do not infer minor units for other currencies.
+      const amountCents = currency === "USD" && Number.isSafeInteger(Math.round(row.amount * 100)) && Math.abs(row.amount * 100 - Math.round(row.amount * 100)) < 1e-6 ? Math.round(row.amount * 100) : null;
+      return {id, currency, type:row.type, amountCents};
+    });
+    const total = Array.isArray(data.total) ? (data.total[0] as {total?:unknown} | undefined)?.total : data.total;
+    const complete = total === prices.length && prices.length < 100 && new Set(prices.map(p => p.id)).size === prices.length;
+    return {locationId, productId, complete, prices};
   }
 
   public async upsertContact(input: {

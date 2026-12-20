@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GhlRestV2Adapter } from "../src/modules/integrations/external-adapters.js";
-import { auditGhlCommercialInventory } from "../src/modules/integrations/ghl-commercial-audit.js";
+import { auditGhlCommercialInventory, auditGhlCorePrices } from "../src/modules/integrations/ghl-commercial-audit.js";
 
 const rows = (names: string[], status?: string) => names.map((name, i) => ({ id: `fixture-${i}`, name, status }));
 const workflowRows = rows(Array.from({length:8}, (_,i) => `FACTORY | AI-0${i+1} Specialist`), "draft");
@@ -41,5 +41,27 @@ describe("GHL commercial inventory sandbox — no network or production credenti
   });
   it("requires configured authentication before any request",async()=>{
     const f=fixture();await expect(new GhlRestV2Adapter({fetchImpl:f.fetchImpl}).readCommercialInventory()).rejects.toThrow();expect(f.count()).toBe(0);
+  });
+});
+
+describe("core product price reconciliation",()=>{
+  const setup = (amount=13, duplicate=false, wrongLocation=false, incomplete=false) => {
+    const f=fixture();
+    return adapter(async (input, init)=>{
+      const u = new URL(String(input));
+      if (!u.pathname.endsWith("/price")) return f.fetchImpl(input,init);
+      expect(init?.method).toBe("GET"); expect(u.searchParams.get("locationId")).toBe("sandbox-location");
+      const productId=u.pathname.split("/")[2]!;
+      const price={_id:"price-1", locationId:wrongLocation?"other":"sandbox-location", productId, currency:"usd", type:"one_time", amount:productId==="fixture-0"?amount:29};
+      return Response.json({prices:duplicate?[price,{...price,_id:"price-2"}]:[price],total:[{total:incomplete?99:duplicate?2:1}]});
+    });
+  };
+  it("matches the two owner-defined prices without authorizing publication",async()=>{
+    const a=setup(); const result=await auditGhlCorePrices(a,await a.readCommercialInventory());
+    expect(result).toMatchObject({status:"core_prices_matched",productsChecked:2,productionAuthorized:false,issues:[]});
+  });
+  it("blocks mismatched, duplicate, incomplete and cross-location price responses",async()=>{
+    for(const a of [setup(12),setup(13,true),setup(13,false,false,true)]) expect((await auditGhlCorePrices(a,await a.readCommercialInventory())).status).toBe("blocked");
+    const a=setup(13,false,true); await expect(auditGhlCorePrices(a,await a.readCommercialInventory())).rejects.toThrow("Price location mismatch");
   });
 });

@@ -17,11 +17,11 @@ export interface GhlCapabilityEntry {
 
 export const GHL_CAPABILITY_MATRIX: readonly GhlCapabilityEntry[] = [
   { capability: "contacts.upsert", support: "supported_api", sourceOfTruth: "ghl", notes: "GHL REST v2 /contacts/upsert" },
-  { capability: "opportunities.manage", support: "supported_api", sourceOfTruth: "ghl", notes: "GHL REST v2 /opportunities/" },
+  { capability: "opportunities.manage", support: "supported_api", sourceOfTruth: "ghl", notes: "GHL supports opportunity APIs; TRIAPP write path not commissioned" },
   { capability: "pipelines.list", support: "read_only", sourceOfTruth: "ghl", notes: "Discover existing stages before creating records" },
   { capability: "social_planner.schedule_post", support: "supported_api", sourceOfTruth: "ghl", notes: "Requires read-after-write verification before reporting published" },
-  { capability: "conversations.send_message", support: "supported_api", sourceOfTruth: "ghl", notes: "Consent & suppression enforced by TRIAPP prior to send" },
-  { capability: "webhooks.contact_and_opportunity", support: "webhook_event", sourceOfTruth: "ghl", notes: "Loop-guarded via origin=triapp_sync" },
+  { capability: "conversations.send_message", support: "supported_api", sourceOfTruth: "ghl", notes: "Provider supports messages; governed TRIAPP send path not commissioned" },
+  { capability: "webhooks.contact_and_opportunity", support: "webhook_event", sourceOfTruth: "ghl", notes: "Signed, location-pinned, mapped events durably invalidate local sync records; reconciliation required" },
   { capability: "workflows.inventory", support: "read_only", sourceOfTruth: "ghl", notes: "Read-only commercial inventory; draft definitions are not runtime certified" },
   { capability: "products.inventory", support: "read_only", sourceOfTruth: "ghl", notes: "Detect missing or ambiguous product catalog records before activation" },
   { capability: "funnels.inventory", support: "read_only", sourceOfTruth: "ghl", notes: "Read only; page layout and checkout binding still require verification" },
@@ -77,83 +77,46 @@ export class GhlSyncRegistryService {
     }
 
     const nowIso = (params.now ?? new Date()).toISOString();
-    const existingRes = await this.db.query<{
-      id: string;
-      last_known_version: number | string;
-    }>(
-      `SELECT id, last_known_version FROM integration_sync_mappings
-       WHERE workspace_id = $1 AND external_provider = 'ghl' AND external_entity_type = $2 AND internal_entity_id = $3`,
-      [params.workspaceId, params.entityType, params.internalEntityId.trim()],
+    const locationId = params.locationId.trim();
+    const externalId = params.externalEntityId.trim();
+    const internalId = params.internalEntityId.trim();
+    const readCurrent = async () => (await this.listWorkspaceSyncRecords(params.workspaceId)).find(
+      r => r.entityType === params.entityType && r.internalEntityId === internalId,
     );
-    const existing = existingRes.rows[0];
-    const currentVersion = existing ? Number(existing.last_known_version) : 0;
+    const existing = await readCurrent();
+    const currentVersion = existing?.lastKnownVersion ?? 0;
     const incomingVersion = params.incomingVersion ?? currentVersion + 1;
-
-    let conflictState: string | null = null;
-    let syncStatus: GhlSyncRecord["syncStatus"] = params.verifiedReadAfterWrite
-      ? "synced"
-      : "pending_verification";
-
-    if (existing && incomingVersion < currentVersion) {
-      conflictState = `stale_version_conflict(incoming=${incomingVersion} < current=${currentVersion})`;
-      syncStatus = "conflict";
+    if (!Number.isSafeInteger(incomingVersion) || incomingVersion < 1) throw new ValidationError("Invalid incoming version");
+    const conflict = (record: GhlSyncRecord, reason: string): GhlSyncRecord => ({ ...record, syncStatus: "conflict", conflictState: reason });
+    if (existing) {
+      if (incomingVersion < currentVersion) return conflict(existing, `stale_version_conflict(incoming=${incomingVersion} < current=${currentVersion})`);
+      if (existing.locationId !== locationId || existing.externalEntityId !== externalId || existing.sourceOfTruth !== params.sourceOfTruth) return conflict(existing, "identity_change_requires_reconciliation");
+      if (incomingVersion === currentVersion) return existing;
     }
-
-    const nextVersion = Math.max(incomingVersion, currentVersion, 1);
-    const payloadChecksum = createHash("sha256")
-      .update(`${params.workspaceId}:${params.locationId}:${params.entityType}:${params.internalEntityId}:${params.externalEntityId}:${nextVersion}`)
-      .digest("hex");
-    const lastVerifiedAt = params.verifiedReadAfterWrite ? nowIso : null;
+    const payloadChecksum = createHash("sha256").update(JSON.stringify([params.workspaceId, locationId, params.entityType, internalId, externalId, incomingVersion])).digest("hex");
+    const lastVerifiedAt = params.verifiedReadAfterWrite ? nowIso : existing?.lastVerifiedAt ?? null;
     const id = existing?.id ?? randomUUID();
-
-    await this.db.query(
+    const syncStatus = params.verifiedReadAfterWrite ? "synced" : "pending_verification";
+    // Preserve the current identity and version even if another writer wins the race.
+    const result = await this.db.query(
       `INSERT INTO integration_sync_mappings
         (id, workspace_id, external_provider, external_account_id, external_entity_type,
          internal_entity_id, external_entity_id, source_of_truth, last_known_version,
          sync_status, conflict_state, payload_checksum, last_synced_at, last_verified_at)
-       VALUES ($1, $2, 'ghl', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       VALUES ($1, $2, 'ghl', $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11, $12)
        ON CONFLICT (workspace_id, external_provider, external_entity_type, internal_entity_id) DO UPDATE SET
-         external_account_id = EXCLUDED.external_account_id,
-         external_entity_id = EXCLUDED.external_entity_id,
-         source_of_truth = EXCLUDED.source_of_truth,
-         last_known_version = EXCLUDED.last_known_version,
-         sync_status = EXCLUDED.sync_status,
-         conflict_state = EXCLUDED.conflict_state,
-         payload_checksum = EXCLUDED.payload_checksum,
-         last_synced_at = EXCLUDED.last_synced_at,
-         last_verified_at = EXCLUDED.last_verified_at`,
-      [
-        id,
-        params.workspaceId,
-        params.locationId.trim(),
-        params.entityType,
-        params.internalEntityId.trim(),
-        params.externalEntityId.trim(),
-        params.sourceOfTruth,
-        nextVersion,
-        syncStatus,
-        conflictState,
-        payloadChecksum,
-        nowIso,
-        lastVerifiedAt,
-      ],
+         last_known_version = EXCLUDED.last_known_version, sync_status = EXCLUDED.sync_status,
+         conflict_state = NULL, payload_checksum = EXCLUDED.payload_checksum, last_synced_at = EXCLUDED.last_synced_at,
+         last_verified_at = COALESCE(EXCLUDED.last_verified_at, integration_sync_mappings.last_verified_at)
+       WHERE integration_sync_mappings.last_known_version < EXCLUDED.last_known_version
+         AND integration_sync_mappings.external_account_id = EXCLUDED.external_account_id
+         AND integration_sync_mappings.external_entity_id = EXCLUDED.external_entity_id
+         AND integration_sync_mappings.source_of_truth = EXCLUDED.source_of_truth`,
+      [id, params.workspaceId, locationId, params.entityType, internalId, externalId, params.sourceOfTruth, incomingVersion, syncStatus, payloadChecksum, nowIso, lastVerifiedAt],
     );
-
-    return {
-      id,
-      workspaceId: params.workspaceId,
-      locationId: params.locationId.trim(),
-      entityType: params.entityType,
-      internalEntityId: params.internalEntityId.trim(),
-      externalEntityId: params.externalEntityId.trim(),
-      lastKnownVersion: nextVersion,
-      lastSyncedAt: nowIso,
-      lastVerifiedAt,
-      syncStatus,
-      sourceOfTruth: params.sourceOfTruth,
-      conflictState,
-      payloadChecksum,
-    };
+    const saved = await readCurrent();
+    if (!saved) throw new ValidationError("Synchronization mapping could not be read back");
+    return result.rowCount === 0 ? conflict(saved, "concurrent_mapping_conflict") : saved;
   }
 
   public async isLoopbackWebhookEvent(eventMetadata: {

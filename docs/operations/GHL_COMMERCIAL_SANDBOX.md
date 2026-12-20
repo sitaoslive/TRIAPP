@@ -8,7 +8,7 @@ The suite checks payment replay, fulfillment gates, customer isolation, contact 
 
 ## Read-only live commissioning
 
-In a secured operator environment, set `GHL_API_KEY`, `GHL_LOCATION_ID`, `GHL_EXPECTED_LOCATION_ID` to the independently authorized account's matching location, and `GHL_LIVE_AUDIT=1`. Run `npm run ghl:audit`. This performs only four inventory reads (workflow search POST is read-only), fails closed on missing credentials, non-2xx responses, incomplete pages or discrepancies, and returns a sanitized report. It does not create products, publish workflows, send messages or charge money. The command does not authorize production even with a clean inventory. For collections over the bounded page size, audit reports incomplete instead of certifying. Do not store credentials in Git.
+In a secured operator environment, set `GHL_API_KEY`, `GHL_LOCATION_ID`, `GHL_EXPECTED_LOCATION_ID` to the independently authorized account's matching location, and `GHL_LIVE_AUDIT=1`. Run `npm run ghl:audit`. This performs four inventory reads and up to two core product price reads (workflow search POST is read-only), fails closed on missing credentials, non-2xx responses, incomplete pages or discrepancies, and returns a sanitized report including the two owner-defined USD prices ($13 and $29), not checkout IDs or payment authorization. It does not create products, publish workflows, send messages or charge money. The command does not authorize production even with a clean inventory. For collections over the bounded page size, audit reports incomplete instead of certifying. Do not store credentials in Git.
 
 ## Verified live account observation (2026-12-19)
 
@@ -17,8 +17,17 @@ Authorized connector reads returned 51 workflows (24 published and 27 draft), 9 
 ## Remaining production gates
 
 - Reconcile exact product and price IDs to actual checkout/order line IDs and entitlement ledger. GHL observation cannot grant paid access. Reconcile refunds and chargebacks against the processor; validate customer identity.
-- Test signed GHL webhook ingestion, location-to-workspace mapping, replay protection and durable event processing. The current webhook route validates signature but acknowledges events without applying commercial changes; caller-provided workspace must not determine routing.
-- Convert caller-asserted sync verification and funnel readiness into actual read-after-write evidence; prevent stale mappings overwriting current external IDs.
+- Signed contact/opportunity intake is implemented and sandbox-tested: strict location, verified unique mapping, durable receipt/outbox, exact replay deduplication and mapping invalidation. Commission external webhook subscription and processing of the new outbox event; do not route unknown contacts automatically. Payment events remain on the processor path.
+- Caller-asserted sync verification is rejected, stale identity writes blocked and trusted CRM readback implemented. Funnel readiness still needs provider-derived evidence.
 - Implement governed opportunity, product/price, conversation, workflow and social management using approved API scopes and readback. Visual funnel editing remains manual unless a supported API exists. Native AI actions must respect central provider/cost policy; no live invocation until commissioned.
 - Test single-subaccount separation including all brands and private APEX/LEX exclusion. Keep factory drafts inactive until the staging tests pass. GHL inventory checks are not live checkout certification.
 - Run full release CI, verified backup/restore, and a zero-cost staging pilot with synthetic contacts and processor test payments only. No live sends, payments, scheduled posts or membership access during tests.
+
+
+## Trusted CRM reconciliation
+
+`npm run ghl:reconcile` reads a specific provider contact or opportunity, validates the location and remote identity, and records actual readback in the existing sync registry. It requires operator opt-in `GHL_RECONCILE_APPROVED=1`, matching location and expected location, DATABASE_URL, GHL_RECONCILE_WORKSPACE_ID, GHL_RECONCILE_ENTITY_TYPE (contact/opportunity), GHL_RECONCILE_INTERNAL_ID and GHL_RECONCILE_EXTERNAL_ID. Use only independently verified bindings. It cannot grant paid access or send a message; a mapped contact's DND can only opt out, never opt in. No production call was made during development. This is an explicitly invoked operator command, not an automatically commissioned event consumer.
+
+## Sandbox expansion (2026-12-20)
+
+The 12-test commercial suite includes signed webhook collision, exact replay, forged location/workspace, invalid signature, ambiguous binding, version conflicts, mocked provider readback, two exact core USD prices, malformed/incomplete/duplicate price checks and authorization boundaries. It uses synthetic data and no live provider calls. The price audit does not create hidden products, verify actual checkout selection or reconcile the other 14 catalog records. Product creation, visual funnels, payment test settlement and Telegram membership cannot be certified by these fixtures.

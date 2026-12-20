@@ -70,7 +70,7 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
     await applyCoreSchema(db);
 
     const app = buildApiApplication({
-      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET, GHL_LOCATION_ID: "loc_trinity" }),
       db,
       logger: createLogger("error"),
     });
@@ -268,6 +268,7 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
       process.env.GHL_WEBHOOK_PUBLIC_KEY = publicKey
         .export({ type: "spki", format: "pem" })
         .toString();
+      await app.services.ghlSync.recordSyncMapping({ workspaceId, locationId: "loc_trinity", entityType: "contact", internalEntityId: "internal-100", externalEntityId: "cnt_100", sourceOfTruth: "ghl", verifiedReadAfterWrite: true });
       const rawGhl = JSON.stringify({
         type: "ContactCreate",
         locationId: "loc_trinity",

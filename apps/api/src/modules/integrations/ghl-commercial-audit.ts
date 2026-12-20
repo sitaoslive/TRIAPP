@@ -29,3 +29,21 @@ export function auditGhlCommercialInventory(inventory: Inventory, expectedLocati
   return { status: issues.length ? "blocked" : "inventory_matched", productionAuthorized: false, runtimeVerified: false, issues,
     counts: { workflows: inventory.workflows.length, drafts: inventory.workflows.filter(w => w.status === "draft").length, funnels: inventory.funnels.length, products: inventory.products.length, pipelines: inventory.pipelines.length } };
 }
+
+/** Reconcile owner-defined USD amounts. Unrecognized catalog items are not certified. */
+export async function auditGhlCorePrices(adapter: GhlRestV2Adapter, inventory: Inventory) {
+  const issues: string[] = [];
+  const expected = [{name:"TRINITY TO START", cents:1300}, {name:"TRINITY ACTION LAB", cents:2900}];
+  if (!inventory.complete || inventory.locationId !== adapter.getConfiguredLocationId()) return {status:"blocked", issues:["inventory_not_verified"], productsChecked:0, productionAuthorized:false};
+  let productsChecked = 0;
+  for (const target of expected) {
+    const matches = inventory.products.filter(p => p.name.trim().toUpperCase() === target.name);
+    if (matches.length !== 1) {issues.push(`price_product_missing_or_ambiguous:${target.name}`); continue;}
+    const result = await adapter.readProductPrices(matches[0]!.id);
+    productsChecked++;
+    if (!result.complete) issues.push(`price_inventory_incomplete:${target.name}`);
+    const matching = result.prices.filter(p => p.currency === "USD" && p.type === "one_time" && p.amountCents === target.cents);
+    if (matching.length !== 1 || result.prices.length !== 1) issues.push(`price_mismatch_or_ambiguous:${target.name}`);
+  }
+  return {status:issues.length ? "blocked" : "core_prices_matched", issues, productsChecked, productionAuthorized:false};
+}
