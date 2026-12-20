@@ -302,6 +302,7 @@ export function buildApiApplication(deps: {
   });
   const capabilities = new CapabilityStoreService(deps.db, agents, mcpServers, protocol, modelGateway);
   const jarvis = new JarvisCommandRouter({
+    protocol,
     capabilities,
     nexus,
     workspaces,
@@ -406,7 +407,15 @@ export function buildApiApplication(deps: {
     config: deps.config,
     db: deps.db,
     logger: deps.logger,
-    routes: [...routes, ...createOptimizerRoutes({ auth, workspaces, modelGateway, neokensAdapter, omnirouteAdapter, cache: agentManager.cache })],
+    routes: [...routes, ...createOptimizerRoutes({
+      auth,
+      workspaces,
+      modelGateway,
+      neokensAdapter,
+      omnirouteAdapter,
+      cache: agentManager.cache,
+      logger: deps.logger,
+    })],
   });
 
   return {

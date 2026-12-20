@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T23:52:22.441Z",
-  "headSha": "93ad2b3",
+  "generatedAt": "2026-12-20T07:11:29.865Z",
+  "headSha": "2ba5d8f",
   "schedulerOwnershipPolicy": {
     "NEXUS": "Authoritative internal missions, task graphs, leases, heartbeats, and durable recovery",
     "n8n": "Designated external integration automation only (must never duplicate NEXUS missions)",
@@ -47,5 +47,6 @@
   "duplicateTriggerCheck": {
     "passed": true,
     "duplicateTriggers": []
-  }
+  },
+  "scanScope": "Merged candidate working tree; base PR10 2ba5d8f and Part IV c72c0bd; not a deployed commit"
 }

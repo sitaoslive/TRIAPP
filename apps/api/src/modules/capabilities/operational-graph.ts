@@ -132,5 +132,14 @@ export function compileCandidatePlan(snapshot: Pick<GraphRegistryInput, "executa
     layers.push(ready);
     ready.forEach(id => completed.add(id));
   }
+  const blocked = new Set(blockers.map(item => item.stepId));
+  for (const layer of layers) {
+    for (const id of layer) {
+      if (byId.get(id)!.dependsOn.some(dependency => blocked.has(dependency))) {
+        blockers.push({ stepId: id, reason: "dependency_unresolved" });
+        blocked.add(id);
+      }
+    }
+  }
   return { status: "advisory_only" as const, executionAuthorized: false, totalEstimatedCostCents, layers, blockers, steps };
 }

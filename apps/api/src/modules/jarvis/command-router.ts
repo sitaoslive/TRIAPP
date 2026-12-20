@@ -1,3 +1,4 @@
+import type { GovernedExecutionProtocol } from "../protocol/execution-protocol.js";
 import type { CapabilityStoreService } from "../capabilities/capability-store.js";
 import { createHash } from "node:crypto";
 import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
@@ -24,6 +25,7 @@ export type JarvisIntent =
   | "MISSION_PLANNING_QUEUED"
   | "QUERY_SYSTEM_EVIDENCE"
   | "QUERY_OPERATIONAL_CAPABILITIES"
+  | "RUN_OPERATIONAL_CHECKS"
   | "COMMERCIAL_ACQUISITION_COMMAND"
   | "WEALTH_CENTER_COMMAND"
   | "SKILL_FACTORY_COMMAND"
@@ -45,6 +47,7 @@ export interface JarvisCommandResult {
  * without fabricating metrics or invoking unnecessary paid AI calls.
  */
 export class JarvisCommandRouter {
+  private readonly protocol: GovernedExecutionProtocol | undefined;
   private readonly capabilities: CapabilityStoreService | undefined;
   private readonly workspaces: WorkspaceService;
   private readonly nexus: NexusOrchestrator | undefined;
@@ -62,6 +65,7 @@ export class JarvisCommandRouter {
 
   public constructor(deps: {
     capabilities?: CapabilityStoreService;
+    protocol?: GovernedExecutionProtocol;
     nexus?: NexusOrchestrator;
     workspaces: WorkspaceService;
     emergency: EmergencyControlsService;
@@ -77,6 +81,7 @@ export class JarvisCommandRouter {
     wealthExpansion?: WealthAndExpansionService;
   }) {
     this.capabilities = deps.capabilities;
+    this.protocol = deps.protocol;
     this.workspaces = deps.workspaces;
     this.nexus = deps.nexus;
     this.emergency = deps.emergency;
@@ -104,6 +109,30 @@ export class JarvisCommandRouter {
         normalized,
       );
     const language: "es" | "en" = isSpanish ? "es" : "en";
+
+    if (this.protocol && /^(?:apex[, ]+)?(?:run operational checks|run diagnostics|ejecuta las comprobaciones operativas|ejecuta el diagnóstico|ejecuta diagnostico)[?.!]*$/i.test(normalized)) {
+      const spanish = /ejecuta/i.test(normalized);
+      // Five-minute deduplication window for repeated voice commands and mobile retries.
+      const run = await this.protocol.runOperationalChecks({
+        workspaceId: params.workspaceId, actorUserId: params.actorUserId,
+        runKey: `owner-diagnostics:${Math.floor(Date.now() / 300_000)}`,
+        steps: [
+          {stepId:"readiness",capabilityId:"cap:daily-check",producerAgent:"APEX",dependsOn:[],estimatedCostCents:0},
+          {stepId:"queue",capabilityId:"nexus.health_check",producerAgent:"APEX",dependsOn:["readiness"],estimatedCostCents:0},
+        ],
+      });
+      const verified = run.receipts.filter(r => r.status === "verified").length;
+      return {
+        intent: "RUN_OPERATIONAL_CHECKS",
+        language: spanish ? "es" : "en",
+        workspaceId: params.workspaceId,
+        executedDeterministically: true,
+        summary: spanish
+          ? `Diagnóstico local: ${verified} de ${run.receipts.length} comprobaciones verificadas; sin llamadas pagas ni acciones externas. No certifica servicios en producción.`
+          : `Local diagnostics: ${verified} of ${run.receipts.length} checks verified; no paid calls or external actions. This does not certify production services.`,
+        data: { run },
+      };
+    }
 
     if (this.capabilities && /^(?:what can you execute|show operational capabilities|qué puedes ejecutar|que puedes ejecutar|muestra las capacidades operativas)[?.!]*$/i.test(normalized)) {
       const snapshot = await this.capabilities.getSnapshot(params.workspaceId);

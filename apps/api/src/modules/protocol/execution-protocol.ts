@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { AppError, ConflictError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { compileCandidatePlan, type CandidateStep } from "../capabilities/operational-graph.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
@@ -250,11 +251,105 @@ export class GovernedExecutionProtocol {
       throw new ValidationError("Capability ID and timeout between 1 and 120000 ms required");
     }
     if (this.capabilityRegistry.has(id)) throw new ConflictError(`Capability already registered: ${id}`);
-    this.capabilityRegistry.set(id, { ...descriptor, capabilityId: id });
+    this.capabilityRegistry.set(id, { ...descriptor, capabilityId: id,
+      requiredPermissions: [...descriptor.requiredPermissions],
+      allowedAgentIdentities: [...descriptor.allowedAgentIdentities],
+      evidenceRequirements: [...descriptor.evidenceRequirements],
+      retryPolicy: { ...descriptor.retryPolicy },
+    });
   }
 
   public listRegisteredCapabilities(): Array<Omit<CapabilityExecutorDescriptor, "executor">> {
-    return Array.from(this.capabilityRegistry.values()).map(({ executor: _exec, ...meta }) => meta);
+    return Array.from(this.capabilityRegistry.values()).map(({ executor: _exec, ...meta }) => structuredClone(meta));
+  }
+
+  /**
+   * Owner-triggered, bounded execution of existing read-only operational checks.
+   * Uses the canonical DAG compiler, NEXUS and SENTINEL. No paid or external action is admitted.
+   * The content-addressed run identity makes identical requests replay-safe across restarts.
+   */
+  public async runOperationalChecks(params: {
+    workspaceId: string;
+    actorUserId: string;
+    runKey: string;
+    steps: CandidateStep[];
+  }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    if (!params.runKey.trim() || params.runKey.length > 128 || params.steps.length > 8) {
+      throw new ValidationError("A run key and at most eight operational checks are required");
+    }
+    const descriptors = this.listRegisteredCapabilities();
+    const plan = compileCandidatePlan({ executableCapabilities: descriptors.map(d => ({
+      ...d, status: "registered_unverified",
+    })) }, params.steps);
+    const readOnlyChecks = new Set(["cap:daily-check", "cap:owner-protocol-check", "nexus.health_check"]);
+    for (const step of plan.steps) {
+      const descriptor = descriptors.find(d => d.capabilityId === step.capabilityId);
+      if (!readOnlyChecks.has(step.capabilityId) || !descriptor || descriptor.requiresApproval ||
+          descriptor.costClassification !== "zero_cost_deterministic" || step.estimatedCostCents !== 0) {
+        throw new PolicyBlockedError("Only registered zero-cost operational checks may run via this endpoint", "APPROVAL_REQUIRED", 403);
+      }
+    }
+    await this.emergency.assertNotHalted([
+      { scopeType: "global_autonomous_missions", scopeId: "global" },
+      { scopeType: "workspace", scopeId: params.workspaceId },
+    ]);
+    const canonicalSteps = plan.steps.map(step => ({
+      stepId: step.stepId, capabilityId: step.capabilityId, producerAgent: step.producerAgent,
+      dependsOn: [...step.dependsOn].sort(), estimatedCostCents: step.estimatedCostCents,
+    })).sort((a,b) => a.stepId < b.stepId ? -1 : a.stepId > b.stepId ? 1 : 0);
+    const runId = createHash("sha256").update(JSON.stringify([
+      "operational-checks-v1", params.workspaceId, params.actorUserId, params.runKey, canonicalSteps,
+    ])).digest("hex");
+    type CheckReceipt = { stepId: string; status: "verified" | "blocked"; jobId: string | null;
+      inspectionId: string | null; replayed: boolean; reason: string | null };
+    const results = new Map<string, CheckReceipt>();
+    for (const layer of plan.layers) {
+      // Sequential within each layer: bounded local evaluation; dependency failures do not cancel independent work.
+      for (const stepId of layer) {
+        const step = canonicalSteps.find(s => s.stepId === stepId)!;
+        const blocked = (reason: string, jobId: string | null = null): CheckReceipt => ({
+          stepId, status: "blocked", jobId, inspectionId: null, replayed: false, reason,
+        });
+        if (step.dependsOn.some(id => results.get(id)?.status !== "verified")) {
+          results.set(stepId, blocked("dependency_not_verified"));
+          continue;
+        }
+        const key = `operational-check:${runId}:${createHash("sha256").update(stepId).digest("hex")}`;
+        let job = await this.nexus.findJobByIdempotencyKey(params.workspaceId, key);
+        const replayed = job?.status === "completed";
+        let failureReason = "check_not_verified";
+        if (!job || job.status === "pending" || job.status === "leased") {
+          const outcome = await this.executeStep({
+            workspaceId: params.workspaceId, actorUserId: params.actorUserId,
+            producerAgent: step.producerAgent, capabilityId: step.capabilityId,
+            correlationId: runId, idempotencyKey: key, estimatedCostCents: 0,
+            payload: { operationalRunId: runId, stepId },
+          });
+          failureReason = outcome.error?.code ?? failureReason;
+          job = await this.nexus.findJobByIdempotencyKey(params.workspaceId, key);
+        }
+        if (!job || job.jobType !== `protocol:${step.capabilityId}`) {
+          results.set(stepId, blocked(failureReason, job?.id ?? null));
+          continue;
+        }
+        let input: { correlationId?: unknown; producerAgent?: unknown; input?: { operationalRunId?: unknown; stepId?: unknown } };
+        try { input = JSON.parse(job.payloadJson) as typeof input; } catch {
+          results.set(stepId, blocked("invalid_persisted_job", job.id)); continue;
+        }
+        if (input?.correlationId !== runId || input?.producerAgent !== step.producerAgent ||
+            input?.input?.operationalRunId !== runId || input?.input?.stepId !== stepId) {
+          results.set(stepId, blocked("persisted_job_mismatch", job.id)); continue;
+        }
+        const inspectionId = await this.nexus.readVerifiedCheckReceipt(params.workspaceId, job.id);
+        results.set(stepId, inspectionId ? { stepId, status: "verified", jobId: job.id,
+          inspectionId, replayed, reason: null } : blocked(failureReason, job.id));
+      }
+    }
+    const receipts = [...results.values()];
+    return { runId, workspaceId: params.workspaceId,
+      status: receipts.every(item => item.status === "verified") ? "completed" as const : "blocked" as const,
+      totalEstimatedCostCents: 0, receipts, layers: plan.layers };
   }
 
   private registerBuiltInCapabilities(): void {
@@ -348,10 +443,10 @@ export class GovernedExecutionProtocol {
             capabilityId: "nexus.health_check",
             workspaceId: ctx.workspaceId,
             hermesMemoryRecordsLoaded: ctx.hermesMemoryRecordsLoaded,
-            verifiedAt: new Date().toISOString(),
+            ...(await this.nexus.inspectWorkspaceQueue(ctx.workspaceId)),
           },
           actualCostCents: 0,
-          evidenceSummary: `Verified NEXUS health check for workspace ${ctx.workspaceId}`,
+          evidenceSummary: `Read actual scoped NEXUS queue and recent heartbeat counts for workspace ${ctx.workspaceId}`,
         }),
       },
     ];
@@ -434,7 +529,7 @@ export class GovernedExecutionProtocol {
       }
 
       const descriptor = this.capabilityRegistry.get(req.capabilityId.trim());
-      if (descriptor && !req.hermesExecutor) {
+      if (descriptor) {
         if (descriptor.workspaceRestrictions === "owner_only") {
           await this.workspaces.assertWorkspaceAccess(req.workspaceId, req.actorUserId, "owner");
         }
@@ -581,8 +676,6 @@ export class GovernedExecutionProtocol {
 
       if (
         registeredDescriptor &&
-        !req.hermesExecutor &&
-        registeredDescriptor.allowedAgentIdentities.length > 0 &&
         !registeredDescriptor.allowedAgentIdentities.includes(req.producerAgent.trim())
       ) {
         await this.nexus.failJob({
@@ -624,7 +717,7 @@ export class GovernedExecutionProtocol {
       });
       const hermesMemoryRecordsLoaded = workspaceMemories.length;
 
-      const execOutcome = req.hermesExecutor
+      const execOutcome = !registeredDescriptor && req.hermesExecutor
         ? await req.hermesExecutor(req.payload)
         : await registeredDescriptor!.executor({
             workspaceId: req.workspaceId,

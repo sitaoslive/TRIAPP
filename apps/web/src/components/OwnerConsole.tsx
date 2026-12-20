@@ -463,9 +463,10 @@ export function OwnerConsole() {
     }
   };
 
-  const handleSendCommand = async () => {
+  const handleSendCommand = async (overrideCommand?: string) => {
     setActionError(null);
-    if (!bearerToken.trim() || !workspaceId.trim() || !commandInput.trim()) {
+    const command = (overrideCommand ?? commandInput).trim();
+    if (!bearerToken.trim() || !workspaceId.trim() || !command) {
       setActionError("Owner bearer token, workspaceId, and command are required.");
       return;
     }
@@ -473,7 +474,7 @@ export function OwnerConsole() {
       const res = await sendJarvisCommand(
         API_BASE_URL,
         workspaceId.trim(),
-        commandInput.trim(),
+        command,
         bearerToken.trim(),
       );
       setCommandResponse(res.result);
@@ -624,7 +625,7 @@ export function OwnerConsole() {
               />
               <input
                 type="text"
-                placeholder="Command (e.g. Which agents are working?)"
+                placeholder="Command (e.g. ejecuta el diagnóstico)"
                 value={commandInput}
                 onChange={(e) => setCommandInput(e.target.value)}
                 aria-label="APEX Command"
@@ -654,11 +655,30 @@ export function OwnerConsole() {
             >
               Send Command to APEX
             </button>
-            {commandResponse && (
+            <button type="button" className="action-btn"
+              onClick={() => void handleSendCommand("ejecuta el diagnóstico")}>
+              Run Operational Diagnostics ($0)
+            </button>
+            {commandResponse && commandResponse.workspaceId === workspaceId.trim() && (
               <div className="status-row">
                 <div className="status-chip">Intent: {commandResponse.intent}</div>
                 <div className="status-chip">Lang: {commandResponse.language.toUpperCase()}</div>
                 <p className="muted">{commandResponse.summary}</p>
+                {commandResponse.intent === "RUN_OPERATIONAL_CHECKS" && commandResponse.data?.run && (
+                  <div>
+                    <p className="muted">Local check receipts · {commandResponse.data.run.status}</p>
+                    <ul>
+                      {commandResponse.data.run.receipts.map(receipt => (
+                        <li key={receipt.stepId}>
+                          {receipt.stepId}: {receipt.status}
+                          {receipt.replayed ? " (replayed)" : ""}
+                          {receipt.inspectionId ? ` · SENTINEL ${receipt.inspectionId}` : ""}
+                          {receipt.reason ? ` · ${receipt.reason}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
           </>

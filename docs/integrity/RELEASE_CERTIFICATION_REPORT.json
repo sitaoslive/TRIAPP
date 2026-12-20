@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T23:52:22.441Z",
-  "headSha": "93ad2b3",
+  "generatedAt": "2026-12-20T07:11:29.865Z",
+  "headSha": "2ba5d8f",
   "scopeDisclaimer": "Static source inspection only; separate test, live provider, database and physical device acceptance evidence is required.",
   "staticIntegrity": {
     "passed": true,
@@ -8,12 +8,13 @@
     "fitnessViolations": 0,
     "duplicateRoutes": 0,
     "databaseTables": 88,
-    "httpRoutes": 241,
+    "httpRoutes": 242,
     "exportedSymbols": 163
   },
   "externalBlockers": [
     "OmniRoute live Linux VPS + Cloudflare Tunnel (ai.trinityai.studio)",
     "Live provider credentials in the authorized secret manager (Neokens, OpenAI, LTX, ElevenLabs, Stripe, GHL, Apify)",
     "JDK 17 + Android SDK + physical Android device for TRI acceptance (J21, J33, J34)"
-  ]
+  ],
+  "scanScope": "Merged candidate working tree; base PR10 2ba5d8f and Part IV c72c0bd; not a deployed commit"
 }

@@ -2005,6 +2005,26 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "POST",
+      path: "/v1/capabilities/run-checks",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          runKey: z.string().min(1).max(128),
+          steps: z.array(z.object({
+            stepId: z.string().min(1).max(128),
+            capabilityId: z.string().min(1).max(128),
+            producerAgent: z.string().min(1).max(128),
+            dependsOn: z.array(z.string().min(1).max(128)).max(8),
+            estimatedCostCents: z.literal(0),
+          }).strict()).min(1).max(8),
+        }).strict(), await readJsonBody(ctx.req));
+        const run = await services.protocol.runOperationalChecks({ ...body, actorUserId: principal.userId });
+        sendJson(ctx.res, run.status === "completed" ? 200 : 409, { run });
+      },
+    },
+    {
       method: "GET",
       path: "/v1/teams",
       handler: async (ctx) => {

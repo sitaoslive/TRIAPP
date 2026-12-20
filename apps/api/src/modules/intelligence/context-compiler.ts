@@ -140,6 +140,10 @@ export class KnowledgeContextCompiler {
       throw new ValidationError("workspaceId, agentRole, and missionObjective are required");
     }
     const asOfMs = (params.asOf ?? new Date()).getTime();
+    if (!Number.isFinite(asOfMs) || !Number.isSafeInteger(params.tokenBudget) || params.tokenBudget <= 0 ||
+        !Number.isSafeInteger(params.remainingBudgetCents) || params.remainingBudgetCents < 0) {
+      throw new ValidationError("Invalid context time or budget");
+    }
     let excludedConfidentialCount = 0;
     let excludedExpiredCount = 0;
 
@@ -160,7 +164,10 @@ export class KnowledgeContextCompiler {
       const fromMs = Date.parse(fact.effectiveFrom);
       const untilMs = fact.effectiveUntil ? Date.parse(fact.effectiveUntil) : Infinity;
       const supersededMs = fact.supersededAt ? Date.parse(fact.supersededAt) : Infinity;
-      if (asOfMs < fromMs || asOfMs > untilMs || asOfMs >= supersededMs) {
+      const verifiedMs = Date.parse(fact.verifiedAt);
+      if (!Number.isFinite(fromMs) || Number.isNaN(untilMs) || Number.isNaN(supersededMs) ||
+          !Number.isFinite(verifiedMs) || verifiedMs > asOfMs ||
+          asOfMs < fromMs || asOfMs > untilMs || asOfMs >= supersededMs) {
         excludedExpiredCount += 1;
         return false;
       }
@@ -180,12 +187,15 @@ export class KnowledgeContextCompiler {
     let usedTokens = Math.ceil(
       (params.agentRole.length + params.missionObjective.length + constitutionalRules.join(" ").length) / 4,
     );
+    if (usedTokens > params.tokenBudget) {
+      throw new ValidationError("Context token budget cannot fit required objective and policy");
+    }
     const selectedFacts: CompiledAgentContext["selectedFacts"] = [];
 
     for (const fact of eligible) {
       const factTokens = Math.ceil((fact.topic.length + fact.content.length) / 4);
       if (usedTokens + factTokens > params.tokenBudget) {
-        break;
+        continue;
       }
       usedTokens += factTokens;
       selectedFacts.push({

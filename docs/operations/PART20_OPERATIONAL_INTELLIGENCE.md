@@ -52,3 +52,16 @@ The following is a source-level index and outstanding-work register, not evidenc
 ## Verification and release
 
 The Part 20 increment must pass the repository's local guards, build, typecheck, tests and integrity scan. Live Render smoke checks from other revisions are not certification of this candidate; do not enable business dispatch or automatic paid fallback. No live changes are authorized by a plan preview. Keep the production gate closed until external commissioning, rollback and critical acceptance evidence are complete.
+
+## December 20 continuation — integrated owner diagnostics
+
+Reconciled this branch with the updated Part IV candidate (base `c72c0bd`). Preserves the root clean-test build and optimizer cache-warning improvements. The existing advisory compiler now explains inherited dependency blockers.
+
+- `POST /v1/capabilities/run-checks`: owner-only, up to eight steps, allowlist of three existing deterministic readiness/queue checks; entire plan is validated before dispatch. No paid or external action is allowed. This invokes the existing governed execution protocol, not a second scheduler. A content-addressed run identity (workspace, owner, run key and normalized plan) and per-step NEXUS keys make matching completed requests replayable. Each successful dependency requires a completed NEXUS job plus matching scoped SENTINEL inspection and the existing artifact-hash prefix. Missing, tampered, or unverified results block descendants while independent branches continue. A changed plan or run key creates a new identity; an in-progress or failed check is not falsely represented as completed.
+- `nexus.health_check` now reads actual scoped queue and recent workspace heartbeat counts; it does not assert deployed worker or provider availability from mere registration.
+- JARVIS recognizes explicit bilingual requests to run diagnostics, using the same owner-authorized capability path with a five-minute repeat window. The existing authenticated web console has a diagnostic action and displays returned receipt IDs; it does not introduce another auth system.
+- Registry contracts are defensively copied; caller-supplied callbacks cannot replace registered executors or bypass their identity, approval and cost gates. Knowledge compilation rejects invalid/future verification timestamps and invalid budgets, and skips over large facts to retrieve subsequent eligible records.
+
+These are local, bounded operational missions, not a general durable commercial DAG runner. Full asynchronous execution, paid admission, cross-service receipts, live RLS, provider commissioning, production configuration, Android/device acceptance, backup of deployed data and business revenue validation remain outstanding. No deployment, external action, or paid spend is executed by this increment.
+
+The release evidence gate now fails closed when evidence is absent, explicitly blocked, expired, stale, or not tied to a supplied source commit. This is not a substitute for independent release authority or external certification. Validation: 56 Vitest files / 173 tests; production build, strict typecheck, guards, static integrity (242 routes, 88 tables), Render blueprint validation and deployment preflight passed locally.

@@ -136,6 +136,10 @@ describe("Trinity HQ Web Client & Action Registry — Full Frontend-to-Backend C
     expect(proto.envelope.sentinelVerified).toBe(true);
     const jarvis = await sendJarvisCommand(baseUrl, workspaceId, "/reconcile-finance", token);
     expect(jarvis.result.intent).toBe("SKILL_FACTORY_COMMAND");
+    const diagnostics = await sendJarvisCommand(baseUrl, workspaceId, "ejecuta el diagnóstico", token);
+    expect(diagnostics.result.intent).toBe("RUN_OPERATIONAL_CHECKS");
+    expect(diagnostics.result.data?.run?.status).toBe("completed");
+    expect(diagnostics.result.data?.run?.receipts.every(r => r.status === "verified" && !!r.inspectionId)).toBe(true);
 
     // 6. Skill Factory: Dashboard, Templates, Auto-Build, Schedules & Emergency Pause
     const sfDash = await fetchSkillFactoryDashboard(baseUrl, workspaceId, token);

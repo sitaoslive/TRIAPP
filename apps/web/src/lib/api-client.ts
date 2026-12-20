@@ -98,6 +98,12 @@ export interface JarvisCommandApiResponse {
     workspaceId: string;
     executedDeterministically: boolean;
     summary: string;
+    data?: { run?: {
+      runId: string;
+      status: "completed" | "blocked";
+      receipts: Array<{ stepId: string; status: "verified" | "blocked"; jobId: string | null;
+        inspectionId: string | null; replayed: boolean; reason: string | null }>;
+    } };
   };
 }
 

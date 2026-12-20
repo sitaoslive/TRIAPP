@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T23:52:22.441Z",
-  "headSha": "93ad2b3",
+  "generatedAt": "2026-12-20T07:11:29.865Z",
+  "headSha": "2ba5d8f",
   "nodeCount": 93,
-  "edgeCount": 350,
+  "edgeCount": 353,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -414,6 +414,11 @@
     {
       "from": "apps/api/src/http/optimizer-routes.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/optimizer-routes.ts",
+      "to": "apps/api/src/logging/logger.ts",
       "relation": "imports"
     },
     {
@@ -1248,6 +1253,11 @@
     },
     {
       "from": "apps/api/src/modules/jarvis/command-router.ts",
+      "to": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/command-router.ts",
       "to": "apps/api/src/modules/capabilities/capability-store.ts",
       "relation": "imports"
     },
@@ -1449,6 +1459,11 @@
     {
       "from": "apps/api/src/modules/protocol/execution-protocol.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/protocol/execution-protocol.ts",
+      "to": "apps/api/src/modules/capabilities/operational-graph.ts",
       "relation": "imports"
     },
     {
@@ -1851,5 +1866,6 @@
       "to": "apps/web/src/lib/api-client.ts",
       "relation": "imports"
     }
-  ]
+  ],
+  "scanScope": "Merged candidate working tree; base PR10 2ba5d8f and Part IV c72c0bd; not a deployed commit"
 }

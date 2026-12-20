@@ -105,6 +105,122 @@ describe("Part IV — governed discovery and evidence boundaries", () => {
     ]) expect((await request("owner-a",path,{workspaceId:a.id,steps})).status).toBe(400);
   });
 
+  it("executes owner-authorized operational dependencies with independent receipts and restart-safe replay", async () => {
+    const { app, db, a, b, request } = await setup();
+    const path = "/v1/capabilities/run-checks";
+    const first = {stepId:"daily",capabilityId:"cap:daily-check",producerAgent:"APEX",dependsOn:[],estimatedCostCents:0};
+    const second = {...first, stepId:"health",capabilityId:"nexus.health_check",dependsOn:["daily"]};
+    const body = {workspaceId:a.id,runKey:"fixture-ops",steps:[second,first]};
+    expect((await request("viewer-a",path,body)).status).toBe(403);
+    expect((await request("owner-b",path,body)).status).toBe(403);
+    expect((await request("owner-a",path,{...body,steps:[{...first,capabilityId:"cap:sandbox-e",producerAgent:"hermes-ops"}]})).status).toBe(403);
+    expect((await db.query("SELECT id FROM nexus_jobs")).rowCount).toBe(0);
+    await app.services.nexus.recordHeartbeat({workerId:"fixture-a",workspaceId:a.id,status:"healthy"});
+    await app.services.nexus.recordHeartbeat({workerId:"fixture-b",workspaceId:b.id,status:"healthy"});
+    const executed = await request("owner-a",path,body);
+    expect(executed.status).toBe(200);
+    const run = (await executed.json()).run;
+    expect(run).toMatchObject({status:"completed",totalEstimatedCostCents:0,layers:[["daily"],["health"]]});
+    expect(run.receipts).toEqual([
+      expect.objectContaining({stepId:"daily",status:"verified",replayed:false,inspectionId:expect.any(String)}),
+      expect.objectContaining({stepId:"health",status:"verified",replayed:false,inspectionId:expect.any(String)}),
+    ]);
+    const health = await app.services.nexus.getJob(a.id,run.receipts[1].jobId);
+    expect(JSON.parse(health.resultJson!).output.freshWorkspaceWorkers).toEqual({healthy:1});
+    expect((await db.query("SELECT id FROM nexus_jobs")).rowCount).toBe(2);
+    const replay = (await (await request("owner-a",path,{...body,steps:[first,second]})).json()).run;
+    expect(replay.runId).toBe(run.runId);
+    expect(replay.receipts.every((r:{replayed:boolean}) => r.replayed)).toBe(true);
+    expect((await db.query("SELECT id FROM nexus_jobs")).rowCount).toBe(2);
+    // Tampered persisted output must not inherit a previously passed inspection.
+    await db.query("UPDATE nexus_jobs SET result_json = $1 WHERE id = $2",[JSON.stringify({
+      output:{changed:true},sentinelInspectionId:run.receipts[0].inspectionId,
+    }),run.receipts[0].jobId]);
+    const tampered = await request("owner-a",path,body);
+    expect(tampered.status).toBe(409);
+    expect((await tampered.json()).run.receipts).toEqual([
+      expect.objectContaining({stepId:"daily",status:"blocked"}),
+      expect.objectContaining({stepId:"health",status:"blocked",reason:"dependency_not_verified"}),
+    ]);
+    expect((await db.query("SELECT id FROM nexus_jobs")).rowCount).toBe(2);
+  });
+
+  it("honors emergency controls, blocks unsafe dependencies and continues independent checks", async () => {
+    const { app, db, a, request } = await setup();
+    const path = "/v1/capabilities/run-checks";
+    const first = {stepId:"halted",capabilityId:"cap:daily-check",producerAgent:"APEX",dependsOn:[],estimatedCostCents:0};
+    const second = {...first,stepId:"dependent",dependsOn:["halted"],producerAgent:"hermes-ops"};
+    const third = {...first,stepId:"independent",producerAgent:"hermes-ops"};
+    const body = {workspaceId:a.id,runKey:"halted-ops",steps:[first,second,third]};
+    await app.services.emergency.setControl({scopeType:"agent",scopeId:"APEX",halted:true,reason:"test",updatedBy:"owner-a"});
+    const response = await request("owner-a",path,body);
+    expect(response.status).toBe(409);
+    const run = (await response.json()).run;
+    expect(run.receipts).toEqual([
+      expect.objectContaining({stepId:"halted",status:"blocked",reason:"EMERGENCY_HALT_ACTIVE"}),
+      expect.objectContaining({stepId:"independent",status:"verified"}),
+      expect.objectContaining({stepId:"dependent",status:"blocked",reason:"dependency_not_verified"}),
+    ]);
+    expect((await db.query("SELECT id FROM nexus_jobs")).rowCount).toBe(1);
+    await app.services.emergency.setControl({scopeType:"workspace",scopeId:a.id,halted:true,reason:"test",updatedBy:"owner-a"});
+    expect((await request("owner-a",path,body)).status).toBe(423);
+  });
+
+  it("connects explicit bilingual voice commands to the same governed diagnostic execution", async () => {
+    const { db, a, request } = await setup();
+    const endpoint = "/v1/jarvis/command";
+    expect((await request("viewer-a",endpoint,{workspaceId:a.id,command:"run diagnostics"})).status).toBe(403);
+    const res = await request("owner-a",endpoint,{workspaceId:a.id,command:"APEX, ejecuta el diagnóstico"});
+    expect(res.status).toBe(200);
+    expect((await res.json()).result).toMatchObject({intent:"RUN_OPERATIONAL_CHECKS",language:"es",
+      executedDeterministically:true,data:{run:{status:"completed",totalEstimatedCostCents:0}}});
+    const after = (await db.query("SELECT id FROM nexus_jobs")).rowCount;
+    expect(after).toBe(2);
+    const repeat = await request("owner-a",endpoint,{workspaceId:a.id,command:"run diagnostics"});
+    expect(repeat.status).toBe(200);
+    expect((await db.query("SELECT id FROM nexus_jobs")).rowCount).toBe(after);
+  });
+
+  it("does not allow a caller callback or mutable registry metadata to override a registered executor", async () => {
+    const { app, a } = await setup();
+    const meta = app.services.protocol.listRegisteredCapabilities().find(c => c.capabilityId === "cap:daily-check")!;
+    meta.allowedAgentIdentities.push("unauthorized");
+    let called = false;
+    const response = await app.services.protocol.executeStep({
+      workspaceId:a.id, actorUserId:"owner-a", producerAgent:"unauthorized", capabilityId:"cap:daily-check",
+      idempotencyKey:"registry-override", payload:{}, estimatedCostCents:0,
+      hermesExecutor:async () => { called=true; return { output:{fake:true},actualCostCents:0,evidenceSummary:"attempt" }; },
+    });
+    expect(response.status).toBe("blocked");
+    expect(response.error?.code).toBe("AGENT_CAPABILITY_UNAUTHORIZED");
+    expect(called).toBe(false);
+  });
+
+  it("filters invalid temporal fact records and respects the context budget without discarding later eligible facts", async () => {
+    const { app, a } = await setup();
+    const fact = {workspaceId:a.id,topic:"Topic",content:"Fact",trustTier:"approved_internal_record" as const,
+      effectiveFrom:"2026-01-01T00:00:00Z",verifiedAt:"2026-01-01T00:00:00Z",sensitivity:"internal" as const};
+    const base = {workspaceId:a.id,agentRole:"APEX",missionObjective:"Verify",allowConfidential:false,
+      remainingBudgetCents:0,tokenBudget:200,asOf:new Date("2026-12-19T00:00:00Z"),
+      candidateFacts:[{...fact,id:"invalid",effectiveFrom:"invalid"},{...fact,id:"large",content:"x".repeat(3000)},{...fact,id:"valid"}]};
+    const context = app.services.contextCompiler.compileAgentContext(base);
+    expect(context.selectedFacts.map(f => f.id)).toEqual(["valid"]);
+    expect(context.excludedExpiredCount).toBe(1);
+    expect(() => app.services.contextCompiler.compileAgentContext({...base,tokenBudget:1})).toThrow();
+  });
+
+  it("keeps the release evidence gate closed when evidence is absent, blocked or not commit-bound", async () => {
+    const { app, a } = await setup();
+    const check = async (commit?:string) => (await app.services.integrity.evaluateReleaseGate(a.id,"owner-a",new Date(),commit))
+      .checks.find(c => c.gateId === "GATE-EVIDENCE-INTEGRITY");
+    expect((await check("current"))?.passed).toBe(false);
+    await app.services.integrity.recordEvidence({workspaceId:a.id,actorUserId:"owner-a",
+      capabilityId:"fixture",requirementId:"fixture",testId:"fixture",environment:"test",sourceCommit:"current",
+      verificationMethod:"sandbox_verification",result:"blocked",evidenceRef:"fixture"});
+    expect((await check("current"))?.passed).toBe(false);
+    expect((await check())?.passed).toBe(false);
+  });
+
   it("rejects viewer-issued owner approval, compute approval, forged evidence and cross-workspace project IDs", async () => {
     const { db, a, b, request } = await setup();
     const oss = {workspaceId:a.id,name:"Fixture",repoUrl:"https://example.org/tool",category:"local",license:"MIT",pinnedVersion:"1.0.0",maintenanceScore:50,securityScore:50,compatibilityScore:50,commercialValueScore:50,decision:"approved_pinned",rationale:"synthetic evaluation"};

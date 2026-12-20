@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   NexusJobSchema,
   WorkerHeartbeatSchema,
@@ -445,6 +445,49 @@ export class NexusOrchestrator {
     // If this second step fails, retain the hold for reconciliation.
     if (releaseReservationId) await this.financialGovernor.releaseReservation(params.workspaceId, releaseReservationId);
     return cancelled;
+  }
+
+  /** Read-only, tenant-scoped queue telemetry; heartbeat counts are not live commissioning proof. */
+  public async inspectWorkspaceQueue(workspaceId: string, now = new Date()) {
+    const queue = await this.db.query<{ status: string; cnt: number | string }>(
+      "SELECT status, COUNT(*) AS cnt FROM nexus_jobs WHERE workspace_id = $1 GROUP BY status",
+      [workspaceId],
+    );
+    const workers = await this.db.query<{ status: string; cnt: number | string }>(
+      "SELECT status, COUNT(*) AS cnt FROM worker_heartbeats WHERE workspace_id = $1 AND last_seen_at >= $2 GROUP BY status",
+      [workspaceId, new Date(now.getTime() - 120_000).toISOString()],
+    );
+    return {
+      queue: Object.fromEntries(queue.rows.map(row => [row.status, Number(row.cnt)])),
+      freshWorkspaceWorkers: Object.fromEntries(workers.rows.map(row => [row.status, Number(row.cnt)])),
+      checkedAt: now.toISOString(),
+    };
+  }
+
+  public async findJobByIdempotencyKey(workspaceId: string, key: string): Promise<NexusJob | null> {
+    const found = await this.db.query<{ id: string }>(
+      "SELECT id FROM nexus_jobs WHERE workspace_id = $1 AND idempotency_key = $2", [workspaceId, key],
+    );
+    return found.rows[0] ? this.getJob(workspaceId, found.rows[0].id) : null;
+  }
+
+  /** Replay only independent inspection evidence which matches the durable output. */
+  public async readVerifiedCheckReceipt(workspaceId: string, jobId: string): Promise<string | null> {
+    const job = await this.getJob(workspaceId, jobId);
+    if (job.status !== "completed" || job.estimatedCostCents !== 0 || job.reservationId !== null ||
+        !job.jobType.startsWith("protocol:") || !job.resultJson) return null;
+    let result: { output?: unknown; sentinelInspectionId?: unknown };
+    try { result = JSON.parse(job.resultJson) as typeof result; } catch { return null; }
+    if (!result || typeof result.sentinelInspectionId !== "string" || !result.output ||
+        typeof result.output !== "object" || Array.isArray(result.output)) return null;
+    const hash = createHash("sha256").update(JSON.stringify(result.output)).digest("hex").slice(0, 16);
+    const inspected = await this.db.query<{ evidence_summary: string }>(
+      "SELECT evidence_summary FROM quality_inspections WHERE id = $1 AND workspace_id = $2 AND target_id = $3 AND target_type = 'mission_output' AND inspector = 'SENTINEL' AND passed = $4",
+      [result.sentinelInspectionId, workspaceId, jobId, true],
+    );
+    const summary = inspected.rows[0]?.evidence_summary;
+    return summary?.startsWith("[SENTINEL_INDEPENDENT_V1 ") && summary.includes(` sha256=${hash}]`)
+      ? result.sentinelInspectionId : null;
   }
 
   public async getJob(workspaceId: string, jobId: string): Promise<NexusJob> {

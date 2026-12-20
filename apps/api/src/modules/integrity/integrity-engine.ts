@@ -440,18 +440,21 @@ export class SystemIntegrityEngine {
 
     const nowIso = now.toISOString();
     const failedOrExpiredEvidence = await this.db.query<{
+      evidence_cnt: number | string;
       failed_cnt: number | string;
       expired_cnt: number | string;
       stale_commit_cnt: number | string;
     }>(
       `SELECT
-         SUM(CASE WHEN result = 'failed' THEN 1 ELSE 0 END) AS failed_cnt,
+         COUNT(*) AS evidence_cnt,
+         SUM(CASE WHEN result <> 'passed' THEN 1 ELSE 0 END) AS failed_cnt,
          SUM(CASE WHEN expires_at IS NOT NULL AND expires_at <= $2 THEN 1 ELSE 0 END) AS expired_cnt,
          SUM(CASE WHEN $3 <> '' AND source_commit <> $3 THEN 1 ELSE 0 END) AS stale_commit_cnt
        FROM certification_evidence
        WHERE workspace_id = $1`,
       [workspaceId, nowIso, currentSourceCommit?.trim() ?? ""],
     );
+    const evidenceCount = Number(failedOrExpiredEvidence.rows[0]?.evidence_cnt ?? 0);
     const failedEvidenceCount = Number(failedOrExpiredEvidence.rows[0]?.failed_cnt ?? 0);
     const expiredEvidenceCount = Number(failedOrExpiredEvidence.rows[0]?.expired_cnt ?? 0);
     const staleCommitCount = Number(failedOrExpiredEvidence.rows[0]?.stale_commit_cnt ?? 0);
@@ -477,12 +480,12 @@ export class SystemIntegrityEngine {
       },
       {
         gateId: "GATE-EVIDENCE-INTEGRITY",
-        name: "Zero failed, expired, or commit-stale certification evidence",
-        passed: failedEvidenceCount === 0 && expiredEvidenceCount === 0 && staleCommitCount === 0,
+        name: "Nonempty, passing, fresh and commit-bound certification evidence",
+        passed: evidenceCount > 0 && Boolean(currentSourceCommit?.trim()) && failedEvidenceCount === 0 && expiredEvidenceCount === 0 && staleCommitCount === 0,
         detail:
-          failedEvidenceCount === 0 && expiredEvidenceCount === 0 && staleCommitCount === 0
-            ? "All recorded certification evidence is passing and fresh"
-            : `failed=${failedEvidenceCount}, expired=${expiredEvidenceCount}, staleCommit=${staleCommitCount}`,
+          evidenceCount > 0 && Boolean(currentSourceCommit?.trim()) && failedEvidenceCount === 0 && expiredEvidenceCount === 0 && staleCommitCount === 0
+            ? "All recorded certification evidence is passing, fresh and commit-bound"
+            : `records=${evidenceCount}, commitProvided=${Boolean(currentSourceCommit?.trim())}, nonPassing=${failedEvidenceCount}, expired=${expiredEvidenceCount}, staleCommit=${staleCommitCount}`,
       },
       {
         gateId: "GATE-CRITICAL-REPAIRS",
