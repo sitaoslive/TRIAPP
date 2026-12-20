@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import type { GovernanceService } from "../governance/governance-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface GovernedToolSpec<TInput, TOutput> {
@@ -26,7 +27,12 @@ export interface ToolInvocationRequest {
   actorUserId: string;
   agentId?: string;
   idempotencyKey: string;
-  approvedByOwner?: boolean;
+  /**
+   * Optional: approval request ID. If requiresApproval=true and tool enforces
+   * approval binding, this approval ID will be verified against the database
+   * to confirm approval status, cost match, and expiry.
+   */
+  approvalId?: string;
   prepaidWalletVerified?: boolean;
   input: unknown;
 }
@@ -43,15 +49,18 @@ export class ToolGateway {
   private readonly workspaces: WorkspaceService;
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
+  private readonly governance: GovernanceService;
 
   public constructor(deps: {
     workspaces: WorkspaceService;
     financial: FinancialGovernor;
     emergency: EmergencyControlsService;
+    governance: GovernanceService;
   }) {
     this.workspaces = deps.workspaces;
     this.financial = deps.financial;
     this.emergency = deps.emergency;
+    this.governance = deps.governance;
   }
 
   public register<TInput, TOutput>(spec: GovernedToolSpec<TInput, TOutput>): void {
@@ -99,13 +108,21 @@ export class ToolGateway {
     }
     await this.emergency.assertNotHalted(haltChecks);
 
-    // 3. Explicit approval gate
-    if (spec.requiresApproval && !req.approvedByOwner) {
-      throw new PolicyBlockedError(
-        `Tool "${spec.toolId}" requires explicit owner approval`,
-        "APPROVAL_REQUIRED",
-        403,
-      );
+    // 3. Explicit approval gate with binding verification
+    if (spec.requiresApproval) {
+      if (!req.approvalId) {
+        throw new PolicyBlockedError(
+          `Tool "${spec.toolId}" requires explicit owner approval (approvalId must be provided)`,
+          "APPROVAL_REQUIRED",
+          403,
+        );
+      }
+      // Verify approval binding: status=approved, cost match, not expired
+      await this.governance.verifyApprovalBinding({
+        workspaceId: req.workspaceId,
+        approvalId: req.approvalId,
+        expectedCostCents: spec.estimatedMaxCostCents,
+      });
     }
 
     // 4. Strict input validation

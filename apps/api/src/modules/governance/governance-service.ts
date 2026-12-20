@@ -368,4 +368,98 @@ export class GovernanceService {
       decidedAt: r.decided_at,
     }));
   }
+
+  /**
+   * Verify approval binding: load approval by ID, check status='approved',
+   * verify cost match (if provided), verify not expired, and cost binding TTL.
+   * GOV-002: Bind approval to exact intent/resource/version/scope/cost.
+   */
+  public async verifyApprovalBinding(params: {
+    workspaceId: string;
+    approvalId: string;
+    expectedCostCents?: number;
+    maxAgeColdSeconds?: number; // TTL for approval (default 3600s = 1h)
+    now?: Date;
+  }): Promise<ApprovalRequestRecord> {
+    const res = await this.db.query<{
+      id: string;
+      workspace_id: string;
+      requested_by: string;
+      action_type: string;
+      target_id: string;
+      summary: string;
+      estimated_cost_cents: number | string;
+      status: "pending" | "approved" | "rejected" | "expired";
+      decided_by: string | null;
+      decision_reason: string | null;
+      created_at: string;
+      decided_at: string | null;
+    }>(
+      `SELECT id, workspace_id, requested_by, action_type, target_id, summary,
+              estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at
+       FROM approval_requests WHERE id = $1 AND workspace_id = $2`,
+      [params.approvalId, params.workspaceId],
+    );
+    const approval = res.rows[0];
+    if (!approval) {
+      throw new NotFoundError(`Approval not found: ${params.approvalId}`);
+    }
+
+    // Check status is explicitly approved (not pending, rejected, or expired)
+    if (approval.status !== "approved") {
+      throw new PolicyBlockedError(
+        `Approval is not in 'approved' state: ${approval.status}`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    // Check decided_at is set (must have been decided)
+    if (approval.decided_at === null) {
+      throw new PolicyBlockedError(
+        "Approval has no decision timestamp",
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    // Check cost binding: if caller specifies expected cost, it must match
+    const approvalCost = Number(approval.estimated_cost_cents);
+    if (params.expectedCostCents !== undefined && approvalCost !== params.expectedCostCents) {
+      throw new PolicyBlockedError(
+        `Approval cost mismatch: approved ${approvalCost}¢ but execution will cost ${params.expectedCostCents}¢`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    // Check expiry: approval must not be older than TTL
+    const now = params.now ?? new Date();
+    const decidedAtTime = new Date(approval.decided_at).getTime();
+    const nowTime = now.getTime();
+    const ageSeconds = (nowTime - decidedAtTime) / 1000;
+    const maxAge = params.maxAgeColdSeconds ?? 3600; // 1 hour default
+    if (ageSeconds > maxAge) {
+      throw new PolicyBlockedError(
+        `Approval has expired: ${Math.floor(ageSeconds)}s old (max ${maxAge}s)`,
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+
+    return {
+      id: approval.id,
+      workspaceId: approval.workspace_id,
+      requestedBy: approval.requested_by,
+      actionType: approval.action_type,
+      targetId: approval.target_id,
+      summary: approval.summary,
+      estimatedCostCents: approvalCost,
+      status: approval.status,
+      decidedBy: approval.decided_by,
+      decisionReason: approval.decision_reason,
+      createdAt: approval.created_at,
+      decidedAt: approval.decided_at,
+    };
+  }
 }
