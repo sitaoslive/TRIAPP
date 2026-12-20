@@ -15,9 +15,12 @@ export interface AgentRunRequest {
   tier?: ModelTaskTier;
   maxTurns?: number;
   maxCostCents?: number;
+  approvalId?: string;
   approvedByOwner?: boolean;
   prepaidWalletVerified?: boolean;
   correlationId?: string;
+  /** Wall-clock ceiling for the whole run (bounded loop, AGENTS rule 9). */
+  deadlineMs?: number;
 }
 
 export interface AgentRunEvidence {
@@ -65,6 +68,7 @@ export class GovernedAgentRuntime {
   private readonly gateway: CanonicalModelGateway;
   private readonly db: DatabaseClient | undefined;
   private readonly logger: Logger | undefined;
+  private readonly promptHints: ((workspaceId: string, actorUserId: string) => Promise<string[]>) | undefined;
 
   public constructor(deps: {
     agents: AgentManifestRegistry;
@@ -72,12 +76,15 @@ export class GovernedAgentRuntime {
     gateway: CanonicalModelGateway;
     db?: DatabaseClient;
     logger?: Logger;
+    /** Closed learning loop (B-009): applied prompt_hint adjustments. */
+    promptHints?: (workspaceId: string, actorUserId: string) => Promise<string[]>;
   }) {
     this.agents = deps.agents;
     this.tools = deps.tools;
     this.gateway = deps.gateway;
     this.db = deps.db;
     this.logger = deps.logger;
+    this.promptHints = deps.promptHints;
   }
 
   public readiness(): {
@@ -115,7 +122,14 @@ export class GovernedAgentRuntime {
     const runId = randomUUID();
     const evidence: AgentRunEvidence[] = [];
     let totalCost = 0;
-    let transcript = `Objective: ${request.objective.trim()}\nAllowed tools: ${manifest.toolAllowlist.join(", ") || "(none)"}\nRespond ONLY with JSON: {"type":"final","text":"..."} or {"type":"tool","toolId":"...","input":{...}}`;
+    const hints = this.promptHints
+      ? (await this.promptHints(request.workspaceId, request.actorUserId).catch(() => [])).slice(0, 5)
+      : [];
+    let transcript = `Objective: ${request.objective.trim()}\nAllowed tools: ${manifest.toolAllowlist.join(", ") || "(none)"}`
+      + (hints.length ? `\nApplied learning hints (owner-approved): ${hints.map((h) => h.slice(0, 300)).join(" | ")}` : "")
+      + `\nRespond ONLY with JSON: {"type":"final","text":"..."} or {"type":"tool","toolId":"...","input":{...}}`;
+    const deadlineAt = Date.now() + Math.max(1000, Math.min(request.deadlineMs ?? 120000, 600000));
+    const toolCallCounts = new Map<string, number>();
 
     const finish = async (status: "completed" | "blocked", finalText: string, turns: number) => {
       if (this.db) {
@@ -138,6 +152,10 @@ export class GovernedAgentRuntime {
     };
 
     for (let turn = 1; turn <= maxTurns; turn += 1) {
+      if (Date.now() > deadlineAt) {
+        evidence.push({ turn, kind: "blocked", detail: "run deadline exceeded", costCents: 0 });
+        return finish("blocked", "Bounded loop halted: run deadline exceeded", turn);
+      }
       const remaining = maxCost - totalCost;
       let modelResult;
       try {
@@ -168,6 +186,10 @@ export class GovernedAgentRuntime {
         return finish("blocked", "Budget ceiling exceeded; run halted", turn);
       }
       const action = parseAction(modelResult.text);
+      if (action.type === "final" && !(action.text ?? "").trim()) {
+        evidence.push({ turn, kind: "blocked", detail: "model returned empty final", costCents: 0 });
+        return finish("blocked", "Model returned an empty final answer; not a fake success", turn);
+      }
       if (action.type === "final") {
         evidence.push({ turn, kind: "final", detail: "model final", costCents: 0 });
         return finish("completed", action.text ?? "", turn);
@@ -181,11 +203,19 @@ export class GovernedAgentRuntime {
         evidence.push({ turn, kind: "blocked", detail: `tool not registered: ${toolId}`, costCents: 0 });
         return finish("blocked", `Tool "${toolId}" is allowlisted but not registered/configured; fail-closed`, turn);
       }
+      const callKey = `${toolId}:${JSON.stringify(action.input ?? {})}`;
+      const repeats = (toolCallCounts.get(callKey) ?? 0) + 1;
+      toolCallCounts.set(callKey, repeats);
+      if (repeats > 2) {
+        evidence.push({ turn, kind: "blocked", detail: `repeated identical tool call: ${toolId}`, costCents: 0 });
+        return finish("blocked", `Loop detected: identical ${toolId} call repeated ${repeats} times`, turn);
+      }
       try {
         const toolResult = await this.tools.invoke({
           toolId, workspaceId: request.workspaceId, actorUserId: request.actorUserId,
           agentId: request.agentId,
           idempotencyKey: `${request.idempotencyKey}:tool:${turn}`,
+          ...(request.approvalId !== undefined ? { approvalId: request.approvalId } : {}),
           approvedByOwner: request.approvedByOwner ?? false,
           prepaidWalletVerified: request.prepaidWalletVerified ?? false,
           input: action.input ?? {},

@@ -7,9 +7,57 @@ import type { SystemIntegrityEngine } from "../integrity/integrity-engine.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 import type { CanonicalModelGateway } from "../providers/model-gateway.js";
+import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
+import { EXECUTABLE_JOB_TYPES } from "../nexus/worker-runtime.js";
 
-const PII_LEAK_PATTERN =
-  /([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})|(\+?\d[\d\s-]{8,}\d)|(\bcedula\b|\bcédula\b|\bnit\b|\bpasaporte\b)/i;
+export interface ApexCandidateAction {
+  title: string;
+  jobType: string;
+  /** 0..100 expected impact on verified revenue/reliability. */
+  impactScore: number;
+  /** 0..100 execution risk. */
+  riskScore: number;
+  estimatedCostCents: number;
+  /** Days until deadline; null = no deadline. */
+  deadlineDays: number | null;
+  requiresApproval: boolean;
+  rationale: string;
+}
+
+export interface ApexScoredAction extends ApexCandidateAction {
+  score: number;
+  executable: boolean;
+  blockedReason: string | null;
+  scoreBreakdown: { impact: number; urgency: number; riskPenalty: number; costPenalty: number };
+}
+
+/**
+ * Deterministic causal prioritization (B-005): score = impact + urgency
+ * - risk - cost, all inputs explicit. Non-executable job types are flagged,
+ * never silently queued. Pure function, unit-testable.
+ */
+export function scoreApexActions(actions: readonly ApexCandidateAction[]): ApexScoredAction[] {
+  return actions.map((a) => {
+    const impact = Math.max(0, Math.min(a.impactScore, 100));
+    const urgency = a.deadlineDays === null ? 0
+      : a.deadlineDays <= 0 ? 30 : a.deadlineDays <= 1 ? 25 : a.deadlineDays <= 7 ? 15 : a.deadlineDays <= 30 ? 5 : 0;
+    const riskPenalty = Math.round(Math.max(0, Math.min(a.riskScore, 100)) * 0.4);
+    const costPenalty = Math.min(30, Math.round(Math.max(0, a.estimatedCostCents) / 10));
+    const executable = EXECUTABLE_JOB_TYPES.has(a.jobType);
+    return { ...a, score: impact + urgency - riskPenalty - costPenalty, executable,
+      blockedReason: executable ? null : `no registered handler for ${a.jobType}`,
+      scoreBreakdown: { impact, urgency, riskPenalty, costPenalty } };
+  }).sort((x, y) => y.score - x.score);
+}
+
+import type { GovernanceService } from "../governance/governance-service.js";
+import { detectPii } from "../security/pii-filter.js";
+
+/** C-016: status is an enumerated code, never free text. */
+export const LEX_HANDOFF_STATUSES = [
+  "deadline_approaching", "urgent_filing", "awaiting_owner_decision",
+  "awaiting_external_response", "blocked", "resolved", "monitoring",
+] as const;
 
 export interface ApexBriefingReport {
   briefingType: "morning" | "end_of_day";
@@ -43,7 +91,8 @@ export interface ApexBriefingReport {
     anonymousMatterRef: string;
     urgency: string;
     verifiedDeadline: string | null;
-    requiredAction: string;
+    /** Enumerated code only; free-text requiredAction never enters briefings. */
+    status: string;
   }>;
 }
 
@@ -60,6 +109,8 @@ export class ApexExecutiveEngine {
   private readonly integrity: SystemIntegrityEngine;
   private readonly revenue: RevenueIntelligenceEngine;
   private readonly modelGateway: CanonicalModelGateway | undefined;
+  private readonly nexus: NexusOrchestrator | undefined;
+  private readonly governance: GovernanceService | undefined;
 
   public constructor(deps: {
     db: DatabaseClient;
@@ -69,6 +120,8 @@ export class ApexExecutiveEngine {
     integrity: SystemIntegrityEngine;
     revenue: RevenueIntelligenceEngine;
     modelGateway?: CanonicalModelGateway;
+    nexus?: NexusOrchestrator;
+    governance?: GovernanceService;
   }) {
     this.db = deps.db;
     this.workspaces = deps.workspaces;
@@ -77,6 +130,98 @@ export class ApexExecutiveEngine {
     this.integrity = deps.integrity;
     this.revenue = deps.revenue;
     this.modelGateway = deps.modelGateway;
+    this.nexus = deps.nexus;
+    this.governance = deps.governance;
+  }
+
+  /**
+   * Executive decision cycle (B-005): deterministic scoring of candidate
+   * actions from real briefing state, optional model narrative ONLY through
+   * the governed ModelGateway when a verified catalog exists and a budget is
+   * explicitly granted (otherwise labeled deterministic), and optional
+   * enqueue of executable, approval-satisfied missions into NEXUS.
+   */
+  public async runExecutiveDecisionCycle(params: {
+    workspaceId: string; actorUserId: string;
+    candidates: readonly ApexCandidateAction[];
+    enqueueTop?: number;
+    approvalIds?: Readonly<Record<string, string>>;
+    approvedByOwner?: boolean;
+    modelNarrative?: { maxCostCents: number; prepaidWalletVerified: boolean; idempotencyKey: string };
+    now?: Date;
+  }): Promise<{
+    ranked: ApexScoredAction[];
+    narrative: string;
+    narrativeSource: "deterministic_real_state" | "model_gateway";
+    narrativeCostCents: number;
+    enqueued: Array<{ jobId: string; jobType: string; title: string }>;
+    skipped: Array<{ title: string; reason: string }>;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const ranked = scoreApexActions(params.candidates.slice(0, 50));
+    let narrative = ranked.length === 0
+      ? "Sin acciones candidatas; no se inventan misiones."
+      : `Prioridad principal: ${ranked[0]!.title} (score ${ranked[0]!.score}). `
+        + ranked.slice(0, 3).map((a) => `${a.title}: ${a.rationale}`).join(" | ");
+    let narrativeSource: "deterministic_real_state" | "model_gateway" = "deterministic_real_state";
+    let narrativeCostCents = 0;
+    if (params.modelNarrative && this.modelGateway
+      && this.modelGateway.readiness().status === "ready") {
+      const result = await this.modelGateway.execute({
+        workspaceId: params.workspaceId,
+        idempotencyKey: params.modelNarrative.idempotencyKey,
+        tier: "standard", maxCostCents: Math.max(0, Math.min(params.modelNarrative.maxCostCents, 500)),
+        maxOutputTokens: 512,
+        prompt: `Resume en español, sin inventar cifras, estas acciones priorizadas de APEX: ${JSON.stringify(ranked.slice(0, 5).map((a) => ({ title: a.title, score: a.score, rationale: a.rationale })))}`,
+        prepaidWalletVerified: params.modelNarrative.prepaidWalletVerified,
+      });
+      narrative = result.text;
+      narrativeSource = "model_gateway";
+      narrativeCostCents = result.actualCostCents;
+    }
+    const enqueued: Array<{ jobId: string; jobType: string; title: string }> = [];
+    const skipped: Array<{ title: string; reason: string }> = [];
+    const enqueueTop = Math.max(0, Math.min(params.enqueueTop ?? 0, 10));
+    if (enqueueTop > 0) {
+      if (!this.nexus) {
+        throw new PolicyBlockedError(
+          "APEX mission enqueue requires NexusOrchestrator wiring (constructor dep `nexus`)",
+          "TRANSPORT_UNCONFIGURED", 503);
+      }
+      for (const action of ranked.slice(0, enqueueTop)) {
+        if (!action.executable) { skipped.push({ title: action.title, reason: action.blockedReason ?? "not executable" }); continue; }
+        if (action.requiresApproval) {
+          const approvalId = params.approvalIds?.[action.jobType];
+          if (approvalId && this.governance) {
+            try {
+              await this.governance.consumeApprovalForExecution({
+                workspaceId: params.workspaceId, approvalId,
+                consumedBy: params.actorUserId,
+                actionType: `apex:${action.jobType}`, targetId: action.title,
+              });
+            } catch (err) {
+              skipped.push({ title: action.title,
+                reason: err instanceof Error ? err.message : "approval rejected" });
+              continue;
+            }
+          } else if (!(params.approvedByOwner && process.env.NODE_ENV === "test")) {
+            skipped.push({ title: action.title, reason: "requires consumable owner approval (approvalId)" }); continue;
+          }
+        }
+        if (action.estimatedCostCents > 0) {
+          skipped.push({ title: action.title, reason: "paid missions require budget reservation flow, not auto-enqueue" }); continue;
+        }
+        const job = await this.nexus.submitJob({
+          workspaceId: params.workspaceId, jobType: action.jobType,
+          idempotencyKey: `apex-decision:${params.workspaceId}:${action.jobType}:${action.title.slice(0, 60)}`,
+          payload: { title: action.title, rationale: action.rationale, score: action.score, source: "apex_decision_cycle" },
+          estimatedCostCents: 0,
+          ...(params.now ? { now: params.now } : {}),
+        });
+        enqueued.push({ jobId: job.id, jobType: action.jobType, title: action.title });
+      }
+    }
+    return { ranked, narrative, narrativeSource, narrativeCostCents, enqueued, skipped };
   }
 
   /**
@@ -98,16 +243,39 @@ export class ApexExecutiveEngine {
   }): Promise<{ id: string; anonymousMatterRef: string }> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
 
-    if (!/^LEX-[A-Z0-9-]+$/.test(params.anonymousMatterRef.trim())) {
+    if (!/^LEX-[A-Z0-9]{2,}(?:-[A-Z0-9]{2,})*$/.test(params.anonymousMatterRef.trim())) {
       throw new ValidationError(
         "anonymousMatterRef must use anonymized format LEX-<CODE> (no client names)",
       );
     }
 
-    const combinedText = `${params.status} ${params.requiredAction} ${params.uncertainties ?? ""}`;
-    if (PII_LEAK_PATTERN.test(combinedText)) {
+    if (!(LEX_HANDOFF_STATUSES as readonly string[]).includes(params.status.trim())) {
+      throw new ValidationError(
+        `status must be an enumerated LEX handoff code (${LEX_HANDOFF_STATUSES.join(", ")}); free text is rejected`,
+      );
+    }
+    if (params.requiredAction.trim().length > 140 || (params.uncertainties ?? "").length > 140) {
+      throw new ValidationError("requiredAction/uncertainties must be <= 140 chars (sanitized summary only)");
+    }
+    // C-016 designated-workspace boundary: when the owner designates LEX
+    // workspace ids, handoffs are accepted only there. Unset = designation
+    // pending (owner action); PII/name filters below still apply.
+    const designated = (process.env.TRINITY_LEX_WORKSPACE_IDS ?? "")
+      .split(",").map((v) => v.trim()).filter(Boolean);
+    if (designated.length > 0 && !designated.includes(params.workspaceId)) {
       throw new PolicyBlockedError(
-        "LEX handoff rejected: contains unredacted PII or privileged legal identifiers (Section 25)",
+        "LEX handoff rejected: workspace is not a designated LEX-isolated workspace",
+        "APPROVAL_REQUIRED", 403,
+      );
+    }
+    const combinedText = `${params.requiredAction} ${params.uncertainties ?? ""}`;
+    const pii = detectPii(combinedText);
+    // Name-like sequences (two+ consecutive Capitalized words) are rejected:
+    // a sanitized action never needs a person's name.
+    const nameLike = /(?:^|\s)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}(\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,})+/.test(combinedText);
+    if (pii.length > 0 || nameLike) {
+      throw new PolicyBlockedError(
+        `LEX handoff rejected: contains unredacted PII or privileged legal identifiers (${[...pii, ...(nameLike ? ["person_name"] : [])].join(", ")})`,
         "APPROVAL_REQUIRED",
         403,
       );
@@ -168,9 +336,9 @@ export class ApexExecutiveEngine {
           anonymous_matter_ref: string;
           urgency: string;
           verified_deadline: string | null;
-          required_action: string;
+          status: string;
         }>(
-          `SELECT anonymous_matter_ref, urgency, verified_deadline, required_action
+          `SELECT anonymous_matter_ref, urgency, verified_deadline, status
            FROM lex_executive_handoffs
            WHERE workspace_id = $1 AND urgency IN ('high', 'critical')
            ORDER BY created_at DESC LIMIT 5`,
@@ -264,7 +432,7 @@ export class ApexExecutiveEngine {
         anonymousMatterRef: r.anonymous_matter_ref,
         urgency: r.urgency,
         verifiedDeadline: r.verified_deadline,
-        requiredAction: r.required_action,
+        status: r.status,
       })),
     };
   }

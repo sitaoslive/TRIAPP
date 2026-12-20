@@ -161,6 +161,61 @@ export class UniversalAgentManager {
     return models.length;
   }
 
+  /**
+   * Production caller for ModelGateway (B-002/B-003): one governed path —
+   * catalog sync, gateway execution (budget/emergency/circuit inside the
+   * gateway, single reservation), and a persisted routing decision with the
+   * settled cost. No parallel DB-only routing decision is made here.
+   */
+  public async routeAndExecute(params: {
+    workspaceId: string; actorUserId: string; agentId: string;
+    requestId: string; operatingMode: OperatingMode;
+    tier: ModelExecutionRequest["tier"]; prompt: string;
+    maxCostCents: number; maxOutputTokens?: number;
+    requireTools?: boolean; requireStructuredOutput?: boolean;
+    prepaidWalletVerified?: boolean; now?: Date;
+  }): Promise<{
+    decisionId: string; provider: string; modelId: string; text: string;
+    actualCostCents: number; costSource: string; reservationId: string | null;
+  }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+    if (!this.modelGateway) {
+      throw new PolicyBlockedError("ModelGateway not attached; execution fail-closed", "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const now = params.now ?? new Date();
+    await this.syncVerifiedCatalogFromGateway(now);
+    const maxCost = (params.operatingMode === "FREE_ONLY" || params.operatingMode === "EMERGENCY")
+      ? 0 : Math.max(0, Math.min(params.maxCostCents, 500));
+    const result = await this.modelGateway.execute({
+      workspaceId: params.workspaceId,
+      idempotencyKey: params.requestId,
+      tier: params.tier,
+      ...(params.requireTools !== undefined ? { requireTools: params.requireTools } : {}),
+      ...(params.requireStructuredOutput !== undefined
+        ? { requireStructuredOutput: params.requireStructuredOutput } : {}),
+      maxCostCents: maxCost,
+      maxOutputTokens: params.maxOutputTokens ?? 1024,
+      prompt: params.prompt,
+      prepaidWalletVerified: params.prepaidWalletVerified ?? false,
+    });
+    const decisionId = randomUUID();
+    await this.recordDecision({
+      id: decisionId, requestId: params.requestId, workspaceId: params.workspaceId,
+      agentId: params.agentId, operatingMode: params.operatingMode,
+      requestedCapability: params.tier,
+      selectedModelId: `${result.provider}:${result.modelId}`,
+      selectedProvider: result.provider,
+      billingCategory: result.actualCostCents === 0 ? "free_quota" : "prepaid_credits",
+      cacheHit: false, estimatedCostCents: maxCost,
+      actualCostCents: result.actualCostCents,
+      routingReason: `ModelGateway unified routing tier=${params.tier} costSource=${result.costSource}`,
+      outcome: "succeeded", nowIso: now.toISOString(),
+    });
+    return { decisionId, provider: result.provider, modelId: result.modelId,
+      text: result.text, actualCostCents: result.actualCostCents,
+      costSource: result.costSource, reservationId: result.reservationId };
+  }
+
   public async executeViaGateway(request: ModelExecutionRequest) {
     if (!this.modelGateway) {
       throw new PolicyBlockedError("ModelGateway not attached; execution fail-closed", "TRANSPORT_UNCONFIGURED", 503);
@@ -382,6 +437,14 @@ export class UniversalAgentManager {
       }
     }
 
+    // B-003 unified routing: auto-sync the gateway verified catalog into
+    // model_registry (previously sync was never called, so the registry
+    // stayed empty in production wiring). When the catalog is non-empty it
+    // is the eligibility authority; execution always goes through the
+    // gateway (routeAndExecute), which fails closed without a catalog.
+    if (this.modelGateway) {
+      await this.syncVerifiedCatalogFromGateway(now);
+    }
     let models = await this.listModels();
     if (this.modelGateway && this.modelGateway.listVerifiedModels().length > 0) {
       const allowed = new Set(this.modelGateway.listVerifiedModels().map((m) => `${m.provider}:${m.modelId}`));

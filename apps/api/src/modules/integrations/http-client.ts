@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { AppError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { assertSafeOutboundUrl } from "../security/outbound-url.js";
 
 /**
  * Shared resilient transport for every external call owned by worker C
@@ -58,6 +59,7 @@ export async function resilientFetch(
   init: RequestInit,
   options: ResilientHttpOptions,
 ): Promise<Response> {
+  assertSafeOutboundUrl(url, options.provider);
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 100 || timeoutMs > 120_000) {
@@ -87,7 +89,7 @@ export async function resilientFetch(
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     let res: Response;
     try {
-      res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      res = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
     } catch (err) {
       lastError = err;
       if (attempt < maxAttempts) {
@@ -187,11 +189,8 @@ export function approvalRequired(action: string): PolicyBlockedError {
 }
 
 export function normalizeBaseUrl(raw: string, label: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-    throw new ValidationError(`${label} baseUrl must start with http:// or https://`);
-  }
-  return trimmed;
+  // C-018: https-only, public host, provider allowlist (test loopback only exception).
+  return assertSafeOutboundUrl(raw, label);
 }
 
 export function requireNonEmpty(value: string | undefined, field: string): string {

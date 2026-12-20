@@ -56,6 +56,110 @@ export function isLexWorkspaceSlug(slug: string): boolean {
   return normalized === "lex" || normalized.startsWith("lex-") || normalized.includes("-lex-") || normalized.endsWith("-lex");
 }
 
+
+/**
+ * Local deterministic embedding (B-008): hashed TF vector over accent-folded
+ * word unigrams/bigrams + character trigrams, with a small ES/EN synonym
+ * expansion. This is NOT an external semantic model and is always labeled
+ * `local_deterministic_embedding`; it captures lexical/morphological
+ * similarity offline at zero cost and never leaves the process.
+ */
+const SYNONYMS: Readonly<Record<string, readonly string[]>> = {
+  revenue: ["ingresos", "ventas", "sales", "income"],
+  ingresos: ["revenue", "ventas", "sales"],
+  ventas: ["revenue", "sales", "ingresos"],
+  sales: ["ventas", "revenue", "ingresos"],
+  customer: ["cliente", "client"],
+  cliente: ["customer", "client"],
+  price: ["precio", "pricing", "costo"],
+  precio: ["price", "pricing"],
+  cost: ["costo", "gasto", "expense"],
+  costo: ["cost", "gasto"],
+  budget: ["presupuesto"],
+  presupuesto: ["budget"],
+  approval: ["aprobacion", "autorizacion"],
+  aprobacion: ["approval"],
+  meeting: ["reunion", "cita"],
+  reunion: ["meeting"],
+  deadline: ["vencimiento", "plazo"],
+  vencimiento: ["deadline"],
+};
+const STOPWORDS = new Set(("the a an and or of to in for on with is are el la los las un una unos unas de del en y o con para por que es son al lo su se no si").split(" "));
+
+export function foldAccents(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+export function tokenizeForMemory(text: string): string[] {
+  return foldAccents(text).replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
+    .filter((t) => t.length >= 2 && !STOPWORDS.has(t));
+}
+
+export const LOCAL_EMBEDDING_DIMENSIONS = 256;
+
+export function localDeterministicEmbed(text: string): number[] {
+  const vec = new Array<number>(LOCAL_EMBEDDING_DIMENSIONS).fill(0);
+  const add = (feature: string, weight: number) => {
+    let hash = 2166136261;
+    for (let i = 0; i < feature.length; i += 1) {
+      hash ^= feature.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const idx = Math.abs(hash) % LOCAL_EMBEDDING_DIMENSIONS;
+    vec[idx] = (vec[idx] ?? 0) + weight * ((hash & 0x100) !== 0 ? 1 : -1);
+  };
+  const tokens = tokenizeForMemory(text);
+  tokens.forEach((token, i) => {
+    add(`w:${token}`, 1);
+    for (const syn of SYNONYMS[token] ?? []) add(`w:${syn}`, 0.6);
+    if (i + 1 < tokens.length) add(`b:${token}_${tokens[i + 1]}`, 0.7);
+    const padded = `#${token}#`;
+    for (let j = 0; j + 3 <= padded.length; j += 1) add(`c:${padded.slice(j, j + 3)}`, 0.35);
+  });
+  const norm = Math.sqrt(vec.reduce((acc, v) => acc + v * v, 0));
+  return norm > 0 ? vec.map((v) => v / norm) : vec;
+}
+
+export function cosineSimilarity(a: readonly number[], b: readonly number[]): number {
+  if (a.length !== b.length || a.length === 0) return 0;
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += (a[i] ?? 0) * (b[i] ?? 0); na += (a[i] ?? 0) ** 2; nb += (b[i] ?? 0) ** 2;
+  }
+  return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
+}
+
+/** Sentence/paragraph-aware chunking with overlap; never splits mid-word. */
+export function chunkDocumentText(text: string, chunkChars = 1200, overlapChars = 150): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  const size = Math.max(200, Math.min(chunkChars, 4000));
+  const overlap = Math.max(0, Math.min(overlapChars, Math.floor(size / 2)));
+  const units = clean.split(/(?<=\n\n)|(?<=[.!?])\s+/).map((u) => u.trim()).filter(Boolean);
+  const chunks: string[] = [];
+  let current = "";
+  const push = () => { if (current.trim()) chunks.push(current.trim()); };
+  for (const unit of units) {
+    if (unit.length > size) {
+      push(); current = "";
+      for (let i = 0; i < unit.length; i += size - overlap) {
+        chunks.push(unit.slice(i, i + size));
+        if (chunks.length >= 100) return chunks.slice(0, 100);
+      }
+      continue;
+    }
+    if (current && current.length + 1 + unit.length > size) {
+      push();
+      current = overlap > 0 ? `${current.slice(-overlap)} ${unit}` : unit;
+    } else {
+      current = current ? `${current} ${unit}` : unit;
+    }
+    if (chunks.length >= 100) return chunks.slice(0, 100);
+  }
+  push();
+  return chunks.slice(0, 100);
+}
+
 export interface EmbeddingAdapter {
   readonly configured: boolean;
   embed(text: string): Promise<number[]>;
@@ -219,12 +323,7 @@ export class ScopedMemoryService {
       ...(params.category !== undefined ? { category: params.category } : {}),
     });
 
-    const tokenize = (text: string): string[] =>
-      text
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, " ")
-        .split(/\s+/)
-        .filter((t) => t.length >= 2);
+    const tokenize = tokenizeForMemory;
 
     const queryTokens = tokenize(params.query);
     if (queryTokens.length === 0) {
@@ -266,13 +365,60 @@ export class ScopedMemoryService {
    * adapter is unconfigured/fails, unless caller explicitly allows the
    * labeled lexical fallback.
    */
+  private readonly embeddingCache = new Map<string, number[]>();
+
+  private async embedCached(text: string): Promise<number[]> {
+    const key = createHash("sha256").update(text).digest("hex");
+    const hit = this.embeddingCache.get(key);
+    if (hit) return hit;
+    const vec = await this.embeddings!.embed(text);
+    if (this.embeddingCache.size >= 500) {
+      const oldest = this.embeddingCache.keys().next().value;
+      if (oldest) this.embeddingCache.delete(oldest);
+    }
+    this.embeddingCache.set(key, vec);
+    return vec;
+  }
+
+  /** Local deterministic-embedding retrieval (honestly labeled, zero cost). */
+  public async localSemanticRetrieve(params: {
+    workspaceId: string; actorUserId: string; query: string;
+    category?: MemoryRecord["category"]; limit?: number; minScore?: number;
+  }): Promise<Array<{ record: MemoryRecord; score: number; retrievalMode: "local_deterministic_embedding" }>> {
+    if (!params.query.trim()) throw new ValidationError("query is required");
+    const limit = Math.max(1, Math.min(50, Math.floor(params.limit ?? 10)));
+    const accessible = await this.queryWorkspaceMemories({
+      workspaceId: params.workspaceId, actorUserId: params.actorUserId,
+      ...(params.category !== undefined ? { category: params.category } : {}),
+    });
+    const queryVec = localDeterministicEmbed(params.query);
+    const minScore = params.minScore ?? 0.05;
+    return accessible
+      .map((record) => ({
+        record,
+        score: Number((cosineSimilarity(queryVec,
+          localDeterministicEmbed(`${record.content} ${record.category}`))
+          * Math.max(0.1, Math.min(1, record.confidence))).toFixed(4)),
+        retrievalMode: "local_deterministic_embedding" as const,
+      }))
+      .filter((r) => r.score >= minScore)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit);
+  }
+
   public async semanticRetrieve(params: {
     workspaceId: string; actorUserId: string; query: string;
     category?: MemoryRecord["category"]; limit?: number;
     allowLexicalFallback?: boolean;
-  }): Promise<Array<{ record: MemoryRecord; score: number; retrievalMode: "embedding" | "lexical_fallback" }>> {
+    /** Opt-in offline deterministic embeddings when no external adapter. */
+    allowLocalEmbedding?: boolean;
+  }): Promise<Array<{ record: MemoryRecord; score: number;
+    retrievalMode: "embedding" | "lexical_fallback" | "local_deterministic_embedding" }>> {
     const limit = Math.max(1, Math.min(50, Math.floor(params.limit ?? 10)));
     if (!this.embeddings?.configured) {
+      if (params.allowLocalEmbedding) {
+        return this.localSemanticRetrieve({ ...params, limit });
+      }
       if (params.allowLexicalFallback) {
         const lexical = await this.hybridRetrieve({ ...params, limit });
         return lexical.map((r) => ({ record: r.record, score: r.score, retrievalMode: "lexical_fallback" as const }));
@@ -287,7 +433,7 @@ export class ScopedMemoryService {
       limit: 200,
     });
     try {
-      const queryVec = await this.embeddings.embed(params.query);
+      const queryVec = await this.embedCached(params.query);
       const cosine = (a: number[], b: number[]): number => {
         if (a.length !== b.length || a.length === 0) return 0;
         let dot = 0, na = 0, nb = 0;
@@ -298,7 +444,7 @@ export class ScopedMemoryService {
       };
       const scored: Array<{ record: MemoryRecord; score: number; retrievalMode: "embedding" }> = [];
       for (const record of accessible.slice(0, 100)) {
-        const vec = await this.embeddings.embed(record.content.slice(0, 2000));
+        const vec = await this.embedCached(record.content.slice(0, 2000));
         const score = cosine(queryVec, vec);
         if (score > 0) scored.push({ record, score: Number(score.toFixed(4)), retrievalMode: "embedding" });
       }
@@ -317,30 +463,40 @@ export class ScopedMemoryService {
     workspaceId: string; actorUserId: string; title: string; content: string;
     category?: MemoryRecord["category"]; sensitivity?: MemoryRecord["sensitivity"];
     expiresAt?: Date; chunkChars?: number; now?: Date;
-  }): Promise<{ documentHash: string; chunkIds: string[]; chunksStored: number }> {
+    /** Ingested text is a hypothesis unless the caller verified it. */
+    epistemicType?: MemoryRecord["epistemicType"];
+    confidence?: number;
+  }): Promise<{ documentHash: string; chunkIds: string[]; chunksStored: number; deduplicated: boolean }> {
     if (!params.title.trim() || !params.content.trim()) {
       throw new ValidationError("title and content are required for ingestion");
     }
-    const chunkChars = Math.max(200, Math.min(params.chunkChars ?? 1200, 4000));
     const text = params.content.trim().slice(0, 200000);
     const documentHash = createHash("sha256").update(text).digest("hex");
-    const chunks: string[] = [];
-    for (let i = 0; i < text.length && chunks.length < 100; i += chunkChars) {
-      chunks.push(text.slice(i, i + chunkChars));
+    const chunks = chunkDocumentText(text, params.chunkChars ?? 1200);
+    // Dedupe: same document hash already ingested in this workspace.
+    const existing = await this.db.query<{ id: string }>(
+      `SELECT id FROM memory_records WHERE workspace_id = $1 AND archived = $2
+       AND provenance LIKE $3 ORDER BY created_at ASC LIMIT 100`,
+      [params.workspaceId, false, `ingest:${documentHash.slice(0, 16)}:%`],
+    );
+    if (existing.rows.length > 0) {
+      return { documentHash, chunkIds: existing.rows.map((r) => r.id),
+        chunksStored: 0, deduplicated: true };
     }
     const chunkIds: string[] = [];
     for (const [index, chunk] of chunks.entries()) {
       const record = await this.store({
         workspaceId: params.workspaceId, actorUserId: params.actorUserId,
-        category: params.category ?? "semantic", epistemicType: "verified_fact",
+        category: params.category ?? "semantic",
+        epistemicType: params.epistemicType ?? "hypothesis",
         provenance: `ingest:${documentHash.slice(0, 16)}:${index}/${chunks.length}:${params.title.trim().slice(0, 80)}`
           + (params.expiresAt ? `:expires=${params.expiresAt.toISOString()}` : ""),
-        confidence: 0.9, sensitivity: params.sensitivity ?? "internal",
+        confidence: params.confidence ?? 0.7, sensitivity: params.sensitivity ?? "internal",
         content: chunk, ...(params.now ? { now: params.now } : {}),
       });
       chunkIds.push(record.id);
     }
-    return { documentHash, chunkIds, chunksStored: chunkIds.length };
+    return { documentHash, chunkIds, chunksStored: chunkIds.length, deduplicated: false };
   }
 
   /** Archive expired (provenance expires=) or retention-aged non-owner-private memories. */

@@ -6,6 +6,7 @@ import {
   type BudgetReservation,
 } from "@triapp/contracts";
 import type { DatabaseClient } from "../../db/types.js";
+import { approvalPayloadHash } from "../governance/governance-service.js";
 import {
   AuthorizationError,
   BudgetPolicyError,
@@ -35,6 +36,11 @@ export interface ReserveBudgetInput {
   prepaidWalletVerified: boolean;
   /** When set, an approved approval_requests row for this workspace/target/cost gates the reservation (C-008). */
   approvalId?: string;
+  /** C-008 binding: when set, the approval must match these exactly. */
+  approvalActionType?: string;
+  approvalTargetId?: string;
+  approvalPayload?: unknown;
+  actorUserId?: string;
   now?: Date;
 }
 
@@ -245,43 +251,6 @@ export class FinancialGovernor {
           `budget-reservation:${input.workspaceId}`,
         ]);
       }
-      // C-008: approvals gate execution when an approvalId is supplied, and
-      // are mandatory for reservations above the auto-approve threshold env.
-      const approvalThreshold = Number(
-        process.env.TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS ??
-          (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging"
-            ? "0"
-            : "500"),
-      );
-      if (
-        input.approvalId !== undefined ||
-        (Number.isFinite(approvalThreshold) && estimatedCostCents > approvalThreshold)
-      ) {
-        if (!input.approvalId) {
-          throw new AuthorizationError(
-            "Approved approval request is required for this paid action",
-            "AUTHORIZATION_DENIED",
-          );
-        }
-        const appr = await tx.query<{ status: string; estimated_cost_cents: number | string }>(
-          `SELECT status, estimated_cost_cents FROM approval_requests
-           WHERE id = $1 AND workspace_id = $2`,
-          [input.approvalId, input.workspaceId],
-        );
-        const row = appr.rows[0];
-        if (!row || row.status !== "approved") {
-          throw new AuthorizationError(
-            "Paid action blocked: approval is missing, pending, rejected, or belongs to another workspace",
-            "AUTHORIZATION_DENIED",
-          );
-        }
-        if (estimatedCostCents > Number(row.estimated_cost_cents)) {
-          throw new AuthorizationError(
-            "Paid action blocked: cost exceeds the approved amount",
-            "AUTHORIZATION_DENIED",
-          );
-        }
-      }
       // Idempotency check first
       const existingRes = await tx.query<{
         id: string;
@@ -322,6 +291,104 @@ export class FinancialGovernor {
           createdAt: existing.created_at,
           updatedAt: existing.updated_at,
         });
+      }
+
+      // C-008: approvals actually gate execution. Mandatory above the
+      // threshold (0 in staging/production), bound to workspace/action/
+      // target/payload-hash/cost, expiring, and consumed single-use inside
+      // this same transaction — a later failure rolls the consumption back,
+      // a successful reservation can never reuse the approval. Idempotent
+      // replays returned above without consuming again.
+      const approvalThreshold = Number(
+        process.env.TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS ??
+          (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging"
+            ? "0" : "500"),
+      );
+      if (input.approvalId !== undefined ||
+          (Number.isFinite(approvalThreshold) && estimatedCostCents > approvalThreshold)) {
+        if (!input.approvalId) {
+          throw new AuthorizationError(
+            "Approved approval request is required for this paid action",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        const appr = await tx.query<{
+          status: string; estimated_cost_cents: number | string;
+          action_type: string; target_id: string;
+          payload_hash: string | null; expires_at: string | null;
+          consumed_at: string | null;
+        }>(
+          `SELECT status, estimated_cost_cents, action_type, target_id,
+                  payload_hash, expires_at, consumed_at
+           FROM approval_requests WHERE id = $1 AND workspace_id = $2`,
+          [input.approvalId, input.workspaceId],
+        );
+        const row = appr.rows[0];
+        if (!row || row.status !== "approved") {
+          throw new AuthorizationError(
+            "Paid action blocked: approval is missing, pending, rejected, expired, or belongs to another workspace",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (row.consumed_at) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was already consumed (single-use)",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (!row.expires_at || Date.parse(row.expires_at) <= now.getTime()) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval has expired", "AUTHORIZATION_DENIED",
+          );
+        }
+        if (input.approvalActionType !== undefined &&
+            input.approvalActionType !== row.action_type) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was granted for a different actionType",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (input.approvalTargetId !== undefined &&
+            input.approvalTargetId !== row.target_id) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was granted for a different targetId",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (input.approvalPayload !== undefined) {
+          const expected = approvalPayloadHash({
+            actionType: row.action_type, targetId: row.target_id,
+            estimatedCostCents: Number(row.estimated_cost_cents),
+            payload: input.approvalPayload,
+          });
+          const unbound = approvalPayloadHash({
+            actionType: row.action_type, targetId: row.target_id,
+            estimatedCostCents: Number(row.estimated_cost_cents),
+          });
+          if (row.payload_hash !== unbound && row.payload_hash !== expected) {
+            throw new AuthorizationError(
+              "Paid action blocked: execution payload does not match the approved payload hash",
+              "AUTHORIZATION_DENIED",
+            );
+          }
+        }
+        if (estimatedCostCents > Number(row.estimated_cost_cents)) {
+          throw new AuthorizationError(
+            "Paid action blocked: cost exceeds the approved amount",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        const consumed = await tx.query(
+          `UPDATE approval_requests SET consumed_at = $1, consumed_by = $2
+           WHERE id = $3 AND workspace_id = $4 AND status = 'approved' AND consumed_at IS NULL`,
+          [nowIso, input.actorUserId ?? `provider:${input.provider}`, input.approvalId, input.workspaceId],
+        );
+        if (consumed.rowCount === 0) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was already consumed (single-use)",
+            "AUTHORIZATION_DENIED",
+          );
+        }
       }
 
       const policyRes = await tx.query<{

@@ -22,6 +22,8 @@ export interface SubmitNexusJobInput {
   estimatedCostCents: number;
   provider?: string;
   prepaidWalletVerified?: boolean;
+  approvalId?: string;
+  actorUserId?: string;
   now?: Date;
 }
 
@@ -70,6 +72,13 @@ export class NexusOrchestrator {
         provider: input.provider.trim(),
         estimatedCostCents: input.estimatedCostCents,
         prepaidWalletVerified: input.prepaidWalletVerified ?? false,
+        ...(input.approvalId !== undefined ? {
+          approvalId: input.approvalId,
+          approvalActionType: input.jobType.trim(),
+          approvalTargetId: input.idempotencyKey.trim(),
+          approvalPayload: input.payload,
+        } : {}),
+        ...(input.actorUserId !== undefined ? { actorUserId: input.actorUserId } : {}),
         ...(input.now !== undefined ? { now: input.now } : {}),
       });
       reservationId = reservation.id;

@@ -169,12 +169,36 @@ function scoreCatalogItem(
  * Strictly workspace-isolated, zero hallucinated SKUs, deterministic budget enforcement,
  * SHA-256 immutable QR share links, and direct conversion to Customer 360 + Commerce Ledger.
  */
+export interface ShowroomVisionProvider {
+  readonly providerId: string;
+  analyzeRoomPhoto(input: {
+    photoDataUrl: string; currentRoom: ShowroomRoomCategory; notes?: string;
+  }): Promise<{
+    detectedRoom: ShowroomRoomCategory; detectedStyle: ShowroomStyle;
+    suggestedPaletteIndex: number; lighting: string; materials: string[]; reason: string;
+  }>;
+}
+
+export interface ShowroomRoomAnalysis {
+  detectedRoom: ShowroomRoomCategory;
+  detectedStyle: ShowroomStyle;
+  suggestedPaletteIndex: number;
+  lighting: string;
+  materials: string[];
+  reason: string;
+  confidence: "media" | "referencia";
+  /** C-014 provenance: never claim vision that did not happen. */
+  source: "notes_only" | "authorized_vision_provider";
+  visionProviderId: string | null;
+}
+
 export class DesignShowroomService {
   private readonly db: DatabaseClient;
   private readonly workspaces: WorkspaceService;
   private readonly outbox: EventOutboxService;
   private readonly unifiedCommercial: UnifiedCommercialOsService;
   private readonly commerce: CommerceAndFinancialLedger;
+  private readonly visionProvider: ShowroomVisionProvider | undefined;
 
   public constructor(deps: {
     db: DatabaseClient;
@@ -182,12 +206,14 @@ export class DesignShowroomService {
     outbox: EventOutboxService;
     unifiedCommercial: UnifiedCommercialOsService;
     commerce: CommerceAndFinancialLedger;
+    visionProvider?: ShowroomVisionProvider;
   }) {
     this.db = deps.db;
     this.workspaces = deps.workspaces;
     this.outbox = deps.outbox;
     this.unifiedCommercial = deps.unifiedCommercial;
     this.commerce = deps.commerce;
+    this.visionProvider = deps.visionProvider;
   }
 
   public getCatalogForPreset(brandPreset: ShowroomBrandPreset): readonly ShowroomCatalogItem[] {
@@ -222,19 +248,16 @@ export class DesignShowroomService {
     return total;
   }
 
+  /**
+   * C-014 notes-only suggestion. A photo staged in the browser is NOT seen
+   * here; hasPhoto is accepted for compatibility and never raises
+   * confidence. Real photo analysis goes through analyzeRoomPhoto.
+   */
   public analyzeRoom(params: {
     currentRoom: ShowroomRoomCategory;
     notes?: string;
     hasPhoto?: boolean;
-  }): {
-    detectedRoom: ShowroomRoomCategory;
-    detectedStyle: ShowroomStyle;
-    suggestedPaletteIndex: number;
-    lighting: string;
-    materials: string[];
-    reason: string;
-    confidence: "media" | "referencia";
-  } {
+  }): ShowroomRoomAnalysis {
     const notes = (params.notes ?? "").toLowerCase();
     const detectedRoom: ShowroomRoomCategory = notes.includes("comedor")
       ? "Comedor"
@@ -245,23 +268,70 @@ export class DesignShowroomService {
           : notes.includes("terraza") || notes.includes("jardín")
             ? "Garden"
             : params.currentRoom;
-
     const detectedStyle: ShowroomStyle =
       notes.includes("minimal") || notes.includes("moderno puro") || notes.includes("monocrom")
         ? "Minimalista"
         : "Orgánico moderno";
-
     return {
       detectedRoom,
       detectedStyle,
       suggestedPaletteIndex: detectedStyle === "Minimalista" ? 1 : 0,
-      lighting: "Luz natural lateral cálida",
-      materials: ["Madera natural", "Textiles neutros", "Paredes claras"],
+      lighting: "No evaluada: sin proveedor de visión autorizado no se afirma análisis de la foto",
+      materials: [],
       reason:
-        detectedStyle === "Minimalista"
-          ? "Las líneas limpias y la luz clara favorecen una composición minimalista serena."
-          : "La calidez de la luz y los tonos neutros armonizan con curvas suaves y maderas naturales.",
-      confidence: params.hasPhoto ? "media" : "referencia",
+        "Sugerencia basada solo en notas y selección actual (notes_only); la foto no fue enviada ni analizada.",
+      confidence: "referencia",
+      source: "notes_only",
+      visionProviderId: null,
+    };
+  }
+
+  /**
+   * C-014 authorized photo path: explicit consent + an injected vision
+   * provider are both required. Unconfigured = fail-closed 503, never a
+   * fabricated visual analysis. The photo is passed to the provider only;
+   * it is not persisted by this service.
+   */
+  public async analyzeRoomPhoto(params: {
+    currentRoom: ShowroomRoomCategory;
+    notes?: string;
+    photoDataUrl: string;
+    consentGranted: boolean;
+  }): Promise<ShowroomRoomAnalysis> {
+    if (!params.consentGranted) {
+      throw new PolicyBlockedError(
+        "Photo analysis requires explicit customer consent to send the photo to the vision provider",
+        "APPROVAL_REQUIRED", 403,
+      );
+    }
+    const m = params.photoDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (!m || (m[2]?.length ?? 0) > 14 * 1024 * 1024) {
+      throw new ValidationError("photoDataUrl must be a JPEG/PNG/WebP data URL up to ~10 MB");
+    }
+    if (!this.visionProvider) {
+      throw new PolicyBlockedError(
+        "Vision provider is not commissioned/authorized; photo was NOT sent and no visual analysis was performed (fail-closed)",
+        "TRANSPORT_UNCONFIGURED", 503,
+      );
+    }
+    const result = await this.visionProvider.analyzeRoomPhoto({
+      photoDataUrl: params.photoDataUrl, currentRoom: params.currentRoom,
+      ...(params.notes !== undefined ? { notes: params.notes } : {}),
+    });
+    if (!(SHOWROOM_ROOMS as readonly string[]).includes(result.detectedRoom) ||
+        !(SHOWROOM_STYLES as readonly string[]).includes(result.detectedStyle) ||
+        !Number.isInteger(result.suggestedPaletteIndex) ||
+        result.suggestedPaletteIndex < 0 || result.suggestedPaletteIndex > 5) {
+      throw new ValidationError("Vision provider returned an invalid analysis contract");
+    }
+    return {
+      ...result,
+      materials: result.materials.slice(0, 8).map((v) => String(v).slice(0, 80)),
+      lighting: String(result.lighting).slice(0, 200),
+      reason: String(result.reason).slice(0, 500),
+      confidence: "media",
+      source: "authorized_vision_provider",
+      visionProviderId: this.visionProvider.providerId,
     };
   }
 

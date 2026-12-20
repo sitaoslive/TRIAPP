@@ -6,7 +6,9 @@ import {
   type HermesDispatchRecord,
 } from "@triapp/contracts";
 import type { DatabaseClient } from "../../db/types.js";
-import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { AppError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import type { GovernanceService } from "../governance/governance-service.js";
+import { assertSafeOutboundUrl } from "../security/outbound-url.js";
 
 export interface HermesTransportAdapter {
   readonly channel: HermesChannel;
@@ -30,10 +32,8 @@ export class WebhookHermesTransport implements HermesTransportAdapter {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
   public constructor(config: { url?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number }) {
-    this.url = config.url?.trim() || undefined;
-    if (this.url && !this.url.startsWith("http://") && !this.url.startsWith("https://")) {
-      throw new ValidationError("Hermes webhook url must start with http:// or https://");
-    }
+    // C-018: credentials (shared secret) only to https public hosts.
+    this.url = config.url?.trim() ? assertSafeOutboundUrl(config.url, "hermes-webhook") : undefined;
     this.secret = config.secret?.trim() || undefined;
     this.verified = Boolean(this.url);
     this.fetchImpl = config.fetchImpl ?? fetch;
@@ -41,14 +41,18 @@ export class WebhookHermesTransport implements HermesTransportAdapter {
   }
   public async send(input: { workspaceId: string; recipient: string; subject?: string; body: string; idempotencyKey: string }): Promise<{ providerMessageId: string }> {
     if (!this.url) throw new PolicyBlockedError("Hermes webhook transport not configured", "TRANSPORT_UNCONFIGURED", 503);
-    const response = await this.fetchImpl(this.url, {
+    const response = await this.fetchImpl(this.url, { redirect: "error",
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": input.idempotencyKey,
         ...(this.secret ? { "X-Internal-Worker-Secret": this.secret } : {}) },
       body: JSON.stringify(input),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
-    if (!response.ok) throw new PolicyBlockedError(`Hermes webhook HTTP ${response.status}`, "TRANSPORT_UNCONFIGURED", 502);
+    if (!response.ok) {
+      // Retryable transport failure (distinct from unconfigured/policy blocks).
+      throw new AppError({ code: "SERVICE_UNAVAILABLE", statusCode: 502,
+        message: `Hermes webhook HTTP ${response.status}` });
+    }
     const payload = await response.json().catch(() => ({})) as { id?: string; providerMessageId?: string };
     return { providerMessageId: payload.providerMessageId ?? payload.id ?? input.idempotencyKey };
   }
@@ -112,10 +116,17 @@ export class HermesRouter {
     }
   }
 
-  public transportStatus(): Array<{ channel: HermesChannel; configured: boolean; verified: boolean }> {
+  public transportStatus(): Array<{
+    channel: HermesChannel; configured: boolean; verified: boolean;
+    verification: "configured_not_live_verified" | "unconfigured";
+  }> {
+    // Honest labeling (B-004): `verified` means a transport is configured with
+    // credentials/URL; live delivery is only proven by a successful dispatch.
     return (["email", "sms", "push", "webhook"] as HermesChannel[]).map((channel) => {
       const adapter = this.transports.get(channel);
-      return { channel, configured: Boolean(adapter), verified: adapter?.verified ?? false };
+      const configured = Boolean(adapter?.verified);
+      return { channel, configured, verified: configured,
+        verification: configured ? "configured_not_live_verified" as const : "unconfigured" as const };
     });
   }
 
@@ -179,7 +190,7 @@ export class HermesRouter {
        FROM hermes_dispatches WHERE workspace_id = $1 AND idempotency_key = $2`,
       [input.workspaceId, input.idempotencyKey],
     );
-    if (existing.rows[0]) {
+    if (existing.rows[0] && existing.rows[0].status === "sent") {
       return HermesDispatchRecordSchema.parse({
         id: existing.rows[0].id,
         workspaceId: existing.rows[0].workspace_id,
@@ -291,7 +302,11 @@ export class HermesRouter {
     const id = randomUUID();
     await this.db.query(
       `INSERT INTO hermes_dispatches (id, workspace_id, idempotency_key, channel, recipient, status, reason, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (workspace_id, idempotency_key) DO UPDATE SET
+         channel = EXCLUDED.channel, recipient = EXCLUDED.recipient,
+         status = EXCLUDED.status, reason = EXCLUDED.reason
+       WHERE hermes_dispatches.status <> 'sent'`,
       [
         id,
         params.workspaceId,
@@ -303,15 +318,94 @@ export class HermesRouter {
         params.nowIso,
       ],
     );
+    const persisted = await this.db.query<{
+      id: string; created_at: string; status: string; reason: string | null;
+    }>(
+      `SELECT id, created_at, status, reason FROM hermes_dispatches
+       WHERE workspace_id = $1 AND idempotency_key = $2`,
+      [params.workspaceId, params.idempotencyKey],
+    );
+    const row = persisted.rows[0];
     return HermesDispatchRecordSchema.parse({
-      id,
+      id: row?.id ?? id,
       workspaceId: params.workspaceId,
       idempotencyKey: params.idempotencyKey,
       channel: params.channel,
       recipient: params.recipient,
-      status: params.status,
-      reason: params.reason,
-      createdAt: params.nowIso,
+      status: row?.status ?? params.status,
+      reason: row ? row.reason : params.reason,
+      createdAt: row?.created_at ?? params.nowIso,
     });
   }
+
+  /**
+   * Bounded retry dispatch (B-004): retries transport failures with the SAME
+   * idempotency key (receiver deduplicates), never retries policy blocks
+   * (suppressed/quiet-hours/unconfigured are terminal until config changes).
+   */
+  public async dispatchWithBoundedRetry(
+    input: HermesDispatchInput & { maxAttempts?: number; sleepImpl?: (ms: number) => Promise<void> },
+  ): Promise<HermesDispatchRecord & { attempts: number }> {
+    const maxAttempts = Math.max(1, Math.min(input.maxAttempts ?? 3, 5));
+    const sleep = input.sleepImpl ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        const record = await this.dispatch(input);
+        return { ...record, attempts: attempt };
+      } catch (error) {
+        lastError = error;
+        const code = (error as { code?: string }).code;
+        if (code === "RECIPIENT_SUPPRESSED" || code === "QUIET_HOURS_BLOCKED"
+          || code === "TRANSPORT_UNCONFIGURED" || attempt >= maxAttempts) {
+          throw error;
+        }
+        await sleep(Math.min(250 * 2 ** (attempt - 1), 4000));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("Hermes dispatch failed");
+  }
+}
+
+/**
+ * Outbox consumer for Hermes (A-005): `hermes.dispatch.requested` events are
+ * dispatched through the governed router; any other event type is rejected
+ * so the outbox records a failure instead of fake-publishing. Wire as the
+ * sink (or compose with the audit sink) in app composition.
+ */
+export function createHermesOutboxSink(hermes: HermesRouter, governance?: GovernanceService): (event: {
+  eventId: string; workspaceId: string; eventType: string; payload: Record<string, unknown>;
+}) => Promise<void> {
+  return async (event) => {
+    if (event.eventType !== "hermes.dispatch.requested") {
+      throw new PolicyBlockedError(
+        `Hermes outbox sink cannot consume ${event.eventType}`, "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const p = event.payload as { channel?: string; recipient?: string; body?: string;
+      subject?: string; respectQuietHours?: boolean; approvedByOwner?: boolean; approvalId?: string; actorUserId?: string };
+    // C-008: external send requires a consumable approval; the payload
+    // boolean is honored only in the test sandbox.
+    if (p.approvalId && governance) {
+      await governance.consumeApprovalForExecution({
+        workspaceId: event.workspaceId, approvalId: p.approvalId,
+        consumedBy: p.actorUserId ?? "hermes-outbox-sink",
+        actionType: "hermes.dispatch", targetId: event.eventId,
+        payload: { channel: p.channel ?? "webhook", recipient: p.recipient ?? "" },
+      });
+    } else if (!(p.approvedByOwner === true && process.env.NODE_ENV === "test")) {
+      throw new PolicyBlockedError(
+        "hermes.dispatch.requested requires a consumable approvalId (external send approval)",
+        "APPROVAL_REQUIRED", 403);
+    }
+    const channel = HermesChannelSchema.parse(p.channel ?? "webhook");
+    await hermes.dispatchWithBoundedRetry({
+      workspaceId: event.workspaceId,
+      idempotencyKey: event.eventId,
+      channel,
+      recipient: String(p.recipient ?? ""),
+      body: String(p.body ?? ""),
+      ...(p.subject ? { subject: p.subject } : {}),
+      respectQuietHours: p.respectQuietHours ?? true,
+    });
+  };
 }

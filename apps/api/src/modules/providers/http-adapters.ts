@@ -6,6 +6,7 @@ import {
   ValidationError,
 } from "../../errors/app-error.js";
 import type { CostSource, ModelProviderAdapter, VerifiedModelDescriptor } from "./model-gateway.js";
+import { assertSafeOutboundUrl } from "../security/outbound-url.js";
 
 export interface ProviderUsageMetrics {
   promptTokens: number;
@@ -43,12 +44,8 @@ export interface NeokensAdapterConfig {
   sleepImpl?: (ms: number) => Promise<void>;
 }
 
-function normalizeBaseUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-    throw new ValidationError("Provider baseUrl must start with http:// or https://");
-  }
-  return trimmed;
+function normalizeBaseUrl(raw: string, provider: string): string {
+  return assertSafeOutboundUrl(raw, provider);
 }
 
 function classifyHttpFailure(
@@ -88,7 +85,7 @@ export async function fetchWithBoundedRetry(
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
-      const response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(opts.timeoutMs) });
+      const response = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(opts.timeoutMs) });
       if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
         const retryAfter = Number(response.headers.get("retry-after") ?? "");
         const delay = Number.isFinite(retryAfter) && retryAfter > 0
@@ -141,7 +138,7 @@ export class OmniRouteHttpAdapter implements ModelProviderAdapter {
   private readonly sleepImpl: ((ms: number) => Promise<void>) | undefined;
 
   public constructor(config: OmniRouteAdapterConfig) {
-    this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl) : undefined;
+    this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl, "omniroute") : undefined;
     this.apiKey = config.apiKey?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 30_000;
     this.fetchImpl = config.fetchImpl ?? fetch;
@@ -337,7 +334,7 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
   private readonly sleepImpl: ((ms: number) => Promise<void>) | undefined;
 
   public constructor(config: NeokensAdapterConfig) {
-    this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl) : undefined;
+    this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl, "neokens") : undefined;
     this.apiKey = config.apiKey?.trim() || undefined;
     this.protocol = config.protocol ?? "anthropic";
     this.timeoutMs = config.timeoutMs ?? 45_000;
@@ -381,6 +378,27 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
         reason: error instanceof Error ? error.message : "Network error",
       };
     }
+  }
+
+  public async discoverModels(): Promise<string[]> {
+    if (!this.baseUrl || !this.apiKey) {
+      throw new PolicyBlockedError(
+        "Neokens adapter is not configured (NEOKENS_BASE_URL / NEOKENS_API_KEY missing)",
+        "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const headers: Record<string, string> = this.protocol === "anthropic"
+      ? { "x-api-key": this.apiKey, "anthropic-version": "2023-06-01", Accept: "application/json" }
+      : { Authorization: `Bearer ${this.apiKey}`, Accept: "application/json" };
+    const response = await fetchWithBoundedRetry(this.fetchImpl, `${this.baseUrl}/models`, {
+      method: "GET", headers,
+    }, { timeoutMs: this.timeoutMs, maxRetries: this.maxRetries,
+      ...(this.sleepImpl ? { sleepImpl: this.sleepImpl } : {}) });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw classifyHttpFailure("neokens", response.status, body.slice(0, 200));
+    }
+    const payload = await response.json() as { data?: Array<{ id?: string }> };
+    return (payload.data ?? []).map((m) => String(m.id ?? "")).filter(Boolean).slice(0, 500);
   }
 
   public async invoke(request: {

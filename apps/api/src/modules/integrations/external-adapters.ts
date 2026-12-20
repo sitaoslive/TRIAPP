@@ -1,13 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { AppError, AuthorizationError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import { resilientFetchImpl, type CostAttributionHook } from "./http-client.js";
+import { assertSafeOutboundUrl } from "../security/outbound-url.js";
 
-function normalizeUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-    throw new ValidationError("Integration baseUrl must start with http:// or https://");
-  }
-  return trimmed;
+function normalizeUrl(raw: string, provider: string): string {
+  return assertSafeOutboundUrl(raw, provider);
 }
 
 export interface IntegrationHealthSnapshot {
@@ -40,7 +37,7 @@ export class GhlRestV2Adapter {
     fetchImpl?: typeof fetch;
     onCostAttribution?: CostAttributionHook;
   }) {
-    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://services.leadconnectorhq.com");
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://services.leadconnectorhq.com", "ghl");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.locationId = config.locationId?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
@@ -176,7 +173,7 @@ export class StripeHttpAdapter {
     fetchImpl?: typeof fetch;
     onCostAttribution?: CostAttributionHook;
   }) {
-    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.stripe.com/v1");
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.stripe.com/v1", "stripe");
     this.secretKey = config.secretKey?.trim() || undefined;
     this.webhookSecret = config.webhookSecret?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
@@ -305,7 +302,7 @@ export class ElevenLabsHttpAdapter {
     fetchImpl?: typeof fetch;
     onCostAttribution?: CostAttributionHook;
   }) {
-    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.elevenlabs.io/v1");
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.elevenlabs.io/v1", "elevenlabs");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.defaultVoiceId = config.defaultVoiceId?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 25_000;
@@ -427,7 +424,7 @@ export class ApifyHttpAdapter {
     approvedActorIds?: readonly string[];
     onCostAttribution?: CostAttributionHook;
   }) {
-    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.apify.com/v2");
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.apify.com/v2", "apify");
     this.token = config.token?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 30_000;
     this.fetchImpl = resilientFetchImpl(config.fetchImpl, "apify", this.timeoutMs, config.onCostAttribution);
@@ -557,7 +554,7 @@ export class RenderWorkflowsAdapter {
     fetchImpl?: typeof fetch;
     onCostAttribution?: CostAttributionHook;
   }) {
-    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.render.com/v1");
+    this.baseUrl = normalizeUrl(config.baseUrl ?? "https://api.render.com/v1", "render");
     this.apiKey = config.apiKey?.trim() || undefined;
     this.serviceId = config.serviceId?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 20_000;
