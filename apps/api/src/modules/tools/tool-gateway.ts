@@ -16,6 +16,8 @@ export interface GovernedToolSpec<TInput, TOutput> {
   provider?: string;
   estimatedMaxCostCents: number;
   requiresApproval: boolean;
+  /** Evidence classification; side-effecting tools must declare it. */
+  riskLevel?: "read_only" | "write_internal" | "external_side_effect" | "financial";
   inputSchema: z.ZodType<TInput>;
   outputSchema: z.ZodType<TOutput>;
   execute: (
@@ -32,6 +34,10 @@ export interface ToolInvocationRequest {
   idempotencyKey: string;
   /** C-007/C-008: single-use approval id; approvedByOwner boolean is test-sandbox only. */
   approvalId?: string;
+  /** Approval binding target when it differs from the idempotency key
+   * (agent runtime: deterministic per run+tool, known before the model
+   * proposes the call, while idempotency stays per-turn). */
+  approvalTargetId?: string;
   approvedByOwner?: boolean;
   prepaidWalletVerified?: boolean;
   input: unknown;
@@ -73,10 +79,11 @@ export class ToolGateway {
     this.governance = deps.governance;
   }
 
-  public listTools(): Array<{ toolId: string; description: string; estimatedMaxCostCents: number; requiresApproval: boolean }> {
+  public listTools(): Array<{ toolId: string; description: string; estimatedMaxCostCents: number; requiresApproval: boolean; riskLevel: string }> {
     return [...this.tools.values()].map((t) => ({
       toolId: t.toolId, description: t.description,
       estimatedMaxCostCents: t.estimatedMaxCostCents, requiresApproval: t.requiresApproval,
+      riskLevel: t.riskLevel ?? (t.requiresApproval ? "write_internal" : "read_only"),
     })).sort((a, b) => a.toolId.localeCompare(b.toolId));
   }
 
@@ -85,7 +92,7 @@ export class ToolGateway {
   private async recordEvidence(params: {
     workspaceId: string; actorUserId: string; toolId: string;
     status: "succeeded" | "blocked" | "failed"; reservationId: string | null;
-    input: unknown; output?: unknown; errorCode?: string;
+    input: unknown; output?: unknown; errorCode?: string; riskLevel?: string | undefined;
   }): Promise<string | null> {
     if (!this.db) return null;
     const id = randomUUID();
@@ -94,11 +101,11 @@ export class ToolGateway {
       `INSERT INTO tool_invocations
         (id, workspace_id, actor_id, tool_name, risk_level, status, reservation_id,
          input_hash, output_json, error_code, created_at)
-       VALUES ($1,$2,$3,$4,'write_internal',$5,$6,$7,$8,$9,$10)`,
+       VALUES ($1,$2,$3,$4,$11,$5,$6,$7,$8,$9,$10)`,
       [id, params.workspaceId, params.actorUserId, params.toolId, params.status,
        params.reservationId, inputHash,
        params.output !== undefined ? JSON.stringify(params.output).slice(0, 8000) : null,
-       params.errorCode ?? null, new Date().toISOString()],
+       params.errorCode ?? null, new Date().toISOString(), params.riskLevel ?? "write_internal"],
     ).catch(() => undefined);
     return id;
   }
@@ -159,20 +166,25 @@ export class ToolGateway {
 
     // 4. C-008 approval gate: a consumable approval bound to this tool +
     // input. The caller boolean is honored ONLY in the test sandbox.
+    // Assert (read-only) first so a malformed/unaffordable call never burns
+    // the single-use approval; consume atomically after budget reservation,
+    // immediately before execution.
+    const approvalBinding = {
+      workspaceId: req.workspaceId, approvalId: req.approvalId ?? "",
+      actionType: `tool:${spec.toolId}`,
+      targetId: req.approvalTargetId ?? req.idempotencyKey,
+      payload: parsedInput.data, maxCostCents: spec.estimatedMaxCostCents,
+    };
     if (spec.requiresApproval) {
       if (req.approvalId && this.governance) {
-        await this.governance.consumeApprovalForExecution({
-          workspaceId: req.workspaceId, approvalId: req.approvalId,
-          consumedBy: req.actorUserId, actionType: `tool:${spec.toolId}`,
-          targetId: req.idempotencyKey, payload: parsedInput.data,
-          maxCostCents: spec.estimatedMaxCostCents,
-        });
+        await this.governance.assertApprovedForExecution(approvalBinding);
       } else if (!(req.approvedByOwner && process.env.NODE_ENV === "test")) {
+        await this.recordEvidence({ workspaceId: req.workspaceId, actorUserId: req.actorUserId,
+          toolId: spec.toolId, status: "blocked", reservationId: null, input: req.input,
+          errorCode: "APPROVAL_REQUIRED", riskLevel: spec.riskLevel });
         throw new PolicyBlockedError(
           `Tool "${spec.toolId}" requires a consumable owner approval (approvalId)`,
-          "APPROVAL_REQUIRED",
-          403,
-        );
+          "APPROVAL_REQUIRED", 403);
       }
     }
 
@@ -187,6 +199,18 @@ export class ToolGateway {
         prepaidWalletVerified: req.prepaidWalletVerified ?? false,
       });
       reservationId = reservation.id;
+    }
+    if (spec.requiresApproval && req.approvalId && this.governance) {
+      try {
+        await this.governance.consumeApprovalForExecution({
+          ...approvalBinding, consumedBy: req.actorUserId,
+        });
+      } catch (error) {
+        if (reservationId !== null) {
+          await this.financial.releaseReservation(req.workspaceId, reservationId).catch(() => undefined);
+        }
+        throw error;
+      }
     }
 
     try {
@@ -222,6 +246,7 @@ export class ToolGateway {
       const evidenceId = await this.recordEvidence({
         workspaceId: req.workspaceId, actorUserId: req.actorUserId, toolId: spec.toolId,
         status: "succeeded", reservationId, input: req.input, output: parsedOutput.data,
+        riskLevel: spec.riskLevel,
       });
       this.logger?.info("tool_invocation", { correlationId: req.idempotencyKey, toolId: spec.toolId,
         workspaceId: req.workspaceId, actualCostCents, costSource, evidenceId });
@@ -238,6 +263,7 @@ export class ToolGateway {
         workspaceId: req.workspaceId, actorUserId: req.actorUserId, toolId: spec.toolId,
         status: "failed", reservationId, input: req.input,
         errorCode: error instanceof Error ? error.name : "UNKNOWN",
+        riskLevel: spec.riskLevel,
       });
       throw error;
     }

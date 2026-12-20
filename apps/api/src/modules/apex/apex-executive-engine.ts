@@ -24,6 +24,20 @@ export interface ApexCandidateAction {
   rationale: string;
 }
 
+/** B-005 decision-history kinds: never conflated. `info` = verified fact,
+ * `recommendation` = APEX advice, `proposed` = awaiting authorization,
+ * `authorized` = approval consumed, `completed`/`failed` = outcome with
+ * evidence, `unverified` = claim/state not yet proven. */
+export type ApexDecisionKind =
+  | "info" | "recommendation" | "proposed" | "authorized"
+  | "completed" | "failed" | "unverified";
+
+export interface ApexDecisionEntry {
+  id: string; kind: ApexDecisionKind; title: string; jobType: string | null;
+  score: number | null; reason: string | null; jobId: string | null;
+  assigneeAgentId: string | null; dueAt: string | null; createdAt: string;
+}
+
 export interface ApexScoredAction extends ApexCandidateAction {
   score: number;
   executable: boolean;
@@ -51,7 +65,7 @@ export function scoreApexActions(actions: readonly ApexCandidateAction[]): ApexS
 }
 
 import type { GovernanceService } from "../governance/governance-service.js";
-import { detectPii } from "../security/pii-filter.js";
+import { buildSanitizedLexSummary, type SanitizedLexSummary } from "../security/pii-filter.js";
 
 /** C-016: status is an enumerated code, never free text. */
 export const LEX_HANDOFF_STATUSES = [
@@ -87,6 +101,9 @@ export interface ApexBriefingReport {
   alerts: Array<{ severity: "info" | "warning" | "critical"; kind: string; message: string }>;
   proposedMissions: Array<{ title: string; jobType: string; rationale: string; requiresApproval: boolean }>;
   narrativeSource: "deterministic_real_state" | "model_gateway";
+  /** Model narrative (separate from verified deterministic summary). */
+  narrative?: string;
+  narrativeCostCents?: number;
   lexSanitizedUrgentHandoffs: Array<{
     anonymousMatterRef: string;
     urgency: string;
@@ -156,9 +173,19 @@ export class ApexExecutiveEngine {
     narrativeCostCents: number;
     enqueued: Array<{ jobId: string; jobType: string; title: string }>;
     skipped: Array<{ title: string; reason: string }>;
+    decisionIds: string[];
   }> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
     const ranked = scoreApexActions(params.candidates.slice(0, 50));
+    const decisionIds: string[] = [];
+    for (const action of ranked) {
+      decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId,
+        kind: action.executable ? "recommendation" : "unverified",
+        title: action.title, jobType: action.jobType, score: action.score,
+        reason: action.executable ? action.rationale : action.blockedReason,
+        ...(params.now ? { now: params.now } : {}) }));
+    }
     let narrative = ranked.length === 0
       ? "Sin acciones candidatas; no se inventan misiones."
       : `Prioridad principal: ${ranked[0]!.title} (score ${ranked[0]!.score}). `
@@ -189,7 +216,16 @@ export class ApexExecutiveEngine {
           "TRANSPORT_UNCONFIGURED", 503);
       }
       for (const action of ranked.slice(0, enqueueTop)) {
-        if (!action.executable) { skipped.push({ title: action.title, reason: action.blockedReason ?? "not executable" }); continue; }
+        decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId, kind: "proposed", title: action.title,
+          jobType: action.jobType, score: action.score, reason: action.rationale,
+          ...(params.now ? { now: params.now } : {}) }));
+        if (!action.executable) { skipped.push({ title: action.title, reason: action.blockedReason ?? "not executable" });
+          decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+            actorUserId: params.actorUserId, kind: "failed", title: action.title,
+            jobType: action.jobType, reason: action.blockedReason ?? "not executable",
+            ...(params.now ? { now: params.now } : {}) }));
+          continue; }
         if (action.requiresApproval) {
           const approvalId = params.approvalIds?.[action.jobType];
           if (approvalId && this.governance) {
@@ -199,6 +235,10 @@ export class ApexExecutiveEngine {
                 consumedBy: params.actorUserId,
                 actionType: `apex:${action.jobType}`, targetId: action.title,
               });
+              decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+                actorUserId: params.actorUserId, kind: "authorized", title: action.title,
+                jobType: action.jobType, score: action.score,
+                ...(params.now ? { now: params.now } : {}) }));
             } catch (err) {
               skipped.push({ title: action.title,
                 reason: err instanceof Error ? err.message : "approval rejected" });
@@ -219,9 +259,164 @@ export class ApexExecutiveEngine {
           ...(params.now ? { now: params.now } : {}),
         });
         enqueued.push({ jobId: job.id, jobType: action.jobType, title: action.title });
+        decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+          actorUserId: params.actorUserId, kind: "completed", title: action.title,
+          jobType: action.jobType, score: action.score, jobId: job.id,
+          reason: "mission enqueued (execution outcome tracked by NEXUS)",
+          ...(params.now ? { now: params.now } : {}) }));
       }
     }
-    return { ranked, narrative, narrativeSource, narrativeCostCents, enqueued, skipped };
+    return { ranked, narrative, narrativeSource, narrativeCostCents, enqueued, skipped, decisionIds };
+  }
+
+  private async recordDecision(params: {
+    workspaceId: string; actorUserId: string; kind: ApexDecisionKind;
+    title: string; jobType?: string | null; score?: number | null;
+    reason?: string | null; jobId?: string | null;
+    assigneeAgentId?: string | null; dueAt?: string | null; now?: Date;
+  }): Promise<string> {
+    const id = randomUUID();
+    await this.db.query(
+      `INSERT INTO audit_logs (id, workspace_id, actor_id, action, resource_type, resource_id, outcome, metadata_json, created_at)
+       VALUES ($1,$2,$3,$4,'apex_decision',$5,$6,$7,$8)`,
+      [id, params.workspaceId, params.actorUserId, `apex.decision.${params.kind}`,
+       params.title.slice(0, 200),
+       params.kind === "failed" ? "failed" : "allowed",
+       JSON.stringify({ kind: params.kind, title: params.title.slice(0, 500),
+         jobType: params.jobType ?? null, score: params.score ?? null,
+         reason: params.reason?.slice(0, 1000) ?? null, jobId: params.jobId ?? null,
+         assigneeAgentId: params.assigneeAgentId ?? null, dueAt: params.dueAt ?? null }),
+       (params.now ?? new Date()).toISOString()],
+    );
+    return id;
+  }
+
+  /** Owner-recorded executive decision entry (info/recommendation/etc.). */
+  public async recordExecutiveDecision(params: {
+    workspaceId: string; actorUserId: string; kind: ApexDecisionKind;
+    title: string; jobType?: string; reason?: string; dueAt?: string; now?: Date;
+  }): Promise<{ id: string; kind: ApexDecisionKind }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    if (!params.title.trim()) throw new ValidationError("title is required");
+    const id = await this.recordDecision({ workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId, kind: params.kind, title: params.title.trim(),
+      jobType: params.jobType ?? null, reason: params.reason ?? null,
+      dueAt: params.dueAt ?? null, ...(params.now ? { now: params.now } : {}) });
+    return { id, kind: params.kind };
+  }
+
+  public async listDecisionHistory(params: {
+    workspaceId: string; actorUserId: string; limit?: number; kind?: ApexDecisionKind;
+  }): Promise<ApexDecisionEntry[]> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const limit = Math.max(1, Math.min(params.limit ?? 100, 500));
+    const res = await this.db.query<{ id: string; metadata_json: string; created_at: string }>(
+      `SELECT id, metadata_json, created_at FROM audit_logs
+       WHERE workspace_id = $1 AND resource_type = 'apex_decision'
+         AND ($3 IS NULL OR action = $3)
+       ORDER BY created_at DESC, id DESC LIMIT $2`,
+      [params.workspaceId, limit, params.kind ? `apex.decision.${params.kind}` : null],
+    );
+    return res.rows.map((r) => {
+      const m = JSON.parse(r.metadata_json) as Record<string, unknown>;
+      return { id: r.id, kind: m.kind as ApexDecisionKind, title: String(m.title ?? ""),
+        jobType: (m.jobType as string | null) ?? null,
+        score: typeof m.score === "number" ? m.score : null,
+        reason: (m.reason as string | null) ?? null,
+        jobId: (m.jobId as string | null) ?? null,
+        assigneeAgentId: (m.assigneeAgentId as string | null) ?? null,
+        dueAt: (m.dueAt as string | null) ?? null, createdAt: r.created_at };
+    });
+  }
+
+  /**
+   * Follow-ups due: proposed/authorized decisions with no later
+   * completed/failed entry for the same title, past dueAt (or older than
+   * staleAfterHours when no dueAt). Purely a report — never auto-executes.
+   */
+  public async listFollowUpsDue(params: {
+    workspaceId: string; actorUserId: string; now?: Date; staleAfterHours?: number;
+  }): Promise<ApexDecisionEntry[]> {
+    const history = await this.listDecisionHistory({
+      workspaceId: params.workspaceId, actorUserId: params.actorUserId, limit: 500 });
+    const nowMs = (params.now ?? new Date()).getTime();
+    const staleMs = Math.max(1, Math.min(params.staleAfterHours ?? 24, 24 * 30)) * 3600_000;
+    const settled = new Set<string>();
+    const due: ApexDecisionEntry[] = [];
+    for (const entry of history) { // newest first
+      const key = `${entry.title}::${entry.jobType ?? ""}`;
+      if (entry.kind === "completed" || entry.kind === "failed") { settled.add(key); continue; }
+      if ((entry.kind === "proposed" || entry.kind === "authorized") && !settled.has(key)) {
+        const dueMs = entry.dueAt ? Date.parse(entry.dueAt)
+          : Date.parse(entry.createdAt) + staleMs;
+        if (Number.isFinite(dueMs) && dueMs <= nowMs) due.push(entry);
+        settled.add(key); // only newest open entry per decision
+      }
+    }
+    return due;
+  }
+
+  /**
+   * Delegation (B-005): propose -> (approval) -> enqueue executable NEXUS
+   * job for an assignee agent. Without a consumable approval when required,
+   * stays `proposed` and nothing executes. Paid delegation is refused here
+   * (budget reservation flow owns paid work).
+   */
+  public async delegateDecision(params: {
+    workspaceId: string; actorUserId: string; title: string; jobType: string;
+    assigneeAgentId: string; rationale: string;
+    requiresApproval?: boolean; approvalId?: string; dueAt?: string; now?: Date;
+  }): Promise<{ status: "proposed_awaiting_approval" | "delegated" | "blocked_unverified";
+    jobId: string | null; decisionIds: string[] }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    if (!params.title.trim() || !params.assigneeAgentId.trim()) {
+      throw new ValidationError("title and assigneeAgentId are required");
+    }
+    const decisionIds: string[] = [];
+    decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId, kind: "proposed", title: params.title,
+      jobType: params.jobType, reason: params.rationale,
+      assigneeAgentId: params.assigneeAgentId, dueAt: params.dueAt ?? null,
+      ...(params.now ? { now: params.now } : {}) }));
+    if (!EXECUTABLE_JOB_TYPES.has(params.jobType)) {
+      decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId, kind: "unverified", title: params.title,
+        jobType: params.jobType, reason: `no registered handler for ${params.jobType}`,
+        assigneeAgentId: params.assigneeAgentId, ...(params.now ? { now: params.now } : {}) }));
+      return { status: "blocked_unverified", jobId: null, decisionIds };
+    }
+    if (params.requiresApproval) {
+      if (!params.approvalId || !this.governance) {
+        return { status: "proposed_awaiting_approval", jobId: null, decisionIds };
+      }
+      await this.governance.consumeApprovalForExecution({
+        workspaceId: params.workspaceId, approvalId: params.approvalId,
+        consumedBy: params.actorUserId, actionType: `apex:${params.jobType}`,
+        targetId: params.title,
+        payload: { assigneeAgentId: params.assigneeAgentId, rationale: params.rationale },
+      });
+      decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+        actorUserId: params.actorUserId, kind: "authorized", title: params.title,
+        jobType: params.jobType, assigneeAgentId: params.assigneeAgentId,
+        ...(params.now ? { now: params.now } : {}) }));
+    }
+    if (!this.nexus) {
+      throw new PolicyBlockedError(
+        "APEX delegation requires NexusOrchestrator wiring", "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const job = await this.nexus.submitJob({
+      workspaceId: params.workspaceId, jobType: params.jobType,
+      idempotencyKey: `apex-delegate:${params.workspaceId}:${params.jobType}:${params.title.slice(0, 60)}`,
+      payload: { title: params.title, rationale: params.rationale,
+        assigneeAgentId: params.assigneeAgentId, source: "apex_delegation" },
+      estimatedCostCents: 0, ...(params.now ? { now: params.now } : {}),
+    });
+    decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
+      actorUserId: params.actorUserId, kind: "completed", title: params.title,
+      jobType: params.jobType, jobId: job.id, assigneeAgentId: params.assigneeAgentId,
+      reason: "delegated job enqueued (execution outcome tracked by NEXUS)",
+      ...(params.now ? { now: params.now } : {}) }));
+    return { status: "delegated", jobId: job.id, decisionIds };
   }
 
   /**
@@ -243,41 +438,28 @@ export class ApexExecutiveEngine {
   }): Promise<{ id: string; anonymousMatterRef: string }> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
 
-    if (!/^LEX-[A-Z0-9]{2,}(?:-[A-Z0-9]{2,})*$/.test(params.anonymousMatterRef.trim())) {
-      throw new ValidationError(
-        "anonymousMatterRef must use anonymized format LEX-<CODE> (no client names)",
-      );
+    // C-016: single sanitized-summary boundary (enumerated fields only,
+    // strong PII scan, categories-only rejection). Designated-workspace
+    // check stays here because it is deployment configuration.
+    let summary: SanitizedLexSummary;
+    try {
+      summary = buildSanitizedLexSummary({ ...params }, LEX_HANDOFF_STATUSES);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "LEX summary rejected";
+      if (message.includes("PII")) {
+        throw new PolicyBlockedError(
+          `LEX handoff rejected: contains unredacted PII or privileged legal identifiers (${message.replace(/^.*\((.*)\)$/, "$1")})`,
+          "APPROVAL_REQUIRED", 403,
+        );
+      }
+      throw new ValidationError(message);
     }
-
-    if (!(LEX_HANDOFF_STATUSES as readonly string[]).includes(params.status.trim())) {
-      throw new ValidationError(
-        `status must be an enumerated LEX handoff code (${LEX_HANDOFF_STATUSES.join(", ")}); free text is rejected`,
-      );
-    }
-    if (params.requiredAction.trim().length > 140 || (params.uncertainties ?? "").length > 140) {
-      throw new ValidationError("requiredAction/uncertainties must be <= 140 chars (sanitized summary only)");
-    }
-    // C-016 designated-workspace boundary: when the owner designates LEX
-    // workspace ids, handoffs are accepted only there. Unset = designation
-    // pending (owner action); PII/name filters below still apply.
     const designated = (process.env.TRINITY_LEX_WORKSPACE_IDS ?? "")
       .split(",").map((v) => v.trim()).filter(Boolean);
     if (designated.length > 0 && !designated.includes(params.workspaceId)) {
       throw new PolicyBlockedError(
         "LEX handoff rejected: workspace is not a designated LEX-isolated workspace",
         "APPROVAL_REQUIRED", 403,
-      );
-    }
-    const combinedText = `${params.requiredAction} ${params.uncertainties ?? ""}`;
-    const pii = detectPii(combinedText);
-    // Name-like sequences (two+ consecutive Capitalized words) are rejected:
-    // a sanitized action never needs a person's name.
-    const nameLike = /(?:^|\s)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}(\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,})+/.test(combinedText);
-    if (pii.length > 0 || nameLike) {
-      throw new PolicyBlockedError(
-        `LEX handoff rejected: contains unredacted PII or privileged legal identifiers (${[...pii, ...(nameLike ? ["person_name"] : [])].join(", ")})`,
-        "APPROVAL_REQUIRED",
-        403,
       );
     }
 
@@ -291,20 +473,20 @@ export class ApexExecutiveEngine {
       [
         id,
         params.workspaceId,
-        params.anonymousMatterRef.trim(),
-        params.status.trim(),
+        summary.anonymousMatterRef,
+        summary.status,
         params.urgency,
-        params.verifiedDeadline ?? null,
-        params.requiredAction.trim(),
+        summary.verifiedDeadline,
+        summary.requiredAction,
         params.estimatedMinutes,
         params.confidenceLevel,
-        params.uncertainties?.trim() ?? "",
+        summary.uncertainties,
         params.actorUserId,
         nowIso,
       ],
     );
 
-    return { id, anonymousMatterRef: params.anonymousMatterRef.trim() };
+    return { id, anonymousMatterRef: summary.anonymousMatterRef };
   }
 
   public async generateBriefing(params: {
@@ -313,6 +495,10 @@ export class ApexExecutiveEngine {
     briefingType: "morning" | "end_of_day";
     language?: "es" | "en";
     now?: Date;
+    /** Model-backed narrative via governed ModelGateway. When requested,
+     * fails closed without a verified catalog/budget — never silently
+     * substitutes deterministic text labeled as model output. */
+    modelNarrative?: { maxCostCents: number; prepaidWalletVerified: boolean; idempotencyKey: string };
   }): Promise<ApexBriefingReport> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
     const language = params.language ?? "es";
@@ -402,9 +588,38 @@ export class ApexExecutiveEngine {
     priorities.sort((a, b) => b.score - a.score);
     priorities.forEach((p, i) => { p.rank = i + 1; });
 
+    let narrative: string | undefined;
+    let narrativeCostCents: number | undefined;
+    let narrativeSource: ApexBriefingReport["narrativeSource"] = "deterministic_real_state";
+    if (params.modelNarrative) {
+      if (!this.modelGateway || this.modelGateway.readiness().status !== "ready") {
+        throw new PolicyBlockedError(
+          "Model-backed APEX briefing requested but no verified model catalog is configured; fail-closed",
+          "TRANSPORT_UNCONFIGURED", 503);
+      }
+      const result = await this.modelGateway.execute({
+        workspaceId: params.workspaceId,
+        idempotencyKey: params.modelNarrative.idempotencyKey,
+        tier: "standard",
+        maxCostCents: Math.max(0, Math.min(params.modelNarrative.maxCostCents, 500)),
+        maxOutputTokens: 512,
+        prompt: `Redacta un resumen ejecutivo APEX en ${language === "es" ? "español" : "English"} `
+          + `usando SOLO estos datos verificados, sin inventar cifras: ${JSON.stringify({
+            executiveSummary, priorities: priorities.slice(0, 5),
+            alerts, verifiedFinancials: { collectedRevenueCents: pnl.collectedRevenueCents,
+              netProfitCents: pnl.netProfitCents } })}`,
+        prepaidWalletVerified: params.modelNarrative.prepaidWalletVerified,
+      });
+      narrative = result.text;
+      narrativeCostCents = result.actualCostCents;
+      narrativeSource = "model_gateway";
+    }
+
     return {
       priorities, alerts, proposedMissions,
-      narrativeSource: "deterministic_real_state" as const,
+      narrativeSource,
+      ...(narrative !== undefined ? { narrative } : {}),
+      ...(narrativeCostCents !== undefined ? { narrativeCostCents } : {}),
       briefingType: params.briefingType,
       language,
       workspaceId: params.workspaceId,

@@ -36,7 +36,7 @@ describe("Database Schema & Migration 3-Way Parity + RLS Security Certification"
     "utf8",
   );
 
-  it("maintains exact 87-table 3-way parity across Supabase SQL migrations, TypeScript schema.ts, and Python db.py", () => {
+  it("maintains exact 89-table 3-way parity across Supabase SQL migrations, TypeScript schema.ts, and Python db.py", () => {
     const migrationTables = extractTables(
       combinedMigrationsSql,
       /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?triapp\.([a-z_][a-z0-9_]*)/gi,
@@ -59,10 +59,10 @@ describe("Database Schema & Migration 3-Way Parity + RLS Security Certification"
     expect(tsTables.length).toBe(tsSet.size);
     expect(pyTables.length).toBe(pySet.size);
 
-    // Exact 87 canonical triapp tables (86 + prepaid_wallets, A-012)
-    expect(migrationSet.size).toBe(87);
-    expect(tsSet.size).toBe(87);
-    expect(pySet.size).toBe(87);
+    // Exact 89 canonical triapp tables (87 + rate_limit_buckets A-019 + device_push_tokens C-015)
+    expect(migrationSet.size).toBe(89);
+    expect(tsSet.size).toBe(89);
+    expect(pySet.size).toBe(89);
 
     // Exact set equality
     const sortedMigrations = [...migrationSet].sort();
@@ -115,7 +115,16 @@ describe("Database Schema & Migration 3-Way Parity + RLS Security Certification"
     }
 
     const missingRls = migrationTables.filter((t) => !rlsEnabledTables.has(t));
-    const missingPolicy = migrationTables.filter((t) => !policyTables.has(t));
+    // Global/platform tables (no workspace_id) are server-role only:
+    // RLS enabled with NO authenticated policy is the fail-closed design
+    // (same exemption list as scripts/phase2-db-schema-check.mjs).
+    const globalServerOnly = new Set([
+      "emergency_controls", "feature_flags", "mcp_servers",
+      "model_registry", "prepaid_wallets", "rate_limit_buckets",
+    ]);
+    const missingPolicy = migrationTables.filter(
+      (t) => !policyTables.has(t) && !globalServerOnly.has(t),
+    );
 
     expect(missingRls).toEqual([]);
     expect(missingPolicy).toEqual([]);

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
+import { clampPagination } from "../../db/pagination.js";
 import { AuthorizationError, ValidationError } from "../../errors/app-error.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
@@ -156,9 +157,10 @@ export class UniversalPlatformOpsService {
     workspaceId: string;
     actorUserId: string;
     limit?: number;
+    offset?: number;
   }): Promise<ExecutionTraceRecord[]> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
-    const limit = Math.min(100, Math.max(1, params.limit ?? 50));
+    const page = clampPagination(params.limit, params.offset, 50);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -172,8 +174,8 @@ export class UniversalPlatformOpsService {
       evidence_ref: string;
       recorded_at: string;
     }>(
-      `SELECT * FROM execution_traces WHERE workspace_id = $1 ORDER BY recorded_at DESC LIMIT $2`,
-      [params.workspaceId, limit],
+      `SELECT id, workspace_id, project_id, agent_id, capability_id, status, cost_cents, duration_ms, error_classification, evidence_ref, recorded_at FROM execution_traces WHERE workspace_id = $1 ORDER BY recorded_at DESC LIMIT $2 OFFSET $3`,
+      [params.workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((row) => ({
@@ -285,8 +287,11 @@ export class UniversalPlatformOpsService {
   public async listOssEvaluations(params: {
     workspaceId: string;
     actorUserId: string;
+    limit?: number;
+    offset?: number;
   }): Promise<OssEvaluationRecord[]> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const page = clampPagination(params.limit, params.offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -303,8 +308,8 @@ export class UniversalPlatformOpsService {
       rationale: string;
       evaluated_at: string;
     }>(
-      `SELECT * FROM oss_evaluations WHERE workspace_id = $1 ORDER BY evaluated_at DESC LIMIT 200`,
-      [params.workspaceId],
+      `SELECT id, workspace_id, name, repo_url, category, license, pinned_version, maintenance_score, security_score, compatibility_score, commercial_value_score, decision, rationale, evaluated_at FROM oss_evaluations WHERE workspace_id = $1 ORDER BY evaluated_at DESC LIMIT $2 OFFSET $3`,
+      [params.workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((row) => ({
@@ -400,8 +405,11 @@ export class UniversalPlatformOpsService {
   public async listComputeBenchmarks(params: {
     workspaceId: string;
     actorUserId: string;
+    limit?: number;
+    offset?: number;
   }): Promise<ComputeBenchmarkRecord[]> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const page = clampPagination(params.limit, params.offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -418,8 +426,8 @@ export class UniversalPlatformOpsService {
       approved_for_routing: boolean | number;
       benchmarked_at: string;
     }>(
-      `SELECT * FROM compute_benchmarks WHERE workspace_id = $1 ORDER BY benchmarked_at DESC LIMIT 200`,
-      [params.workspaceId],
+      `SELECT id, workspace_id, engine, model_name, reasoning_score, tool_call_accuracy_pct, structured_output_pct, latency_ms, memory_mb, estimated_cost_per_1k_cents, paid_gpu_required, owner_gpu_approved, approved_for_routing, benchmarked_at FROM compute_benchmarks WHERE workspace_id = $1 ORDER BY benchmarked_at DESC LIMIT $2 OFFSET $3`,
+      [params.workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((row) => ({

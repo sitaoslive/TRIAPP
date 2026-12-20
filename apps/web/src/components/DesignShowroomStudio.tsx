@@ -448,33 +448,34 @@ export function DesignShowroomStudio({
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginTop: 14 }}>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+        <label htmlFor="showroom-room" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
           Room
-          <select value={roomCategory} onChange={(e) => setRoomCategory(e.target.value)} style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}>
+          <select id="showroom-room" name="roomCategory" value={roomCategory} onChange={(e) => setRoomCategory(e.target.value)} style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}>
             {(catalogData?.rooms ?? ["Sala", "Comedor", "Dormitorio", "Estudio", "Garden"]).map((r) => (
               <option key={r} value={r}>{r}</option>
             ))}
           </select>
         </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+        <label htmlFor="showroom-style" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
           Style
-          <select value={style} onChange={(e) => setStyle(e.target.value)} style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}>
+          <select id="showroom-style" name="style" value={style} onChange={(e) => setStyle(e.target.value)} style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}>
             <option value="Orgánico moderno">Orgánico moderno</option>
             <option value="Minimalista">Minimalista</option>
           </select>
         </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+        <label htmlFor="showroom-concept" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
           Concept Tier
-          <select value={conceptTier} onChange={(e) => setConceptTier(e.target.value as "Esencial" | "Equilibrio" | "Signature")} style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}>
+          <select id="showroom-concept" name="conceptTier" value={conceptTier} onChange={(e) => setConceptTier(e.target.value as "Esencial" | "Equilibrio" | "Signature")} style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}>
             <option value="Esencial">Esencial</option>
             <option value="Equilibrio">Equilibrio</option>
             <option value="Signature">Signature</option>
           </select>
         </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+        <label htmlFor="showroom-budget" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
           Budget ({brandPreset === "only_home_demo" ? "COP" : "USD"})
           <input
-            type="number"
+            id="showroom-budget" name="budgetAmount" type="number" min={100} required
+            aria-describedby="showroom-budget-hint"
             value={budgetAmount}
             onChange={(e) => setBudgetAmount(Math.max(100, Number(e.target.value) || 0))}
             style={{ padding: 8, borderRadius: 6, background: "#1b202b", color: "#fff", border: "1px solid #303848" }}
@@ -487,9 +488,9 @@ export function DesignShowroomStudio({
           <input type="checkbox" checked={strictBudget} onChange={(e) => setStrictBudget(e.target.checked)} />
           Strict Budget Lock
         </label>
-        <label style={{ flex: 1, minWidth: 220, fontSize: 12 }}>Client notes
+        <label htmlFor="showroom-notes" style={{ flex: 1, minWidth: 220, fontSize: 12 }}>Client notes
         <input
-          type="text"
+          id="showroom-notes" name="styleNotes" type="text" maxLength={1000}
           placeholder="Client notes (e.g., luz cálida, roble, bouclé marfil)"
           value={styleNotes}
           onChange={(e) => setStyleNotes(e.target.value)}
@@ -505,7 +506,7 @@ export function DesignShowroomStudio({
         </button>
       </div>
 
-      <p role="status" aria-live="polite" style={{ marginTop: 12, fontSize: 13, color: "#cbd5e1" }}>{statusMessage}</p>
+      <p role="status" aria-live="polite" aria-busy={busy} style={{ marginTop: 12, fontSize: 13, color: "#cbd5e1" }}>{statusMessage}</p><span id="showroom-budget-hint" style={{ fontSize: 11, color: "#94a3b8" }}>Minimum 100; strict lock never exceeds it.</span>
 
       {recommendation && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginTop: 16 }}>
@@ -550,9 +551,9 @@ export function DesignShowroomStudio({
             {sessionId && (
               <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid #262e3d", display: "flex", flexDirection: "column", gap: 8 }}>
                 <strong style={{ fontSize: 13 }}>Convert to Customer 360 Lead (Consent-Gated)</strong>
-                <label>Customer full name<input type="text" autoComplete="name" placeholder="Customer full name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
-                <label>Customer email<input type="email" autoComplete="email" placeholder="Customer email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
-                <label>WhatsApp / Phone (optional)<input type="tel" autoComplete="tel" placeholder="WhatsApp / Phone (optional)" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
+                <label htmlFor="customer-name">Customer full name<input id="customer-name" name="customerName" type="text" required autoComplete="name" placeholder="Customer full name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
+                <label htmlFor="customer-email">Customer email<input id="customer-email" name="customerEmail" type="email" required autoComplete="email" placeholder="Customer email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
+                <label htmlFor="customer-phone">WhatsApp / Phone (optional)<input id="customer-phone" name="customerPhone" type="tel" autoComplete="tel" placeholder="WhatsApp / Phone (optional)" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} style={{ padding: 7, borderRadius: 6, background: "#111318", color: "#fff", border: "1px solid #303848", fontSize: 12 }} /></label>
                 <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
                   <input type="checkbox" checked={consentGranted} onChange={(e) => setConsentGranted(e.target.checked)} />
                   Customer granted explicit contact &amp; proposal consent
