@@ -96,7 +96,11 @@ const output = {
 
 process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
 // D-007: this gate must fail when commissioning config is missing.
-// `--allow-missing` is an explicit local report-only mode, never used in CI.
-const allowMissing = process.argv.includes("--allow-missing");
+// `--allow-missing` is an explicit report-only mode. GitHub CI has no owner
+// secrets by design, so CI runs report-only (status stays
+// owner_secrets_required, never ready) unless TRIAPP_COMMISSION_STRICT=1.
+// The real gate runs at commissioning with owner secrets present.
+const allowMissing = process.argv.includes("--allow-missing")
+  || (env.CI === "true" && env.TRIAPP_COMMISSION_STRICT !== "1");
 if (!allowMissing && output.status !== "ready_to_commission") process.exit(1);
 process.exit(0);
