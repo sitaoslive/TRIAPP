@@ -30,7 +30,7 @@ async function main() {
   }
 
   // 2. Compiled artifact live HTTP boot & fail-closed endpoint smoke test
-  const port = 19481;
+  const port = 20000 + Math.floor(Math.random() * 20000); // ephemeral-ish, avoids fixed-port collisions (D-024)
   const baseUrl = `http://127.0.0.1:${port}`;
   const childEnv = {
     ...process.env,
@@ -81,6 +81,13 @@ async function main() {
       throw new Error(`Expected 401 on unauthenticated /v1/workspaces, got ${unauthRes.status}`);
     }
 
+    const loginRes = await fetch(`${baseUrl}/v1/auth/login`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.invalid", password: "not-the-password" }),
+    });
+    if (![401, 503].includes(loginRes.status)) {
+      throw new Error(`Expected fail-closed 401/503 on owner login without valid credential, got ${loginRes.status}`);
+    }
     const readyRes = await fetch(`${baseUrl}/health/ready`);
     if (readyRes.status !== 503) {
       throw new Error(`Expected fail-closed 503 on /health/ready without DATABASE_URL, got ${readyRes.status}`);
@@ -96,6 +103,7 @@ async function main() {
         securityHeaders: { xContentType, xFrame },
         unauthenticatedBlocked401: true,
         unconfiguredDbFailClosed503: true,
+        ownerLoginFailClosed: loginRes.status,
       }),
     );
   } finally {

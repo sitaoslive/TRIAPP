@@ -23,7 +23,8 @@
     "start:api": "node apps/api/dist/index.js",
     "deploy:preflight": "node scripts/deploy-preflight.mjs",
     "commission:verify": "node scripts/commission-verify.mjs",
-    "backup:verify": "node scripts/backup-repo.mjs"
+    "backup:verify": "node scripts/backup-repo.mjs",
+    "backup:db": "node scripts/backup-db.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

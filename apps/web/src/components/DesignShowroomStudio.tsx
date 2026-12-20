@@ -112,7 +112,7 @@ export function DesignShowroomStudio({
     reader.onload = () => {
       setPhotoPreviewUrl(typeof reader.result === "string" ? reader.result : null);
       setPhotoRotation(0);
-      setStatusMessage("Room photo staged locally. Click Analyze Room to detect style & palette.");
+      setStatusMessage("Room photo staged locally only — it is NOT sent to the server. Analysis below is notes-based; vision provider is not commissioned (blocked, not faked).");
     };
     reader.readAsDataURL(file);
   };
@@ -362,7 +362,7 @@ export function DesignShowroomStudio({
 
       {/* Room Photo Prep & Vision Analysis */}
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 14, padding: 12, background: "#171b24", borderRadius: 10, border: "1px solid #262e3d" }}>
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} style={{ fontSize: 12 }} />
+        <input aria-label="Room photo (local preview only)" type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} style={{ fontSize: 12 }} />
         {photoPreviewUrl && (
           <>
             <img

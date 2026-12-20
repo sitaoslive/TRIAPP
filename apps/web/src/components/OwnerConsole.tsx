@@ -35,6 +35,10 @@ import {
   fetchWeeklyExecutiveReview,
   fetchWorkflowCatalog,
   fetchWorkspaces,
+  loginOwner,
+  saveOwnerSession,
+  loadOwnerSession,
+  clearOwnerSession,
   probeBackendHealth,
   runDueSkillSchedules,
   runGovernedProtocolCheck,
@@ -81,6 +85,28 @@ export function OwnerConsole() {
 
   // Ephemeral in-memory session state (never persisted to localStorage)
   const [bearerToken, setBearerToken] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  useEffect(() => {
+    const existing = loadOwnerSession();
+    if (existing) { setBearerToken(existing.token); setSessionExpiresAt(existing.expiresAtEpochMs); }
+  }, []);
+  const handleOwnerLogin = async () => {
+    setLoginError(null);
+    try {
+      const res = await loginOwner(API_BASE_URL, ownerEmail.trim(), ownerPassword);
+      const expiresAtEpochMs = Date.now() + res.expiresInSeconds * 1000;
+      saveOwnerSession({ token: res.token, expiresAtEpochMs, userId: res.userId });
+      setBearerToken(res.token); setSessionExpiresAt(expiresAtEpochMs); setOwnerPassword("");
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : "Login failed (fail-closed).");
+    }
+  };
+  const handleOwnerLogout = () => {
+    clearOwnerSession(); setBearerToken(""); setSessionExpiresAt(null); setOwnerPassword("");
+  };
   const [workspaceId, setWorkspaceId] = useState("");
   const [workspaces, setWorkspaces] = useState<WorkspaceListResponse["workspaces"]>([]);
   const [capabilities, setCapabilities] = useState<CapabilitySnapshotResponse["capabilities"] | null>(
@@ -182,7 +208,7 @@ export function OwnerConsole() {
   const handleLoadSkillTemplates = async () => {
     setActionError(null);
     if (!bearerToken.trim()) {
-      setActionError("Owner bearer token is required to load automation templates.");
+      setActionError("Owner login is required to load automation templates.");
       return;
     }
     try {
@@ -197,7 +223,7 @@ export function OwnerConsole() {
     setActionError(null);
     setPauseStatus(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and Workspace ID are required for Emergency Pause.");
+      setActionError("Owner login and Workspace ID are required for Emergency Pause.");
       return;
     }
     try {
@@ -238,7 +264,7 @@ export function OwnerConsole() {
     setActionError(null);
     setScheduleRunStatus(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and Workspace ID are required to run due schedules.");
+      setActionError("Owner login and Workspace ID are required to run due schedules.");
       return;
     }
     try {
@@ -252,7 +278,7 @@ export function OwnerConsole() {
   const handleLoadRenderReadiness = async () => {
     setActionError(null);
     if (!bearerToken.trim()) {
-      setActionError("Owner bearer token is required to inspect Render readiness.");
+      setActionError("Owner login is required to inspect Render readiness.");
       return;
     }
     try {
@@ -280,7 +306,7 @@ export function OwnerConsole() {
   const handleLoadWorkspaces = async () => {
     setActionError(null);
     if (!bearerToken.trim()) {
-      setActionError("Owner bearer token is required (fail-closed).");
+      setActionError("Owner login is required (fail-closed).");
       return;
     }
     try {
@@ -297,7 +323,7 @@ export function OwnerConsole() {
   const handleLoadCapabilities = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
     try {
@@ -363,7 +389,7 @@ export function OwnerConsole() {
   const handleRunSyntheticProbes = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
     try {
@@ -382,7 +408,7 @@ export function OwnerConsole() {
   const handleLoadApexBriefing = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
     try {
@@ -441,7 +467,7 @@ export function OwnerConsole() {
   const handleRunGovernedProtocol = async () => {
     setActionError(null);
     if (!bearerToken.trim() || !workspaceId.trim()) {
-      setActionError("Owner bearer token and workspaceId are required.");
+      setActionError("Owner login and workspaceId are required.");
       return;
     }
     try {
@@ -608,13 +634,19 @@ export function OwnerConsole() {
               is uncommissioned.
             </p>
             <div className="status-row">
-              <input
-                type="password"
-                placeholder="Owner Bearer Token (in-memory only)"
-                value={bearerToken}
-                onChange={(e) => setBearerToken(e.target.value)}
-                aria-label="Owner Bearer Token"
-              />
+              {bearerToken ? (
+                <>
+                  <span className="status-chip">Owner session active{sessionExpiresAt ? ` until ${new Date(sessionExpiresAt).toLocaleTimeString()}` : ""}</span>
+                  <button type="button" className="nav-btn" onClick={handleOwnerLogout}>Log out</button>
+                </>
+              ) : (
+                <>
+                  <input type="email" placeholder="Owner email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} aria-label="Owner email" autoComplete="username" />
+                  <input type="password" placeholder="Owner password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} aria-label="Owner password" autoComplete="current-password" />
+                  <button type="button" className="nav-btn" onClick={() => void handleOwnerLogin()}>Log in</button>
+                  {loginError && <span role="alert">{loginError}</span>}
+                </>
+              )}
               <input
                 type="text"
                 placeholder="Workspace ID"

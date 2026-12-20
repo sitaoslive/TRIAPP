@@ -25,7 +25,7 @@ function walk(dir, files = []) {
     const st = statSync(full);
     if (st.isDirectory()) {
       walk(full, files);
-    } else if (/\.(?:ts|tsx|js|mjs|cjs|json|sql|yml|yaml|md|py)$/.test(entry)) {
+    } else if (/(?:\.(?:ts|tsx|js|mjs|cjs|json|sql|yml|yaml|md|py|kt|kts|xml)|(?:^|\/)\.env\.example|docker-compose\.ya?ml)$/.test(entry)) {
       files.push(full);
     }
   }
@@ -41,7 +41,7 @@ for (const file of walk(REPO_ROOT)) {
   const content = readFileSync(file, "utf8");
   const lines = content.split(/\r?\n/);
 
-  const isProdSrc = /^(?:apps|packages|services)\/[^/]+\/src\//.test(rel);
+  const isProdSrc = /^(?:apps|packages|services)\/[^/]+\/(?:src|app\/src)\//.test(rel);
 
   lines.forEach((line, idx) => {
     for (const rule of SECRET_PATTERNS) {

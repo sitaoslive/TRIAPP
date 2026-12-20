@@ -20,10 +20,13 @@ for (const svc of requiredServices) {
   }
 }
 
-if (!content.includes("healthCheckPath: /health/live")) {
-  violations.push("trinity-api must define healthCheckPath: /health/live");
+if (!content.includes("healthCheckPath: /health/ready")) {
+  violations.push("trinity-api must define healthCheckPath: /health/ready");
 }
 
+for (const key of ["INTERNAL_WORKER_SECRET", "TRINITY_OWNER_PASSWORD_HASH", "TRINITY_CORS_ALLOWED_ORIGINS"]) {
+  if (!content.includes(`key: ${key}`)) violations.push(`render.yaml missing required env key: ${key}`);
+}
 if (!content.includes("sync: false")) {
   violations.push("Sensitive environment variables must use sync: false");
 }

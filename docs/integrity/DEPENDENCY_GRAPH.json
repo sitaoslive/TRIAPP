@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-19T17:34:36.166Z",
-  "headSha": "5d6b7ef",
-  "nodeCount": 87,
-  "edgeCount": 317,
+  "generatedAt": "2026-12-20T15:49:28.111Z",
+  "headSha": "2bc704e",
+  "nodeCount": 102,
+  "edgeCount": 370,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -23,12 +23,15 @@
     "apps/api/src/modules/agent-manager/semantic-cache.ts",
     "apps/api/src/modules/agent-manager/slash-commands.ts",
     "apps/api/src/modules/agents/agent-registry.ts",
+    "apps/api/src/modules/agents/agent-runtime.ts",
     "apps/api/src/modules/agents/team-delegation.ts",
     "apps/api/src/modules/apex/apex-executive-engine.ts",
     "apps/api/src/modules/assets/asset-service.ts",
+    "apps/api/src/modules/auth/platform.ts",
     "apps/api/src/modules/auth/token-service.ts",
     "apps/api/src/modules/capabilities/capability-store.ts",
     "apps/api/src/modules/cinema/cinema-service.ts",
+    "apps/api/src/modules/cinema/creative-studio.ts",
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
     "apps/api/src/modules/commerce/design-showroom.ts",
@@ -41,7 +44,13 @@
     "apps/api/src/modules/hermes/hermes-router.ts",
     "apps/api/src/modules/hermes/hermes-session-service.ts",
     "apps/api/src/modules/integrations/external-adapters.ts",
+    "apps/api/src/modules/integrations/ghl-adapter.ts",
     "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+    "apps/api/src/modules/integrations/http-client.ts",
+    "apps/api/src/modules/integrations/registry.ts",
+    "apps/api/src/modules/integrations/storage-adapter.ts",
+    "apps/api/src/modules/integrations/stripe-checkout.ts",
+    "apps/api/src/modules/integrations/telegram-bot.ts",
     "apps/api/src/modules/integrity/integrity-engine.ts",
     "apps/api/src/modules/intelligence/business-digital-twin.ts",
     "apps/api/src/modules/intelligence/context-compiler.ts",
@@ -55,12 +64,15 @@
     "apps/api/src/modules/memory/memory-service.ts",
     "apps/api/src/modules/missions/mission-engine.ts",
     "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+    "apps/api/src/modules/nexus/worker-runtime.ts",
     "apps/api/src/modules/platform/universal-platform-ops.ts",
     "apps/api/src/modules/proactive/proactive-evaluator.ts",
     "apps/api/src/modules/protocol/execution-protocol.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
     "apps/api/src/modules/revenue/acquisition-factory.ts",
+    "apps/api/src/modules/revenue/customer-journey.ts",
+    "apps/api/src/modules/revenue/profit-engine.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
     "apps/api/src/modules/skills/skill-factory.ts",
     "apps/api/src/modules/skills/skill-registry.ts",
@@ -70,7 +82,9 @@
     "apps/api/src/modules/webhooks/webhook-gateway.ts",
     "apps/api/src/modules/workflows/autonomous-scheduler.ts",
     "apps/api/src/modules/workflows/native-workflow-catalog.ts",
+    "apps/api/src/modules/workflows/workflow-executor.ts",
     "apps/api/src/modules/workspaces/workspace-service.ts",
+    "apps/api/src/modules/youtube/youtube-api-adapter.ts",
     "apps/api/src/modules/youtube/youtube-business-engine.ts",
     "apps/api/src/workers/render-cron-dispatcher.ts",
     "apps/web/src/app/layout.tsx",
@@ -90,6 +104,7 @@
     "services/python-worker/src/triapp_worker/db.py",
     "services/python-worker/src/triapp_worker/emergency.py",
     "services/python-worker/src/triapp_worker/finance.py",
+    "services/python-worker/src/triapp_worker/handlers.py",
     "services/python-worker/src/triapp_worker/logging_utils.py",
     "services/python-worker/src/triapp_worker/nexus_worker.py",
     "services/python-worker/src/triapp_worker/outbox.py"
@@ -227,6 +242,41 @@
     },
     {
       "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/integrations/ghl-adapter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/integrations/storage-adapter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/youtube/youtube-api-adapter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/cinema/creative-studio.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/revenue/profit-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/revenue/customer-journey.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
       "relation": "imports"
     },
@@ -308,6 +358,16 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/agents/agent-runtime.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/nexus/worker-runtime.ts",
       "relation": "imports"
     },
     {
@@ -428,6 +488,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/auth/token-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/auth/platform.ts",
       "relation": "imports"
     },
     {
@@ -677,6 +742,11 @@
     },
     {
       "from": "apps/api/src/index.ts",
+      "to": "apps/api/src/http/server.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/index.ts",
       "to": "apps/api/src/logging/logger.ts",
       "relation": "imports"
     },
@@ -718,6 +788,11 @@
     {
       "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
       "to": "apps/api/src/modules/agent-manager/semantic-cache.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
       "relation": "imports"
     },
     {
@@ -776,6 +851,36 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/modules/tools/tool-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/agents/team-delegation.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -831,6 +936,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/apex/apex-executive-engine.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/assets/asset-service.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -843,6 +953,11 @@
     {
       "from": "apps/api/src/modules/assets/asset-service.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/auth/platform.ts",
+      "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
     {
@@ -896,8 +1011,33 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/cinema/providers.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/cinema/providers.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/providers.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "to": "apps/api/src/modules/integrations/telegram-bot.ts",
       "relation": "imports"
     },
     {
@@ -991,6 +1131,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/events/outbox-service.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/financial/financial-governor.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1061,6 +1206,21 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/integrations/external-adapters.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/ghl-adapter.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/ghl-adapter.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1068,6 +1228,31 @@
     {
       "from": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/http-client.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/storage-adapter.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/storage-adapter.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
       "relation": "imports"
     },
     {
@@ -1291,6 +1476,21 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/platform/universal-platform-ops.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1377,6 +1577,11 @@
     },
     {
       "from": "apps/api/src/modules/providers/model-gateway.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/model-gateway.ts",
       "to": "apps/api/src/modules/control/emergency-controls.ts",
       "relation": "imports"
     },
@@ -1413,6 +1618,26 @@
     {
       "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/customer-journey.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/customer-journey.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/profit-engine.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/profit-engine.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
       "relation": "imports"
     },
     {
@@ -1497,7 +1722,17 @@
     },
     {
       "from": "apps/api/src/modules/tools/tool-gateway.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/tools/tool-gateway.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/tools/tool-gateway.ts",
+      "to": "apps/api/src/logging/logger.ts",
       "relation": "imports"
     },
     {
@@ -1576,6 +1811,26 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "to": "apps/api/src/modules/workflows/autonomous-scheduler.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "to": "apps/api/src/modules/workflows/native-workflow-catalog.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/workspaces/workspace-service.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1583,6 +1838,16 @@
     {
       "from": "apps/api/src/modules/workspaces/workspace-service.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/youtube/youtube-api-adapter.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/youtube/youtube-api-adapter.ts",
+      "to": "apps/api/src/modules/integrations/http-client.ts",
       "relation": "imports"
     },
     {
@@ -1656,6 +1921,16 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/workers/render-cron-dispatcher.ts",
+      "to": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/web/src/app/page.tsx",
       "to": "apps/web/src/components/OwnerConsole.tsx",
       "relation": "imports"
@@ -1663,6 +1938,11 @@
     {
       "from": "apps/web/src/app/showroom/page.tsx",
       "to": "apps/web/src/components/DesignShowroomStudio.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/app/showroom/page.tsx",
+      "to": "apps/web/src/lib/api-client.ts",
       "relation": "imports"
     },
     {

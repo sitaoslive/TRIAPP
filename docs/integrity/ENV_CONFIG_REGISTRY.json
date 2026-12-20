@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T17:34:36.166Z",
-  "headSha": "5d6b7ef",
-  "variableCount": 77,
+  "generatedAt": "2026-12-20T15:49:28.111Z",
+  "headSha": "2bc704e",
+  "variableCount": 92,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -540,6 +540,111 @@
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "INTERNAL_WORKER_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_CORS_ALLOWED_ORIGINS",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_PLATFORM_ADMIN_USER_IDS",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_OWNER_EMAIL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_OWNER_USER_ID",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_OWNER_PASSWORD_HASH",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "STRIPE_CHECKOUT_SUCCESS_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "STRIPE_CHECKOUT_CANCEL_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "STRIPE_ALLOW_LIVE",
+      "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "YOUTUBE_ACCESS_TOKEN",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "YOUTUBE_REFRESH_TOKEN",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "OMNIROUTE_VERIFIED_MODELS_JSON",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_VERIFIED_MODELS_JSON",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "HERMES_WEBHOOK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "python_worker"
+    },
+    {
+      "name": "OUTBOX_SINK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
       "layer": "backend_api"
     }
   ]

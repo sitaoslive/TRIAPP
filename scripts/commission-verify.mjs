@@ -102,11 +102,15 @@ const output = {
   renderFailoverBackup: {
     enabled: n8nBackupEnabled,
     webhookConfigured: n8nBackupUrlConfigured,
-    mode: n8nBackupEnabled && n8nBackupUrlConfigured ? "armed_emergency_backup_only" : "disabled_render_only",
+    mode: n8nBackupEnabled && n8nBackupUrlConfigured ? "ignored_zero_n8n_runtime" : "disabled_render_only",
   },
   subsystems: report,
   checkedAt: new Date().toISOString(),
 };
 
 process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
+// D-007: this gate must fail when commissioning config is missing.
+// `--allow-missing` is an explicit local report-only mode, never used in CI.
+const allowMissing = process.argv.includes("--allow-missing");
+if (!allowMissing && output.status !== "ready_to_commission") process.exit(1);
 process.exit(0);

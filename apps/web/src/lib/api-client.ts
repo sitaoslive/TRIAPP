@@ -1598,3 +1598,47 @@ export async function convertShowroomToLeadAndOrder(
     };
   };
 }
+
+export interface OwnerLoginResponse { token: string; tokenType: string; expiresInSeconds: number; userId: string }
+
+/** A-003/C-010: owner login against env-configured server credential. Fail-closed. */
+export async function loginOwner(apiBaseUrl: string, email: string, password: string): Promise<OwnerLoginResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/auth/login`, {
+    method: "POST", cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error(`Owner login failed with HTTP ${res.status}`);
+  return (await res.json()) as OwnerLoginResponse;
+}
+
+const SESSION_KEY = "triapp.owner.session";
+export interface OwnerSession { token: string; expiresAtEpochMs: number; userId: string }
+export function saveOwnerSession(session: OwnerSession): void {
+  try { window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* in-memory only */ }
+}
+export function loadOwnerSession(nowEpochMs: number = Date.now()): OwnerSession | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as OwnerSession;
+    if (!parsed.token || parsed.expiresAtEpochMs <= nowEpochMs) { clearOwnerSession(); return null; }
+    return parsed;
+  } catch { return null; }
+}
+export function clearOwnerSession(): void {
+  try { window.sessionStorage.removeItem(SESSION_KEY); } catch { /* noop */ }
+}
+
+/** A-018/C-013: public showroom share resolve — share token only, no bearer/workspace. */
+export async function resolveShowroomShare(apiBaseUrl: string, shareToken: string): Promise<{ share: unknown }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await fetch(`${normalized}/v1/showroom/shares/resolve`, {
+    method: "POST", cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ shareToken }),
+  });
+  if (!res.ok) throw new Error(`Share resolve failed with HTTP ${res.status}`);
+  return (await res.json()) as { share: unknown };
+}
