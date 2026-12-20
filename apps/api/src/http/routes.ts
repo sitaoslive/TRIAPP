@@ -7,7 +7,7 @@ import {
   MissionContractSchema,
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
-import { AuthorizationError, PolicyBlockedError, ValidationError } from "../errors/app-error.js";
+import { AuthorizationError, NotFoundError, PolicyBlockedError, ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
 import {
@@ -95,6 +95,14 @@ import type { VoiceSessionService } from "../modules/voice/voice-session-service
 import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansion-service.js";
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
+import {
+  DigitalRevenueEngine, KDP_PIPELINE_STAGES, PortfolioFinance, assessOpportunity,
+  buildPilotCatalogue, generateAiDisclosure, importKdpReportCsv, reconcileKdpReport,
+} from "../modules/revenue-engine/index.js";
+import {
+  ALL_STRATEGIES, DEFAULT_RISK_LIMITS, QuantError, QuantService, analyzePerformance,
+  createBotAdapters, environmentOf, runBacktest, type RiskLimits,
+} from "../modules/quant/index.js";
 import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
 
 const CreateWorkspaceBodySchema = z
@@ -1169,6 +1177,10 @@ export interface CoreRouteServices {
   designShowroom: DesignShowroomService;
   pushTokens: PushTokenService;
   wealthExpansion: WealthAndExpansionService;
+  /** Partition D (optional injection; in-memory fail-closed defaults otherwise). */
+  revenueEngine?: DigitalRevenueEngine;
+  quant?: QuantService;
+  quantRiskLimits?: RiskLimits;
   platformOps: UniversalPlatformOpsService;
   integrations: {
     ghl: GhlRestV2Adapter;
@@ -1223,6 +1235,1404 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       `Action "${params.actionType}" requires a consumable owner approval (approvalId)`,
       "APPROVAL_REQUIRED", 403);
   };
+  // ---------------------------------------------------------------------
+  // Partition D: Digital Revenue Engine + TRINITY QUANT integration.
+  // Services are injectable (persistence wiring lands via snapshot/restore
+  // in the migrations partition); defaults are in-memory and fail-closed:
+  // quant starts in paper with live disabled and an empty order universe,
+  // revenue spend caps default to 0 under the USD 5/day prepaid ceiling.
+  // Every route is workspace-scoped; publish/spend/mode-escalation actions
+  // go through requireApprovalOrOwnerDirect exactly like existing routes.
+  // ---------------------------------------------------------------------
+  const revenueEngine = services.revenueEngine ?? new DigitalRevenueEngine();
+  const quantRiskLimits: RiskLimits = services.quantRiskLimits ?? DEFAULT_RISK_LIMITS;
+  const quant = services.quant ?? new QuantService({ riskLimits: quantRiskLimits });
+  const RQ_WS = z.string().min(1);
+  const RQ_ACTOR = z.enum(["owner", "ai", "system"]).optional();
+  const RQ_APPROVAL = z.string().min(1).optional();
+  const BUSINESS_TYPE_IDS = [
+    "kdp_publishing", "digital_printables", "business_templates",
+    "ai_automation_packages", "ebooks_guides", "creative_asset_licensing",
+    "website_framer_templates", "digital_courses", "design_bundles",
+    "crm_workflow_templates", "print_on_demand", "micro_saas",
+    "digital_memberships", "affiliate_publishing", "subscription_asset_library",
+    "niche_newsletters", "resource_directories", "white_label_tools",
+    "industry_ai_assistants", "b2b_licensing",
+  ] as const;
+  const BRAND_IDS = [
+    "TRINITY_PRESS", "TRINITY_DIGITAL", "TRINITY_ASSETS", "TRINITY_ACADEMY",
+    "TRINITY_AUTOMATE", "TRINITY_LABS", "TRINITY_GOODS", "TRINITY_MEDIA",
+  ] as const;
+  const MARKETPLACE_IDS = [
+    "kdp", "etsy", "gumroad", "payhip", "shopify", "own_store",
+    "printful", "printify", "framer", "affiliates",
+  ] as const;
+  const rqViewer = async (ctx: { req: Parameters<typeof services.auth.authenticateRequest>[0]; url: URL }) => {
+    const principal = services.auth.authenticateRequest(ctx.req);
+    const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+    await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+    return { principal, workspaceId };
+  };
+  const rqQuant = async <T>(fn: () => Promise<T> | T): Promise<T> => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof QuantError) {
+        if (/FORBIDDEN|NOT_ENABLED|HALT/.test(err.code)) {
+          throw new PolicyBlockedError(err.message, "APPROVAL_REQUIRED", 403, { quantCode: err.code });
+        }
+        if (/NOT_FOUND/.test(err.code)) throw new NotFoundError(err.message);
+        throw new ValidationError(err.message, { quantCode: err.code });
+      }
+      throw err;
+    }
+  };
+  /** Owner-only quant/revenue control: non-owner role OR declared AI/system actor is rejected. */
+  const rqRequireOwnerActor = async (
+    workspaceId: string, actorUserId: string, actorKind: string | undefined, action: string,
+  ): Promise<void> => {
+    await services.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "owner");
+    if (actorKind !== undefined && actorKind !== "owner") {
+      throw new PolicyBlockedError(
+        `AI/agent actors cannot ${action}; owner action required`,
+        "APPROVAL_REQUIRED", 403, { actorKind },
+      );
+    }
+  };
+  /** exactOptionalPropertyTypes: drop undefined optionals (deep) before service calls. */
+  const rqClean = <T>(value: unknown): T => {
+    if (Array.isArray(value)) return value.map((v: unknown) => rqClean(v)) as T;
+    if (value !== null && typeof value === "object" && !(value instanceof Date)) {
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>)
+          .filter(([, v]) => v !== undefined)
+          .map(([k, v]) => [k, rqClean(v)]),
+      ) as T;
+    }
+    return value as T;
+  };
+  const rqGate = requireApprovalOrOwnerDirect;
+  const quantStatusPayload = () => ({
+    mode: quant.mode(),
+    liveEnabled: quant.liveEnabled(),
+    broker: quant.brokerStatus(),
+    halts: quant.emergency.list(),
+    orderRoutingConfigured:
+      quantRiskLimits.universe.length > 0 &&
+      quantRiskLimits.sessionUtcHours.length > 0 &&
+      quantRiskLimits.authorizedAccounts.length > 0 &&
+      quantRiskLimits.authorizedStrategies.length > 0,
+    note: "Paper is the default; live requires owner authorization + certification + risk config + configured broker. Simulated results are never live revenue.",
+  });
+
+  interface RqCommandResult {
+    intent: string; language: "es" | "en"; workspaceId: string;
+    executedDeterministically: boolean; summary: string;
+    data: Record<string, unknown>;
+  }
+  /**
+   * Natural-language revenue/quant intents (ES/EN) mapped to real service
+   * calls. Ambiguous publish/spend/live-trade language never authorizes
+   * anything: it returns REQUIRES_OWNER_APPROVAL without side effects.
+   */
+  const handleRevenueQuantCommand = async (params: {
+    workspaceId: string; actorUserId: string; command: string;
+  }): Promise<RqCommandResult | null> => {
+    const normalized = params.command.trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const language: "es" | "en" =
+      /\b(cual|cuanto|negocios|rentables|prepara|libro|colorear|convierte|imprimible|pagos|pendientes|pausa|riesgo|cuantitativo|ganancias)\b/.test(normalized)
+        ? "es" : "en";
+    const base = { language, workspaceId: params.workspaceId };
+    const isQuant = /\b(quant|trading|paper trading|backtest|estrategia cuantitativa)\b/.test(normalized);
+    const isRevenue = /\b(revenue|businesses|negocios|coloring|colorear|printable|imprimible|payouts?|pagos|royalt|regalias|kdp|marketplace)\b/.test(normalized);
+    if (!isQuant && !isRevenue) return null;
+    await services.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "member");
+
+    if (/\b(publish|publica|publicar|spend|gasta|gastar|live trade|opera en vivo|trading en vivo|buy now|sell now|compra ahora|vende ahora)\b/.test(normalized)) {
+      return {
+        ...base, intent: "REQUIRES_OWNER_APPROVAL", executedDeterministically: false,
+        summary: language === "es"
+          ? "Publicar, gastar u operar en vivo nunca se autoriza por un comando ambiguo: requiere aprobación explícita del owner (approvalId) en la ruta correspondiente. No se ejecutó nada."
+          : "Publishing, spending, or live trading is never authorized by an ambiguous command: it requires explicit owner approval (approvalId) on the dedicated route. Nothing was executed.",
+        data: { command: params.command.trim(), sideEffects: "none" },
+      };
+    }
+    if (isQuant && /\b(pause|pausa|deten|stop|kill|halt)\b/.test(normalized)) {
+      await rqRequireOwnerActor(params.workspaceId, params.actorUserId, undefined, "pause quant");
+      const halt = quant.emergency.pause("global", "*", `Command: ${params.command.trim()}`, {
+        kind: "owner", id: params.actorUserId,
+      });
+      return {
+        ...base, intent: "QUANT_PAUSE", executedDeterministically: true,
+        summary: language === "es"
+          ? `Quant pausado globalmente (modo ${quant.mode()}). Solo el owner puede reanudar.`
+          : `Quant paused globally (mode ${quant.mode()}). Only the owner can resume.`,
+        data: { halt, status: quantStatusPayload() },
+      };
+    }
+    if (isQuant && /\b(risk|riesgo|limites|limits)\b/.test(normalized)) {
+      return {
+        ...base, intent: "QUANT_RISK_POLICY", executedDeterministically: true,
+        summary: language === "es"
+          ? `Política de riesgo activa: máx. orden ${quantRiskLimits.maxOrderNotional}, pérdida diaria máx. ${quantRiskLimits.maxDailyLoss}, universo ${quantRiskLimits.universe.length} símbolos (vacío = fail-closed).`
+          : `Active risk policy: max order ${quantRiskLimits.maxOrderNotional}, max daily loss ${quantRiskLimits.maxDailyLoss}, universe ${quantRiskLimits.universe.length} symbols (empty = fail-closed).`,
+        data: { riskLimits: quantRiskLimits, status: quantStatusPayload() },
+      };
+    }
+    if (isQuant) {
+      const wantsBacktest = /\b(backtest|research|investigacion|investiga)\b/.test(normalized);
+      return {
+        ...base,
+        intent: wantsBacktest ? "QUANT_RESEARCH" : "QUANT_STATUS",
+        executedDeterministically: true,
+        summary: language === "es"
+          ? `Quant en modo ${quant.mode()} (live ${quant.liveEnabled() ? "habilitado" : "deshabilitado"}), ${quant.strategies().length} estrategias, P&L simulado ${quant.ledger.summary().netTradingPnl}. ${wantsBacktest ? "Un backtest requiere barras determinísticas suministradas vía POST /v1/quant/backtest; no se fabrican datos de mercado." : ""}`
+          : `Quant mode ${quant.mode()} (live ${quant.liveEnabled() ? "enabled" : "disabled"}), ${quant.strategies().length} strategies, simulated P&L ${quant.ledger.summary().netTradingPnl}. ${wantsBacktest ? "A backtest needs supplied deterministic bars via POST /v1/quant/backtest; no market data is fabricated." : ""}`,
+        data: {
+          status: quantStatusPayload(), strategies: quant.strategies(),
+          ledger: quant.ledger.summary(), orders: quant.orders.list(),
+          ...(wantsBacktest ? { requiresSuppliedBars: true, backtestRoute: "POST /v1/quant/backtest" } : {}),
+        },
+      };
+    }
+    if (/\b(coloring|colorear)\b/.test(normalized)) {
+      const pilots = buildPilotCatalogue().filter((p) => p.kind === "coloring_book");
+      return {
+        ...base, intent: "REVENUE_COLORING_BOOK_SPEC", executedDeterministically: true,
+        summary: language === "es"
+          ? `${pilots.length} especificaciones piloto de libros para colorear listas (SAMPLE, no publicables). Crear el proyecto KDP requiere businessId, título y autor vía POST /v1/revenue/kdp/projects.`
+          : `${pilots.length} coloring-book pilot specs ready (SAMPLE, not publishable). Creating the KDP project needs businessId, title, and author via POST /v1/revenue/kdp/projects.`,
+        data: { pilots, projects: revenueEngine.kdp.listProjects(params.workspaceId) },
+      };
+    }
+    if (/\b(printable|imprimible)\b/.test(normalized)) {
+      const pilots = buildPilotCatalogue().filter((p) => p.kind === "printable_collection");
+      return {
+        ...base, intent: "REVENUE_PRINTABLE_SPEC", executedDeterministically: true,
+        summary: language === "es"
+          ? `${pilots.length} especificaciones de imprimibles listas. Convertir un activo requiere su asset/product id registrado; no se fabrica la conversión.`
+          : `${pilots.length} printable specs ready. Converting an asset requires its registered asset/product id; no conversion is fabricated.`,
+        data: { pilots, products: revenueEngine.products.listProducts(params.workspaceId) },
+      };
+    }
+    if (/\b(payout|pagos pendientes|pending|pendientes|royalt|regalias)\b/.test(normalized)) {
+      const outstanding = revenueEngine.finance.outstandingRoyalties(params.workspaceId);
+      const total = outstanding.reduce((sum, o) => sum + o.outstandingMinor, 0);
+      return {
+        ...base, intent: "REVENUE_PENDING_PAYOUTS", executedDeterministically: true,
+        summary: language === "es"
+          ? `Regalías ganadas sin pagar: ${total} unidades menores (${outstanding.length} monedas). Sin reportes importados, el saldo verificado es 0.`
+          : `Earned-but-unpaid royalties: ${total} minor units across ${outstanding.length} currencies. With no imported reports, the verified balance is 0.`,
+        data: { outstanding },
+      };
+    }
+    // Profitable businesses / portfolio status (default revenue intent).
+    const businesses = revenueEngine.businesses.listBusinesses(params.workspaceId);
+    const report = revenueEngine.finance.report({
+      workspaceId: params.workspaceId, basis: "actual",
+      fromMonth: "2020-01", toMonth: "2030-12",
+    });
+    const pnl = await services.commerce.computeVerifiedProfitLoss(params.workspaceId);
+    const ranked = [...report.byBusiness].sort((a, b) => b.netMinor - a.netMinor);
+    return {
+      ...base, intent: "REVENUE_PORTFOLIO_STATUS", executedDeterministically: true,
+      summary: language === "es"
+        ? `${businesses.length} negocios registrados; ingresos cobrados verificados ${pnl.collectedRevenueCents}¢ (USD 0 hasta ventas reales). ${ranked.length ? `Mejor neto registrado: ${ranked[0]?.groupKey} ${ranked[0]?.netMinor} unidades menores.` : "Sin entradas financieras reales todavía."}`
+        : `${businesses.length} businesses registered; verified collected revenue ${pnl.collectedRevenueCents}¢ (USD 0 until real sales). ${ranked.length ? `Best recorded net: ${ranked[0]?.groupKey} ${ranked[0]?.netMinor} minor units.` : "No real finance entries yet."}`,
+      data: { businesses, report, verifiedProfitLoss: pnl },
+    };
+  };
+
+  const revenueQuantRoutes: RouteDefinition[] = [
+    // ---- Revenue: catalogue + businesses ----
+    {
+      method: "GET",
+      path: "/v1/revenue/business-types",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        const priority = ctx.url.searchParams.get("priority") ?? undefined;
+        if (priority !== undefined && !["P0", "P1", "P2"].includes(priority)) {
+          throw new ValidationError("priority must be P0, P1, or P2");
+        }
+        sendJson(ctx.res, 200, {
+          workspaceId,
+          businessTypes: revenueEngine.businesses.listBusinessTypes(
+            priority as "P0" | "P1" | "P2" | undefined,
+          ),
+          brands: revenueEngine.businesses.listBrands(),
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/overview",
+      handler: async (ctx) => {
+        const { principal, workspaceId } = await rqViewer(ctx);
+        const fromMonth = ctx.url.searchParams.get("fromMonth") ?? "2020-01";
+        const toMonth = ctx.url.searchParams.get("toMonth") ?? "2030-12";
+        const [pnl, approvals] = await Promise.all([
+          services.commerce.computeVerifiedProfitLoss(workspaceId),
+          services.governance.listApprovals({ workspaceId, actorUserId: principal.userId, status: "pending" }),
+        ]);
+        sendJson(ctx.res, 200, {
+          workspaceId,
+          verifiedRevenueCents: pnl.collectedRevenueCents,
+          verifiedProfitLoss: pnl,
+          businesses: revenueEngine.businesses.listBusinesses(workspaceId),
+          financeActual: revenueEngine.finance.report({
+            workspaceId, basis: "actual", fromMonth, toMonth,
+          }),
+          outstandingRoyalties: revenueEngine.finance.outstandingRoyalties(workspaceId),
+          marketplaces: revenueEngine.marketplaces.listDefinitions().map((definition) => ({
+            definition,
+            connection: revenueEngine.marketplaces.getConnection(workspaceId, definition.id),
+          })),
+          pendingApprovals: approvals,
+          honesty: "Verified revenue stays USD 0 until real collected sales exist; forecasts are reported separately and never mixed with actuals.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/businesses",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          businesses: revenueEngine.businesses.listBusinesses(workspaceId),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/businesses",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, typeId: z.enum(BUSINESS_TYPE_IDS),
+          name: z.string().min(1).max(160), brandId: z.enum(BRAND_IDS).optional(),
+          automationMode: z.enum(["supervised", "controlled", "advanced"]).optional(),
+          dailySpendCapMinor: z.number().int().nonnegative().max(500).optional(),
+          monthlySpendCapMinor: z.number().int().nonnegative().optional(),
+          currency: z.string().length(3).optional(), notes: z.string().max(2000).optional(),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const escalated = (body.automationMode !== undefined && body.automationMode !== "supervised") ||
+          (body.dailySpendCapMinor ?? 0) > 0 || (body.monthlySpendCapMinor ?? 0) > 0;
+        let authorization: string | undefined;
+        if (escalated) {
+          authorization = await rqGate({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+            actionType: "revenue.business.create_escalated", targetId: body.name,
+            payload: { typeId: body.typeId, automationMode: body.automationMode ?? "supervised", dailySpendCapMinor: body.dailySpendCapMinor ?? 0 },
+            maxCostCents: body.dailySpendCapMinor ?? 0,
+          });
+        }
+        const business = revenueEngine.businesses.createBusiness({
+          workspaceId: body.workspaceId, typeId: body.typeId, name: body.name,
+          ...(body.brandId ? { brandId: body.brandId } : {}),
+          ...(body.automationMode ? { automationMode: body.automationMode } : {}),
+          ...(body.dailySpendCapMinor !== undefined ? { dailySpendCapMinor: body.dailySpendCapMinor } : {}),
+          ...(body.monthlySpendCapMinor !== undefined ? { monthlySpendCapMinor: body.monthlySpendCapMinor } : {}),
+          ...(body.currency ? { currency: body.currency } : {}),
+          ...(body.notes ? { notes: body.notes } : {}),
+        });
+        sendJson(ctx.res, 201, { business, ...(authorization ? { authorization } : {}) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/businesses/detail",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        const businessId = requireQueryParam(ctx.url, "businessId");
+        sendJson(ctx.res, 200, {
+          business: revenueEngine.businesses.getBusiness(workspaceId, businessId),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/businesses/pause",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1), reason: z.string().min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 200, {
+          business: revenueEngine.businesses.pauseBusiness(body.workspaceId, body.businessId, body.reason),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/businesses/emergency-stop",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1), reason: z.string().min(1),
+          actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "emergency-stop a business");
+        sendJson(ctx.res, 200, {
+          business: revenueEngine.businesses.emergencyStopBusiness(body.workspaceId, body.businessId, body.reason),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/businesses/resume",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1), actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "resume a business");
+        sendJson(ctx.res, 200, {
+          business: revenueEngine.businesses.resumeBusiness(body.workspaceId, body.businessId),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/businesses/archive",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1), reason: z.string().min(1),
+          actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "archive a business");
+        sendJson(ctx.res, 200, {
+          business: revenueEngine.businesses.archiveBusiness(body.workspaceId, body.businessId, body.reason),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/businesses/mode",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1),
+          mode: z.enum(["supervised", "controlled", "advanced"]),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        let authorization: string | undefined;
+        if (body.mode !== "supervised") {
+          authorization = await rqGate({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+            actionType: "revenue.business.mode_escalation", targetId: body.businessId,
+            payload: { businessId: body.businessId, mode: body.mode },
+          });
+        }
+        sendJson(ctx.res, 200, {
+          business: revenueEngine.businesses.setAutomationMode(body.workspaceId, body.businessId, body.mode),
+          ...(authorization ? { authorization } : {}),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/businesses/budget",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1),
+          dailySpendCapMinor: z.number().int().nonnegative().max(500),
+          monthlySpendCapMinor: z.number().int().nonnegative(),
+          currency: z.string().length(3).optional(),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const current = revenueEngine.businesses.getBusiness(body.workspaceId, body.businessId);
+        let authorization: string | undefined;
+        if (body.dailySpendCapMinor > current.budget.dailySpendCapMinor ||
+            body.monthlySpendCapMinor > current.budget.monthlySpendCapMinor) {
+          authorization = await rqGate({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+            actionType: "revenue.business.budget_increase", targetId: body.businessId,
+            payload: { businessId: body.businessId, dailySpendCapMinor: body.dailySpendCapMinor, monthlySpendCapMinor: body.monthlySpendCapMinor },
+            maxCostCents: body.dailySpendCapMinor,
+          });
+        }
+        sendJson(ctx.res, 200, {
+          business: revenueEngine.businesses.setBudget(body.workspaceId, body.businessId, {
+            dailySpendCapMinor: body.dailySpendCapMinor,
+            monthlySpendCapMinor: body.monthlySpendCapMinor,
+            ...(body.currency ? { currency: body.currency } : {}),
+          }),
+          ...(authorization ? { authorization } : {}),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/opportunity/assess",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const evidence = z.object({
+          source: z.string().min(1), ref: z.string().min(1),
+          observedAt: z.string().min(1), note: z.string().optional(),
+        }).strict();
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1), title: z.string().min(1).max(200),
+          criteria: z.array(z.object({
+            key: z.string().min(1), score: z.number().min(0).max(100),
+            confidence: z.number().min(0).max(1), evidence: z.array(evidence),
+          }).strict()).min(1),
+          weights: z.record(z.string(), z.number().positive()).optional(),
+          compliance: z.object({
+            status: z.enum(["pass", "fail", "unknown"]),
+            checks: z.array(z.string()), evidence: z.array(evidence),
+          }).strict(),
+          budget: z.object({
+            estimatedSetupCostMinor: z.number().int().nonnegative(),
+            availableBudgetMinor: z.number().int().nonnegative(),
+            currency: z.string().length(3),
+          }).strict(),
+          scenarios: z.object({
+            unitsPerMonth: z.object({
+              conservative: z.number().int().nonnegative(),
+              base: z.number().int().nonnegative(),
+              optimistic: z.number().int().nonnegative(),
+            }).strict(),
+            priceMinor: z.number().int().nonnegative(),
+            unitCostMinor: z.number().int().nonnegative(),
+            monthlyFixedCostMinor: z.number().int().nonnegative(),
+            currency: z.string().length(3), evidence: z.array(evidence),
+          }).strict(),
+          pursueThreshold: z.number().min(0).max(100).optional(),
+          minConfidence: z.number().min(0).max(1).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        revenueEngine.businesses.getBusiness(body.workspaceId, body.businessId);
+        const { workspaceId: _ws, ...input } = body;
+        sendJson(ctx.res, 200, { assessment: assessOpportunity(rqClean(input)) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/pilot-catalogue",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          pilots: buildPilotCatalogue(),
+          honesty: "Pilot manifests are SAMPLE specifications, not finished or publishable products.",
+        });
+      },
+    },
+    // ---- Revenue: KDP studio ----
+    {
+      method: "GET",
+      path: "/v1/revenue/kdp/projects",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        const businessId = ctx.url.searchParams.get("businessId") ?? undefined;
+        sendJson(ctx.res, 200, {
+          projects: revenueEngine.kdp.listProjects(workspaceId, businessId),
+          stages: KDP_PIPELINE_STAGES,
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/projects",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1),
+          category: z.enum(["adult_coloring", "bold_easy_coloring", "educational_coloring", "childrens_activity", "puzzle", "planner_journal", "workbook", "nonfiction_guide", "fiction", "other"]),
+          workingTitle: z.string().min(1).max(300), subtitle: z.string().max(300).optional(),
+          authorName: z.string().min(1).max(160), language: z.string().max(10).optional(),
+          specs: z.object({
+            trimWidthIn: z.number().positive().optional(), trimHeightIn: z.number().positive().optional(),
+            ink: z.enum(["black_white", "standard_color", "premium_color"]).optional(),
+            paper: z.enum(["white", "cream", "color"]).optional(),
+            illustrationCount: z.number().int().nonnegative().optional(),
+            singleSided: z.boolean().optional(), bleed: z.boolean().optional(),
+            pageCount: z.number().int().nonnegative().optional(),
+          }).strict().optional(),
+          currency: z.string().length(3).optional(), isSample: z.boolean().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        revenueEngine.businesses.getBusiness(body.workspaceId, body.businessId);
+        const project = revenueEngine.kdp.createProject({
+          workspaceId: body.workspaceId, businessId: body.businessId,
+          category: body.category, workingTitle: body.workingTitle,
+          authorName: body.authorName, actor: principal.userId,
+          ...(body.subtitle ? { subtitle: body.subtitle } : {}),
+          ...(body.language ? { language: body.language } : {}),
+          ...(body.specs ? { specs: rqClean(body.specs) } : {}),
+          ...(body.currency ? { currency: body.currency } : {}),
+          ...(body.isSample !== undefined ? { isSample: body.isSample } : {}),
+        });
+        sendJson(ctx.res, 201, { project });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/projects/metadata",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const aiUsage = z.enum(["none", "ai_generated", "ai_edited"]);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, projectId: z.string().min(1),
+          subtitle: z.string().max(300).optional(), description: z.string().max(4000).optional(),
+          keywords: z.array(z.string().min(1)).max(7).optional(),
+          bisacCategories: z.array(z.string().min(1)).max(3).optional(),
+          listPriceMinor: z.number().int().nonnegative().optional(),
+          aiDeclaration: z.object({
+            text: aiUsage, images: aiUsage, translations: aiUsage,
+            tools: z.array(z.string().min(1)),
+          }).strict().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const { workspaceId, projectId, ...metadata } = body;
+        sendJson(ctx.res, 200, {
+          project: revenueEngine.kdp.setMetadata(workspaceId, projectId, rqClean(metadata)),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/projects/rights-screen",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, projectId: z.string().min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 200, {
+          rightsScreen: revenueEngine.kdp.runRightsScreen(body.workspaceId, body.projectId),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/projects/preflight",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, projectId: z.string().min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 200, {
+          preflight: revenueEngine.kdp.runPreflight(body.workspaceId, body.projectId),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/projects/royalty-quote",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, projectId: z.string().min(1),
+          marketplace: z.string().min(1).optional(), scheduleVersion: z.string().min(1).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 200, {
+          royaltyQuote: revenueEngine.kdp.quoteRoyalty(body.workspaceId, body.projectId, {
+            ...(body.marketplace ? { marketplace: body.marketplace } : {}),
+            ...(body.scheduleVersion ? { scheduleVersion: body.scheduleVersion } : {}),
+          }),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/royalty-quote",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, format: z.enum(["paperback", "ebook"]).default("paperback"),
+          marketplace: z.string().min(1).default("US"), currency: z.string().length(3).default("USD"),
+          listPriceMinor: z.number().int().nonnegative(),
+          ink: z.enum(["black_white", "standard_color", "premium_color"]).default("black_white"),
+          trimWidthIn: z.number().positive().default(8.5), trimHeightIn: z.number().positive().default(11),
+          pageCount: z.number().int().positive().default(84),
+          scheduleVersion: z.string().min(1).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const royaltyQuote = body.format === "ebook"
+          ? revenueEngine.kdp.royalties.quoteEbook({
+              marketplace: body.marketplace, currency: body.currency,
+              listPriceMinor: body.listPriceMinor,
+              ...(body.scheduleVersion ? { scheduleVersion: body.scheduleVersion } : {}),
+            })
+          : revenueEngine.kdp.royalties.quotePaperback({
+              marketplace: body.marketplace, currency: body.currency,
+              listPriceMinor: body.listPriceMinor, ink: body.ink,
+              trimWidthIn: body.trimWidthIn, trimHeightIn: body.trimHeightIn,
+              pageCount: body.pageCount,
+              ...(body.scheduleVersion ? { scheduleVersion: body.scheduleVersion } : {}),
+            });
+        sendJson(ctx.res, 200, {
+          royaltyQuote, scheduleVersions: revenueEngine.kdp.royalties.listScheduleVersions(),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/disclosure",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const aiUsage = z.enum(["none", "ai_generated", "ai_edited"]);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS,
+          declaration: z.object({
+            text: aiUsage, images: aiUsage, translations: aiUsage,
+            tools: z.array(z.string().min(1)),
+          }).strict(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { disclosure: generateAiDisclosure(body.declaration) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/projects/advance",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, projectId: z.string().min(1),
+          evidenceRef: z.string().min(1), asin: z.string().min(1).optional(),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const project = revenueEngine.kdp.getProject(body.workspaceId, body.projectId);
+        let authorization: string | undefined;
+        if (["approval", "package", "confirmation"].includes(project.stage)) {
+          authorization = await rqGate({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+            actionType: "revenue.kdp.publish_stage_advance", targetId: body.projectId,
+            payload: { projectId: body.projectId, fromStage: project.stage },
+          });
+        }
+        sendJson(ctx.res, 200, {
+          project: revenueEngine.kdp.advanceStage({
+            workspaceId: body.workspaceId, projectId: body.projectId,
+            evidenceRef: body.evidenceRef, actor: principal.userId,
+            ...(body.asin ? { asin: body.asin } : {}),
+          }),
+          ...(authorization ? { authorization } : {}),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/projects/package",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, projectId: z.string().min(1),
+          files: z.array(z.object({
+            role: z.enum(["interior_pdf", "cover_pdf", "ebook_epub"]),
+            sha256: z.string().min(1), filename: z.string().min(1),
+          }).strict()).min(1),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        revenueEngine.kdp.getProject(body.workspaceId, body.projectId);
+        const authorization = await rqGate({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+          actionType: "revenue.kdp.publishing_package", targetId: body.projectId,
+          payload: { projectId: body.projectId, fileRoles: body.files.map((f) => f.role).sort() },
+        });
+        sendJson(ctx.res, 201, {
+          package: revenueEngine.kdp.generatePublishingPackage({
+            workspaceId: body.workspaceId, projectId: body.projectId, files: body.files,
+          }),
+          authorization,
+          note: "Manual-required package only; nothing is published by this endpoint.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/kdp/packages",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        const projectId = ctx.url.searchParams.get("projectId") ?? undefined;
+        if (projectId) revenueEngine.kdp.getProject(workspaceId, projectId);
+        const packages = revenueEngine.kdp.listPackages(projectId)
+          .filter((pkg) => {
+            try {
+              revenueEngine.kdp.getProject(workspaceId, pkg.projectId);
+              return true;
+            } catch { return false; }
+          });
+        sendJson(ctx.res, 200, { packages });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/reports/import",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, csvText: z.string().min(1).max(900_000),
+          ingestBusinessId: z.string().min(1).optional(),
+          brandId: z.enum(BRAND_IDS).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const report = importKdpReportCsv(body.csvText);
+        let ingest: { recorded: number; duplicates: number } | undefined;
+        if (body.ingestBusinessId) {
+          const business = revenueEngine.businesses.getBusiness(body.workspaceId, body.ingestBusinessId);
+          ingest = revenueEngine.finance.ingestKdpReport({
+            workspaceId: body.workspaceId, businessId: business.id,
+            brandId: body.brandId ?? business.brandId, report,
+          });
+        }
+        sendJson(ctx.res, 200, { report, ...(ingest ? { ingest } : {}) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/reports/reconcile",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, csvText: z.string().min(1).max(900_000),
+          expectations: z.array(z.object({
+            asin: z.string().min(1),
+            expectedRoyaltyPerUnitMinor: z.number().int(),
+            currency: z.string().length(3),
+          }).strict()),
+          toleranceMinor: z.number().int().nonnegative().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const report = importKdpReportCsv(body.csvText);
+        sendJson(ctx.res, 200, {
+          report,
+          reconciliation: reconcileKdpReport(report, body.expectations, {
+            ...(body.toleranceMinor !== undefined ? { toleranceMinor: body.toleranceMinor } : {}),
+          }),
+        });
+      },
+    },
+    // ---- Revenue: products + bundles + marketplaces ----
+    {
+      method: "GET",
+      path: "/v1/revenue/products",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        const businessId = ctx.url.searchParams.get("businessId") ?? undefined;
+        sendJson(ctx.res, 200, {
+          products: revenueEngine.products.listProducts(workspaceId, businessId),
+          bundles: revenueEngine.products.listBundles(workspaceId, businessId),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/products",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1),
+          name: z.string().min(1).max(200), description: z.string().max(4000).optional(),
+          basePriceMinor: z.number().int().nonnegative(), currency: z.string().length(3).optional(),
+          licenseTiers: z.array(z.object({
+            id: z.enum(["personal", "commercial", "extended_commercial", "exclusive"]),
+            priceMinor: z.number().int().nonnegative(), currency: z.string().length(3),
+            maxEndProducts: z.number().int().positive().nullable(),
+            resaleOfSourceAllowed: z.boolean(), attributionRequired: z.boolean(),
+          }).strict()).optional(),
+          ipAssetIds: z.array(z.string().min(1)).optional(),
+          claims: z.object({
+            pageCount: z.number().int().nonnegative().optional(),
+            itemCount: z.number().int().nonnegative().optional(),
+            formats: z.array(z.enum(["pdf", "epub", "png", "jpeg", "svg", "zip", "xlsx", "docx", "pptx", "notion_template", "canva_template", "figma_file", "framer_template", "json", "mp4", "mp3"])).optional(),
+          }).strict().optional(),
+          verifiedActuals: z.object({
+            pageCount: z.number().int().nonnegative().optional(),
+            itemCount: z.number().int().nonnegative().optional(),
+          }).strict().optional(),
+          isSample: z.boolean().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        revenueEngine.businesses.getBusiness(body.workspaceId, body.businessId);
+        const { workspaceId: _ws, ...input } = body;
+        sendJson(ctx.res, 201, {
+          product: revenueEngine.products.createProduct(rqClean({ workspaceId: body.workspaceId, ...input })),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/products/files",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, productId: z.string().min(1), filename: z.string().min(1),
+          format: z.enum(["pdf", "epub", "png", "jpeg", "svg", "zip", "xlsx", "docx", "pptx", "notion_template", "canva_template", "figma_file", "framer_template", "json", "mp4", "mp3"]),
+          sha256: z.string().min(1).optional(), byteSize: z.number().int().nonnegative().optional(),
+          role: z.enum(["deliverable", "preview", "license_doc", "instructions"]),
+          watermarked: z.boolean().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { file: revenueEngine.products.addFile(rqClean(body)) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/products/publish-ready",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, productId: z.string().min(1),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        revenueEngine.products.getProduct(body.workspaceId, body.productId);
+        const authorization = await rqGate({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+          actionType: "revenue.product.publish_ready", targetId: body.productId,
+          payload: { productId: body.productId },
+        });
+        sendJson(ctx.res, 200, {
+          product: revenueEngine.products.markPublishReady(body.workspaceId, body.productId),
+          authorization,
+          note: "Publish-ready is an internal state; no marketplace listing is created here.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/bundles",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1), name: z.string().min(1).max(200),
+          componentProductIds: z.array(z.string().min(1)).min(2),
+          priceMinor: z.number().int().nonnegative(), isSample: z.boolean().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        revenueEngine.businesses.getBusiness(body.workspaceId, body.businessId);
+        sendJson(ctx.res, 201, { bundle: revenueEngine.products.createBundle(rqClean(body)) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/marketplaces",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          marketplaces: revenueEngine.marketplaces.listDefinitions().map((definition) => ({
+            definition,
+            connection: revenueEngine.marketplaces.getConnection(workspaceId, definition.id),
+            apiConnected: revenueEngine.marketplaces.isApiConnected(workspaceId, definition.id),
+          })),
+          connections: revenueEngine.marketplaces.listConnections(workspaceId),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/marketplaces/evaluate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1).optional(),
+          marketplaceId: z.enum(MARKETPLACE_IDS),
+          presentCredentialKeys: z.array(z.string().min(1)).max(20).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        if (body.businessId) revenueEngine.businesses.getBusiness(body.workspaceId, body.businessId);
+        sendJson(ctx.res, 200, {
+          connection: revenueEngine.marketplaces.evaluate({
+            workspaceId: body.workspaceId, marketplaceId: body.marketplaceId,
+            ...(body.businessId ? { businessId: body.businessId } : {}),
+            ...(body.presentCredentialKeys ? { presentCredentialKeys: body.presentCredentialKeys } : {}),
+          }),
+          note: "Credential key names only; never send credential values. Evaluation never claims a live connection.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/marketplaces/verify",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1).optional(),
+          marketplaceId: z.enum(MARKETPLACE_IDS),
+          outcome: z.enum(["connected", "read_only", "sandbox_verified", "production_verified", "error", "restricted"]),
+          evidenceRef: z.string().min(1), error: z.string().optional(), actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "record marketplace verification");
+        sendJson(ctx.res, 200, {
+          connection: revenueEngine.marketplaces.recordVerification({
+            workspaceId: body.workspaceId, marketplaceId: body.marketplaceId,
+            outcome: body.outcome, evidenceRef: body.evidenceRef,
+            ...(body.businessId ? { businessId: body.businessId } : {}),
+            ...(body.error ? { error: body.error } : {}),
+          }),
+        });
+      },
+    },
+    // ---- Revenue: portfolio finance + marketing preparation ----
+    {
+      method: "GET",
+      path: "/v1/revenue/finance/report",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        const basis = ctx.url.searchParams.get("basis") ?? "actual";
+        if (basis !== "actual" && basis !== "forecast") {
+          throw new ValidationError("basis must be actual or forecast");
+        }
+        sendJson(ctx.res, 200, {
+          report: revenueEngine.finance.report({
+            workspaceId, basis,
+            fromMonth: ctx.url.searchParams.get("fromMonth") ?? "2020-01",
+            toMonth: ctx.url.searchParams.get("toMonth") ?? "2030-12",
+            ...(ctx.url.searchParams.get("businessId")
+              ? { businessId: ctx.url.searchParams.get("businessId") as string } : {}),
+          }),
+          outstandingRoyalties: revenueEngine.finance.outstandingRoyalties(workspaceId),
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/finance/forecast-vs-actual",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        const groupBy = ctx.url.searchParams.get("groupBy") ?? "business";
+        if (!["business", "brand", "marketplace", "month"].includes(groupBy)) {
+          throw new ValidationError("groupBy must be business, brand, marketplace, or month");
+        }
+        sendJson(ctx.res, 200, {
+          lines: revenueEngine.finance.forecastVsActual({
+            workspaceId,
+            fromMonth: ctx.url.searchParams.get("fromMonth") ?? "2020-01",
+            toMonth: ctx.url.searchParams.get("toMonth") ?? "2030-12",
+            groupBy: groupBy as "business" | "brand" | "marketplace" | "month",
+          }),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/finance/break-even",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS,
+          fixedCostsMinor: z.number().int().nonnegative(),
+          priceMinor: z.number().int().nonnegative(),
+          unitCostMinor: z.number().int().nonnegative(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const { workspaceId: _ws, ...input } = body;
+        sendJson(ctx.res, 200, { breakEven: PortfolioFinance.breakEvenUnits(input) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/finance/entries",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1), brandId: z.enum(BRAND_IDS),
+          productId: z.string().min(1).optional(), marketplace: z.string().min(1),
+          kind: z.enum(["gross_sale", "royalty_earned", "payout_received", "refund", "chargeback", "marketplace_fee", "payment_fee", "provider_cost", "operating_expense"]),
+          basis: z.enum(["actual", "forecast"]), amountMinor: z.number().int(),
+          currency: z.string().length(3), occurredAt: z.string().min(1),
+          idempotencyKey: z.string().min(1), sourceRef: z.string().min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        revenueEngine.businesses.getBusiness(body.workspaceId, body.businessId);
+        sendJson(ctx.res, 201, revenueEngine.finance.recordEntry(rqClean(body)));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/marketing/campaigns/prepare",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, businessId: z.string().min(1),
+          channel: z.enum(["ghl_social_planner", "own_store", "email_draft"]),
+          title: z.string().min(1).max(200), copy: z.string().min(1).max(4000),
+          audience: z.string().min(1).max(500),
+          productId: z.string().min(1).optional(),
+          scheduledFor: z.string().min(1).optional(),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const business = revenueEngine.businesses.assertBusinessOperable(body.workspaceId, body.businessId);
+        if (body.productId) revenueEngine.products.getProduct(body.workspaceId, body.productId);
+        const authorization = await rqGate({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+          actionType: "revenue.marketing.campaign_prepare", targetId: body.businessId,
+          payload: { businessId: body.businessId, channel: body.channel, title: body.title },
+        });
+        sendJson(ctx.res, 201, {
+          campaign: {
+            status: "prepared_not_published", channel: body.channel,
+            businessId: business.id, brandId: business.brandId,
+            title: body.title, copy: body.copy, audience: body.audience,
+            ...(body.productId ? { productId: body.productId } : {}),
+            ...(body.scheduledFor ? { scheduledFor: body.scheduledFor } : {}),
+            preparedBy: principal.userId, preparedAt: new Date().toISOString(),
+          },
+          authorization,
+          note: "Preparation only via the GHL Social Planner pattern: nothing is scheduled, sent, or published by this endpoint. Scheduling requires a separate owner-approved Social Planner action; no spam, consent rules apply.",
+        });
+      },
+    },
+    // ---- Quant ----
+    {
+      method: "GET",
+      path: "/v1/quant/status",
+      handler: async (ctx) => {
+        const { workspaceId } = await rqViewer(ctx);
+        sendJson(ctx.res, 200, { workspaceId, ...quantStatusPayload() });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/strategies",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, { strategies: quant.strategies(), mode: quant.mode() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/signals",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const bar = z.object({
+          symbol: z.string().min(1), timestamp: z.string().min(1),
+          open: z.number(), high: z.number(), low: z.number(), close: z.number(),
+          volume: z.number().nonnegative(),
+        }).strict();
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, strategyId: z.string().min(1),
+          series: z.array(z.object({
+            symbol: z.string().min(1), source: z.string().min(1),
+            fetchedAt: z.string().min(1), bars: z.array(bar).min(1).max(5000),
+          }).strict()).min(1).max(50),
+          generatedAt: z.string().min(1).optional(),
+          params: z.record(z.string(), z.number()).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const signals = await rqQuant(() => quant.generateSignals(
+          body.strategyId, body.series, body.generatedAt ?? new Date().toISOString(), body.params ?? {},
+        ));
+        sendJson(ctx.res, 200, { signals, mode: quant.mode(), simulated: quant.mode() !== "restricted_live" });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/backtest",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const bar = z.object({
+          symbol: z.string().min(1), timestamp: z.string().min(1),
+          open: z.number(), high: z.number(), low: z.number(), close: z.number(),
+          volume: z.number().nonnegative(),
+        }).strict();
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, strategyId: z.string().min(1),
+          series: z.array(z.object({
+            symbol: z.string().min(1), source: z.string().min(1),
+            fetchedAt: z.string().min(1), bars: z.array(bar).min(1).max(5000),
+          }).strict()).min(1).max(50),
+          initialCash: z.number().positive().max(10_000_000),
+          params: z.record(z.string(), z.number()).optional(),
+          costs: z.object({
+            commissionFlat: z.number().nonnegative().optional(),
+            commissionBps: z.number().nonnegative().optional(),
+            spreadBps: z.number().nonnegative().optional(),
+            slippageBps: z.number().nonnegative().optional(),
+            delayBars: z.number().int().min(1).optional(),
+            maxVolumeParticipation: z.number().positive().max(1).optional(),
+          }).strict().optional(),
+          rebalanceEveryBars: z.number().int().positive().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const strategy = ALL_STRATEGIES.find((s) => s.id === body.strategyId);
+        if (!strategy) throw new NotFoundError(`Strategy not found: ${body.strategyId}`);
+        const result = await rqQuant(() => runBacktest({
+          strategy, series: body.series, initialCash: body.initialCash,
+          ...(body.params ? { params: body.params } : {}),
+          ...(body.costs ? { costs: rqClean(body.costs) } : {}),
+          ...(body.rebalanceEveryBars ? { rebalanceEveryBars: body.rebalanceEveryBars } : {}),
+        }));
+        sendJson(ctx.res, 200, {
+          backtest: result, environment: "simulated",
+          note: "Backtest on caller-supplied deterministic bars only; simulated performance is not revenue and not a live claim.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/analytics",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS,
+          equityCurve: z.array(z.number()).min(1).max(10000),
+          trades: z.array(z.object({
+            symbol: z.string().min(1), pnl: z.number(), costs: z.number(), notional: z.number(),
+          }).strict()).optional(),
+          periodsPerYear: z.number().positive().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          analytics: analyzePerformance({
+            environment: environmentOf(quant.mode()),
+            equityCurve: body.equityCurve,
+            ...(body.trades ? { trades: body.trades } : {}),
+            ...(body.periodsPerYear ? { periodsPerYear: body.periodsPerYear } : {}),
+          }),
+          ledger: quant.ledger.summary(),
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/risk-policy",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          riskLimits: quantRiskLimits, mode: quant.mode(), liveEnabled: quant.liveEnabled(),
+          halts: quant.emergency.list(),
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/orders",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, { orders: quant.orders.list(), mode: quant.mode() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/orders/paper",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, idempotencyKey: z.string().min(1),
+          actorKind: RQ_ACTOR,
+          draft: z.object({
+            symbol: z.string().min(1), side: z.enum(["buy", "sell"]),
+            quantity: z.number().positive(),
+            assetClass: z.enum(["equity", "etf", "bond_etf", "commodity_etf", "fx_spot", "crypto_spot", "option", "future", "derivative", "leveraged_etf"]),
+            sector: z.string().min(1).optional(), strategyId: z.string().min(1),
+            accountId: z.string().min(1), referencePrice: z.number().positive(),
+            usesMargin: z.boolean().optional(), leverageMultiple: z.number().positive().optional(),
+          }).strict(),
+          riskContext: z.object({
+            account: z.object({
+              accountId: z.string().min(1),
+              mode: z.enum(["research", "backtest", "paper", "shadow", "restricted_live"]),
+              cash: z.number(), equity: z.number(),
+              positions: z.array(z.object({
+                symbol: z.string().min(1), quantity: z.number(), averageCost: z.number(),
+                sector: z.string().optional(),
+                assetClass: z.enum(["equity", "etf", "bond_etf", "commodity_etf", "fx_spot", "crypto_spot", "option", "future", "derivative", "leveraged_etf"]),
+              }).strict()),
+              dailyRealizedPnl: z.number(), peakEquity: z.number(),
+              openOrderCount: z.number().int().nonnegative(),
+              ordersLastHour: z.number().int().nonnegative(),
+            }).strict(),
+            quote: z.object({
+              symbol: z.string().min(1), timestamp: z.string().min(1),
+              bid: z.number(), ask: z.number(), last: z.number(),
+            }).strict().optional(),
+            latestVolume: z.number().nonnegative().optional(),
+            dataTimestamp: z.string().min(1).optional(),
+            prices: z.record(z.string(), z.number()),
+          }).strict(),
+          paperQuotes: z.array(z.object({
+            symbol: z.string().min(1), timestamp: z.string().min(1),
+            bid: z.number(), ask: z.number(), last: z.number(),
+          }).strict()).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        if (quant.mode() !== "paper") {
+          throw new PolicyBlockedError(
+            `Paper order endpoint refuses mode ${quant.mode()}; live orders are never submitted here and AI/agent callers cannot submit live orders`,
+            "APPROVAL_REQUIRED", 403, { mode: quant.mode() },
+          );
+        }
+        const result = await rqQuant(() => quant.submitOrder({
+          idempotencyKey: body.idempotencyKey, draft: rqClean(body.draft),
+          riskContext: rqClean({ ...body.riskContext, now: new Date() }),
+          ...(body.paperQuotes ? { paperQuotes: body.paperQuotes } : {}),
+        }));
+        sendJson(ctx.res, result.duplicate ? 200 : 201, {
+          order: result, mode: quant.mode(), simulated: true,
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/mode",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS,
+          mode: z.enum(["research", "backtest", "paper", "shadow", "restricted_live"]),
+          approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "change quant mode");
+        let authorization: string | undefined;
+        if (body.mode === "restricted_live") {
+          authorization = await rqGate({
+            workspaceId: body.workspaceId, actorUserId: principal.userId,
+            ...(body.approvalId ? { approvalId: body.approvalId } : {}),
+            actionType: "quant.mode.restricted_live", targetId: "quant",
+            payload: { mode: body.mode },
+          });
+        }
+        const mode = await rqQuant(() => quant.changeMode(body.mode, {
+          kind: "owner", id: principal.userId,
+        }));
+        sendJson(ctx.res, 200, {
+          mode, liveEnabled: quant.liveEnabled(),
+          ...(authorization ? { authorization } : {}),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/emergency/pause",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, scope: z.enum(["global", "account", "strategy"]).default("global"),
+          scopeId: z.string().min(1).default("*"), reason: z.string().min(1), actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "pause quant");
+        const halt = await rqQuant(() => quant.emergency.pause(
+          body.scope, body.scopeId, body.reason, { kind: "owner", id: principal.userId },
+        ));
+        sendJson(ctx.res, 200, { halt, halts: quant.emergency.list() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/emergency/kill",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, scope: z.enum(["global", "account", "strategy"]).default("global"),
+          scopeId: z.string().min(1).default("*"), reason: z.string().min(1), actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "kill quant");
+        const halt = await rqQuant(() => quant.emergency.kill(
+          body.scope, body.scopeId, body.reason, { kind: "owner", id: principal.userId },
+        ));
+        sendJson(ctx.res, 200, {
+          halt, halts: quant.emergency.list(),
+          note: "Kill halts new orders and requests cancellation of open orders; it never liquidates automatically.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/emergency/resume",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, scope: z.enum(["global", "account", "strategy"]).default("global"),
+          scopeId: z.string().min(1).default("*"), actorKind: RQ_ACTOR,
+        }).strict(), await readJsonBody(ctx.req));
+        await rqRequireOwnerActor(body.workspaceId, principal.userId, body.actorKind, "resume quant (clear the kill switch)");
+        const resumed = await rqQuant(() => quant.emergency.resume(
+          body.scope, body.scopeId, { kind: "owner", id: principal.userId },
+        ));
+        sendJson(ctx.res, 200, { resumed, halts: quant.emergency.list() });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/bots",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        const bots = await Promise.all(createBotAdapters().map(async (adapter) => ({
+          descriptor: adapter.descriptor, status: adapter.status(),
+          result: await adapter.run(),
+        })));
+        sendJson(ctx.res, 200, {
+          bots,
+          honesty: "Unconfigured bots report not_configured and return no data; nothing is fabricated.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quant/experiments",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          experiments: quant.experiments.list(),
+          champion: quant.experiments.champion() ?? null,
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quant/experiments",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, strategyId: z.string().min(1), strategyVersion: z.string().min(1),
+          codeVersion: z.string().min(1), datasetFingerprint: z.string().min(1),
+          datasetDescription: z.string().min(1), params: z.record(z.string(), z.number()),
+          seed: z.number().int(), assumptions: z.array(z.string()),
+          inSampleSharpe: z.number(), outOfSampleSharpe: z.number(),
+          totalReturn: z.number(), maxDrawdown: z.number(),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const { workspaceId: _ws, ...input } = body;
+        const experiment = await rqQuant(() => quant.experiments.register({
+          ...input, createdAt: new Date().toISOString(),
+        }));
+        sendJson(ctx.res, 201, { experiment });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue-quant/command",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, command: z.string().min(1).max(2000),
+        }).strict(), await readJsonBody(ctx.req));
+        const result = await handleRevenueQuantCommand({
+          workspaceId: body.workspaceId, actorUserId: principal.userId, command: body.command,
+        });
+        if (!result) {
+          throw new ValidationError(
+            "Command did not match a revenue/quant intent; use POST /v1/jarvis/command for general commands",
+          );
+        }
+        sendJson(ctx.res, 200, { result });
+      },
+    },
+  ];
+
   return [
     {
       method: "POST",
@@ -2332,6 +3742,17 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(JarvisCommandBodySchema, await readJsonBody(ctx.req));
+        // Partition D: revenue/quant intents resolve deterministically to
+        // the revenue engine / quant service before general JARVIS routing.
+        const rqResult = await handleRevenueQuantCommand({
+          workspaceId: body.workspaceId,
+          actorUserId: principal.userId,
+          command: body.command,
+        });
+        if (rqResult) {
+          sendJson(ctx.res, 200, { result: rqResult });
+          return;
+        }
         const result = await services.jarvis.execute({
           workspaceId: body.workspaceId,
           actorUserId: principal.userId,
@@ -6873,5 +8294,6 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 201, { conversion });
       },
     },
+    ...revenueQuantRoutes,
   ];
 }

@@ -407,6 +407,48 @@ class TriApiClient(private val baseUrl: String) {
         )
     }
 
+    // Partition D: Digital Revenue Engine + TRINITY QUANT (same API as web).
+    // Paper mode / USD 0 honesty is enforced server-side; kill/resume and
+    // mode changes are owner-only and AI actors are rejected by the API.
+    fun fetchRevenueOverview(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/revenue/overview?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchRevenueBusinesses(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/revenue/businesses?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchKdpProjects(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/revenue/kdp/projects?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchRevenueMarketplaces(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/revenue/marketplaces?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchQuantStatus(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/quant/status?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchQuantStrategies(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/quant/strategies?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchQuantBots(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/quant/bots?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun quantEmergencyPause(workspaceId: String, reason: String, bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/quant/emergency/pause", bearerToken,
+            json("workspaceId" to workspaceId, "reason" to reason))
+
+    fun quantEmergencyKill(workspaceId: String, reason: String, bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/quant/emergency/kill", bearerToken,
+            json("workspaceId" to workspaceId, "reason" to reason))
+
+    fun quantEmergencyResume(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/quant/emergency/resume", bearerToken,
+            json("workspaceId" to workspaceId))
+
+    fun sendRevenueQuantCommand(
+        workspaceId: String, command: String, bearerToken: String,
+    ): Pair<Int, String> =
+        request("POST", "/v1/revenue-quant/command", bearerToken,
+            json("workspaceId" to workspaceId, "command" to command))
+
     private fun request(
         method: String,
         path: String,

@@ -1,0 +1,424 @@
+{
+  "label": "SAMPLE — spec only, not for publication",
+  "generated": "2026-12-20",
+  "items": [
+    {
+      "id": "pilot-coloring-adult",
+      "kind": "coloring_book",
+      "businessTypeId": "kdp_publishing",
+      "brandId": "TRINITY_PRESS",
+      "title": "SAMPLE SPEC — Botanical Calm: Adult Coloring Book",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "kdp"
+      ],
+      "planningPriceMinor": 999,
+      "currency": "USD",
+      "contents": [
+        "40 botanical illustrations (single-sided)",
+        "Color test page",
+        "How-to-use page"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-botanical-illustration-spec.txt",
+          "role": "illustration_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for 40 botanical line-art illustrations, bold clean lines, 8.5x11.",
+          "sha256": "fb03910288d5cb37e659fa6f9790067efcdf4eb95e467ec1f6356f5b0f7bb6c4"
+        },
+        {
+          "filename": "sample-botanical-cover-spec.txt",
+          "role": "cover_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Cover spec: partially colored botanical wreath, large readable title.",
+          "sha256": "5f75e75de053b81786880eb0e9c0a9f1cd025ec2bcd15d84bb2751419185fa52"
+        }
+      ],
+      "bookCategory": "adult_coloring",
+      "bookSpecs": {
+        "trimWidthIn": 8.5,
+        "trimHeightIn": 11,
+        "ink": "black_white",
+        "paper": "white",
+        "illustrationCount": 40,
+        "singleSided": true,
+        "bleed": true,
+        "pageCount": 84
+      },
+      "productionChecklist": [
+        "Score opportunity with evidence (demand, competition gap, margin)",
+        "Register every illustration in IP asset engine with provenance + rights evidence",
+        "Rights blocklist screen over title/subtitle/keywords/description",
+        "Editorial QA: line weight, closed shapes, single-sided layout, page order",
+        "Print preflight pass (trim/bleed/gutter/spine math)",
+        "Royalty quote at chosen list price with schedule version recorded",
+        "Owner approval, then guided manual KDP publishing package",
+        "Order and inspect physical proof before approving for sale"
+      ]
+    },
+    {
+      "id": "pilot-coloring-bold-easy",
+      "kind": "coloring_book",
+      "businessTypeId": "kdp_publishing",
+      "brandId": "TRINITY_PRESS",
+      "title": "SAMPLE SPEC — Cozy Corners: Bold & Easy Coloring Book",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "kdp"
+      ],
+      "planningPriceMinor": 999,
+      "currency": "USD",
+      "contents": [
+        "50 bold-and-easy cozy scene illustrations (single-sided)",
+        "Color test page"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-bold-easy-illustration-spec.txt",
+          "role": "illustration_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for 50 bold-easy illustrations: thick outlines, large shapes, minimal detail.",
+          "sha256": "4551120ecffdd780690e4ff2d7fbd0798db33ffaf1ab1ace018e55c5b8fbdb3d"
+        },
+        {
+          "filename": "sample-bold-easy-cover-spec.txt",
+          "role": "cover_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Cover spec: cozy interior scene, chunky typography.",
+          "sha256": "9d99fa5eb4f822cc0b361cd5555d89b8c448a825f63f3f533ad17d3d7087a849"
+        }
+      ],
+      "bookCategory": "bold_easy_coloring",
+      "bookSpecs": {
+        "trimWidthIn": 8.5,
+        "trimHeightIn": 11,
+        "ink": "black_white",
+        "paper": "white",
+        "illustrationCount": 50,
+        "singleSided": true,
+        "bleed": true,
+        "pageCount": 104
+      },
+      "productionChecklist": [
+        "Score opportunity with evidence (demand, competition gap, margin)",
+        "Register every illustration in IP asset engine with provenance + rights evidence",
+        "Rights blocklist screen over title/subtitle/keywords/description",
+        "Editorial QA: line weight, closed shapes, single-sided layout, page order",
+        "Print preflight pass (trim/bleed/gutter/spine math)",
+        "Royalty quote at chosen list price with schedule version recorded",
+        "Owner approval, then guided manual KDP publishing package",
+        "Order and inspect physical proof before approving for sale"
+      ]
+    },
+    {
+      "id": "pilot-coloring-educational",
+      "kind": "coloring_book",
+      "businessTypeId": "kdp_publishing",
+      "brandId": "TRINITY_PRESS",
+      "title": "SAMPLE SPEC — Animals of the World: Educational Coloring Book",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "kdp"
+      ],
+      "planningPriceMinor": 999,
+      "currency": "USD",
+      "contents": [
+        "30 animal illustrations with fact captions (single-sided)",
+        "Habitat map page",
+        "Answer/fact index"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-educational-illustration-spec.txt",
+          "role": "illustration_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for 30 educational animal illustrations with verified fact captions.",
+          "sha256": "82df31f4f53fd662276f237cebb83c3ce328982ac42cc397478cf8dc31eca682"
+        },
+        {
+          "filename": "sample-educational-cover-spec.txt",
+          "role": "cover_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Cover spec: friendly animal group, educational badge.",
+          "sha256": "c028d7aea383fd67e81b477f70d3ff098f6fe9228497045eecb74bf21d55e2f9"
+        }
+      ],
+      "bookCategory": "educational_coloring",
+      "bookSpecs": {
+        "trimWidthIn": 8.5,
+        "trimHeightIn": 11,
+        "ink": "black_white",
+        "paper": "white",
+        "illustrationCount": 30,
+        "singleSided": true,
+        "bleed": true,
+        "pageCount": 64
+      },
+      "productionChecklist": [
+        "Score opportunity with evidence (demand, competition gap, margin)",
+        "Register every illustration in IP asset engine with provenance + rights evidence",
+        "Rights blocklist screen over title/subtitle/keywords/description",
+        "Editorial QA: line weight, closed shapes, single-sided layout, page order",
+        "Print preflight pass (trim/bleed/gutter/spine math)",
+        "Royalty quote at chosen list price with schedule version recorded",
+        "Owner approval, then guided manual KDP publishing package",
+        "Order and inspect physical proof before approving for sale",
+        "Fact-check every caption against a cited source before layout"
+      ]
+    },
+    {
+      "id": "pilot-printables-planner",
+      "kind": "printable_collection",
+      "businessTypeId": "digital_printables",
+      "brandId": "TRINITY_DIGITAL",
+      "title": "SAMPLE SPEC — Focus Planner Printable Collection",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "etsy",
+        "gumroad",
+        "payhip"
+      ],
+      "planningPriceMinor": 1200,
+      "currency": "USD",
+      "contents": [
+        "Daily/weekly/monthly planner pages",
+        "Habit tracker",
+        "Goal worksheets",
+        "US Letter + A4 PDFs"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-planner-pages-spec.txt",
+          "role": "template_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for planner printable set, print-ready PDF, Letter + A4.",
+          "sha256": "308117ff38080858a94bb4b6e41d5443db839695d8c6af20407f3388a68eee91"
+        }
+      ],
+      "productionChecklist": [
+        "Design pages, export print-ready PDFs (Letter + A4)",
+        "Verify claimed page count equals actual PDF page count",
+        "Watermarked preview images",
+        "License tiers defined (personal default)"
+      ]
+    },
+    {
+      "id": "pilot-printables-home",
+      "kind": "printable_collection",
+      "businessTypeId": "digital_printables",
+      "brandId": "TRINITY_DIGITAL",
+      "title": "SAMPLE SPEC — Calm Home Organization Printables",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "etsy",
+        "gumroad",
+        "payhip"
+      ],
+      "planningPriceMinor": 1000,
+      "currency": "USD",
+      "contents": [
+        "Cleaning schedules",
+        "Meal planner + grocery lists",
+        "Home maintenance log",
+        "US Letter + A4 PDFs"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-home-printables-spec.txt",
+          "role": "template_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for home organization printable set.",
+          "sha256": "4f01064af98106fd597e7b661cd2b9584e48a589df8e47c3243e0d2caa75bb3b"
+        }
+      ],
+      "productionChecklist": [
+        "Design pages, export print-ready PDFs (Letter + A4)",
+        "Verify claimed page count equals actual PDF page count",
+        "Watermarked preview images"
+      ]
+    },
+    {
+      "id": "pilot-printables-finance",
+      "kind": "printable_collection",
+      "businessTypeId": "digital_printables",
+      "brandId": "TRINITY_DIGITAL",
+      "title": "SAMPLE SPEC — Money Tracker Printable Collection",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "etsy",
+        "gumroad",
+        "payhip"
+      ],
+      "planningPriceMinor": 1200,
+      "currency": "USD",
+      "contents": [
+        "Budget worksheets",
+        "Expense/debt trackers",
+        "Savings challenge pages",
+        "US Letter + A4 PDFs"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-finance-printables-spec.txt",
+          "role": "template_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for money tracker printable set; no financial-advice claims.",
+          "sha256": "fdef5a2b74b49002e7e427d907695a4ce51831a3c04aaf7fbbb89fc2d9ed9b01"
+        }
+      ],
+      "productionChecklist": [
+        "Design pages, export print-ready PDFs (Letter + A4)",
+        "No earnings/financial-outcome claims in listing copy",
+        "Verify claimed page count equals actual PDF page count"
+      ]
+    },
+    {
+      "id": "pilot-asset-bundle",
+      "kind": "asset_bundle",
+      "businessTypeId": "design_bundles",
+      "brandId": "TRINITY_ASSETS",
+      "title": "SAMPLE SPEC — Botanical Line Art Asset Bundle",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "gumroad",
+        "payhip",
+        "etsy"
+      ],
+      "planningPriceMinor": 2900,
+      "currency": "USD",
+      "contents": [
+        "100 botanical line-art elements (PNG + SVG)",
+        "License document (personal/commercial/extended tiers)"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-asset-bundle-spec.txt",
+          "role": "content_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for 100-element botanical bundle reusing coloring-book IP with derivative tracking.",
+          "sha256": "7f5d5ec3b17c27c9a1c9638dedfa4037bf11b7094409b1e751da14fff179875f"
+        }
+      ],
+      "productionChecklist": [
+        "Every element registered in IP engine with provenance",
+        "Derivative relationships recorded for reused illustrations",
+        "License tiers + terms document included",
+        "ZIP integrity sha256 recorded"
+      ]
+    },
+    {
+      "id": "pilot-template-productivity",
+      "kind": "template_bundle",
+      "businessTypeId": "business_templates",
+      "brandId": "TRINITY_DIGITAL",
+      "title": "SAMPLE SPEC — Solo Operator Productivity Template Bundle",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "gumroad",
+        "payhip",
+        "etsy"
+      ],
+      "planningPriceMinor": 3900,
+      "currency": "USD",
+      "contents": [
+        "Project tracker spreadsheet",
+        "Client onboarding docs",
+        "Invoice + proposal templates",
+        "Weekly review system"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-productivity-bundle-spec.txt",
+          "role": "template_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for productivity template bundle (xlsx/docx/pdf).",
+          "sha256": "8a60da8c75e7c514492530cf7c6d29b6596fc034d9dd68fa91403dfd7f5e5f16"
+        }
+      ],
+      "productionChecklist": [
+        "Templates tested with sample data removed before packaging",
+        "Format honesty: each file sold as its real format",
+        "Setup instructions included"
+      ]
+    },
+    {
+      "id": "pilot-social-templates",
+      "kind": "social_template_collection",
+      "businessTypeId": "business_templates",
+      "brandId": "TRINITY_DIGITAL",
+      "title": "SAMPLE SPEC — Calm Brand Social Template Collection",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "etsy",
+        "gumroad"
+      ],
+      "planningPriceMinor": 2400,
+      "currency": "USD",
+      "contents": [
+        "60 social post templates",
+        "20 story templates",
+        "Brand color/font guide"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-social-templates-spec.txt",
+          "role": "template_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for 80-piece social template collection; editable source links delivered post-purchase.",
+          "sha256": "0f2fc24879906c7406e7ba67e29af8df259ec59897011d2575b9d6ababeb088c"
+        }
+      ],
+      "productionChecklist": [
+        "All template fonts/images commercially licensed or original",
+        "Claimed template count equals actual count",
+        "Watermarked previews"
+      ]
+    },
+    {
+      "id": "pilot-automation-package",
+      "kind": "automation_package",
+      "businessTypeId": "ai_automation_packages",
+      "brandId": "TRINITY_AUTOMATE",
+      "title": "SAMPLE SPEC — Lead Follow-Up Automation Package",
+      "status": "spec_only_not_for_publication",
+      "isSample": true,
+      "targetMarketplaces": [
+        "gumroad",
+        "own_store"
+      ],
+      "planningPriceMinor": 14900,
+      "currency": "USD",
+      "contents": [
+        "Workflow blueprints",
+        "Setup guide",
+        "Prompt library",
+        "Support tier definition"
+      ],
+      "fixtureAssets": [
+        {
+          "filename": "sample-automation-package-spec.txt",
+          "role": "content_spec",
+          "isSample": true,
+          "sampleDescriptor": "SAMPLE FIXTURE — NOT FINISHED ARTWORK. Spec for lead follow-up automation package; no revenue guarantees.",
+          "sha256": "60ec46eff1255d01c1384c0db4fb9afcae7effded985e84880316a710910ca84"
+        }
+      ],
+      "productionChecklist": [
+        "Workflows tested in sandbox with evidence",
+        "No income/outcome guarantees in sales copy",
+        "Spend guardrails documented (prepaid caps, approvals)",
+        "Support boundaries defined"
+      ]
+    }
+  ]
+}

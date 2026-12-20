@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-20T18:17:07.738Z",
-  "headSha": "b21e2c2",
-  "variableCount": 87,
+  "generatedAt": "2026-12-20T21:58:03.960Z",
+  "headSha": "839dc0e",
+  "variableCount": 100,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -608,6 +608,97 @@
     {
       "name": "LTX_API_BASE_URL",
       "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ETSY_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "GUMROAD_ACCESS_TOKEN",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "PAYHIP_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "SHOPIFY_STORE_DOMAIN",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "SHOPIFY_ACCESS_TOKEN",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "PRINTFUL_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "PRINTIFY_API_TOKEN",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ALPACA_PAPER_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ALPACA_PAPER_API_SECRET",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ALPACA_LIVE_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ALPACA_LIVE_API_SECRET",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "MARKET_DATA_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "QUANT_LIVE_TRADING_AUTHORIZED",
+      "hasDefault": true,
       "secret": false,
       "failClosedWhenMissing": false,
       "layer": "backend_api"

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DesignShowroomStudio } from "./DesignShowroomStudio";
+import { RevenueQuantWorkspace } from "./RevenueQuantWorkspace";
 import {
   autoBuildSkillFromRequest,
   captureOwnerIdea,
@@ -65,7 +66,7 @@ import {
   type WorkspaceListResponse,
 } from "../lib/api-client";
 
-type Destination = "HOME" | "APEX" | "WORKSPACES" | "STUDIO" | "CONTROL";
+type Destination = "HOME" | "APEX" | "WORKSPACES" | "STUDIO" | "CONTROL" | "REVENUE" | "QUANT";
 
 const DESTINATIONS: readonly Destination[] = [
   "HOME",
@@ -73,6 +74,8 @@ const DESTINATIONS: readonly Destination[] = [
   "WORKSPACES",
   "STUDIO",
   "CONTROL",
+  "REVENUE",
+  "QUANT",
 ];
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_TRIAPP_API_URL ?? "http://127.0.0.1:3001";
@@ -1083,6 +1086,15 @@ export function OwnerConsole() {
               </div>
             )}
           </>
+        )}
+
+        {(active === "REVENUE" || active === "QUANT") && (
+          <RevenueQuantWorkspace
+            apiBaseUrl={API_BASE_URL}
+            workspaceId={workspaceId.trim()}
+            bearerToken={bearerToken.trim()}
+            view={active}
+          />
         )}
       </section>
     </main>

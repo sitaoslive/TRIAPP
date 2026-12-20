@@ -373,6 +373,10 @@ fun TriShell(
                             val client = TriApiClient(currentSession.apiBaseUrl)
                             val resultText = try {
                                 val (status, body) = when {
+                                    actionLabel.contains("Revenue", ignoreCase = true) ->
+                                        client.fetchRevenueOverview(currentSession.activeWorkspaceId, currentSession.bearerToken)
+                                    actionLabel.contains("Quant", ignoreCase = true) ->
+                                        client.fetchQuantStatus(currentSession.activeWorkspaceId, currentSession.bearerToken)
                                     actionLabel.contains("Wealth", ignoreCase = true) ->
                                         client.fetchWealthCenter(currentSession.activeWorkspaceId, currentSession.bearerToken)
                                     actionLabel.contains("Inbox", ignoreCase = true) ->

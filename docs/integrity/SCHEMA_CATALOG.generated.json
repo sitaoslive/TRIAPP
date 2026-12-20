@@ -33,10 +33,11 @@
     "20261220120000_triapp_approval_binding_expiry_consumption.sql",
     "20261220130000_triapp_public_duplicate_isolation_rls_recursion_fix.sql",
     "20261220140000_triapp_device_push_tokens.sql",
-    "20261221120000_triapp_rate_limit_buckets.sql"
+    "20261221120000_triapp_rate_limit_buckets.sql",
+    "20261222000000_triapp_revenue_quant.sql"
   ],
-  "tableCount": 89,
-  "indexCount": 71,
+  "tableCount": 119,
+  "indexCount": 101,
   "legacyPublicMirrors": [
     "budget_policies",
     "budget_reservations",
@@ -98,6 +99,40 @@
       "updated_at",
       "workspace_id"
     ],
+    "asset_derivatives": [
+      "child_asset_id",
+      "created_at",
+      "derivative_kind",
+      "id",
+      "parent_asset_id",
+      "updated_at",
+      "workspace_id"
+    ],
+    "asset_licenses": [
+      "asset_id",
+      "created_at",
+      "currency",
+      "id",
+      "price_minor",
+      "terms",
+      "tier",
+      "updated_at",
+      "workspace_id"
+    ],
+    "asset_provenance": [
+      "business_id",
+      "commercial_rights",
+      "created_at",
+      "evidence",
+      "generated_at",
+      "id",
+      "is_sample",
+      "model",
+      "private_asset_id",
+      "provider",
+      "updated_at",
+      "workspace_id"
+    ],
     "audit_logs": [
       "action",
       "actor_id",
@@ -123,6 +158,17 @@
       "process_name",
       "recommended_mode",
       "review_minutes_per_exec",
+      "workspace_id"
+    ],
+    "automation_policies": [
+      "business_id",
+      "created_at",
+      "daily_spend_limit_minor",
+      "id",
+      "mode",
+      "publication_allowed",
+      "snapshot",
+      "updated_at",
       "workspace_id"
     ],
     "brand_profiles": [
@@ -429,6 +475,30 @@
       "token_last4",
       "user_id"
     ],
+    "digital_product_bundles": [
+      "business_id",
+      "created_at",
+      "discount_bps",
+      "id",
+      "name",
+      "snapshot",
+      "updated_at",
+      "workspace_id"
+    ],
+    "digital_product_variants": [
+      "business_id",
+      "created_at",
+      "currency",
+      "file_sha256",
+      "format",
+      "id",
+      "price_minor",
+      "product_id",
+      "sku",
+      "updated_at",
+      "version",
+      "workspace_id"
+    ],
     "editable_timelines": [
       "campaign_id",
       "created_at",
@@ -604,6 +674,43 @@
       "verification_method",
       "workspace_id"
     ],
+    "kdp_book_pages": [
+      "asset_id",
+      "created_at",
+      "id",
+      "kind",
+      "page_number",
+      "project_id",
+      "qa_status",
+      "updated_at",
+      "workspace_id"
+    ],
+    "kdp_book_projects": [
+      "asin",
+      "business_id",
+      "category",
+      "created_at",
+      "id",
+      "isbn",
+      "listing_url",
+      "snapshot",
+      "spec",
+      "stage",
+      "title",
+      "updated_at",
+      "workspace_id"
+    ],
+    "kdp_publication_packages": [
+      "checklist",
+      "created_at",
+      "id",
+      "manifest",
+      "manifest_sha256",
+      "project_id",
+      "status",
+      "updated_at",
+      "workspace_id"
+    ],
     "knowledge_documents": [
       "byte_size",
       "content_sha256",
@@ -661,6 +768,28 @@
       "uncertainties",
       "urgency",
       "verified_deadline",
+      "workspace_id"
+    ],
+    "marketplace_connections": [
+      "business_id",
+      "created_at",
+      "evidence",
+      "id",
+      "marketplace",
+      "state",
+      "updated_at",
+      "workspace_id"
+    ],
+    "marketplace_listings": [
+      "business_id",
+      "connection_id",
+      "created_at",
+      "external_id",
+      "id",
+      "listing_hash",
+      "product_ref",
+      "status",
+      "updated_at",
       "workspace_id"
     ],
     "mcp_servers": [
@@ -934,6 +1063,130 @@
       "target_type",
       "workspace_id"
     ],
+    "quant_accounts": [
+      "certification_expires_at",
+      "created_at",
+      "environment",
+      "id",
+      "live_authorized",
+      "mode",
+      "name",
+      "status",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_backtests": [
+      "created_at",
+      "experiment_id",
+      "id",
+      "is_simulated",
+      "metrics",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_experiments": [
+      "assumptions",
+      "certified",
+      "code_version",
+      "created_at",
+      "dataset_fingerprint",
+      "id",
+      "params",
+      "results",
+      "seed",
+      "strategy_id",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_market_snapshots": [
+      "bars",
+      "created_at",
+      "data_timestamp",
+      "id",
+      "provenance",
+      "source",
+      "symbol",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_order_intents": [
+      "account_id",
+      "created_at",
+      "environment",
+      "id",
+      "idempotency_key",
+      "quantity",
+      "risk_decision",
+      "side",
+      "status",
+      "strategy_id",
+      "symbol",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_orders": [
+      "avg_fill_price_minor",
+      "broker_ref",
+      "created_at",
+      "filled_quantity",
+      "id",
+      "intent_id",
+      "status",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_positions": [
+      "account_id",
+      "created_at",
+      "environment",
+      "id",
+      "quantity",
+      "symbol",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_risk_events": [
+      "account_id",
+      "created_at",
+      "detail",
+      "id",
+      "kind",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_risk_policies": [
+      "account_id",
+      "created_at",
+      "derivatives_allowed",
+      "id",
+      "leverage_allowed",
+      "limits",
+      "short_allowed",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_signals": [
+      "created_at",
+      "data_timestamp",
+      "id",
+      "payload",
+      "side",
+      "strategy_id",
+      "symbol",
+      "updated_at",
+      "workspace_id"
+    ],
+    "quant_strategies": [
+      "certification_status",
+      "code",
+      "created_at",
+      "id",
+      "methodology",
+      "params",
+      "updated_at",
+      "version",
+      "workspace_id"
+    ],
     "rate_limit_buckets": [
       "bucket_key",
       "hit_count",
@@ -963,6 +1216,107 @@
       "severity",
       "status",
       "touches_governance_or_finance",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_businesses": [
+      "automation_mode",
+      "brand_code",
+      "business_type",
+      "created_at",
+      "currency",
+      "daily_spend_limit_minor",
+      "id",
+      "monthly_budget_minor",
+      "name",
+      "snapshot",
+      "status",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_campaigns": [
+      "approval_id",
+      "business_id",
+      "channel",
+      "created_at",
+      "id",
+      "name",
+      "snapshot",
+      "status",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_opportunities": [
+      "business_id",
+      "created_at",
+      "decision",
+      "evidence",
+      "id",
+      "scenarios",
+      "score_bps",
+      "title",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_payouts": [
+      "amount_minor",
+      "business_id",
+      "created_at",
+      "currency",
+      "id",
+      "idempotency_key",
+      "marketplace",
+      "status",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_portfolio_entries": [
+      "amount_minor",
+      "business_id",
+      "created_at",
+      "currency",
+      "id",
+      "idempotency_key",
+      "is_forecast",
+      "kind",
+      "marketplace",
+      "period_month",
+      "product_ref",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_qa_results": [
+      "check_kind",
+      "created_at",
+      "evidence",
+      "id",
+      "passed",
+      "subject_ref",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_research_evidence": [
+      "claim",
+      "confidence_bps",
+      "created_at",
+      "id",
+      "opportunity_id",
+      "retrieved_at",
+      "source",
+      "updated_at",
+      "workspace_id"
+    ],
+    "revenue_royalties": [
+      "asin",
+      "business_id",
+      "created_at",
+      "currency",
+      "id",
+      "idempotency_key",
+      "marketplace",
+      "period",
+      "royalty_minor",
+      "units",
       "updated_at",
       "workspace_id"
     ],
