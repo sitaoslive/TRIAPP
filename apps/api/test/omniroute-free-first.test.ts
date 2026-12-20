@@ -77,6 +77,36 @@ describe("OmniRoute free-first",()=>{
    expect(x.paid).not.toHaveBeenCalled();
   }finally{await x.db.close();}
  });
+ it("atomically admits paid fallback and rolls back an unfunded dispatch",async()=>{
+  const x=await setup();
+  try {
+   const request={...x.request,idempotencyKey:"paid-admission",allowFree:false,allowPaidFallback:true,maxCostCents:5};
+   await expect(x.gateway.execute({...request,prepaidWalletVerified:false})).rejects.toThrow(/verified prepaid provider wallet/);
+   expect((await x.db.query("SELECT id FROM ai_optimizer_dispatches WHERE workspace_id=$1",[x.workspace.id])).rows).toHaveLength(0);
+   expect((await x.db.query("SELECT id FROM budget_reservations WHERE workspace_id=$1",[x.workspace.id])).rows).toHaveLength(0);
+   expect(x.paid).not.toHaveBeenCalled();
+   const result=await x.gateway.execute(request);
+   expect(result.actualCostCents).toBe(1);
+   expect((await x.db.query("SELECT status FROM ai_optimizer_dispatches WHERE id=$1",[result.dispatchId!])).rows[0]).toMatchObject({status:"completed"});
+   expect((await x.db.query("SELECT status,settled_cents FROM budget_reservations WHERE id=$1",[result.reservationId])).rows[0]).toMatchObject({status:"committed",settled_cents:1});
+  } finally { await x.db.close(); }
+ });
+ it("retains paid holds and marks provider or settlement failures ambiguous without repeating calls",async()=>{
+  const x=await setup();
+  try {
+   const request={...x.request,allowFree:false,allowPaidFallback:true,maxCostCents:5};
+   x.paid.mockRejectedValueOnce(new Error("provider timed out"));
+   await expect(x.gateway.execute({...request,idempotencyKey:"paid-timeout"})).rejects.toThrow(/timed out/);
+   x.paid.mockResolvedValueOnce({text:"overcharge fixture",actualCostCents:3});
+   await expect(x.gateway.execute({...request,idempotencyKey:"paid-overcharge"})).rejects.toThrow(/exceeds reserved/);
+   const dispatches=await x.db.query<{status:string}>("SELECT status FROM ai_optimizer_dispatches WHERE workspace_id=$1",[x.workspace.id]);
+   expect(dispatches.rows.map(r=>r.status)).toEqual(["ambiguous","ambiguous"]);
+   expect((await x.db.query("SELECT status,settled_cents FROM budget_reservations WHERE workspace_id=$1",[x.workspace.id])).rows).toEqual([{status:"held",settled_cents:null},{status:"held",settled_cents:null}]);
+   expect(await x.financial.recoverExpiredReservations(900,new Date(Date.now()+901000))).toEqual({recoveredCount:0,releasedCents:0});
+   await expect(x.gateway.execute({...request,idempotencyKey:"paid-overcharge"})).rejects.toThrow(/already admitted/);
+   expect(x.paid).toHaveBeenCalledTimes(2);
+  } finally { await x.db.close(); }
+ });
  it("atomically bounds concurrent free admissions across workspaces",async()=>{
   const x=await setup(1);
   try{

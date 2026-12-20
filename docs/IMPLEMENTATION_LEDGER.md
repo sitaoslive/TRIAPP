@@ -915,3 +915,11 @@ Implemented dedicated container installation, authenticated model discovery, rev
 - Linked NEXUS budget holds cannot be expired automatically even in sandbox mode. A scheduled occurrence with ambiguous effects remains unconsumed, including when its missed-run policy would otherwise skip the occurrence.
 - This does not certify generic job replay safety, automatically reconcile external effects, repair historical records, or provide an operator resolution UI. Legacy jobs must be investigated without inferring charges or silently repeating side effects. Production acceptance and older PR semantic review remain open.
 - Local exact candidate: 61 Vitest suites / 200 tests, 29 Python tests (one upstream deprecation warning), build, strict typecheck, source guards, Render validation, preflight, integrity scan (244 routes, 88 tables, zero cycles/fitness violations) and pre-commit bundle verification passed.
+
+### 2026-12-20 — Optimizer admission and settlement reconciliation (PR #2)
+
+- Previous remote candidate `25a04233`: Actions run 121 completed successfully. Rechecked the non-ancestor PR differences; the old n8n fallback, inferred worker success and expired paid-lease replay are intentionally superseded by stricter canonical behavior.
+- Paid optimizer admission and financial reservation now share the same transaction; a rejected reservation rolls back the unsubmitted dispatch. Actual cost settlement and completed dispatch status also share a transaction with a held-state CAS. Provider errors and failed settlement preserve the hold and mark the dispatch ambiguous; timeout recovery cannot release optimizer-linked holds, even in sandbox mode.
+- Added free-first regressions for unfunded admission rollback and later safe admission, actual settlement, timeout, charge exceeding reserve, preserved holds and cross-attempt replay denial. No live provider calls or production spending used.
+- Remaining reconciliation: other older differences, generic NEXUS admission and replay safety, operator resolution of historical ambiguous executions, live credentials and device acceptance.
+- Final local validation: 61 Vitest suites / 202 tests, 29 Python tests (one upstream deprecation warning), build, strict typecheck, guards, Render, preflight, integrity (244 routes, 88 tables, zero cycles/fitness violations) and pre-commit bundle passed.

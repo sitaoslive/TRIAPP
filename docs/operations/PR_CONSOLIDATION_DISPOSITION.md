@@ -85,3 +85,9 @@ marks them failed with a reconciliation-required reason, retains reservations,
 and emits a distinct durable event. The scheduled occurrence is preserved for
 review rather than skipped/consumed. This is a conservative fail-closed
 recovery path, not an automatic reconciliation of external effects.
+
+PR #2 optimizer follow-up: paid dispatch admission and reservation are atomic,
+as are settlement and completed dispatch state. Unfunded admission does not
+consume an unsubmitted dispatch; a failed/ambiguous submitted call retains its
+reservation and cannot replay. This preserves free-first and explicit paid
+fallback policy without changing schema or provider contracts.

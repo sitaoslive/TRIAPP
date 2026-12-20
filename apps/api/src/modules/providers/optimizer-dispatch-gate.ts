@@ -17,7 +17,7 @@ export class OptimizerDispatchGate {
   return u.unexpected===0 && u.calls<this.dailyRequests && u.tokens+tokens<=this.dailyTokens && u.inFlight<this.maxInFlight;
  }
  public async canUseFree(tokens:number, now=new Date()) { return this.fits(await this.usage(this.db,now),tokens); }
- public async claim(p:{workspaceId:string;idempotencyKey:string;provider:string;modelId:string;plannedTokens:number},now=new Date()) {
+ public async claim(p:{workspaceId:string;idempotencyKey:string;provider:string;modelId:string;plannedTokens:number},now=new Date(), reserve?: (tx: QueryExecutor) => Promise<void>) {
   return this.db.withTransaction(async tx=>{
    if(this.db.engine==="postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 17)");
    const existing=await tx.query("SELECT id FROM ai_optimizer_dispatches WHERE workspace_id=$1 AND idempotency_key=$2",[p.workspaceId,p.idempotencyKey]);
@@ -25,10 +25,15 @@ export class OptimizerDispatchGate {
    if(p.provider==="omniroute" && !this.fits(await this.usage(tx,now),p.plannedTokens)) throw new AppError({message:"Free inference capacity exhausted or halted",code:"RATE_LIMITED",statusCode:429});
    const id=randomUUID(),stamp=now.toISOString();
    await tx.query("INSERT INTO ai_optimizer_dispatches(id,workspace_id,idempotency_key,provider,model_id,planned_tokens,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,'held',$7,$7)",[id,p.workspaceId,p.idempotencyKey,p.provider,p.modelId,p.plannedTokens,stamp]);
+   if (reserve) await reserve(tx);
    return id;
   });
  }
- public async finish(id:string,status:Status) {
-  await this.db.query("UPDATE ai_optimizer_dispatches SET status=$1,updated_at=$2 WHERE id=$3 AND status='held'",[status,new Date().toISOString(),id]);
+ public async finish(id:string,status:Status, settle?: (tx: QueryExecutor) => Promise<void>) {
+  await this.db.withTransaction(async tx => {
+   const updated = await tx.query("UPDATE ai_optimizer_dispatches SET status=$1,updated_at=$2 WHERE id=$3 AND status='held'",[status,new Date().toISOString(),id]);
+   if (updated.rowCount !== 1) throw new ConflictError("Optimizer dispatch state changed; reconcile before reporting outcome");
+   if (settle) await settle(tx);
+  });
  }
 }

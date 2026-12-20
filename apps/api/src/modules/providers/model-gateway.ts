@@ -1,5 +1,6 @@
 import { BudgetPolicyError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
+import type { QueryExecutor } from "../../db/types.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
 
 import type { OptimizerDispatchGate } from "./optimizer-dispatch-gate.js";
@@ -196,7 +197,18 @@ export class CanonicalModelGateway {
       { scopeType: "provider", scopeId: adapter.provider },
     ]);
 
-    const dispatchId = request.freeFirst && this.dispatchGate ? await this.dispatchGate.claim({workspaceId:request.workspaceId,idempotencyKey:request.idempotencyKey,provider:adapter.provider,modelId:model.modelId,plannedTokens:(estimatedTokens??128)+outputTokens}) : undefined;
+    const reserve = (tx?: QueryExecutor) => this.financial.reserveBudget({
+      workspaceId: request.workspaceId,
+      idempotencyKey: `model:${request.idempotencyKey}`,
+      provider: adapter.provider,
+      estimatedCostCents: model.maxCostCentsPerCall,
+      prepaidWalletVerified: request.prepaidWalletVerified,
+      rejectReplay: true,
+    }, tx);
+    let reservationId: string | null = null;
+    const dispatchId = request.freeFirst && this.dispatchGate ? await this.dispatchGate.claim({
+      workspaceId:request.workspaceId,idempotencyKey:request.idempotencyKey,provider:adapter.provider,modelId:model.modelId,plannedTokens:(estimatedTokens??128)+outputTokens,
+    }, new Date(), model.freeOnly ? undefined : async tx => { reservationId = (await reserve(tx)).id; }) : undefined;
     if (model.freeOnly) {
       if (!dispatchId || !this.dispatchGate || !adapter.invokeFree) throw new PolicyBlockedError("Free dispatch not admitted","TRANSPORT_UNCONFIGURED",503);
       try {
@@ -209,34 +221,34 @@ export class CanonicalModelGateway {
         throw error;
       }
     }
-    const reservation = await this.financial.reserveBudget({
-      workspaceId: request.workspaceId,
-      idempotencyKey: `model:${request.idempotencyKey}`,
-      provider: adapter.provider,
-      estimatedCostCents: model.maxCostCentsPerCall,
-      prepaidWalletVerified: request.prepaidWalletVerified,
-      rejectReplay: true,
-    });
+    // Non-optimizer callers still use the same reservation service directly.
+    if (!dispatchId) reservationId = (await reserve()).id;
+    if (!reservationId) throw new BudgetPolicyError("Paid dispatch reservation missing","UNKNOWN_COST_BLOCKED");
+    const heldId = reservationId;
+    let response: Awaited<ReturnType<ModelProviderAdapter["invoke"]>>;
+    try {
+      response = await adapter.invoke({
+        modelId: model.modelId,
+        prompt: request.prompt,
+        maxOutputTokens: outputTokens,
+        idempotencyKey: request.idempotencyKey,
+      });
+      if (dispatchId && this.dispatchGate) {
+        await this.dispatchGate.finish(dispatchId, "completed", async tx => {
+          await this.financial.commitReservation(request.workspaceId, heldId, response.actualCostCents, tx);
+        });
+      } else await this.financial.commitReservation(request.workspaceId, heldId, response.actualCostCents);
+    } catch (error) {
+      // Once dispatch has been attempted, timeout/error is not proof of zero cost.
+      if (dispatchId && this.dispatchGate) await this.dispatchGate.finish(dispatchId, "ambiguous");
+      throw error;
+    }
 
-    const response = await adapter.invoke({
-      modelId: model.modelId,
-      prompt: request.prompt,
-      maxOutputTokens: outputTokens,
-      idempotencyKey: request.idempotencyKey,
-    });
-
-    await this.financial.commitReservation(
-      request.workspaceId,
-      reservation.id,
-      response.actualCostCents,
-    );
-
-    if(dispatchId && this.dispatchGate) await this.dispatchGate.finish(dispatchId,"completed");
     return {
       ...(dispatchId ? {dispatchId} : {}),
       provider: adapter.provider,
       modelId: model.modelId,
-      reservationId: reservation.id,
+      reservationId: heldId,
       text: response.text,
       actualCostCents: response.actualCostCents,
     };

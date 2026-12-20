@@ -164,7 +164,7 @@ export class FinancialGovernor {
     });
   }
 
-  public async reserveBudget(input: ReserveBudgetInput): Promise<BudgetReservation> {
+  public async reserveBudget(input: ReserveBudgetInput, transaction?: QueryExecutor): Promise<BudgetReservation> {
     if (
       input.estimatedCostCents === null ||
       input.estimatedCostCents === undefined ||
@@ -187,7 +187,7 @@ export class FinancialGovernor {
     const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    return this.db.withTransaction(async (tx) => {
+    const reserve = async (tx: QueryExecutor): Promise<BudgetReservation> => {
       // One transaction-scoped lock across every API replica and workspace.
       if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       // Idempotency check first
@@ -370,7 +370,8 @@ export class FinancialGovernor {
         createdAt: nowIso,
         updatedAt: nowIso,
       });
-    });
+    };
+    return transaction ? reserve(transaction) : this.db.withTransaction(reserve);
   }
 
   public async commitReservation(
@@ -509,7 +510,7 @@ export class FinancialGovernor {
       if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const stale = await tx.query<{ id: string; reserved_cents: number | string }>(
         `SELECT id, reserved_cents FROM budget_reservations
-         WHERE status = 'held' AND created_at <= $1 AND NOT EXISTS (SELECT 1 FROM nexus_jobs n WHERE n.reservation_id = budget_reservations.id AND n.workspace_id = budget_reservations.workspace_id)${workspaceId ? " AND workspace_id = $2" : ""}`,
+         WHERE status = 'held' AND created_at <= $1 AND NOT EXISTS (SELECT 1 FROM nexus_jobs n WHERE n.reservation_id = budget_reservations.id AND n.workspace_id = budget_reservations.workspace_id) AND NOT EXISTS (SELECT 1 FROM ai_optimizer_dispatches d WHERE d.workspace_id = budget_reservations.workspace_id AND budget_reservations.idempotency_key = 'model:' || d.idempotency_key)${workspaceId ? " AND workspace_id = $2" : ""}`,
         workspaceId ? [cutoffIso, workspaceId] : [cutoffIso],
       );
       let releasedCents = 0;
