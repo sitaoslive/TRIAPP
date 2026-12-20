@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-20T18:17:07.738Z",
-  "headSha": "b21e2c2",
-  "nodeCount": 112,
-  "edgeCount": 428,
+  "generatedAt": "2026-12-20T21:58:03.960Z",
+  "headSha": "839dc0e",
+  "nodeCount": 138,
+  "edgeCount": 520,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -76,6 +76,31 @@
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
     "apps/api/src/modules/push/push-token-service.ts",
+    "apps/api/src/modules/quant/analytics.ts",
+    "apps/api/src/modules/quant/backtest.ts",
+    "apps/api/src/modules/quant/bots.ts",
+    "apps/api/src/modules/quant/emergency.ts",
+    "apps/api/src/modules/quant/experiments.ts",
+    "apps/api/src/modules/quant/index.ts",
+    "apps/api/src/modules/quant/market-data.ts",
+    "apps/api/src/modules/quant/methodology.ts",
+    "apps/api/src/modules/quant/modes.ts",
+    "apps/api/src/modules/quant/orders.ts",
+    "apps/api/src/modules/quant/reporting.ts",
+    "apps/api/src/modules/quant/risk.ts",
+    "apps/api/src/modules/quant/strategies.ts",
+    "apps/api/src/modules/quant/types.ts",
+    "apps/api/src/modules/revenue-engine/business-registry.ts",
+    "apps/api/src/modules/revenue-engine/digital-products.ts",
+    "apps/api/src/modules/revenue-engine/index.ts",
+    "apps/api/src/modules/revenue-engine/ip-assets.ts",
+    "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+    "apps/api/src/modules/revenue-engine/kdp.ts",
+    "apps/api/src/modules/revenue-engine/marketplaces.ts",
+    "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+    "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
+    "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+    "apps/api/src/modules/revenue-engine/types.ts",
     "apps/api/src/modules/revenue/acquisition-factory.ts",
     "apps/api/src/modules/revenue/customer-journey.ts",
     "apps/api/src/modules/revenue/profit-engine.ts",
@@ -102,6 +127,7 @@
     "apps/web/src/app/showroom/page.tsx",
     "apps/web/src/components/DesignShowroomStudio.tsx",
     "apps/web/src/components/OwnerConsole.tsx",
+    "apps/web/src/components/RevenueQuantWorkspace.tsx",
     "apps/web/src/lib/action-registry.ts",
     "apps/web/src/lib/api-client.ts",
     "packages/contracts/src/domain.ts",
@@ -763,6 +789,16 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/revenue-engine/index.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/quant/index.ts",
       "relation": "imports"
     },
     {
@@ -1856,6 +1892,231 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/quant/analytics.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/backtest.ts",
+      "to": "apps/api/src/modules/quant/analytics.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/backtest.ts",
+      "to": "apps/api/src/modules/quant/market-data.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/backtest.ts",
+      "to": "apps/api/src/modules/quant/strategies.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/backtest.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/emergency.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/experiments.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/emergency.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/experiments.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/methodology.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/modes.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/orders.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/reporting.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/risk.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/strategies.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/market-data.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/modes.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/market-data.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/strategies.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/methodology.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/analytics.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/risk.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/emergency.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/backtest.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/orders.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/experiments.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/reporting.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/index.ts",
+      "to": "apps/api/src/modules/quant/bots.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/market-data.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/methodology.ts",
+      "to": "apps/api/src/modules/quant/market-data.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/methodology.ts",
+      "to": "apps/api/src/modules/quant/strategies.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/methodology.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/modes.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/orders.ts",
+      "to": "apps/api/src/modules/quant/risk.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/orders.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/reporting.ts",
+      "to": "apps/api/src/modules/quant/analytics.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/reporting.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/risk.ts",
+      "to": "apps/api/src/modules/quant/market-data.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/risk.ts",
+      "to": "apps/api/src/modules/quant/modes.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/risk.ts",
+      "to": "apps/api/src/modules/quant/emergency.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/risk.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/strategies.ts",
+      "to": "apps/api/src/modules/quant/market-data.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/quant/strategies.ts",
+      "to": "apps/api/src/modules/quant/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1928,6 +2189,221 @@
     {
       "from": "apps/api/src/modules/revenue/revenue-engine.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "to": "apps/api/src/modules/revenue-engine/ip-assets.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/ip-assets.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/ip-assets.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/ip-assets.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/ip-assets.ts",
+      "to": "apps/api/src/modules/assets/asset-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/ip-assets.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "to": "apps/api/src/modules/commerce/commerce-ledger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/types.ts",
+      "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
     {
@@ -2257,6 +2733,16 @@
     },
     {
       "from": "apps/web/src/components/OwnerConsole.tsx",
+      "to": "apps/web/src/components/RevenueQuantWorkspace.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/OwnerConsole.tsx",
+      "to": "apps/web/src/lib/api-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/RevenueQuantWorkspace.tsx",
       "to": "apps/web/src/lib/api-client.ts",
       "relation": "imports"
     }

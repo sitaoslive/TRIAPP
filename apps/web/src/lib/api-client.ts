@@ -1744,3 +1744,170 @@ export async function resolveShowroomShare(apiBaseUrl: string, shareToken: strin
   if (!res.ok) throw new Error(`Share resolve failed with HTTP ${res.status}`);
   return (await res.json()) as { share: unknown };
 }
+
+// ---------------------------------------------------------------------------
+// Partition D: Digital Revenue Engine + TRINITY QUANT client.
+// Every function calls a real /v1/revenue/* or /v1/quant/* route; errors
+// surface with the server message (never swallowed, never fabricated).
+// ---------------------------------------------------------------------------
+async function rqRequest<T>(
+  apiBaseUrl: string, bearerToken: string, path: string, body?: unknown,
+): Promise<T> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await apiFetch(`${normalized}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    cache: "no-store",
+    headers: {
+      authorization: `Bearer ${bearerToken}`,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const json = (await res.json().catch(() => null)) as
+    | { error?: { message?: string } } | T | null;
+  if (!res.ok) {
+    const message = (json as { error?: { message?: string } } | null)?.error?.message;
+    throw new Error(message ?? `Request failed with HTTP ${res.status}: ${path.split("?")[0]}`);
+  }
+  return json as T;
+}
+const rqWs = (workspaceId: string) => `workspaceId=${encodeURIComponent(workspaceId)}`;
+
+export interface RevenueBusiness {
+  id: string; workspaceId: string; typeId: string; brandId: string;
+  name: string; slug: string; status: string; automationMode: string;
+  budget: { dailySpendCapMinor: number; monthlySpendCapMinor: number; currency: string; prepaidOnly: boolean };
+}
+export interface RevenueOverviewResponse {
+  verifiedRevenueCents: number;
+  businesses: RevenueBusiness[];
+  outstandingRoyalties: Array<{ currency: string; outstandingMinor: number }>;
+  marketplaces: Array<{
+    definition: { id: string; displayName: string; manualOnly: boolean; setupInstructions: string };
+    connection: { state: string } | null;
+  }>;
+  pendingApprovals: Array<{ id: string; actionType: string; targetId: string; summary: string; status: string }>;
+  honesty: string;
+}
+export const fetchRevenueOverview = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<RevenueOverviewResponse>(apiBaseUrl, bearerToken, `/v1/revenue/overview?${rqWs(workspaceId)}`);
+export const fetchRevenueBusinessTypes = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ businessTypes: Array<{ id: string; displayName: string; priority: string; defaultBrand: string }>; brands: Array<{ id: string; displayName: string; focus: string }> }>(
+    apiBaseUrl, bearerToken, `/v1/revenue/business-types?${rqWs(workspaceId)}`);
+export const createRevenueBusiness = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; typeId: string; name: string },
+) => rqRequest<{ business: RevenueBusiness }>(apiBaseUrl, bearerToken, "/v1/revenue/businesses", input);
+export const revenueBusinessAction = (
+  apiBaseUrl: string, bearerToken: string,
+  action: "pause" | "emergency-stop" | "resume" | "archive",
+  input: { workspaceId: string; businessId: string; reason?: string },
+) => rqRequest<{ business: RevenueBusiness }>(
+  apiBaseUrl, bearerToken, `/v1/revenue/businesses/${action}`,
+  action === "resume" ? { workspaceId: input.workspaceId, businessId: input.businessId } : input);
+export const fetchPilotCatalogue = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ pilots: Array<{ id: string; kind: string; title: string; status: string; planningPriceMinor: number; productionChecklist: string[] }>; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/revenue/pilot-catalogue?${rqWs(workspaceId)}`);
+export interface KdpProjectSummary {
+  id: string; businessId: string; workingTitle: string; stage: string;
+  specs: { trimWidthIn: number; trimHeightIn: number; ink: string; paper: string; illustrationCount: number; pageCount: number; singleSided: boolean; bleed: boolean };
+  listPriceMinor: number | null; currency: string; isSample: boolean;
+}
+export const fetchKdpProjects = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ projects: KdpProjectSummary[]; stages: string[] }>(
+    apiBaseUrl, bearerToken, `/v1/revenue/kdp/projects?${rqWs(workspaceId)}`);
+export const createKdpProject = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; businessId: string; category: string; workingTitle: string; authorName: string; illustrationCount: number },
+) => rqRequest<{ project: KdpProjectSummary }>(apiBaseUrl, bearerToken, "/v1/revenue/kdp/projects", {
+  workspaceId: input.workspaceId, businessId: input.businessId, category: input.category,
+  workingTitle: input.workingTitle, authorName: input.authorName,
+  specs: { illustrationCount: input.illustrationCount },
+});
+export const kdpProjectAction = (
+  apiBaseUrl: string, bearerToken: string,
+  action: "rights-screen" | "preflight" | "royalty-quote",
+  input: { workspaceId: string; projectId: string },
+) => rqRequest<Record<string, unknown>>(
+  apiBaseUrl, bearerToken, `/v1/revenue/kdp/projects/${action}`, input);
+export const setKdpMetadata = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; projectId: string; listPriceMinor: number; description: string; keywords: string[]; bisacCategories: string[] },
+) => rqRequest<{ project: KdpProjectSummary }>(
+  apiBaseUrl, bearerToken, "/v1/revenue/kdp/projects/metadata", input);
+export interface RoyaltyQuoteResponse {
+  royaltyQuote: {
+    scheduleVersion: string; listPriceMinor: number; royaltyRateBps: number;
+    grossRoyaltyMinor: number; printingCostMinor: number; royaltyPerUnitMinor: number;
+    warnings: string[];
+  };
+  scheduleVersions: string[];
+}
+export const quoteKdpRoyalty = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; listPriceMinor: number; pageCount: number },
+) => rqRequest<RoyaltyQuoteResponse>(apiBaseUrl, bearerToken, "/v1/revenue/kdp/royalty-quote", input);
+export const fetchRevenueProducts = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ products: Array<{ id: string; name: string; status: string; basePriceMinor: number; currency: string }>; bundles: Array<{ id: string; name: string; priceMinor: number; currency: string }> }>(
+    apiBaseUrl, bearerToken, `/v1/revenue/products?${rqWs(workspaceId)}`);
+export const createRevenueProduct = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; businessId: string; name: string; basePriceMinor: number },
+) => rqRequest<{ product: { id: string; name: string; status: string } }>(
+  apiBaseUrl, bearerToken, "/v1/revenue/products", {
+    ...input,
+    licenseTiers: [{
+      id: "personal", priceMinor: input.basePriceMinor, currency: "USD",
+      maxEndProducts: null, resaleOfSourceAllowed: false, attributionRequired: false,
+    }],
+  });
+export const fetchRevenueMarketplaces = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ marketplaces: Array<{ definition: { id: string; displayName: string; manualOnly: boolean; setupInstructions: string }; connection: { state: string } | null; apiConnected: boolean }> }>(
+    apiBaseUrl, bearerToken, `/v1/revenue/marketplaces?${rqWs(workspaceId)}`);
+export const evaluateMarketplace = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; marketplaceId: string },
+) => rqRequest<{ connection: { state: string; setupInstructions: string } }>(
+  apiBaseUrl, bearerToken, "/v1/revenue/marketplaces/evaluate", input);
+export const fetchRevenueFinanceReport = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ report: { totals: Array<{ currency: string; netMinor: number; royaltiesEarnedMinor: number; payoutsReceivedMinor: number }> }; outstandingRoyalties: Array<{ currency: string; outstandingMinor: number }> }>(
+    apiBaseUrl, bearerToken, `/v1/revenue/finance/report?${rqWs(workspaceId)}&basis=actual`);
+export const prepareMarketingCampaign = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; businessId: string; title: string; copy: string; audience: string },
+) => rqRequest<{ campaign: { status: string; channel: string }; note: string }>(
+  apiBaseUrl, bearerToken, "/v1/revenue/marketing/campaigns/prepare",
+  { ...input, channel: "ghl_social_planner" });
+
+export interface QuantStatusResponse {
+  mode: string; liveEnabled: boolean;
+  broker: { paper: string; live: string; liveBroker: string };
+  halts: Array<{ scope: string; scopeId: string; level: string; reason: string }>;
+  orderRoutingConfigured: boolean; note: string;
+}
+export const fetchQuantStatus = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<QuantStatusResponse>(apiBaseUrl, bearerToken, `/v1/quant/status?${rqWs(workspaceId)}`);
+export const fetchQuantStrategies = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ strategies: Array<{ id: string; version: string; description: string; attribution: string }>; mode: string }>(
+    apiBaseUrl, bearerToken, `/v1/quant/strategies?${rqWs(workspaceId)}`);
+export const fetchQuantRiskPolicy = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ riskLimits: Record<string, unknown>; mode: string; liveEnabled: boolean }>(
+    apiBaseUrl, bearerToken, `/v1/quant/risk-policy?${rqWs(workspaceId)}`);
+export const fetchQuantBots = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ bots: Array<{ descriptor: { id: string; description: string; reportingDelay: string }; status: string }>; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/quant/bots?${rqWs(workspaceId)}`);
+export const fetchQuantExperiments = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ experiments: Array<{ id: string; strategyId: string; certified: boolean }>; champion: unknown }>(
+    apiBaseUrl, bearerToken, `/v1/quant/experiments?${rqWs(workspaceId)}`);
+export const quantEmergencyAction = (
+  apiBaseUrl: string, bearerToken: string,
+  action: "pause" | "kill" | "resume",
+  input: { workspaceId: string; reason?: string },
+) => rqRequest<{ halts: Array<{ scope: string; level: string }> }>(
+  apiBaseUrl, bearerToken, `/v1/quant/emergency/${action}`,
+  action === "resume" ? { workspaceId: input.workspaceId } : input);
+export const runQuantBacktest = (
+  apiBaseUrl: string, bearerToken: string,
+  input: { workspaceId: string; strategyId: string; initialCash: number; series: unknown[] },
+) => rqRequest<{ backtest: { report: Record<string, number | string>; finalCash: number }; environment: string; note: string }>(
+  apiBaseUrl, bearerToken, "/v1/quant/backtest", input);

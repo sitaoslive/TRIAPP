@@ -850,3 +850,16 @@ C-014 vision adapter fail-closed + metadata strip + PII-redacted notes; C-015 de
 
 ## Phase 3 partition A — Agents/APEX/Hermes/model/approvals (2026-12-20, local, NOT deployed)
 20-agent registry + commercial tools canonical registration; POST /v1/agents/run bounded runtime with per-tool single-use approvals, duplicate refusal, evidence hash; OpenAI-compatible + Claude catalog-bound adapters fail-closed, gateway catalog snapshot/restore + readiness/verify routes; Hermes email/sms/push relays fail-closed, inbound dedupe/suppression, session recovery; APEX decision history/delegation/follow-ups/model briefing fail-closed; approvals gate Hermes/paid Nexus/cinema/acquisition/GHL/funnel/tool paths. Live provider/Hermes delivery NOT verified; revenue USD 0.
+
+## 2026-12-20 — TRINITY Revenue Engine + TRINITY QUANT (sandbox verified)
+Branch trinity-omni/revenue-quant-20261220 from 839dc0e. Revenue Engine:
+20 business types, KDP pipeline/preflight/royalties ($9.99→$3.15 verified),
+IP/provenance, product factory, marketplace honest states, portfolio finance,
+pilot catalogue (sample-labeled). QUANT: paper default, live disabled,
+deterministic strategies incl. Carm1ne6-methodology reimplementations
+(upstream audited read-only, never executed/copied), backtester
+anti-lookahead, SENTINEL risk fail-closed, kill switch, paper intents.
+Data: migration 20261222000000, +30 tables (119), RLS isolation proven on
+ephemeral PostgreSQL 19. Routes 307. Vitest 381 passed/2 skipped, Python 30
+passed, coverage lines 87.05%. Live verified 0%, revenue USD 0, production
+NO-GO, Android compile BLOCKED (no JDK/SDK in sandbox).

@@ -1,14 +1,234 @@
 {
-  "generatedAt": "2026-12-20T18:17:07.738Z",
-  "headSha": "b21e2c2",
+  "generatedAt": "2026-12-20T21:58:03.960Z",
+  "headSha": "839dc0e",
   "totals": {
-    "exportedSymbols": 266,
-    "httpRoutes": 252,
+    "exportedSymbols": 391,
+    "httpRoutes": 307,
     "duplicateRoutes": 0,
-    "databaseTables": 89,
-    "registeredUiActions": 68
+    "databaseTables": 119,
+    "registeredUiActions": 80
   },
   "routes": [
+    {
+      "method": "GET",
+      "path": "/v1/revenue/business-types"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/overview"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/businesses"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/businesses"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/businesses/detail"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/businesses/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/businesses/emergency-stop"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/businesses/resume"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/businesses/archive"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/businesses/mode"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/businesses/budget"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/opportunity/assess"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/pilot-catalogue"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/kdp/projects"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/projects"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/projects/metadata"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/projects/rights-screen"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/projects/preflight"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/projects/royalty-quote"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/royalty-quote"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/disclosure"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/projects/advance"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/projects/package"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/kdp/packages"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/reports/import"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/reports/reconcile"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/products"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/products"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/products/files"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/products/publish-ready"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/bundles"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/marketplaces"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/marketplaces/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/marketplaces/verify"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/finance/report"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/finance/forecast-vs-actual"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/finance/break-even"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/finance/entries"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/marketing/campaigns/prepare"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quant/status"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quant/strategies"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/signals"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/backtest"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/analytics"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quant/risk-policy"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quant/orders"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/orders/paper"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/mode"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/emergency/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/emergency/kill"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/emergency/resume"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quant/bots"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quant/experiments"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quant/experiments"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue-quant/command"
+    },
     {
       "method": "POST",
       "path": "/v1/auth/login"
@@ -1107,7 +1327,37 @@
     "design_showroom_shares",
     "prepaid_wallets",
     "device_push_tokens",
-    "rate_limit_buckets"
+    "rate_limit_buckets",
+    "revenue_businesses",
+    "revenue_opportunities",
+    "revenue_research_evidence",
+    "asset_provenance",
+    "asset_licenses",
+    "asset_derivatives",
+    "kdp_book_projects",
+    "kdp_book_pages",
+    "kdp_publication_packages",
+    "digital_product_variants",
+    "digital_product_bundles",
+    "marketplace_connections",
+    "marketplace_listings",
+    "revenue_royalties",
+    "revenue_payouts",
+    "revenue_portfolio_entries",
+    "revenue_campaigns",
+    "automation_policies",
+    "revenue_qa_results",
+    "quant_accounts",
+    "quant_strategies",
+    "quant_experiments",
+    "quant_backtests",
+    "quant_signals",
+    "quant_risk_policies",
+    "quant_order_intents",
+    "quant_orders",
+    "quant_positions",
+    "quant_risk_events",
+    "quant_market_snapshots"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -1177,7 +1427,19 @@
     "SAVE_SHOWROOM_SESSION",
     "CREATE_SHOWROOM_SHARE_QR",
     "ANALYZE_SHOWROOM_ROOM",
-    "CONVERT_SHOWROOM_TO_LEAD_ORDER"
+    "CONVERT_SHOWROOM_TO_LEAD_ORDER",
+    "NAV_REVENUE",
+    "NAV_QUANT",
+    "LOAD_REVENUE_OVERVIEW",
+    "CREATE_REVENUE_BUSINESS",
+    "REVENUE_BUSINESS_CONTROL",
+    "KDP_STUDIO_ACTIONS",
+    "KDP_ROYALTY_CALCULATOR",
+    "LOAD_REVENUE_PRODUCTS_MARKETPLACES",
+    "PREPARE_MARKETING_CAMPAIGN",
+    "LOAD_QUANT_STATUS",
+    "RUN_QUANT_BACKTEST",
+    "QUANT_EMERGENCY_CONTROL"
   ],
   "symbols": [
     {
@@ -2288,6 +2550,552 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/quant/analytics.ts",
+      "kind": "function",
+      "symbol": "environmentOf",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/analytics.ts",
+      "kind": "function",
+      "symbol": "maxDrawdown",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/analytics.ts",
+      "kind": "function",
+      "symbol": "sharpeRatio",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/analytics.ts",
+      "kind": "function",
+      "symbol": "sortinoRatio",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/analytics.ts",
+      "kind": "function",
+      "symbol": "analyzePerformance",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/analytics.ts",
+      "kind": "function",
+      "symbol": "assertSameEnvironment",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/backtest.ts",
+      "kind": "function",
+      "symbol": "runBacktest",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/backtest.ts",
+      "kind": "function",
+      "symbol": "walkForwardSplits",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/backtest.ts",
+      "kind": "function",
+      "symbol": "monteCarloStress",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/backtest.ts",
+      "kind": "function",
+      "symbol": "costSensitivity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/bots.ts",
+      "kind": "class",
+      "symbol": "DataBotAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/bots.ts",
+      "kind": "function",
+      "symbol": "createBotAdapters",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/emergency.ts",
+      "kind": "class",
+      "symbol": "QuantEmergencyControls",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/experiments.ts",
+      "kind": "function",
+      "symbol": "datasetFingerprint",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/experiments.ts",
+      "kind": "class",
+      "symbol": "ExperimentRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/index.ts",
+      "kind": "class",
+      "symbol": "QuantService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/market-data.ts",
+      "kind": "function",
+      "symbol": "validateBars",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/market-data.ts",
+      "kind": "function",
+      "symbol": "assertValidBars",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/market-data.ts",
+      "kind": "function",
+      "symbol": "dataAgeMs",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/market-data.ts",
+      "kind": "function",
+      "symbol": "isFresh",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/market-data.ts",
+      "kind": "function",
+      "symbol": "assertFreshForOrders",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/market-data.ts",
+      "kind": "function",
+      "symbol": "validateQuote",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/market-data.ts",
+      "kind": "function",
+      "symbol": "spreadBps",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "tsmomWeight",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "centuryTrendWeight",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "momentumRankWeights",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "bettingAgainstBetaWeights",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "estimateBeta",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "carryWeights",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "allWeatherWeights",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "trueRange",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "turtleN",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "turtleUnitSize",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "turtleStop",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "kellyFraction",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "normalizedPricePath",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "pairDistance",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "selectClosestPairs",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "statArbSScore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "statArbSignal",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "famaFrenchExposures",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "solveLinear",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "varianceRiskPremium",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "vrpSignal",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "almgrenChrissSchedule",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "crossSectionalRank",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "correlation",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "alpha6",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "alpha12",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "alpha41",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/methodology.ts",
+      "kind": "function",
+      "symbol": "alpha101",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/modes.ts",
+      "kind": "function",
+      "symbol": "defaultQuantConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/modes.ts",
+      "kind": "function",
+      "symbol": "validateQuantConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/modes.ts",
+      "kind": "function",
+      "symbol": "liveGateProblems",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/modes.ts",
+      "kind": "function",
+      "symbol": "isLiveEnabled",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/modes.ts",
+      "kind": "function",
+      "symbol": "changeMode",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/modes.ts",
+      "kind": "function",
+      "symbol": "modeAllowsOrderRouting",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/orders.ts",
+      "kind": "class",
+      "symbol": "NotConfiguredBroker",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/orders.ts",
+      "kind": "class",
+      "symbol": "OrderIntentService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/orders.ts",
+      "kind": "class",
+      "symbol": "PaperBroker",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/reporting.ts",
+      "kind": "class",
+      "symbol": "QuantLedger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/reporting.ts",
+      "kind": "function",
+      "symbol": "authorizeWithdrawal",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/risk.ts",
+      "kind": "function",
+      "symbol": "evaluateOrder",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/strategies.ts",
+      "kind": "function",
+      "symbol": "resolveParams",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/strategies.ts",
+      "kind": "function",
+      "symbol": "runStrategy",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/strategies.ts",
+      "kind": "function",
+      "symbol": "closesOf",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/strategies.ts",
+      "kind": "function",
+      "symbol": "lastTimestamp",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/strategies.ts",
+      "kind": "function",
+      "symbol": "makeSignal",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/strategies.ts",
+      "kind": "function",
+      "symbol": "sma",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/strategies.ts",
+      "kind": "function",
+      "symbol": "detectRegime",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "class",
+      "symbol": "QuantError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "function",
+      "symbol": "assertFinite",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "function",
+      "symbol": "clamp",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "function",
+      "symbol": "mean",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "function",
+      "symbol": "stdev",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "function",
+      "symbol": "returnsOf",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "function",
+      "symbol": "seededRng",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/quant/types.ts",
+      "kind": "function",
+      "symbol": "fingerprint",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/revenue/acquisition-factory.ts",
       "kind": "function",
       "symbol": "normalizeCanonicalDomain",
@@ -2319,6 +3127,328 @@
       "file": "apps/api/src/modules/revenue/revenue-engine.ts",
       "kind": "class",
       "symbol": "RevenueIntelligenceEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "kind": "function",
+      "symbol": "getBusinessType",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "kind": "function",
+      "symbol": "getBrand",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "kind": "class",
+      "symbol": "BusinessRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "kind": "function",
+      "symbol": "assertFormatHonesty",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "kind": "class",
+      "symbol": "DigitalProductFactory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "kind": "function",
+      "symbol": "compareSemver",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/index.ts",
+      "kind": "class",
+      "symbol": "DigitalRevenueEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/ip-assets.ts",
+      "kind": "class",
+      "symbol": "IpAssetEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "kind": "function",
+      "symbol": "parseCsv",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "kind": "function",
+      "symbol": "parseMoneyToMinor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "kind": "function",
+      "symbol": "importKdpReportCsv",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "kind": "function",
+      "symbol": "reconcileKdpReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "resolveBookSpecs",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "validateBookSpecs",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "gutterMarginIn",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "spineWidthPerPageIn",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "runPrintPreflight",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "trimClass",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "class",
+      "symbol": "RoyaltyCalculator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "screenRightsBlocklist",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "function",
+      "symbol": "generateAiDisclosure",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "kind": "class",
+      "symbol": "KdpEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "kind": "function",
+      "symbol": "getMarketplaceDefinition",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "kind": "class",
+      "symbol": "MarketplaceRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+      "kind": "function",
+      "symbol": "computeScenarios",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+      "kind": "function",
+      "symbol": "assessOpportunity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
+      "kind": "function",
+      "symbol": "buildPilotCatalogue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "kind": "class",
+      "symbol": "PortfolioFinance",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "sequentialIdGenerator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "fixedClock",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "assertCurrency",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "assertNonEmpty",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "assertMinorInteger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "assertNonNegativeMinor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "assertFiniteNumber",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "money",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "addMoney",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "divRoundHalfUp",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "applyRateBps",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "sha256Hex",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "assertSha256",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "normalizeFingerprintText",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "monthBucket",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "assertMonthBucket",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "parseIsoDate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/types.ts",
+      "kind": "function",
+      "symbol": "cloneRecord",
       "classification": "verified"
     },
     {
@@ -2571,6 +3701,13 @@
       "file": "apps/web/src/components/OwnerConsole.tsx",
       "kind": "function",
       "symbol": "OwnerConsole",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/components/RevenueQuantWorkspace.tsx",
+      "kind": "function",
+      "symbol": "RevenueQuantWorkspace",
       "classification": "verified"
     },
     {

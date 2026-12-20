@@ -79,6 +79,32 @@ envVarGroups:
         sync: false
       - key: YOUTUBE_REFRESH_TOKEN
         sync: false
+      - key: ETSY_API_KEY
+        sync: false
+      - key: GUMROAD_ACCESS_TOKEN
+        sync: false
+      - key: PAYHIP_API_KEY
+        sync: false
+      - key: SHOPIFY_STORE_DOMAIN
+        sync: false
+      - key: SHOPIFY_ACCESS_TOKEN
+        sync: false
+      - key: PRINTFUL_API_KEY
+        sync: false
+      - key: PRINTIFY_API_TOKEN
+        sync: false
+      - key: ALPACA_PAPER_API_KEY
+        sync: false
+      - key: ALPACA_PAPER_API_SECRET
+        sync: false
+      - key: ALPACA_LIVE_API_KEY
+        sync: false
+      - key: ALPACA_LIVE_API_SECRET
+        sync: false
+      - key: MARKET_DATA_API_KEY
+        sync: false
+      - key: QUANT_LIVE_TRADING_AUTHORIZED
+        value: "false"
       - key: OMNIROUTE_VERIFIED_MODELS_JSON
         sync: false
       - key: NEOKENS_VERIFIED_MODELS_JSON
