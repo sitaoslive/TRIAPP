@@ -926,3 +926,43 @@ def test_worker_internal_auth_blocks_unauthorized_requests() -> None:
     assert client.get("/v1/worker/handlers").status_code == 401
     assert client.get("/v1/worker/handlers", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/v1/worker/handlers", headers={"Authorization": f"Bearer {secret}"}).status_code == 200
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_apex_worker_requires_durable_plan_receipt(monkeypatch, valid: bool) -> None:
+    from io import BytesIO
+    import triapp_worker.app as worker_app
+
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute(
+            """INSERT INTO nexus_jobs (id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+            payload_json, created_at, updated_at) VALUES ($1, 'ws-1', 'apex.reasoning_plan', $1, 'pending', 0, $2, $3, $3)""",
+            ("advisory-fixture", json.dumps({"missionId": "mission-fixture"}), now),
+        )
+        receipt = {
+            "status": "plan_ready_for_owner_review", "actualCostCents": 0, "inspectionId": "inspection-fixture",
+            "artifactHash": "a" * 64, "checksum": "a" * 64 if valid else "b" * 64,
+            "assetId": "asset-fixture", "missionId": "mission-fixture",
+            "plan": "Review the approved requirements.", "externalActionsExecuted": False,
+        }
+        class Opener:
+            def open(self, request, timeout):
+                assert request.full_url == "https://fixture.invalid/v1/internal/apex/plan"
+                assert json.loads(request.data)["jobId"] == "advisory-fixture"
+                return BytesIO(json.dumps(receipt).encode())
+        monkeypatch.setattr(worker_app, "build_opener", lambda *_: Opener())
+        client = TestClient(create_app(
+            config=WorkerConfig(internal_worker_secret=TEST_WORKER_SECRET, worker_id="fixture-worker",
+                                apex_api_base_url="https://fixture.invalid"), db=db,
+        ))
+        result = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+        assert result.status_code == 200
+        assert result.json()["outcome"] == ("completed" if valid else "failed")
+        row = db.fetchone("SELECT status, result_json FROM nexus_jobs WHERE id = $1", ("advisory-fixture",))
+        assert row["status"] == ("completed" if valid else "failed")
+        if valid:
+            assert json.loads(row["result_json"])["assetId"] == "asset-fixture"
+    finally:
+        db.close()

@@ -80,12 +80,13 @@ export class NexusOrchestrator {
     const id = randomUUID();
     const payloadJson = JSON.stringify(input.payload);
 
-    await this.db.withTransaction(async (tx) => {
-      await tx.query(
+    const submittedId = await this.db.withTransaction(async (tx) => {
+      const inserted = await tx.query<{ id: string }>(
         `INSERT INTO nexus_jobs
           (id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents, reservation_id,
            leased_by, lease_expires_at, payload_json, result_json, last_error, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, 'pending', $5, $6, NULL, NULL, $7, NULL, NULL, $8, $9)`,
+         VALUES ($1, $2, $3, $4, 'pending', $5, $6, NULL, NULL, $7, NULL, NULL, $8, $9)
+         ON CONFLICT (workspace_id, idempotency_key) DO NOTHING RETURNING id`,
         [
           id,
           input.workspaceId,
@@ -98,6 +99,15 @@ export class NexusOrchestrator {
           nowIso,
         ],
       );
+
+      if (!inserted.rows[0]) {
+        const winner = await tx.query<{ id: string }>(
+          "SELECT id FROM nexus_jobs WHERE workspace_id = $1 AND idempotency_key = $2",
+          [input.workspaceId, input.idempotencyKey.trim()],
+        );
+        if (!winner.rows[0]) throw new ConflictError("Concurrent job submission requires reconciliation");
+        return winner.rows[0].id;
+      }
 
       await this.outbox.enqueue(
         {
@@ -114,9 +124,10 @@ export class NexusOrchestrator {
         },
         tx,
       );
+      return id;
     });
 
-    return this.getJob(input.workspaceId, id);
+    return this.getJob(input.workspaceId, submittedId);
   }
 
   public async leaseNextJob(

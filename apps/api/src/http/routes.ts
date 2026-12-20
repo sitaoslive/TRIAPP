@@ -68,7 +68,7 @@ import type { DocumentIngestionService } from "../modules/knowledge/document-ing
 import type { ContinuousLearningEngine } from "../modules/learning/learning-engine.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
-import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
+import { APEX_ADVISORY_POLICY, type MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { UniversalPlatformOpsService } from "../modules/platform/universal-platform-ops.js";
 import type { ProactiveTriggerEvaluator } from "../modules/proactive/proactive-evaluator.js";
@@ -1084,6 +1084,10 @@ const DiscoverAutomationBodySchema = z
   })
   .strict();
 
+function parseStoredJson(raw: string): unknown {
+  try { return JSON.parse(raw) as unknown; } catch { throw new ConflictError("Persisted planning evidence is invalid"); }
+}
+
 function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -1092,6 +1096,17 @@ function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, r
     });
   }
   return parsed.data;
+}
+
+function requireWorkerService(secret: string | undefined, authorization: string | undefined): void {
+  if (!secret || secret.length < 32) {
+    throw new PolicyBlockedError("Worker transport not configured", "TRANSPORT_UNCONFIGURED", 503);
+  }
+  const expected = Buffer.from(`Bearer ${secret}`);
+  const actual = Buffer.from(authorization ?? "");
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    throw new AuthenticationError("Worker service authentication required");
+  }
 }
 
 function requireQueryParam(url: URL, name: string): string {
@@ -1219,15 +1234,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/internal/apex/plan",
       handler: async (ctx) => {
-        const secret = services.internalWorkerSecret;
-        if (!secret || secret.length < 32) {
-          throw new PolicyBlockedError("Worker transport not configured", "TRANSPORT_UNCONFIGURED", 503);
-        }
-        const expected = Buffer.from(`Bearer ${secret}`);
-        const actual = Buffer.from(ctx.req.headers.authorization ?? "");
-        if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-          throw new AuthenticationError("Worker service authentication required");
-        }
+        requireWorkerService(services.internalWorkerSecret, ctx.req.headers.authorization);
         const body = parseBody(z.object({ workspaceId: z.string().min(1), jobId: z.string().min(1), workerId: z.string().min(1) }).strict(), await readJsonBody(ctx.req));
         const job = await services.nexus.getJob(body.workspaceId, body.jobId);
         if (job.jobType !== "apex.reasoning_plan" || job.status !== "leased" || job.leasedBy !== body.workerId ||
@@ -1236,7 +1243,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         }
         const payload = parseBody(z.object({ actorUserId: z.string().min(1), prompt: z.string().min(1).max(2000),
           language: z.enum(["en", "es"]), opportunities: z.array(z.object({ title: z.string(), expectedValueScore: z.number() })).max(10),
-          activeOfferCount: z.number().int().nonnegative() }).strict(), JSON.parse(job.payloadJson));
+          activeOfferCount: z.number().int().nonnegative(), missionId: z.string().min(1).optional() }).strict(), JSON.parse(job.payloadJson));
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, payload.actorUserId, "owner");
         await services.emergency.assertNotHalted([
           { scopeType: "global_autonomous_missions", scopeId: "global" },
@@ -1247,6 +1254,12 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         if (workspace.slug !== services.apexExternalPlanningWorkspaceSlug) {
           throw new PolicyBlockedError("External APEX planning is not authorized for this workspace", "TRANSPORT_UNCONFIGURED", 503);
         }
+        const missionContext = payload.missionId ? await services.missions.getPlanningContext({
+          workspaceId: body.workspaceId, missionId: payload.missionId, actorUserId: payload.actorUserId,
+        }) : null;
+        if (missionContext && missionContext.objective !== payload.prompt) {
+          throw new ConflictError("Mission objective changed; request a new advisory plan");
+        }
         const capabilitySnapshot = await services.capabilities.getSnapshot(body.workspaceId);
         const availableCapabilities = capabilitySnapshot.executableCapabilities.map(c => ({ capabilityId: c.capabilityId, description: c.description, requiredPermissions: c.requiredPermissions, costClassification: c.costClassification, requiresApproval: c.requiresApproval, status: c.status }));
         const result = await services.modelGateway.execute({
@@ -1255,17 +1268,95 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           maxOutputTokens: 1024, prepaidWalletVerified: false,
           prompt: "Prepare an advisory commercial action plan only, no external actions or promises of revenue. Use " +
             payload.language + ". Distinguish hypotheses and verified inputs; mark actions requiring owner approval.\n" +
-            JSON.stringify({ prompt: payload.prompt, language: payload.language, opportunities: payload.opportunities, activeOfferCount: payload.activeOfferCount, availableCapabilities }),
+            JSON.stringify({ prompt: payload.prompt, language: payload.language, opportunities: payload.opportunities, activeOfferCount: payload.activeOfferCount, missionContext, availableCapabilities }),
         });
         if (result.actualCostCents !== 0) throw new BudgetPolicyError("APEX planning requires verified zero-cost receipt", "UNKNOWN_COST_BLOCKED");
+        if (!result.text.trim()) throw new ConflictError("APEX returned an empty advisory plan");
+        // Recheck after the remote call: a revoked owner, emergency halt, or recovered lease cannot publish evidence.
+        const current = await services.nexus.getJob(body.workspaceId, job.id);
+        if (current.status !== "leased" || current.leasedBy !== body.workerId ||
+            current.leaseExpiresAt !== job.leaseExpiresAt || !current.leaseExpiresAt ||
+            Date.parse(current.leaseExpiresAt) <= Date.now()) {
+          throw new ConflictError("APEX planning lease expired or changed during provider execution");
+        }
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, payload.actorUserId, "owner");
+        await services.emergency.assertNotHalted([
+          { scopeType: "global_autonomous_missions", scopeId: "global" },
+          { scopeType: "workspace", scopeId: body.workspaceId },
+        ]);
+        if (payload.missionId) {
+          const latestContext = await services.missions.getPlanningContext({
+            workspaceId: body.workspaceId, missionId: payload.missionId, actorUserId: payload.actorUserId,
+          });
+          if (JSON.stringify(latestContext) !== JSON.stringify(missionContext)) {
+            throw new ConflictError("Mission context changed during planning");
+          }
+        }
+        const artifactPayload = { plan: result.text, provider: result.provider, modelId: result.modelId,
+          kind: "advisory_plan", missionId: payload.missionId ?? null, externalActionsExecuted: false };
         const evidence = await services.missions.evaluateArtifactIndependently({
           workspaceId: body.workspaceId, targetType: "mission_output", targetId: job.id,
-          producerAgent: "HERMES", artifactPayload: { plan: result.text, provider: result.provider, modelId: result.modelId },
+          producerAgent: "HERMES", artifactPayload, policyVersion: APEX_ADVISORY_POLICY,
         });
         if (!evidence.inspection.passed) throw new ConflictError("SENTINEL rejected reasoning artifact");
+        const asset = await services.assets.registerAsset({
+          workspaceId: body.workspaceId, actorUserId: payload.actorUserId, assetType: "agent_evidence",
+          filename: `apex-plan-${job.id}.json`, mimeType: "application/json", content: JSON.stringify(artifactPayload),
+          metadata: { jobId: job.id, missionId: payload.missionId ?? null, inspectionId: evidence.inspection.id, kind: "advisory_plan" },
+        });
+        if (asset.sha256Checksum !== evidence.artifactHash) throw new ConflictError("Persisted plan checksum mismatch");
         sendJson(ctx.res, 200, { plan: result.text, provider: result.provider, modelId: result.modelId,
           actualCostCents: result.actualCostCents, inspectionId: evidence.inspection.id, artifactHash: evidence.artifactHash,
+          assetId: asset.id, checksum: asset.sha256Checksum, missionId: payload.missionId ?? null,
           status: "plan_ready_for_owner_review", externalActionsExecuted: false });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/apex/plans",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
+        const job = await services.nexus.getJob(workspaceId, requireQueryParam(ctx.url, "jobId"));
+        if (job.jobType !== "apex.reasoning_plan") throw new ConflictError("Job is not an APEX advisory plan");
+        if (job.status !== "completed") {
+          sendJson(ctx.res, 200, { jobId: job.id, status: job.status, advisoryOnly: true, externalActionsExecuted: false });
+          return;
+        }
+        const receipt = z.object({
+          status: z.literal("plan_ready_for_owner_review"), actualCostCents: z.literal(0),
+          assetId: z.string().min(1), checksum: z.string().regex(/^[a-f0-9]{64}$/),
+          artifactHash: z.string().regex(/^[a-f0-9]{64}$/), inspectionId: z.string().min(1),
+          missionId: z.string().nullable(), externalActionsExecuted: z.literal(false),
+        }).safeParse(parseStoredJson(job.resultJson ?? "null"));
+        if (!receipt.success || receipt.data.checksum !== receipt.data.artifactHash || !job.leasedBy) {
+          throw new ConflictError("Completed planning job has no valid durable advisory receipt");
+        }
+        const { asset, content } = await services.assets.getAssetContent({
+          workspaceId, actorUserId: principal.userId, assetId: receipt.data.assetId,
+        });
+        if (asset.sha256Checksum !== receipt.data.checksum || asset.mimeType !== "application/json" ||
+            asset.metadata.jobId !== job.id || asset.metadata.inspectionId !== receipt.data.inspectionId) {
+          throw new ConflictError("Persisted advisory asset does not match the completed job");
+        }
+        const plan = z.object({
+          plan: z.string().min(1), provider: z.literal("omniroute"), modelId: z.string().min(1),
+          kind: z.literal("advisory_plan"), missionId: z.string().nullable(), externalActionsExecuted: z.literal(false),
+        }).strict().safeParse(parseStoredJson(content.toString("utf8")));
+        const jobPayload = z.object({ missionId: z.string().optional() }).safeParse(parseStoredJson(job.payloadJson));
+        if (!plan.success || !jobPayload.success || plan.data.missionId !== receipt.data.missionId ||
+            plan.data.missionId !== (jobPayload.data.missionId ?? null)) {
+          throw new ConflictError("Advisory asset is not bound to the requested mission");
+        }
+        await services.missions.assertAdvisoryInspection({
+          workspaceId, jobId: job.id, inspectionId: receipt.data.inspectionId, sha256: asset.sha256Checksum,
+        });
+        sendJson(ctx.res, 200, {
+          jobId: job.id, status: "completed", advisoryOnly: true, externalActionsExecuted: false,
+          plan: plan.data.plan, provider: plan.data.provider, modelId: plan.data.modelId, missionId: plan.data.missionId,
+          assetId: asset.id, checksum: asset.sha256Checksum, actualCostCents: 0,
+        });
       },
     },
     {
@@ -1285,7 +1376,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(SubmitJobBodySchema, await readJsonBody(ctx.req));
-        if (body.jobType === "apex.reasoning_plan") throw new AuthorizationError("Use owner APEX command routing to create planning jobs");
+        if (body.jobType.trim() === "apex.reasoning_plan" || body.idempotencyKey.trim().startsWith("apex:")) throw new AuthorizationError("Use owner APEX command routing to create planning jobs");
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         if (body.estimatedCostCents > 0) {
           await services.emergency.assertNotHalted([
@@ -1309,9 +1400,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/nexus/jobs/lease",
       handler: async (ctx) => {
-        const principal = services.auth.authenticateRequest(ctx.req);
+        requireWorkerService(services.internalWorkerSecret, ctx.req.headers.authorization);
         const body = parseBody(LeaseJobBodySchema, await readJsonBody(ctx.req));
-        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         const job = await services.nexus.leaseNextJob(
           body.workspaceId,
           body.workerId,
@@ -1324,9 +1414,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/nexus/heartbeats",
       handler: async (ctx) => {
-        const principal = services.auth.authenticateRequest(ctx.req);
+        requireWorkerService(services.internalWorkerSecret, ctx.req.headers.authorization);
         const body = parseBody(HeartbeatBodySchema, await readJsonBody(ctx.req));
-        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         const heartbeat = await services.nexus.recordHeartbeat({
           workerId: body.workerId,
           workspaceId: body.workspaceId,
@@ -1437,6 +1526,36 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           stopConditions: body.stopConditions,
         });
         sendJson(ctx.res, 201, { mission });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions/plan",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), missionId: z.string().min(1), language: z.enum(["en", "es"]).default("en"),
+          requestId: z.string().uuid(),
+        }).strict(), await readJsonBody(ctx.req));
+        const mission = await services.missions.getPlanningContext({
+          workspaceId: body.workspaceId, missionId: body.missionId, actorUserId: principal.userId,
+        });
+        await services.emergency.assertNotHalted([
+          { scopeType: "global_autonomous_missions", scopeId: "global" },
+          { scopeType: "workspace", scopeId: body.workspaceId },
+        ]);
+        const workspace = await services.workspaces.getWorkspaceForUser(body.workspaceId, principal.userId);
+        if (workspace.slug !== services.apexExternalPlanningWorkspaceSlug) {
+          throw new PolicyBlockedError("External APEX planning is not authorized for this workspace", "TRANSPORT_UNCONFIGURED", 503);
+        }
+        const job = await services.nexus.submitJob({
+          workspaceId: body.workspaceId, jobType: "apex.reasoning_plan",
+          idempotencyKey: `apex:mission-plan:${body.missionId}:${body.language}:${body.requestId}`,
+          estimatedCostCents: 0,
+          payload: { actorUserId: principal.userId, missionId: body.missionId, prompt: mission.objective,
+            language: body.language, opportunities: [], activeOfferCount: 0 },
+        });
+        sendJson(ctx.res, 202, { job, advisoryOnly: true, externalActionsExecuted: false });
       },
     },
     {

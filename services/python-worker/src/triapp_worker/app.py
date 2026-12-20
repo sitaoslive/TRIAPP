@@ -244,7 +244,13 @@ def create_app(
                 result = json.loads(response.read(1024 * 1024))
             if (not isinstance(result, dict) or result.get("status") != "plan_ready_for_owner_review"
                     or result.get("actualCostCents") != 0 or not result.get("inspectionId")
-                    or not result.get("artifactHash") or not result.get("plan")
+                    or not isinstance(result.get("assetId"), str) or not result["assetId"].strip()
+                    or not isinstance(result.get("checksum"), str)
+                    or len(result["checksum"]) != 64
+                    or any(c not in "0123456789abcdef" for c in result["checksum"])
+                    or result.get("artifactHash") != result["checksum"]
+                    or not isinstance(result.get("plan"), str) or not result["plan"].strip()
+                    or result.get("missionId") != job.payload.get("missionId")
                     or result.get("externalActionsExecuted") is not False):
                 raise RuntimeError("APEX reasoning did not provide verified advisory plan evidence")
             return result, 0

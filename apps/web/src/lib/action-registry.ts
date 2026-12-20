@@ -86,6 +86,14 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     testReference: "apps/api/test/prompt03-intelligence.test.ts",
   },
   {
+    actionId: "READ_VERIFIED_APEX_PLAN",
+    intent: "Retrieve independently scanned, persisted advisory plan for owner review",
+    requiredPermission: "owner",
+    target: "GET /v1/apex/plans",
+    errorBehavior: "Never displays unverified or tampered plan artifacts",
+    testReference: "apps/api/test/apex-mission-wiring.test.ts",
+  },
+  {
     actionId: "LOAD_INTEGRITY_CENTER",
     intent: "Fetch live Part 06 Integrity Center release gate & J01–J35 journey evidence",
     requiredPermission: "authenticated",

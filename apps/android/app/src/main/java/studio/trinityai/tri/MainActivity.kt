@@ -38,7 +38,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        setContent { TrinityTheme { TriShell(state, busy, ::verifyOwner, ::execute, ::lock, ::selectDestination) } }
+        setContent { TrinityTheme { TriShell(state, busy, ::verifyOwner, ::execute, ::refreshAdvisoryPlan, ::lock, ::selectDestination) } }
     }
 
     override fun onStop() {
@@ -132,12 +132,19 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun execute(command: String) {
+    private fun refreshAdvisoryPlan() {
+        if (state.activeDestination == TriDestination.APEX && state.advisoryJobId != null) execute("", true)
+    }
+
+    private fun execute(command: String) = execute(command, false)
+
+    private fun execute(command: String, refreshPlan: Boolean) {
         val session = state.session as? TriSessionState.Authenticated ?: return
         if (session.expiresAtEpochSeconds <= System.currentTimeMillis() / 1000) { lock("Session expired."); return }
         if (busy) return
         val at = generation
         val destination = state.activeDestination
+        val planJobId = state.advisoryJobId
         busy = true
         state = state.copy(statusDetail = "Contacting backend…")
         executor.execute {
@@ -145,7 +152,9 @@ class MainActivity : FragmentActivity() {
                 val client = TriApiClient(session.apiBaseUrl)
                 when (destination) {
                     TriDestination.HOME -> client.fetchApexBriefing(session.activeWorkspaceId, session.bearerToken)
-                    TriDestination.APEX -> client.sendApexCommand(session.activeWorkspaceId, command, session.bearerToken)
+                    TriDestination.APEX -> if (refreshPlan && planJobId != null)
+                        client.fetchApexPlan(session.activeWorkspaceId, planJobId, session.bearerToken)
+                    else client.sendApexCommand(session.activeWorkspaceId, command, session.bearerToken)
                     TriDestination.WORKSPACES -> client.fetchWorkspaces(session.bearerToken)
                     TriDestination.STUDIO -> client.fetchSkillFactoryDashboard(session.activeWorkspaceId, session.bearerToken)
                     TriDestination.CONTROL -> client.fetchIntegrityDashboard(session.activeWorkspaceId, session.bearerToken)
@@ -156,11 +165,26 @@ class MainActivity : FragmentActivity() {
                 busy = false
                 outcome.fold(onSuccess = { (status, body) ->
                     if (status == 401 || status == 403) { lock("Session rejected by backend."); return@fold }
+                    var nextJob = planJobId
                     val text = runCatching {
                         val parsed = JSONObject(body)
-                        parsed.optJSONObject("result")?.optString("summary")?.takeIf { it.isNotBlank() } ?: parsed.toString(2)
-                    }.getOrDefault(body)
-                    state = state.copy(backendReachable = true, statusDetail = "HTTP $status\n$text")
+                        if (status == 200 && destination == TriDestination.APEX && refreshPlan) {
+                            check(parsed.getString("jobId") == planJobId && parsed.getBoolean("advisoryOnly") &&
+                                !parsed.getBoolean("externalActionsExecuted"))
+                            if (parsed.getString("status") == "completed") {
+                                check(parsed.getInt("actualCostCents") == 0 && parsed.getString("checksum").length == 64)
+                                "Verified advisory plan (no external actions executed)\n" + parsed.getString("plan")
+                            } else "Advisory plan: " + parsed.getString("status")
+                        } else {
+                            val result = parsed.optJSONObject("result")
+                            if (status == 200 && destination == TriDestination.APEX) {
+                                nextJob = if (result?.optString("intent") == "MISSION_PLANNING_QUEUED")
+                                    result?.optJSONObject("data")?.optString("jobId")?.takeIf { it.isNotBlank() } else null
+                            }
+                            result?.optString("summary")?.takeIf { it.isNotBlank() } ?: parsed.toString(2)
+                        }
+                    }.getOrElse { "Backend response could not be verified." }
+                    state = state.copy(backendReachable = true, advisoryJobId = nextJob, statusDetail = "HTTP $status\n$text")
                 }, onFailure = { state = state.copy(backendReachable = false, statusDetail = "Backend unavailable. Try again.") })
             }
         }
@@ -172,6 +196,7 @@ private fun TriShell(
     state: TriUiState, busy: Boolean,
     onLogin: (String, String, String) -> Unit,
     onExecute: (String) -> Unit,
+    onRefreshPlan: () -> Unit,
     onLock: (String) -> Unit,
     onSelect: (TriDestination) -> Unit,
 ) {
@@ -206,6 +231,7 @@ private fun TriShell(
                     OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth(),
                         label = { Text("Message APEX") }, minLines = 2)
                     Button(enabled = !busy && command.isNotBlank(), onClick = { val sent = command; command = ""; onExecute(sent) }) { Text("Send") }
+                    if (state.advisoryJobId != null) Button(enabled = !busy, onClick = onRefreshPlan) { Text("Refresh advisory plan") }
                 } else {
                     val label = when (state.activeDestination) {
                         TriDestination.HOME -> "Load briefing"

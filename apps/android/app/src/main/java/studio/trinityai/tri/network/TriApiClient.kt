@@ -38,6 +38,10 @@ class TriApiClient(private val baseUrl: String) {
         )
     }
 
+    fun fetchApexPlan(workspaceId: String, jobId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/apex/plans?workspaceId=" + URLEncoder.encode(workspaceId, "UTF-8") +
+            "&jobId=" + URLEncoder.encode(jobId, "UTF-8"), bearerToken, null)
+
     fun verifyOwnerSession(workspaceId: String, bearerToken: String): Pair<Int, String> =
         request("GET", "/v1/auth/owner-session?workspaceId=" + URLEncoder.encode(workspaceId, "UTF-8"), bearerToken, null)
 

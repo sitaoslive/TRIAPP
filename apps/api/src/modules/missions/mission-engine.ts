@@ -18,6 +18,7 @@ import {
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
+export const APEX_ADVISORY_POLICY = "sentinel-advisory-v1";
 const MISSION_EVIDENCE_POLICY = "sentinel-mission-artifact-v1";
 const MISSION_EVALUATOR = "SENTINEL_INDEPENDENT_V1";
 type ArtifactBinding = {
@@ -197,6 +198,24 @@ export class MissionAndSentinelEngine {
     return mission;
   }
 
+  public async getPlanningContext(params: { workspaceId: string; missionId: string; actorUserId: string }) {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const mission = (await this.db.query<{
+      objective: string; status: string; stop_conditions_json: string; autonomy_level: number; budget_cap_cents: number | string;
+    }>(
+      "SELECT objective, status, stop_conditions_json, autonomy_level, budget_cap_cents FROM missions WHERE id = $1 AND workspace_id = $2",
+      [params.missionId, params.workspaceId],
+    )).rows[0];
+    if (!mission) throw new NotFoundError("Mission not found");
+    if (!["approved", "running"].includes(mission.status)) {
+      throw new ConflictError("Mission is not eligible for advisory planning");
+    }
+    return {
+      objective: mission.objective, stopConditions: JSON.parse(mission.stop_conditions_json) as string[],
+      autonomyLevel: mission.autonomy_level, budgetCapCents: Number(mission.budget_cap_cents),
+    };
+  }
+
   /**
    * Part 18 Section 5: Independent SENTINEL verification pipeline.
    * Computes a real SHA-256 artifact hash and independently inspects artifact contents
@@ -236,7 +255,7 @@ export class MissionAndSentinelEngine {
     );
 
     const evidenceSummary =
-      `[${evaluatorId} policy=${policyVersion} sha256=${artifactHash.slice(0, 16)}] ` +
+      `[${evaluatorId} policy=${policyVersion} sha256=${policyVersion === APEX_ADVISORY_POLICY ? artifactHash : artifactHash.slice(0, 16)}] ` +
       `producer=${params.producerAgent} criteria=${criteriaEvaluated.length} defects=${combinedDefects.length}`;
 
     const inspection = await this.recordSentinelInspection({
@@ -255,6 +274,20 @@ export class MissionAndSentinelEngine {
       criteriaEvaluated,
       policyVersion,
     };
+  }
+
+  public async assertAdvisoryInspection(params: {
+    workspaceId: string; jobId: string; inspectionId: string; sha256: string;
+  }): Promise<void> {
+    const row = (await this.db.query<{ id: string; passed: boolean | number; evidence_summary: string }>(
+      `SELECT id, passed, evidence_summary FROM quality_inspections
+       WHERE workspace_id = $1 AND target_type = 'mission_output' AND target_id = $2
+       ORDER BY inspected_at DESC, id DESC LIMIT 1`, [params.workspaceId, params.jobId],
+    )).rows[0];
+    const expected = `[SENTINEL_INDEPENDENT_V1 policy=${APEX_ADVISORY_POLICY} sha256=${params.sha256}] producer=HERMES `;
+    if (!row || row.id !== params.inspectionId || !Boolean(row.passed) || !row.evidence_summary.startsWith(expected)) {
+      throw new ConflictError("Latest independent advisory plan inspection is missing or invalid");
+    }
   }
 
   private scanArtifact(serialized: string, producerAgent: string, empty: boolean) {
@@ -305,14 +338,17 @@ export class MissionAndSentinelEngine {
   private async readMissionArtifact(tx: QueryExecutor, workspaceId: string, missionId: string, jobId: string) {
     const lock = this.db.engine === "postgres" ? " FOR UPDATE" : "";
     const job = (await tx.query<{
-      payload_json: string; result_json: string | null; leased_by: string | null;
+      payload_json: string; result_json: string | null; leased_by: string | null; job_type: string;
     }>(
-      `SELECT payload_json, result_json, leased_by FROM nexus_jobs
+      `SELECT payload_json, result_json, leased_by, job_type FROM nexus_jobs
        WHERE id = $1 AND workspace_id = $2 AND status = 'completed'${lock}`,
       [jobId, workspaceId],
     )).rows[0];
     if (!job?.leased_by?.trim() || parseObject(job.payload_json).missionId !== missionId) {
       throw new ConflictError("A completed NEXUS worker receipt bound to this mission is required");
+    }
+    if (job.job_type === "apex.reasoning_plan") {
+      throw new ConflictError("An advisory planning job is not evidence of mission execution");
     }
     const receipt = parseObject(job.result_json);
     if (typeof receipt.assetId !== "string" || typeof receipt.checksum !== "string" ||

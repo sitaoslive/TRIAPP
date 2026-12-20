@@ -98,7 +98,7 @@ export interface JarvisCommandApiResponse {
     workspaceId: string;
     executedDeterministically: boolean;
     summary: string;
-    data?: { run?: {
+    data?: { jobId?: string; jobStatus?: string; run?: {
       runId: string;
       status: "completed" | "blocked";
       receipts: Array<{ stepId: string; status: "verified" | "blocked"; jobId: string | null;
@@ -127,6 +127,34 @@ export async function sendJarvisCommand(
     throw new Error(`JARVIS command failed with HTTP ${res.status}`);
   }
   return (await res.json()) as JarvisCommandApiResponse;
+}
+
+export interface ApexPlanResponse {
+  jobId: string;
+  status: "pending" | "leased" | "completed" | "failed" | "cancelled";
+  advisoryOnly: true;
+  externalActionsExecuted: false;
+  plan?: string;
+  provider?: string;
+  modelId?: string;
+  assetId?: string;
+  checksum?: string;
+  actualCostCents?: 0;
+}
+
+export async function fetchApexPlan(apiBaseUrl: string, workspaceId: string, jobId: string, bearerToken: string, signal?: AbortSignal): Promise<ApexPlanResponse> {
+  const query = new URLSearchParams({ workspaceId, jobId });
+  const response = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/v1/apex/plans?${query}`, {
+    cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` }, ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) throw new Error(`APEX plan verification failed (HTTP ${response.status})`);
+  const value = await response.json() as ApexPlanResponse;
+  if (value.jobId !== jobId || value.advisoryOnly !== true || value.externalActionsExecuted !== false ||
+      !["pending", "leased", "completed", "failed", "cancelled"].includes(value.status) ||
+      (value.status === "completed" && (!value.plan || !value.assetId || !value.checksum || value.actualCostCents !== 0))) {
+    throw new Error("APEX returned an invalid advisory plan receipt");
+  }
+  return value;
 }
 
 export interface RoutingDashboardResponse {

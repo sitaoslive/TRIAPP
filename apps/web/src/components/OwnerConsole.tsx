@@ -11,6 +11,8 @@ import {
   fetchAcquisitionProspects,
   fetchAgenticCommerceCatalog,
   fetchApexBriefing,
+  fetchApexPlan,
+  type ApexPlanResponse,
   fetchAutonomousScheduleCatalog,
   fetchCapabilitySnapshot,
   fetchCommercialReadiness,
@@ -167,6 +169,32 @@ export function OwnerConsole() {
   const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
     null,
   );
+  const [planResult, setPlanResult] = useState<ApexPlanResponse | null>(null);
+  const [planRefresh, setPlanRefresh] = useState(0);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const planJobId = commandResponse?.workspaceId === workspaceId.trim() &&
+    commandResponse.intent === "MISSION_PLANNING_QUEUED" ? commandResponse.data?.jobId : undefined;
+  useEffect(() => {
+    setPlanResult(null);
+    setPlanError(null);
+    if (!planJobId || !bearerToken.trim() || !workspaceId.trim()) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const poll = async () => {
+      try {
+        const result = await fetchApexPlan(API_BASE_URL, workspaceId.trim(), planJobId, bearerToken.trim(), controller.signal);
+        if (controller.signal.aborted) return;
+        setPlanResult(result);
+        attempts++;
+        if (["pending", "leased"].includes(result.status) && attempts < 15) timer = setTimeout(() => void poll(), 3000);
+      } catch (err) {
+        if (!controller.signal.aborted) setPlanError(err instanceof Error ? err.message : "Plan verification failed");
+      }
+    };
+    void poll();
+    return () => { controller.abort(); if (timer) clearTimeout(timer); };
+  }, [bearerToken, workspaceId, planJobId, planRefresh]);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const refreshHealth = useCallback(async () => {
@@ -667,6 +695,17 @@ export function OwnerConsole() {
                 <div className="status-chip">Intent: {commandResponse.intent}</div>
                 <div className="status-chip">Lang: {commandResponse.language.toUpperCase()}</div>
                 <p className="muted">{commandResponse.summary}</p>
+                {planJobId && (
+                  <div>
+                    <p className="muted">Advisory plan · {planResult?.jobId === planJobId ? planResult.status : "Checking status"}</p>
+                    {planResult?.jobId === planJobId && planResult.status === "completed" && (
+                      <div><p style={{ whiteSpace: "pre-wrap" }}>{planResult.plan}</p>
+                        <p className="muted">Verified stored artifact · {planResult.modelId} · $0 · No external actions executed</p></div>
+                    )}
+                    {planError && <p role="alert">{planError}</p>}
+                    <button type="button" className="action-btn" onClick={() => setPlanRefresh(i => i + 1)}>Refresh advisory plan</button>
+                  </div>
+                )}
                 {commandResponse.intent === "RUN_OPERATIONAL_CHECKS" && commandResponse.data?.run && (
                   <div>
                     <p className="muted">Local check receipts · {commandResponse.data.run.status}</p>

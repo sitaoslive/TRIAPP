@@ -120,3 +120,5 @@ Implemented dedicated container installation, authenticated model discovery, rev
 
 | P0-06/P1-14 | PR #9 merged with existing GHL publishing/readback; binding checks, signed receipts, identity/version, customer payment isolation | 59 suites / 188 tests; actual GHL account, event consumer and live settlement remain uncommissioned | LOCAL_TESTED_PARTIAL |
 | P0-09 | Android setup-android package override | Upstream v3 action metadata identifies obsolete default "tools"; CI must re-run actual Android compilation/lint/tests | SOURCE_FIXED_UNVERIFIED |
+
+| `RTM-APEX-PLAN-01` | P0-05 | Mission-bound zero-cost advisory planning and verified owner review | `POST /v1/missions/plan`, `GET /v1/apex/plans`, `mission-engine.ts`, existing NEXUS worker, web console and Android TRI | `apex-mission-wiring.test.ts`, worker receipt test; remote Android and production provider commissioning pending | `TESTED` |

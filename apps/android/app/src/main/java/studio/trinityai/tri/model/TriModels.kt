@@ -25,5 +25,6 @@ data class TriUiState(
     val activeDestination: TriDestination = TriDestination.HOME,
     val session: TriSessionState = TriSessionState.Unauthenticated,
     val backendReachable: Boolean = false,
+    val advisoryJobId: String? = null,
     val statusDetail: String = "Owner session required (fail-closed).",
 )

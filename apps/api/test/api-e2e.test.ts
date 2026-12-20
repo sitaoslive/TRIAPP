@@ -7,6 +7,7 @@ import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
 
+const WORKER_SECRET = "fixture-worker-service-authentication-only";
 const TEST_SECRET = "e2e-test-secret-minimum-32-chars-long-9999";
 
 describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
@@ -26,6 +27,7 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
       PORT: "0",
       LOG_LEVEL: "error",
       TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET,
+      INTERNAL_WORKER_SECRET: WORKER_SECRET,
       TRINITY_PREPAID_ONLY: "true",
     });
     const logger = createLogger("error", () => {});
@@ -120,18 +122,25 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
     });
     expect(submitJob.status).toBe(201);
 
-    const leaseJob = await fetch(`${baseUrl}/v1/nexus/jobs/lease`, {
+    const leaseBody = JSON.stringify({ workspaceId, workerId: "worker-e2e" });
+    const leaseRequest = (token: string) => fetch(`${baseUrl}/v1/nexus/jobs/lease`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({ workspaceId, workerId: "worker-e2e" }),
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: leaseBody,
     });
+    expect((await leaseRequest(ownerToken)).status).toBe(401);
+    const leaseJob = await leaseRequest(WORKER_SECRET);
     expect(leaseJob.status).toBe(200);
     const leased = (await leaseJob.json()) as { job: { status: string; leasedBy: string } };
     expect(leased.job.status).toBe("leased");
     expect(leased.job.leasedBy).toBe("worker-e2e");
+
+    const heartbeat = (token: string) => fetch(`${baseUrl}/v1/nexus/heartbeats`, {
+      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ workspaceId, workerId: "worker-e2e", status: "healthy" }),
+    });
+    expect((await heartbeat(ownerToken)).status).toBe(401);
+    expect((await heartbeat(WORKER_SECRET)).status).toBe(200);
 
     // 6. Owner activates emergency halt -> subsequent paid NEXUS job fails with 423
     const haltRes = await fetch(`${baseUrl}/v1/controls/emergency`, {
