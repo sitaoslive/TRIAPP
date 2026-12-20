@@ -71,6 +71,9 @@ export const EnvSchema = z
     INTERNAL_WORKER_URL: SafeProviderUrlSchema,
     OMNIROUTE_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
     NEOKENS_VERIFIED_MODELS_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_MODEL_POLICY_JSON: OptionalNonEmptyStringSchema,
+    NEOKENS_VERIFIED_BALANCE_CENTS: z.coerce.number().int().min(0).optional(),
+    NEOKENS_BALANCE_VERIFIED_AT: OptionalNonEmptyStringSchema,
     HERMES_WEBHOOK_URL: SafeProviderUrlSchema,
     OUTBOX_SINK_URL: SafeProviderUrlSchema,
     // D-008: optional owner alert webhook (https). Unset = alerts logged only.

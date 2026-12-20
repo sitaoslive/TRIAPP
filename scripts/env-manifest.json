@@ -1213,6 +1213,42 @@
       "inEnvExample": true,
       "inRenderYaml": true,
       "inApiEnvSchema": true
+    },
+    {
+      "key": "NEOKENS_MODEL_POLICY_JSON",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": true,
+      "inApiEnvSchema": true
+    },
+    {
+      "key": "NEOKENS_VERIFIED_BALANCE_CENTS",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": true,
+      "inApiEnvSchema": true
+    },
+    {
+      "key": "NEOKENS_BALANCE_VERIFIED_AT",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": true,
+      "inApiEnvSchema": true
     }
   ]
 }

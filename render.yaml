@@ -83,6 +83,12 @@ envVarGroups:
         sync: false
       - key: NEOKENS_VERIFIED_MODELS_JSON
         sync: false
+      - key: NEOKENS_MODEL_POLICY_JSON
+        sync: false
+      - key: NEOKENS_VERIFIED_BALANCE_CENTS
+        sync: false
+      - key: NEOKENS_BALANCE_VERIFIED_AT
+        sync: false
       - key: HERMES_WEBHOOK_URL
         sync: false
       - key: OUTBOX_SINK_URL
