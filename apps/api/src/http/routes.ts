@@ -4289,6 +4289,18 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         const workspaceId = requireQueryParam(ctx.url, "workspaceId");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
+        const resource = ctx.url.searchParams.get("resource");
+        const offset = ctx.url.searchParams.get("offset");
+        const limit = ctx.url.searchParams.get("limit");
+        if (resource !== null || offset !== null || limit !== null) {
+          const page = parseBody(z.object({
+            resource: z.enum(["funnels", "products", "workflows", "pipelines", "social_accounts"]),
+            offset: z.coerce.number().int().nonnegative().default(0),
+            limit: z.coerce.number().int().min(1).max(100).default(50),
+          }).strict(), { resource: resource ?? undefined, offset: offset ?? undefined, limit: limit ?? undefined });
+          sendJson(ctx.res, 200, await services.integrations.ghl.discoverResourcePage({workspaceId, ...page}));
+          return;
+        }
         sendJson(ctx.res, 200, await services.integrations.ghl.discoverResources(workspaceId));
       },
     },

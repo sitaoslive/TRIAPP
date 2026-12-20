@@ -45,3 +45,13 @@ At submission, the server rechecks the persisted payload approval, owner access,
 binding, emergency controls and matching asset digest; the existing explicit external upload
 confirmation and trusted GHL readback remain mandatory. A scheduled record is not a published post.
 Previously created schedules lacking exact approval are blocked before any provider action.
+
+### Owner resource discovery
+
+`GET /v1/ghl/discover?workspaceId=...` retains the bounded summary, now including products.
+For an individual page use `resource=products` or `resource=funnels` and optional
+`offset=0&limit=50` (maximum 100). The same route accepts `workflows`, `pipelines`,
+and `social_accounts` for read-only collection discovery; non-paginated collections reject
+nonzero offsets. The owner and configured workspace/location must match. Advance using
+`nextOffset`; `total=null` means the provider did not supply a verified count. A short page
+without a reported total is not proof of a complete inventory. No write or activation occurs.

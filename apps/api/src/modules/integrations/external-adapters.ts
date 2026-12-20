@@ -98,39 +98,90 @@ export class GhlRestV2Adapter {
     return body as Record<string, unknown>;
   }
 
-  public async discoverResources(workspaceId: string) {
-    const locationId = this.assertWorkspaceBinding(workspaceId);
-    const query = new URLSearchParams({ locationId }).toString();
-    const clean = (item: unknown) => {
+  private cleanDiscoveryResources(items: unknown, locationId: string) {
+    if (!Array.isArray(items)) throw new ValidationError("GHL resource collection missing");
+    const records = items.map((item: unknown) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) throw new ValidationError("Invalid GHL resource");
       const row = item as Record<string, unknown>;
       if (row.locationId !== undefined && row.locationId !== locationId) throw new AuthorizationError("GHL returned a mismatched location");
       const id = row.id ?? row._id;
-      if (typeof id !== "string" || !id) throw new ValidationError("GHL resource has no identifier");
+      if (typeof id !== "string" || !id.trim()) throw new ValidationError("GHL resource has no identifier");
       return { id, name: typeof row.name === "string" ? row.name : null,
         status: typeof row.status === "string" ? row.status : null,
         platform: typeof row.platform === "string" ? row.platform : null,
         active: typeof row.active === "boolean" ? row.active : null,
         isExpired: typeof row.isExpired === "boolean" ? row.isExpired : null,
-        stages: Array.isArray(row.stages) ? row.stages.map(stage => {
+        stages: Array.isArray(row.stages) ? row.stages.map((stage: unknown) => {
+          if (!stage || typeof stage !== "object" || Array.isArray(stage)) throw new ValidationError("Invalid GHL pipeline stage");
           const st = stage as Record<string, unknown>;
-          if (typeof st.id !== "string") throw new ValidationError("GHL pipeline stage has no identifier");
+          if (typeof st.id !== "string" || !st.id.trim()) throw new ValidationError("GHL pipeline stage has no identifier");
           return { id: st.id, name: typeof st.name === "string" ? st.name : null };
         }) : undefined };
+    });
+    if (new Set(records.map(row => row.id)).size !== records.length) throw new ConflictError("GHL discovery returned duplicate resource identifiers");
+    return records;
+  }
+
+  /** Bounded, explicitly selected read-only inventory page. No provider payloads or credentials are exposed. */
+  public async discoverResourcePage(input: {
+    workspaceId: string;
+    resource: "funnels" | "products" | "workflows" | "pipelines" | "social_accounts";
+    offset: number;
+    limit: number;
+  }) {
+    const locationId = this.assertWorkspaceBinding(input.workspaceId);
+    if (!Number.isSafeInteger(input.offset) || input.offset < 0 || !Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100) {
+      throw new ValidationError("Invalid resource discovery pagination");
+    }
+    const endpoints = {
+      funnels: "/funnels/funnel/list", products: "/products",
+      workflows: "/workflows", pipelines: "/opportunities/pipelines",
+      social_accounts: `/social-media-posting/${encodeURIComponent(locationId)}/accounts`,
     };
-    const select = (items: unknown) => { if (!Array.isArray(items)) throw new ValidationError("GHL resource collection missing"); return items.map(clean); };
+    const paginated = input.resource === "funnels" || input.resource === "products";
+    if (!paginated && input.offset !== 0) throw new ValidationError("Selected resource does not support offset pagination");
+    const query = new URLSearchParams();
+    if (input.resource !== "social_accounts") query.set("locationId", locationId);
+    if (paginated) {
+      query.set("offset", String(input.offset));
+      query.set("limit", String(input.limit));
+    }
+    const path = endpoints[input.resource] + (query.size ? "?" + query.toString() : "");
+    const data = await this.requestV3(path, {method: "GET"});
+    if (data.locationId !== undefined && data.locationId !== locationId) throw new AuthorizationError("GHL returned a mismatched location");
+    const items = input.resource === "social_accounts" ? (data.results as Record<string, unknown> | undefined)?.accounts : data[input.resource];
+    // Current funnel contract can return a single object; preserve that shape without claiming completeness.
+    const collection = input.resource === "funnels" && items && typeof items === "object" && !Array.isArray(items) ? [items] : items;
+    const records = this.cleanDiscoveryResources(collection, locationId);
+    // Do not certify completeness based on a short page alone; providers return different total shapes.
+    const rawTotal = data.count ?? (Array.isArray(data.total) ? (data.total[0] as { total?: unknown } | undefined)?.total : data.total);
+    const total = typeof rawTotal === "number" && Number.isSafeInteger(rawTotal) && rawTotal >= 0 ? rawTotal : null;
+    const end = input.offset + records.length;
+    if (paginated && (!Number.isSafeInteger(end) || records.length > input.limit || (total !== null && records.length > 0 && total < end))) throw new ConflictError("GHL discovery returned inconsistent pagination");
+    if (paginated && total !== null && records.length === 0 && input.offset < total) throw new ConflictError("GHL discovery returned empty page before reported total");
+    const nextOffset = paginated && records.length > 0 && (total !== null ? end < total : records.length === input.limit) ? end : null;
+    return { resource: input.resource, locationId, records, retrievedAtUtc: new Date().toISOString(),
+      paginated, offset: paginated ? input.offset : null, limit: paginated ? input.limit : null, total, nextOffset,
+      complete: paginated ? input.offset === 0 && total !== null && end === total : false,
+      verification: "provider_read_only" as const };
+  }
+
+  public async discoverResources(workspaceId: string) {
+    const locationId = this.assertWorkspaceBinding(workspaceId);
     const tasks = [
-      ["pipelines", `/opportunities/pipelines?${query}`, (data: Record<string, unknown>) => select(data.pipelines)],
-      ["workflows", `/workflows?${query}`, (data: Record<string, unknown>) => select(data.workflows)],
-      ["socialAccounts", `/social-media-posting/${encodeURIComponent(locationId)}/accounts`, (data: Record<string, unknown>) => select((data.results as Record<string, unknown> | undefined)?.accounts)],
-      ["funnels", `/funnels/funnel/list?${query}&limit=50&offset=0`, (data: Record<string, unknown>) => select(Array.isArray(data.funnels) ? data.funnels : data.funnels && typeof data.funnels === "object" ? [data.funnels] : undefined)],
+      ["pipelines", "pipelines"], ["workflows", "workflows"],
+      ["socialAccounts", "social_accounts"], ["funnels", "funnels"], ["products", "products"],
     ] as const;
-    const groups = await Promise.all(tasks.map(async ([kind, path, parse]) => {
-      try { return { kind, status: "verified" as const, resources: parse(await this.requestV3(path)) }; }
-      catch { return { kind, status: "unavailable" as const, resources: null }; }
+    const groups = await Promise.all(tasks.map(async ([kind, resource]) => {
+      try {
+        const page = await this.discoverResourcePage({workspaceId, resource, offset: 0, limit: 50});
+        return { kind, status: "verified" as const, resources: page.records, total: page.total, nextOffset: page.nextOffset };
+      } catch {
+        return { kind, status: "unavailable" as const, resources: null, total: null, nextOffset: null };
+      }
     }));
     return { locationId, checkedAt: new Date().toISOString(), complete: false, groups,
-      note: "Bounded read-only inventory; funnels are first page only; unavailable groups are not empty inventories." };
+      note: "Bounded read-only inventory; funnels and products are first page only; unavailable groups are not empty inventories." };
   }
 
   public async getSocialPost(workspaceId: string, postId: string) {
@@ -210,19 +261,23 @@ export class GhlRestV2Adapter {
       });
       if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: response.status === 429 ? 429 : 502, message: `GHL inventory request failed (HTTP ${response.status})` });
       const data: unknown = await response.json();
-      if (!data || typeof data !== "object" || Array.isArray(data)) throw new ValidationError("Malformed GHL inventory response");
+      if (!data || typeof data !== "object" || Array.isArray(data) || (data as Record<string, unknown>).success === false) throw new ValidationError("Malformed or unsuccessful GHL inventory response");
+      if ((data as Record<string, unknown>).locationId !== undefined && (data as Record<string, unknown>).locationId !== locationId) throw new AuthorizationError("GHL inventory location mismatch");
       return data as Record<string, unknown>;
     };
     const list = (data: Record<string, unknown>, key: string) => {
       const items = data[key];
       if (!Array.isArray(items)) throw new ValidationError(`GHL inventory missing ${key}`);
-      return items.map((item: unknown) => {
+      const records = items.map((item: unknown) => {
         if (!item || typeof item !== "object" || Array.isArray(item)) throw new ValidationError(`Malformed GHL ${key} item`);
         const row = item as Record<string, unknown>;
+        if (row.locationId !== undefined && row.locationId !== locationId) throw new AuthorizationError("GHL inventory resource location mismatch");
         const id = row.id ?? row._id;
         if (typeof id !== "string" || !id || typeof row.name !== "string" || !row.name) throw new ValidationError(`GHL ${key} item missing id/name`);
         return { id, name: row.name, status: typeof row.status === "string" ? row.status : null };
       });
+      if (new Set(records.map(row => row.id)).size !== records.length) throw new ConflictError("GHL inventory returned duplicate resource identifiers");
+      return records;
     };
     const [workflowData, funnelData, productData, pipelineData] = await Promise.all([
       request("/workflows/search", "POST", { limit: 100 }),

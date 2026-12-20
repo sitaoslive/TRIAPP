@@ -39,6 +39,18 @@ describe("GHL commercial inventory sandbox — no network or production credenti
   it("fails closed on provider rate limits",async()=>{
     await expect(adapter(fixture(true).fetchImpl).readCommercialInventory()).rejects.toMatchObject({statusCode:429});
   });
+  it("rejects foreign, duplicate or unsuccessful commercial inventory rather than certifying counts", async () => {
+    const f = fixture();
+    for (const payload of [
+      {products: [{id: "a", name:"Foreign", locationId: "other"}], total: [{total: 1}]},
+      {products: [{id:"a", name:"A"}, {id:"a", name:"B"}], total: [{total: 2}]},
+      {success: false, products: [], total: [{total: 0}]},
+      {locationId: "other", products: [], total: [{total: 0}]},
+    ]) {
+      const a = adapter(async (input, init) => new URL(String(input)).pathname === "/products/" ? Response.json(payload) : f.fetchImpl(input, init));
+      await expect(a.readCommercialInventory()).rejects.toThrow();
+    }
+  });
   it("requires configured authentication before any request",async()=>{
     const f=fixture();await expect(new GhlRestV2Adapter({fetchImpl:f.fetchImpl}).readCommercialInventory()).rejects.toThrow();expect(f.count()).toBe(0);
   });
