@@ -122,6 +122,22 @@ describe("V5 profit engine safety regression", () => {
     spy.mockRestore();
   });
 
+  it("does not skip or consume a crashed scheduled occurrence with uncertain effects", async () => {
+    const { app, db, makeWorkspace } = await setup();
+    const ws = await makeWorkspace("v5-scheduler-crash");
+    const now = new Date("2026-12-19T12:00:00Z");
+    const schedule = await app.services.skillFactory.registerSchedule({workspaceId:ws.id,actorUserId:"owner",skillId:"finance.daily-reconciliation",cronExpression:"*/15 * * * *",nextRunAt:now,missedRunPolicy:"skip",now});
+    const key = `sched:${schedule.scheduleId}:${now.toISOString()}`;
+    const job = await app.services.nexus.submitJob({workspaceId:ws.id,jobType:"protocol:finance.daily-reconciliation",idempotencyKey:key,estimatedCostCents:0,payload:{},now});
+    await app.services.nexus.leaseSpecificJob(ws.id,job.id,"crashed",30,now);
+    const later = new Date(now.getTime()+3600000);
+    await app.services.nexus.recoverStaleLeases(later);
+    const result = await app.services.skillFactory.runDueSchedules({workspaceId:ws.id,actorUserId:"owner",now:later});
+    expect(result.executed).toBe(0);
+    expect(result.results[0]?.status).toBe("blocked_reconciliation_required");
+    expect((await db.query("SELECT executions_count,next_run_at FROM skill_schedules WHERE id=$1",[schedule.scheduleId])).rows[0]).toMatchObject({executions_count:0,next_run_at:now.toISOString()});
+  });
+
   it("uses Colombia month-to-date rather than lifetime profit for monthly goals", async () => {
     const { app, db, makeWorkspace } = await setup();
     const ws = await makeWorkspace("v5-monthly");

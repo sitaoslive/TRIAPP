@@ -509,7 +509,7 @@ export class FinancialGovernor {
       if (this.db.engine === "postgres") await tx.query("SELECT pg_advisory_xact_lock(547210, 16)");
       const stale = await tx.query<{ id: string; reserved_cents: number | string }>(
         `SELECT id, reserved_cents FROM budget_reservations
-         WHERE status = 'held' AND created_at <= $1${workspaceId ? " AND workspace_id = $2" : ""}`,
+         WHERE status = 'held' AND created_at <= $1 AND NOT EXISTS (SELECT 1 FROM nexus_jobs n WHERE n.reservation_id = budget_reservations.id AND n.workspace_id = budget_reservations.workspace_id)${workspaceId ? " AND workspace_id = $2" : ""}`,
         workspaceId ? [cutoffIso, workspaceId] : [cutoffIso],
       );
       let releasedCents = 0;

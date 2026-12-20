@@ -20,6 +20,7 @@ export interface CronDispatchSummary {
   recoveredReservations: number;
   releasedReservationCents: number;
   recoveredStaleLeases: number;
+  leasesRequiringReconciliation: number;
   autopilotFulfillmentRecoveriesQueued: number;
   autopilotInboxTriagesQueued: number;
   autopilotIncidentsEscalated: number;
@@ -62,7 +63,7 @@ export async function runCentralScheduleDispatcher(deps: {
     : { recoveredCount: 0, releasedCents: 0 };
   const recoveredLeases = deps.nexus
     ? await deps.nexus.recoverStaleLeases(nowDate)
-    : { recoveredCount: 0, jobIds: [] };
+    : { recoveredCount: 0, jobIds: [], reconciliationRequiredJobIds: [] };
 
   const autopilotHalted = deps.emergency
     ? await deps.emergency.isHalted("global_autonomous_missions", "global")
@@ -247,6 +248,7 @@ export async function runCentralScheduleDispatcher(deps: {
     recoveredReservations: recovered.recoveredCount,
     releasedReservationCents: recovered.releasedCents,
     recoveredStaleLeases: recoveredLeases.recoveredCount,
+    leasesRequiringReconciliation: recoveredLeases.reconciliationRequiredJobIds.length,
     autopilotFulfillmentRecoveriesQueued,
     autopilotInboxTriagesQueued,
     autopilotIncidentsEscalated,

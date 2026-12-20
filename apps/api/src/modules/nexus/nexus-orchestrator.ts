@@ -14,6 +14,8 @@ import {
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
 
+export const NEXUS_RECONCILIATION_REQUIRED = "RECONCILIATION_REQUIRED:";
+
 export interface SubmitNexusJobInput {
   workspaceId: string;
   jobType: string;
@@ -194,7 +196,7 @@ export class NexusOrchestrator {
         `UPDATE nexus_jobs
          SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
          WHERE id = $4 AND workspace_id = $5
-           AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $3))`,
+           AND (status = 'pending' OR (status = 'leased' AND job_type NOT LIKE 'protocol:%' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $3))`,
         [workerId.trim(), leaseExpiresAt, nowIso, jobId, workspaceId],
       );
       if (updated.rowCount === 0) {
@@ -354,47 +356,57 @@ export class NexusOrchestrator {
 
   public async recoverStaleLeases(
     now = new Date(),
-  ): Promise<{ recoveredCount: number; jobIds: string[] }> {
+  ): Promise<{ recoveredCount: number; jobIds: string[]; reconciliationRequiredJobIds: string[] }> {
     const nowIso = now.toISOString();
     return this.db.withTransaction(async (tx) => {
-      const stale = await tx.query<{ id: string; workspace_id: string; leased_by: string | null }>(
-        `SELECT id, workspace_id, leased_by
+      const stale = await tx.query<{ id: string; workspace_id: string; leased_by: string | null; job_type: string }>(
+        `SELECT id, workspace_id, leased_by, job_type
          FROM nexus_jobs
-         WHERE status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at IS NOT NULL AND lease_expires_at <= $1`,
+         WHERE status = 'leased' AND lease_expires_at IS NOT NULL AND lease_expires_at <= $1
+           AND (job_type LIKE 'protocol:%' OR (reservation_id IS NULL AND estimated_cost_cents = 0))`,
         [nowIso],
       );
-      if (stale.rows.length === 0) {
-        return { recoveredCount: 0, jobIds: [] };
-      }
-
       const jobIds: string[] = [];
+      const reconciliationRequiredJobIds: string[] = [];
       for (const row of stale.rows) {
+        if (row.job_type.startsWith("protocol:")) {
+          // Zero provider cost is not evidence that an executor made no external or durable changes.
+          const retired = await tx.query(
+            `UPDATE nexus_jobs
+             SET status = 'failed', lease_expires_at = NULL, last_error = $1, updated_at = $2
+             WHERE id = $3 AND workspace_id = $4 AND status = 'leased'
+               AND job_type LIKE 'protocol:%' AND lease_expires_at <= $2`,
+            [NEXUS_RECONCILIATION_REQUIRED + " expired governed execution; inspect effects and any held reservation before retry", nowIso, row.id, row.workspace_id],
+          );
+          if (retired.rowCount !== 1) continue;
+          await this.outbox.enqueue({
+            eventId: `nexus.lease.reconciliation_required:${row.id}`,
+            workspaceId: row.workspace_id,
+            eventType: "nexus.lease.reconciliation_required",
+            payload: { jobId: row.id, previousWorkerId: row.leased_by, detectedAtUtc: nowIso },
+            now,
+          }, tx);
+          reconciliationRequiredJobIds.push(row.id);
+          continue;
+        }
         const recovered = await tx.query(
           `UPDATE nexus_jobs
            SET status = 'pending', leased_by = NULL, lease_expires_at = NULL, updated_at = $1
            WHERE id = $2 AND workspace_id = $3 AND status = 'leased'
-             AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $1`,
+             AND job_type NOT LIKE 'protocol:%' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $1`,
           [nowIso, row.id, row.workspace_id],
         );
         if (recovered.rowCount !== 1) continue;
-        await this.outbox.enqueue(
-          {
-            eventId: `nexus.lease.recovered:${row.id}:${nowIso}`,
-            workspaceId: row.workspace_id,
-            eventType: "nexus.lease.recovered",
-            payload: {
-              jobId: row.id,
-              previousWorkerId: row.leased_by,
-              recoveredAtUtc: nowIso,
-            },
-            now,
-          },
-          tx,
-        );
+        await this.outbox.enqueue({
+          eventId: `nexus.lease.recovered:${row.id}:${nowIso}`,
+          workspaceId: row.workspace_id,
+          eventType: "nexus.lease.recovered",
+          payload: { jobId: row.id, previousWorkerId: row.leased_by, recoveredAtUtc: nowIso },
+          now,
+        }, tx);
         jobIds.push(row.id);
       }
-
-      return { recoveredCount: jobIds.length, jobIds };
+      return { recoveredCount: jobIds.length, jobIds, reconciliationRequiredJobIds };
     });
   }
 

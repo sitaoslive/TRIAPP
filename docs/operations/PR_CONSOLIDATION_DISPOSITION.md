@@ -78,3 +78,10 @@ verify rollback of both job and reservation. Caught executor exceptions
 retire the acquired lease as failed without releasing uncertain costs.
 Hard process interruption and external-effect ambiguity remain separate
 reconciliation requirements. No live deployment gate has been waived.
+
+Governed hard-crash follow-up: expired protocol jobs no longer auto-replay,
+including zero-cost executors that may have written durable effects. Recovery
+marks them failed with a reconciliation-required reason, retains reservations,
+and emits a distinct durable event. The scheduled occurrence is preserved for
+review rather than skipped/consumed. This is a conservative fail-closed
+recovery path, not an automatic reconciliation of external effects.

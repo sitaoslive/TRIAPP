@@ -131,6 +131,29 @@ describe("WP-2E: NexusOrchestrator", () => {
     expect((await db.query("SELECT status FROM budget_reservations WHERE id=$1",[pending.reservationId])).rows[0]).toMatchObject({status:"released"});
   });
 
+  it("retires crashed governed leases without replay or releasing linked financial holds", async () => {
+    const { db, workspace, governor, nexus, outbox } = await setup();
+    await governor.setPolicy({workspaceId:workspace.id,prepaidOnly:true,dailyCapCents:50,weeklyCapCents:100,monthlyCapCents:200});
+    const now = new Date("2026-12-19T12:00:00Z");
+    const free = await nexus.submitJob({workspaceId:workspace.id,jobType:"protocol:fixture",idempotencyKey:"crash-free",payload:{},estimatedCostCents:0,now});
+    const paid = await nexus.submitJob({workspaceId:workspace.id,jobType:"protocol:fixture",idempotencyKey:"crash-paid",payload:{},estimatedCostCents:10,provider:"neokens",prepaidWalletVerified:true,now});
+    for (const job of [free,paid]) await nexus.leaseSpecificJob(workspace.id,job.id,"crashed",30,now);
+    const later = new Date(now.getTime()+901000);
+    expect(await nexus.leaseSpecificJob(workspace.id,free.id,"replacement",60,later)).toBeNull();
+    expect(await governor.recoverExpiredReservations(900,later)).toEqual({recoveredCount:0,releasedCents:0});
+    const recovered = await nexus.recoverStaleLeases(later);
+    expect(recovered.recoveredCount).toBe(0);
+    expect(recovered.reconciliationRequiredJobIds.sort()).toEqual([free.id,paid.id].sort());
+    for (const job of [free,paid]) {
+      expect((await nexus.getJob(workspace.id,job.id))).toMatchObject({status:"failed",lastError:expect.stringMatching(/^RECONCILIATION_REQUIRED:/)});
+      expect(await nexus.leaseSpecificJob(workspace.id,job.id,"replacement",60,later)).toBeNull();
+      await expect(nexus.completeJob({workspaceId:workspace.id,jobId:job.id,workerId:"crashed",result:{},actualCostCents:0})).rejects.toThrow(/actively leased/);
+    }
+    expect((await db.query("SELECT status FROM budget_reservations WHERE id=$1",[paid.reservationId])).rows[0]).toMatchObject({status:"held"});
+    expect((await nexus.recoverStaleLeases(later)).reconciliationRequiredJobIds).toEqual([]);
+    expect((await outbox.listDuePending(10,later)).filter(e=>e.eventType==="nexus.lease.reconciliation_required")).toHaveLength(2);
+  });
+
   it("retains uncertain paid reservations and prevents expired paid dispatch replay", async () => {
     const { db, workspace, governor, nexus } = await setup();
     await governor.setPolicy({workspaceId:workspace.id,prepaidOnly:true,dailyCapCents:50,weeklyCapCents:100,monthlyCapCents:200});

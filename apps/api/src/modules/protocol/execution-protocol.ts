@@ -7,7 +7,7 @@ import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
 import type { ScopedMemoryService } from "../memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../missions/mission-engine.js";
-import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
+import { NEXUS_RECONCILIATION_REQUIRED, type NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type CanonicalAuthority = "APEX" | "HERMES" | "NEXUS" | "SENTINEL" | "FINANCE";
@@ -892,7 +892,7 @@ export class GovernedExecutionProtocol {
         try {
           await this.nexus.failJob({
             workspaceId: req.workspaceId, jobId: nexusJobId, workerId: acquiredWorkerId,
-            errorMessage: `Execution interrupted: ${protocolError.code}`, releaseBudget: false, now,
+            errorMessage: NEXUS_RECONCILIATION_REQUIRED + ` execution interrupted: ${protocolError.code}`, releaseBudget: false, now,
           });
         } catch {
           // A competing terminal transition or database failure requires reconciliation.

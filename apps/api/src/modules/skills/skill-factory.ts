@@ -6,7 +6,7 @@ import type { EmergencyControlsService } from "../control/emergency-controls.js"
 import { nextAutonomousOccurrence } from "../workflows/autonomous-scheduler.js";
 import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
-import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
+import { NEXUS_RECONCILIATION_REQUIRED, type NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import type { GovernedExecutionProtocol } from "../protocol/execution-protocol.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -1569,9 +1569,15 @@ export class SkillFactoryEngine {
     let executed = 0;
     for (const row of dueRes.rows) {
       if (await halted()) break;
+      const occurrenceKey = `sched:${row.id}:${row.next_run_at}`;
+      const previousJob = await this.nexus.findJobByIdempotencyKey(params.workspaceId, occurrenceKey);
+      if (previousJob?.lastError?.startsWith(NEXUS_RECONCILIATION_REQUIRED)) {
+        results.push({ scheduleId: row.id, skillId: row.skill_id, status: "blocked_reconciliation_required" });
+        continue;
+      }
       const nextRunIso = nextAutonomousOccurrence(row.cron_expression, row.timezone, nowDate).toISOString();
       const nextAfterDue = nextAutonomousOccurrence(row.cron_expression, row.timezone, new Date(row.next_run_at));
-      if (row.missed_run_policy === "skip" && nextAfterDue <= nowDate) {
+      if (!previousJob && row.missed_run_policy === "skip" && nextAfterDue <= nowDate) {
         const skipped = await this.db.query(
           "UPDATE skill_schedules SET next_run_at = $1, updated_at = $2 WHERE id = $3 AND workspace_id = $4 AND next_run_at = $5 AND paused = FALSE",
           [nextRunIso, nowIso, row.id, params.workspaceId, row.next_run_at],
@@ -1583,10 +1589,17 @@ export class SkillFactoryEngine {
         workspaceId: params.workspaceId,
         actorUserId: params.actorUserId,
         skillId: row.skill_id,
-        idempotencyKey: `sched:${row.id}:${row.next_run_at}`,
+        idempotencyKey: occurrenceKey,
         input: JSON.parse(row.input_json) as Record<string, unknown>,
         now: nowDate,
       });
+      if (envelope.nexusJobId && envelope.status !== "completed") {
+        const current = await this.nexus.getJob(params.workspaceId, envelope.nexusJobId);
+        if (current.lastError?.startsWith(NEXUS_RECONCILIATION_REQUIRED)) {
+          results.push({ scheduleId: row.id, skillId: row.skill_id, status: "blocked_reconciliation_required" });
+          continue;
+        }
+      }
       let status: string = envelope.status;
       let verified = envelope.status === "completed" && envelope.sentinelVerified;
       if (envelope.error?.code === "NEXUS_LEASE_CONFLICT" && envelope.nexusJobId) {
