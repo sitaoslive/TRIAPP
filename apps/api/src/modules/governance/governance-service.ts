@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { ConflictError, NotFoundError, ValidationError } from "../../errors/app-error.js";
+import {
+  AuthorizationError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
@@ -328,7 +333,8 @@ export class GovernanceService {
                   estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at
            FROM approval_requests
            WHERE workspace_id = $1 AND status = $2
-           ORDER BY created_at DESC`,
+           ORDER BY created_at DESC
+           LIMIT 200`,
           [params.workspaceId, params.status],
         )
       : await this.db.query<{
@@ -349,7 +355,8 @@ export class GovernanceService {
                   estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at
            FROM approval_requests
            WHERE workspace_id = $1
-           ORDER BY created_at DESC`,
+           ORDER BY created_at DESC
+           LIMIT 200`,
           [params.workspaceId],
         );
 
@@ -367,5 +374,66 @@ export class GovernanceService {
       createdAt: r.created_at,
       decidedAt: r.decided_at,
     }));
+  }
+
+  /**
+   * C-008: execution gate. Throws unless an approval exists in this
+   * workspace, is approved, and covers the cost. Callers that spend money
+   * or perform irreversible actions must call this (FinancialGovernor does).
+   */
+  public async assertApprovedForExecution(params: {
+    workspaceId: string;
+    approvalId: string;
+    maxCostCents?: number;
+  }): Promise<ApprovalRequestRecord> {
+    const res = await this.db.query<{
+      id: string;
+      workspace_id: string;
+      requested_by: string;
+      action_type: string;
+      target_id: string;
+      summary: string;
+      estimated_cost_cents: number | string;
+      status: "pending" | "approved" | "rejected" | "expired";
+      decided_by: string | null;
+      decision_reason: string | null;
+      created_at: string;
+      decided_at: string | null;
+    }>(
+      `SELECT id, workspace_id, requested_by, action_type, target_id, summary,
+              estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at
+       FROM approval_requests WHERE id = $1 AND workspace_id = $2`,
+      [params.approvalId, params.workspaceId],
+    );
+    const row = res.rows[0];
+    if (!row || row.status !== "approved") {
+      throw new AuthorizationError(
+        "Execution blocked: no approved approval for this workspace/action",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+    if (
+      params.maxCostCents !== undefined &&
+      params.maxCostCents > Number(row.estimated_cost_cents)
+    ) {
+      throw new AuthorizationError(
+        "Execution blocked: cost exceeds approved amount",
+        "AUTHORIZATION_DENIED",
+      );
+    }
+    return {
+      id: row.id,
+      workspaceId: row.workspace_id,
+      requestedBy: row.requested_by,
+      actionType: row.action_type,
+      targetId: row.target_id,
+      summary: row.summary,
+      estimatedCostCents: Number(row.estimated_cost_cents),
+      status: row.status,
+      decidedBy: row.decided_by,
+      decisionReason: row.decision_reason,
+      createdAt: row.created_at,
+      decidedAt: row.decided_at,
+    };
   }
 }

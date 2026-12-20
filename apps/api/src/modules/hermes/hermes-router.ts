@@ -20,6 +20,40 @@ export interface HermesTransportAdapter {
   }): Promise<{ providerMessageId: string }>;
 }
 
+/** Real webhook transport (B-004). verified=true only when URL configured;
+ * delivery requires 2xx from receiver; idempotency key forwarded. */
+export class WebhookHermesTransport implements HermesTransportAdapter {
+  public readonly channel = "webhook" as const;
+  public readonly verified: boolean;
+  private readonly url: string | undefined;
+  private readonly secret: string | undefined;
+  private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
+  public constructor(config: { url?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number }) {
+    this.url = config.url?.trim() || undefined;
+    if (this.url && !this.url.startsWith("http://") && !this.url.startsWith("https://")) {
+      throw new ValidationError("Hermes webhook url must start with http:// or https://");
+    }
+    this.secret = config.secret?.trim() || undefined;
+    this.verified = Boolean(this.url);
+    this.fetchImpl = config.fetchImpl ?? fetch;
+    this.timeoutMs = config.timeoutMs ?? 15000;
+  }
+  public async send(input: { workspaceId: string; recipient: string; subject?: string; body: string; idempotencyKey: string }): Promise<{ providerMessageId: string }> {
+    if (!this.url) throw new PolicyBlockedError("Hermes webhook transport not configured", "TRANSPORT_UNCONFIGURED", 503);
+    const response = await this.fetchImpl(this.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": input.idempotencyKey,
+        ...(this.secret ? { "X-Internal-Worker-Secret": this.secret } : {}) },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new PolicyBlockedError(`Hermes webhook HTTP ${response.status}`, "TRANSPORT_UNCONFIGURED", 502);
+    const payload = await response.json().catch(() => ({})) as { id?: string; providerMessageId?: string };
+    return { providerMessageId: payload.providerMessageId ?? payload.id ?? input.idempotencyKey };
+  }
+}
+
 export interface QuietHoursConfig {
   timeZone: string;
   startHour: number; // inclusive, e.g. 20 (8 PM)
@@ -76,6 +110,17 @@ export class HermesRouter {
     for (const adapter of options?.transports ?? []) {
       this.transports.set(adapter.channel, adapter);
     }
+  }
+
+  public transportStatus(): Array<{ channel: HermesChannel; configured: boolean; verified: boolean }> {
+    return (["email", "sms", "push", "webhook"] as HermesChannel[]).map((channel) => {
+      const adapter = this.transports.get(channel);
+      return { channel, configured: Boolean(adapter), verified: adapter?.verified ?? false };
+    });
+  }
+
+  public registerTransport(adapter: HermesTransportAdapter): void {
+    this.transports.set(adapter.channel, adapter);
   }
 
   public async suppressRecipient(params: {
@@ -205,13 +250,23 @@ export class HermesRouter {
       );
     }
 
-    await adapter.send({
-      workspaceId: input.workspaceId,
-      recipient,
-      ...(input.subject !== undefined ? { subject: input.subject } : {}),
-      body: input.body,
-      idempotencyKey: input.idempotencyKey,
-    });
+    try {
+      await adapter.send({
+        workspaceId: input.workspaceId,
+        recipient,
+        ...(input.subject !== undefined ? { subject: input.subject } : {}),
+        body: input.body,
+        idempotencyKey: input.idempotencyKey,
+      });
+    } catch (error) {
+      await this.recordDispatch({
+        workspaceId: input.workspaceId, idempotencyKey: input.idempotencyKey,
+        channel, recipient, status: "failed",
+        reason: error instanceof Error ? error.message.slice(0, 500) : "transport failed",
+        nowIso,
+      }).catch(() => undefined);
+      throw error;
+    }
 
     return this.recordDispatch({
       workspaceId: input.workspaceId,

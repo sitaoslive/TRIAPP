@@ -12,6 +12,9 @@ import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { UniversalPlatformOpsService } from "../modules/platform/universal-platform-ops.js";
 import type { SkillFactoryEngine } from "../modules/skills/skill-factory.js";
 import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansion-service.js";
+import { NexusWorkerRuntime, buildNexusHandlers } from "../modules/nexus/worker-runtime.js";
+import { enqueueDueSchedules } from "../modules/workflows/workflow-executor.js";
+import { randomUUID } from "node:crypto";
 
 export interface CronDispatchSummary {
   workspacesScanned: number;
@@ -25,6 +28,12 @@ export interface CronDispatchSummary {
   autopilotIncidentsEscalated: number;
   autopilotSkillCandidatesDetected: number;
   autopilotHalted: boolean;
+  outboxDrained: { processed: number; published: number; failed: number; deadLettered: number } | { blocked: string };
+  nexusJobsProcessed: number;
+  schedulesEnqueued: number;
+  schedulesBlocked: number;
+  workerInvoker: { status: string; detail?: string };
+  correlationId: string;
   wealthSnapshots: Array<{
     workspaceId: string;
     operatingStage: string;
@@ -53,9 +62,15 @@ export async function runCentralScheduleDispatcher(deps: {
   wealthExpansion?: WealthAndExpansionService;
   platformOps?: UniversalPlatformOpsService;
   outbox?: EventOutboxService;
+  outboxSink?: (event: never) => Promise<void>;
+  workerUrl?: string;
+  workerSecret?: string;
+  fetchImpl?: typeof fetch;
+  maxWorkspaces?: number;
   logger: Logger;
   now?: Date;
 }): Promise<CronDispatchSummary> {
+  const correlationId = randomUUID();
   const nowDate = deps.now ?? new Date();
   const recovered = deps.financial
     ? await deps.financial.recoverExpiredReservations(900, nowDate)
@@ -72,7 +87,10 @@ export async function runCentralScheduleDispatcher(deps: {
     `SELECT w.id, COALESCE(wm.user_id, 'system-scheduler') AS owner_user_id
      FROM workspaces w
      LEFT JOIN workspace_memberships wm
-       ON wm.workspace_id = w.id AND wm.role = 'owner'`,
+       ON wm.workspace_id = w.id AND wm.role = 'owner'
+     ORDER BY w.created_at ASC
+     LIMIT $1`,
+    [Math.max(1, Math.min(100, Math.floor(deps.maxWorkspaces ?? 25)))],
   );
 
   let totalDueFound = 0;
@@ -83,6 +101,14 @@ export async function runCentralScheduleDispatcher(deps: {
   let autopilotSkillCandidatesDetected = 0;
   const wealthSnapshots: CronDispatchSummary["wealthSnapshots"] = [];
   const errors: Array<{ workspaceId: string; message: string }> = [];
+  let nexusJobsProcessed = 0;
+  let schedulesEnqueued = 0;
+  let schedulesBlocked = 0;
+  const outboxTotals = { processed: 0, published: 0, failed: 0, deadLettered: 0 };
+  let outboxBlocked: string | null = deps.outbox && deps.outboxSink ? null : "outbox sink not configured; drain fail-closed";
+  const nexusRuntime = deps.nexus
+    ? new NexusWorkerRuntime({ nexus: deps.nexus, handlers: buildNexusHandlers(deps.db), logger: deps.logger })
+    : null;
 
   for (const row of wsRes.rows) {
     try {
@@ -223,6 +249,28 @@ export async function runCentralScheduleDispatcher(deps: {
           nextMilestone: review.nextMilestone,
         });
       }
+      if (deps.nexus && !autopilotHalted) {
+        const schedules = await enqueueDueSchedules({ nexus: deps.nexus, workspaceId: row.id, now: nowDate });
+        schedulesEnqueued += schedules.enqueued.length;
+        schedulesBlocked += schedules.blocked.length;
+      }
+      if (nexusRuntime && !autopilotHalted) {
+        const outcomes = await nexusRuntime.processBatch({
+          workspaceId: row.id, workerId: "render-cron-dispatcher", maxJobs: 10,
+          now: nowDate, correlationId,
+        });
+        nexusJobsProcessed += outcomes.filter((o) => o.outcome !== "idle").length;
+      }
+      if (deps.outbox && deps.outboxSink) {
+        const drained = await deps.outbox.drain({
+          sink: deps.outboxSink as never, limit: 25, workspaceId: row.id,
+          now: nowDate, correlationId,
+        });
+        outboxTotals.processed += drained.processed;
+        outboxTotals.published += drained.published;
+        outboxTotals.failed += drained.failed;
+        outboxTotals.deadLettered += drained.deadLettered;
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       errors.push({ workspaceId: row.id, message });
@@ -233,7 +281,40 @@ export async function runCentralScheduleDispatcher(deps: {
     }
   }
 
+  let workerInvoker: CronDispatchSummary["workerInvoker"] = { status: "blocked_not_configured" };
+  if (deps.workerUrl && deps.workerSecret) {
+    try {
+      const fetchImpl = deps.fetchImpl ?? fetch;
+      const base = deps.workerUrl.replace(/\/+$/, "");
+      const headers = { "Content-Type": "application/json",
+        "X-Internal-Worker-Secret": deps.workerSecret, "X-Correlation-Id": correlationId };
+      let invoked = 0;
+      for (const row of wsRes.rows.slice(0, 25)) {
+        const tick = await fetchImpl(`${base}/v1/nexus/tick`, {
+          method: "POST", headers, body: JSON.stringify({ workspace_id: row.id }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!tick.ok) throw new Error(`worker tick HTTP ${tick.status}`);
+        const drain = await fetchImpl(`${base}/v1/outbox/drain`, {
+          method: "POST", headers, body: JSON.stringify({ workspace_id: row.id, limit: 25 }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!drain.ok && drain.status !== 503) throw new Error(`worker drain HTTP ${drain.status}`);
+        invoked += 1;
+      }
+      workerInvoker = { status: "invoked", detail: `${invoked} workspace(s)` };
+    } catch (error) {
+      workerInvoker = { status: "failed", detail: error instanceof Error ? error.message : String(error) };
+      deps.logger.error("Python worker invoker failed", { correlationId, workerInvoker });
+    }
+  }
+  deps.logger.info("cron_dispatch_completed", { correlationId,
+    workspacesScanned: wsRes.rows.length, nexusJobsProcessed, schedulesEnqueued,
+    schedulesBlocked, outboxTotals, outboxBlocked, workerInvoker });
+
   return {
+    outboxDrained: outboxBlocked ? { blocked: outboxBlocked } : outboxTotals,
+    nexusJobsProcessed, schedulesEnqueued, schedulesBlocked, workerInvoker, correlationId,
     workspacesScanned: wsRes.rows.length,
     totalDueFound,
     totalExecuted,
@@ -276,6 +357,10 @@ async function runCli(): Promise<void> {
       wealthExpansion: app.services.wealthExpansion,
       platformOps: app.services.platformOps,
       outbox: app.services.outbox,
+      outboxSink: app.services.outboxSink as never,
+      ...(app.services.workerInvokerConfig.workerUrl
+        ? { workerUrl: app.services.workerInvokerConfig.workerUrl } : {}),
+      ...(config.INTERNAL_WORKER_SECRET ? { workerSecret: config.INTERNAL_WORKER_SECRET } : {}),
       logger,
     });
     logger.info("Render central schedule dispatcher completed", { summary });

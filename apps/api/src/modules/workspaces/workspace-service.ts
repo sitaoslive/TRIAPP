@@ -188,7 +188,8 @@ export class WorkspaceService {
        FROM workspaces w
        INNER JOIN workspace_memberships wm ON wm.workspace_id = w.id
        WHERE wm.user_id = $1
-       ORDER BY w.created_at ASC`,
+       ORDER BY w.created_at ASC
+       LIMIT 200`,
       [userId],
     );
     return result.rows.map((row) =>
@@ -220,5 +221,35 @@ export class WorkspaceService {
       name: row.name,
       createdAt: row.created_at,
     });
+  }
+
+  /** C-011: web contract shape [{ workspace, role }] for GET /v1/workspaces. */
+  public async listWorkspacesWithRoleForUser(
+    userId: string,
+  ): Promise<Array<{ workspace: Workspace; role: WorkspaceRole }>> {
+    const result = await this.db.query<{
+      id: string;
+      slug: string;
+      name: string;
+      created_at: string;
+      role: string;
+    }>(
+      `SELECT w.id, w.slug, w.name, w.created_at, wm.role
+       FROM workspaces w
+       INNER JOIN workspace_memberships wm ON wm.workspace_id = w.id
+       WHERE wm.user_id = $1
+       ORDER BY w.created_at ASC
+       LIMIT 200`,
+      [userId],
+    );
+    return result.rows.map((row) => ({
+      workspace: WorkspaceSchema.parse({
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        createdAt: row.created_at,
+      }),
+      role: WorkspaceRoleSchema.parse(row.role),
+    }));
   }
 }

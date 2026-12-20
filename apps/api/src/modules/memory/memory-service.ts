@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { MemoryRecordSchema, type MemoryRecord } from "@triapp/contracts";
 import type { DatabaseClient } from "../../db/types.js";
-import { AuthorizationError, NotFoundError, ValidationError } from "../../errors/app-error.js";
+import { createHash } from "node:crypto";
+import { AuthorizationError, NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface StoreMemoryInput {
@@ -16,13 +17,63 @@ export interface StoreMemoryInput {
   now?: Date;
 }
 
+
+/**
+ * C-016/C-017: defense-in-depth for stored memory. Secrets and high-risk PII
+ * are redacted before persistence; prompt-injection control phrases are
+ * neutralized (stored as data, never as instructions). This is a filter, not
+ * a guarantee — retrieval must still treat memory as untrusted data.
+ */
+export function redactSensitiveContent(input: string): string {
+  return input
+    .replace(/\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}\b/g, "[REDACTED_SECRET]")
+    .replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, "[REDACTED_SECRET]")
+    .replace(/\bBearer\s+[A-Za-z0-9._-]{16,}\b/gi, "Bearer [REDACTED_SECRET]")
+    .replace(/\b(?:api[_-]?key|secret|password|token)\s*[:=]\s*\S+/gi, "$1=[REDACTED_SECRET]".replace("$1", "credential"))
+    .replace(/\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b/g, "[REDACTED_CARD]")
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED_ID]")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, (m) =>
+      m.replace(/\D/g, "").length >= 9 ? "[REDACTED_PHONE]" : m,
+    );
+}
+
+export function neutralizePromptInjection(input: string): string {
+  return input
+    .replace(/ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?/gi, "[neutralized-instruction]")
+    .replace(/disregard\s+(?:the\s+)?(?:system|developer)\s+(?:prompt|instructions?)/gi, "[neutralized-instruction]")
+    .replace(/\b(?:system|developer)\s*:\s*/gi, "[role-marker] ")
+    .replace(/<\|(?:im_start|im_end|system|endoftext)\|>/gi, "[role-marker]")
+    .replace(/you\s+are\s+now\s+(?:in\s+)?(?:developer|admin|unrestricted)\s+mode/gi, "[neutralized-instruction]");
+}
+
+export function sanitizeMemoryContent(input: string): string {
+  return neutralizePromptInjection(redactSensitiveContent(input)).slice(0, 20000);
+}
+
+export function isLexWorkspaceSlug(slug: string): boolean {
+  const normalized = slug.trim().toLowerCase();
+  return normalized === "lex" || normalized.startsWith("lex-") || normalized.includes("-lex-") || normalized.endsWith("-lex");
+}
+
+export interface EmbeddingAdapter {
+  readonly configured: boolean;
+  embed(text: string): Promise<number[]>;
+}
+
 export class ScopedMemoryService {
   private readonly db: DatabaseClient;
   private readonly workspaces: WorkspaceService;
+  private readonly embeddings: EmbeddingAdapter | undefined;
 
-  public constructor(db: DatabaseClient, workspaces: WorkspaceService) {
+  public constructor(db: DatabaseClient, workspaces: WorkspaceService, opts?: { embeddings?: EmbeddingAdapter }) {
     this.db = db;
     this.workspaces = workspaces;
+    this.embeddings = opts?.embeddings;
+  }
+
+  public setEmbeddingAdapter(adapter: EmbeddingAdapter): void {
+    (this as unknown as { embeddings: EmbeddingAdapter }).embeddings = adapter;
   }
 
   public async store(input: StoreMemoryInput): Promise<MemoryRecord> {
@@ -40,6 +91,7 @@ export class ScopedMemoryService {
     if (!input.provenance.trim() || !input.content.trim()) {
       throw new ValidationError("provenance and content are required");
     }
+    await this.assertLexIsolation(input.workspaceId, membership.role);
 
     const id = randomUUID();
     const createdAt = (input.now ?? new Date()).toISOString();
@@ -52,7 +104,7 @@ export class ScopedMemoryService {
       provenance: input.provenance.trim(),
       confidence: input.confidence,
       sensitivity: input.sensitivity,
-      content: input.content.trim(),
+      content: sanitizeMemoryContent(input.content.trim()),
       createdAt,
     });
 
@@ -82,12 +134,14 @@ export class ScopedMemoryService {
     actorUserId: string;
     category?: MemoryRecord["category"];
     epistemicType?: MemoryRecord["epistemicType"];
+    limit?: number;
   }): Promise<MemoryRecord[]> {
     const membership = await this.workspaces.assertWorkspaceAccess(
       params.workspaceId,
       params.actorUserId,
       "viewer",
     );
+    await this.assertLexIsolation(params.workspaceId, membership.role);
 
     const rows = await this.db.query<{
       id: string;
@@ -103,7 +157,8 @@ export class ScopedMemoryService {
       `SELECT id, workspace_id, category, epistemic_type, provenance, confidence, sensitivity, content, created_at
        FROM memory_records
        WHERE workspace_id = $1 AND archived = $2
-       ORDER BY created_at ASC`,
+       ORDER BY created_at ASC
+       LIMIT 500`,
       [params.workspaceId, false],
     );
 
@@ -152,6 +207,7 @@ export class ScopedMemoryService {
       score: number;
       keywordOverlap: number;
       semanticSimilarity: number;
+      retrievalMode: "lexical_fallback";
     }>
   > {
     if (!params.query.trim()) {
@@ -195,13 +251,125 @@ export class ScopedMemoryService {
         score,
         keywordOverlap: Number(keywordOverlap.toFixed(4)),
         semanticSimilarity: Number(semanticSimilarity.toFixed(4)),
+        retrievalMode: "lexical_fallback" as const,
       };
     });
 
     return scored
       .filter((item) => item.score > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, params.limit ?? 10);
+      .slice(0, Math.max(1, Math.min(50, Math.floor(params.limit ?? 10))));
+  }
+
+  /**
+   * Semantic retrieval via embeddings adapter (B-008). Fail-closed when the
+   * adapter is unconfigured/fails, unless caller explicitly allows the
+   * labeled lexical fallback.
+   */
+  public async semanticRetrieve(params: {
+    workspaceId: string; actorUserId: string; query: string;
+    category?: MemoryRecord["category"]; limit?: number;
+    allowLexicalFallback?: boolean;
+  }): Promise<Array<{ record: MemoryRecord; score: number; retrievalMode: "embedding" | "lexical_fallback" }>> {
+    const limit = Math.max(1, Math.min(50, Math.floor(params.limit ?? 10)));
+    if (!this.embeddings?.configured) {
+      if (params.allowLexicalFallback) {
+        const lexical = await this.hybridRetrieve({ ...params, limit });
+        return lexical.map((r) => ({ record: r.record, score: r.score, retrievalMode: "lexical_fallback" as const }));
+      }
+      throw new PolicyBlockedError(
+        "Embedding adapter not configured; semantic retrieval fail-closed (pass allowLexicalFallback for labeled lexical mode)",
+        "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const accessible = await this.queryWorkspaceMemories({
+      workspaceId: params.workspaceId, actorUserId: params.actorUserId,
+      ...(params.category !== undefined ? { category: params.category } : {}),
+      limit: 200,
+    });
+    try {
+      const queryVec = await this.embeddings.embed(params.query);
+      const cosine = (a: number[], b: number[]): number => {
+        if (a.length !== b.length || a.length === 0) return 0;
+        let dot = 0, na = 0, nb = 0;
+        for (let i = 0; i < a.length; i += 1) {
+          dot += (a[i] ?? 0) * (b[i] ?? 0); na += (a[i] ?? 0) ** 2; nb += (b[i] ?? 0) ** 2;
+        }
+        return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
+      };
+      const scored: Array<{ record: MemoryRecord; score: number; retrievalMode: "embedding" }> = [];
+      for (const record of accessible.slice(0, 100)) {
+        const vec = await this.embeddings.embed(record.content.slice(0, 2000));
+        const score = cosine(queryVec, vec);
+        if (score > 0) scored.push({ record, score: Number(score.toFixed(4)), retrievalMode: "embedding" });
+      }
+      return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+    } catch (error) {
+      if (params.allowLexicalFallback) {
+        const lexical = await this.hybridRetrieve({ ...params, limit });
+        return lexical.map((r) => ({ record: r.record, score: r.score, retrievalMode: "lexical_fallback" as const }));
+      }
+      throw error;
+    }
+  }
+
+  /** Chunked ingestion with provenance hash + optional expiration marker. */
+  public async ingestDocument(params: {
+    workspaceId: string; actorUserId: string; title: string; content: string;
+    category?: MemoryRecord["category"]; sensitivity?: MemoryRecord["sensitivity"];
+    expiresAt?: Date; chunkChars?: number; now?: Date;
+  }): Promise<{ documentHash: string; chunkIds: string[]; chunksStored: number }> {
+    if (!params.title.trim() || !params.content.trim()) {
+      throw new ValidationError("title and content are required for ingestion");
+    }
+    const chunkChars = Math.max(200, Math.min(params.chunkChars ?? 1200, 4000));
+    const text = params.content.trim().slice(0, 200000);
+    const documentHash = createHash("sha256").update(text).digest("hex");
+    const chunks: string[] = [];
+    for (let i = 0; i < text.length && chunks.length < 100; i += chunkChars) {
+      chunks.push(text.slice(i, i + chunkChars));
+    }
+    const chunkIds: string[] = [];
+    for (const [index, chunk] of chunks.entries()) {
+      const record = await this.store({
+        workspaceId: params.workspaceId, actorUserId: params.actorUserId,
+        category: params.category ?? "semantic", epistemicType: "verified_fact",
+        provenance: `ingest:${documentHash.slice(0, 16)}:${index}/${chunks.length}:${params.title.trim().slice(0, 80)}`
+          + (params.expiresAt ? `:expires=${params.expiresAt.toISOString()}` : ""),
+        confidence: 0.9, sensitivity: params.sensitivity ?? "internal",
+        content: chunk, ...(params.now ? { now: params.now } : {}),
+      });
+      chunkIds.push(record.id);
+    }
+    return { documentHash, chunkIds, chunksStored: chunkIds.length };
+  }
+
+  /** Archive expired (provenance expires=) or retention-aged non-owner-private memories. */
+  public async expireMemories(params: {
+    workspaceId: string; actorUserId: string; retentionDays?: number; now?: Date; limit?: number;
+  }): Promise<{ archivedCount: number; boundedLimit: number }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    const now = params.now ?? new Date();
+    const limit = Math.max(1, Math.min(100, Math.floor(params.limit ?? 100)));
+    const rows = await this.db.query<{ id: string; provenance: string; created_at: string }>(
+      `SELECT id, provenance, created_at FROM memory_records
+       WHERE workspace_id = $1 AND archived = $2 AND sensitivity <> 'owner_private'
+       ORDER BY created_at ASC LIMIT $3`,
+      [params.workspaceId, false, 500],
+    );
+    let archived = 0;
+    const retentionCutoff = params.retentionDays
+      ? new Date(now.getTime() - params.retentionDays * 86400000).toISOString() : null;
+    for (const row of rows.rows) {
+      if (archived >= limit) break;
+      const expires = /expires=([0-9T:.Z-]+)/.exec(row.provenance)?.[1];
+      const expired = (expires !== undefined && expires <= now.toISOString())
+        || (retentionCutoff !== null && row.created_at < retentionCutoff);
+      if (!expired) continue;
+      await this.db.query("UPDATE memory_records SET archived = $1 WHERE id = $2 AND workspace_id = $3",
+        [true, row.id, params.workspaceId]);
+      archived += 1;
+    }
+    return { archivedCount: archived, boundedLimit: limit };
   }
 
   /**
@@ -468,5 +636,20 @@ export class ScopedMemoryService {
       totalRecords: records.length,
       records,
     };
+  }
+
+  /** C-016: LEX workspaces are owner-only, isolated from other businesses. */
+  private async assertLexIsolation(workspaceId: string, role: string): Promise<void> {
+    const res = await this.db.query<{ slug: string }>(
+      "SELECT slug FROM workspaces WHERE id = $1",
+      [workspaceId],
+    );
+    const slug = res.rows[0]?.slug ?? "";
+    if (isLexWorkspaceSlug(slug) && role !== "owner") {
+      throw new AuthorizationError(
+        "LEX workspace is isolated: owner role required",
+        "WORKSPACE_ACCESS_DENIED",
+      );
+    }
   }
 }

@@ -111,9 +111,18 @@ describe("HTTP server foundation", () => {
       expect(limited.headers.get("x-correlation-id")).toBeTruthy();
       expect(limited.headers.get("x-response-time-ms")).toBeTruthy();
 
-      const preflight = await fetch(`${baseUrl}/v1/workspaces`, { method: "OPTIONS" });
+      // A-007 remediation: CORS reflects only allowlisted origins.
+      const preflight = await fetch(`${baseUrl}/v1/workspaces`, {
+        method: "OPTIONS",
+        headers: { origin: "http://localhost:3000" },
+      });
       expect(preflight.status).toBe(204);
       expect(preflight.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
+      const evilPreflight = await fetch(`${baseUrl}/v1/workspaces`, {
+        method: "OPTIONS",
+        headers: { origin: "https://evil.example.com" },
+      });
+      expect(evilPreflight.headers.get("access-control-allow-origin")).toBeNull();
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await db.close();

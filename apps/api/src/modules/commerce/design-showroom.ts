@@ -675,6 +675,58 @@ export class DesignShowroomService {
     };
   }
 
+
+  /**
+   * A-018/C-013: public share resolution by capability token only.
+   * No bearer token and no workspace membership: possession of the
+   * high-entropy share token (stored only as SHA-256 hash) is the
+   * authorization, bounded by revocation and expiry.
+   */
+  public async resolvePublicShareToken(params: {
+    shareToken: string;
+    now?: Date;
+  }): Promise<{
+    shareId: string;
+    expiresAt: string;
+    readOnly: true;
+    snapshot: Record<string, unknown>;
+  }> {
+    if (!params.shareToken || params.shareToken.trim().length < 10) {
+      throw new NotFoundError("Showroom share link not found");
+    }
+    const tokenHash = createHash("sha256").update(params.shareToken.trim()).digest("hex");
+    const res = await this.db.query<{
+      id: string;
+      snapshot_json: string;
+      revoked: boolean | number;
+      expires_at: string;
+    }>(
+      `SELECT id, snapshot_json, revoked, expires_at
+       FROM design_showroom_shares
+       WHERE token_hash = $1
+       LIMIT 1`,
+      [tokenHash],
+    );
+    const row = res.rows[0];
+    if (!row) {
+      throw new NotFoundError("Showroom share link not found");
+    }
+    const nowMs = (params.now ?? new Date()).getTime();
+    if (Boolean(row.revoked) || Date.parse(row.expires_at) <= nowMs) {
+      throw new PolicyBlockedError(
+        "Showroom share link is revoked or expired",
+        "APPROVAL_REQUIRED",
+        403,
+      );
+    }
+    return {
+      shareId: row.id,
+      expiresAt: row.expires_at,
+      readOnly: true,
+      snapshot: JSON.parse(row.snapshot_json) as Record<string, unknown>,
+    };
+  }
+
   public async revokeSessionShares(params: {
     workspaceId: string;
     actorUserId: string;

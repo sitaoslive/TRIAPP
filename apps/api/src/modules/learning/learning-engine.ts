@@ -193,8 +193,10 @@ export class ContinuousLearningEngine {
     championScore: number;
     challengerScore: number;
     sampleSize: number;
+    regressionScore?: number;
+    maxRegressionScore?: number;
     now?: Date;
-  }): Promise<{ experimentId: string; winner: "champion" | "challenger" | "inconclusive"; status: "concluded" }> {
+  }): Promise<{ experimentId: string; winner: "champion" | "challenger" | "inconclusive"; status: "concluded"; guardrailsPassed: boolean }> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
     const existing = await this.db.query<{ id: string }>(
       "SELECT id FROM experiments WHERE id = $1 AND workspace_id = $2",
@@ -204,8 +206,11 @@ export class ContinuousLearningEngine {
       throw new NotFoundError(`Experiment ${params.experimentId} not found`);
     }
 
+    const guardrailsPassed = (params.regressionScore ?? 0) <= (params.maxRegressionScore ?? 0);
     let winner: "champion" | "challenger" | "inconclusive" = "inconclusive";
-    if (params.sampleSize >= 20) {
+    if (!guardrailsPassed) {
+      winner = "champion";
+    } else if (params.sampleSize >= 20) {
       if (params.challengerScore > params.championScore * 1.05) {
         winner = "challenger";
       } else if (params.championScore >= params.challengerScore) {
@@ -230,7 +235,82 @@ export class ContinuousLearningEngine {
       ],
     );
 
-    return { experimentId: params.experimentId, winner, status: "concluded" };
+    return { experimentId: params.experimentId, winner, status: "concluded", guardrailsPassed };
+  }
+
+  /**
+   * Approval-gated apply (B-009/D-021): only owner/admin, only concluded
+   * challenger experiments or skill_proposed learnings, never governance/finance.
+   * Applying records status + outbox event; consumers act on the event.
+   */
+  public async applyLearning(params: {
+    workspaceId: string; actorUserId: string; learningId: string;
+    approvedByOwner: boolean; experimentId?: string; now?: Date;
+  }): Promise<{ learningId: string; status: "applied" }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    if (!params.approvedByOwner) {
+      throw new PolicyBlockedError("Applying learning requires explicit owner approval", "APPROVAL_REQUIRED", 403);
+    }
+    const row = await this.db.query<{ id: string; status: string; touches_governance_or_finance: boolean | number }>(
+      "SELECT id, status, touches_governance_or_finance FROM learning_records WHERE id = $1 AND workspace_id = $2",
+      [params.learningId, params.workspaceId]);
+    const record = row.rows[0];
+    if (!record) throw new NotFoundError(`Learning ${params.learningId} not found`);
+    if (Boolean(record.touches_governance_or_finance) || record.status === "rejected_policy") {
+      throw new PolicyBlockedError("Governance/finance learnings can never auto-apply", "APPROVAL_REQUIRED", 403);
+    }
+    if (record.status === "applied") return { learningId: params.learningId, status: "applied" };
+    if (params.experimentId) {
+      const exp = await this.db.query<{ winner: string; status: string; sample_size: number }>(
+        "SELECT winner, status, sample_size FROM experiments WHERE id = $1 AND workspace_id = $2",
+        [params.experimentId, params.workspaceId]);
+      const e = exp.rows[0];
+      if (!e || e.status !== "concluded" || e.winner !== "challenger" || Number(e.sample_size) < 20) {
+        throw new PolicyBlockedError(
+          "Experiment must be concluded with challenger winner and sampleSize>=20 before apply",
+          "APPROVAL_REQUIRED", 403);
+      }
+    }
+    await this.db.query("UPDATE learning_records SET status = 'applied' WHERE id = $1 AND workspace_id = $2",
+      [params.learningId, params.workspaceId]);
+    await this.outbox.enqueue({
+      workspaceId: params.workspaceId, eventType: "learning.applied",
+      payload: { learningId: params.learningId, experimentId: params.experimentId ?? null,
+        appliedBy: params.actorUserId },
+      ...(params.now ? { now: params.now } : {}),
+    });
+    return { learningId: params.learningId, status: "applied" };
+  }
+
+  public async rollbackExperiment(params: {
+    workspaceId: string; actorUserId: string; experimentId: string;
+    approvedByOwner: boolean; reason: string; now?: Date;
+  }): Promise<{ experimentId: string; status: "rolled_back" }> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    if (!params.approvedByOwner || !params.reason.trim()) {
+      throw new PolicyBlockedError("Rollback requires owner approval and reason", "APPROVAL_REQUIRED", 403);
+    }
+    const res = await this.db.query(
+      "UPDATE experiments SET status = 'rolled_back', updated_at = $1 WHERE id = $2 AND workspace_id = $3 AND status = 'concluded'",
+      [(params.now ?? new Date()).toISOString(), params.experimentId, params.workspaceId]);
+    if (res.rowCount === 0) throw new NotFoundError(`Concluded experiment ${params.experimentId} not found`);
+    await this.outbox.enqueue({
+      workspaceId: params.workspaceId, eventType: "learning.experiment.rolled_back",
+      payload: { experimentId: params.experimentId, reason: params.reason.trim().slice(0, 500) },
+      ...(params.now ? { now: params.now } : {}),
+    });
+    return { experimentId: params.experimentId, status: "rolled_back" };
+  }
+
+  public async listLearnings(params: {
+    workspaceId: string; actorUserId: string; limit?: number;
+  }): Promise<Array<{ id: string; status: string; sourceDomain: string; outcome: string }>> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const res = await this.db.query<{ id: string; status: string; source_domain: string; outcome: string }>(
+      `SELECT id, status, source_domain, outcome FROM learning_records
+       WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT $2`,
+      [params.workspaceId, Math.max(1, Math.min(100, Math.floor(params.limit ?? 25)))]);
+    return res.rows.map((r) => ({ id: r.id, status: r.status, sourceDomain: r.source_domain, outcome: r.outcome }));
   }
 
   /**
