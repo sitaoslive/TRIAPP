@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS quality_inspections (
   passed INTEGER NOT NULL,
   critical_defects_json TEXT NOT NULL,
   evidence_summary TEXT NOT NULL,
+  artifact_binding_json TEXT,
   inspected_at TEXT NOT NULL
 );
 
@@ -1323,4 +1324,8 @@ CREATE INDEX IF NOT EXISTS ai_optimizer_dispatches_provider_time ON ai_optimizer
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {
   await db.exec(CORE_SQLITE_SCHEMA);
+  const columns = await db.query<{ name: string }>("SELECT name FROM pragma_table_info('quality_inspections')");
+  if (!columns.rows.some((column) => column.name === "artifact_binding_json")) {
+    await db.exec("ALTER TABLE quality_inspections ADD COLUMN artifact_binding_json TEXT");
+  }
 }

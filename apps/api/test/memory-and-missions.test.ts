@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { PrivateAssetService } from "../src/modules/assets/asset-service.js";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { AuthorizationError, ConflictError } from "../src/errors/app-error.js";
@@ -24,7 +26,7 @@ describe("WP-4A: Scoped Memory, APEX Missions & SENTINEL Verification", () => {
     const outbox = new EventOutboxService(db);
     const memory = new ScopedMemoryService(db, workspaces);
     const engine = new MissionAndSentinelEngine(db, workspaces, outbox);
-    return { workspaces, outbox, memory, engine };
+    return { db, workspaces, outbox, memory, engine, assets: new PrivateAssetService(db, workspaces) };
   }
 
   it("isolates Personal HQ owner_private memories from non-owners and unrelated workspaces (Atomé / LEX)", async () => {
@@ -100,7 +102,7 @@ describe("WP-4A: Scoped Memory, APEX Missions & SENTINEL Verification", () => {
   });
 
   it("requires passing SENTINEL verification before completing an APEX mission", async () => {
-    const { workspaces, engine } = await setup();
+    const { db, workspaces, engine, assets } = await setup();
     const { workspace } = await workspaces.createWorkspace({
       slug: "trinity-factory",
       name: "Trinity Factory",
@@ -152,46 +154,76 @@ describe("WP-4A: Scoped Memory, APEX Missions & SENTINEL Verification", () => {
       }),
     ).rejects.toThrow(ConflictError);
 
-    // Passing SENTINEL inspection unlocks verified mission completion
-    const passed = await engine.recordSentinelInspection({
-      workspaceId: workspace.id,
-      targetType: "mission_output",
-      targetId: mission.id,
-      criticalDefects: [],
-      evidenceSummary: "All checkout, entitlement, and ledger checks passed",
-    });
-    expect(passed.passed).toBe(true);
-
-    const laterFailure = await engine.recordSentinelInspection({
-      workspaceId: workspace.id,
-      targetType: "mission_output",
-      targetId: mission.id,
-      criticalDefects: ["Delivery evidence became invalid"],
-      evidenceSummary: "Reinspection found invalidated delivery evidence",
-    });
-    expect(laterFailure.passed).toBe(false);
-
-    await expect(
-      engine.completeMissionWithSentinelEvidence({
-        workspaceId: workspace.id,
-        missionId: mission.id,
-        actorUserId: "daniela",
-      }),
-    ).rejects.toThrow(ConflictError);
-
+    // Historical/unbound passes are not proof of a mission output.
     await engine.recordSentinelInspection({
-      workspaceId: workspace.id,
-      targetType: "mission_output",
-      targetId: mission.id,
-      criticalDefects: [],
-      evidenceSummary: "Reinspection verified corrected delivery evidence",
+      workspaceId: workspace.id, targetType: "mission_output", targetId: mission.id,
+      criticalDefects: [], evidenceSummary: "Untrusted claimed success",
     });
+    const complete = () => engine.completeMissionWithSentinelEvidence({
+      workspaceId: workspace.id, missionId: mission.id, actorUserId: "daniela",
+    });
+    await expect(complete()).rejects.toThrow(ConflictError);
 
+    async function fixture(content: string, missionId = mission.id, assetWorkspace = workspace.id) {
+      const asset = await assets.registerAsset({
+        workspaceId: assetWorkspace, actorUserId: "daniela", assetType: "agent_evidence",
+        filename: "evidence.md", mimeType: "text/markdown", content,
+      });
+      const jobId = randomUUID();
+      // Persist a completed receipt fixture; real lease/completion exercised by vertical slice and HTTP tests.
+      const now = new Date().toISOString();
+      await db.query(`INSERT INTO nexus_jobs
+        (id, workspace_id, job_type, idempotency_key, status, leased_by, payload_json, result_json, created_at, updated_at)
+        VALUES ($1, $2, 'apex.plan.generate', $1, 'completed', 'test-worker', $3, $4, $5, $5)`,
+        [jobId, workspace.id, JSON.stringify({ missionId }),
+          JSON.stringify({ assetId: asset.id, checksum: asset.sha256Checksum }), now]);
+      return { asset, jobId };
+    }
+    const inspect = (jobId: string) => engine.inspectMissionOutput({
+      workspaceId: workspace.id, missionId: mission.id, jobId, actorUserId: "daniela",
+    });
+    const wrongMission = await fixture("Unrelated output", randomUUID());
+    await expect(inspect(wrongMission.jobId)).rejects.toThrow(ConflictError);
+    const foreign = await workspaces.createWorkspace({
+      slug: "foreign-evidence", name: "Foreign evidence", ownerUserId: "daniela",
+    });
+    const foreignAsset = await fixture("Another workspace", mission.id, foreign.workspace.id);
+    await expect(inspect(foreignAsset.jobId)).rejects.toThrow(ConflictError);
+    const good = await fixture("# Draft delivery manifest");
+    await workspaces.addMember({
+      workspaceId: workspace.id, actorUserId: "daniela", targetUserId: "workspace-admin", role: "admin",
+    });
+    await expect(engine.inspectMissionOutput({
+      workspaceId: workspace.id, missionId: mission.id, jobId: good.jobId, actorUserId: "workspace-admin",
+    })).rejects.toThrow(AuthorizationError);
+    expect((await inspect(good.jobId)).inspection.passed).toBe(true);
+    const bad = await fixture("TODO_PRODUCTION");
+    expect((await inspect(bad.jobId)).inspection.passed).toBe(false);
+    await expect(complete()).rejects.toThrow(ConflictError);
+    await inspect(good.jobId);
+    await db.query("UPDATE private_asset_payloads SET payload = $1 WHERE asset_id = $2",
+      [Buffer.from("Altered bytes"), good.asset.id]);
+    await expect(complete()).rejects.toThrow(ConflictError);
+    const corrected = await fixture("# Corrected delivery manifest");
+    await inspect(corrected.jobId);
+    await db.query("UPDATE private_assets SET version = version + 1 WHERE id = $1", [corrected.asset.id]);
+    await expect(complete()).rejects.toThrow(ConflictError);
+    await inspect(corrected.jobId);
+    await db.query("UPDATE private_assets SET deleted_at = $1 WHERE id = $2", [new Date().toISOString(), corrected.asset.id]);
+    await expect(complete()).rejects.toThrow(ConflictError);
+    const final = await fixture("# Final delivery manifest");
+    await inspect(final.jobId);
     const completed = await engine.completeMissionWithSentinelEvidence({
       workspaceId: workspace.id,
       missionId: mission.id,
       actorUserId: "daniela",
     });
     expect(completed.status).toBe("completed");
+    expect((await complete()).status).toBe("completed");
+    const events = await db.query<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM event_outbox WHERE workspace_id = $1 AND event_type = 'mission.completed'",
+      [workspace.id],
+    );
+    expect(Number(events.rows[0]?.count)).toBe(1);
   });
 });

@@ -172,15 +172,16 @@ const CreateMissionBodySchema = z
   })
   .strict();
 
-const SentinelInspectBodySchema = z
-  .object({
+const SentinelInspectBodySchema = z.union([z.object({
+  workspaceId: z.string().min(1), targetType: z.literal("mission_output"),
+  targetId: z.string().min(1), jobId: z.string().min(1),
+}).strict(), z.object({
     workspaceId: z.string().min(1),
     targetType: QualityInspectionContractSchema.shape.targetType,
     targetId: z.string().min(1),
     producerAgent: z.string().min(1),
     artifactPayload: z.record(z.unknown()),
-  })
-  .strict();
+  }).strict()]);
 
 const CompleteMissionBodySchema = z
   .object({
@@ -1445,6 +1446,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(SentinelInspectBodySchema, await readJsonBody(ctx.req));
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        if ("jobId" in body) {
+          const evaluation = await services.missions.inspectMissionOutput({
+            workspaceId: body.workspaceId, missionId: body.targetId, jobId: body.jobId, actorUserId: principal.userId,
+          });
+          sendJson(ctx.res, evaluation.inspection.passed ? 201 : 422, evaluation);
+          return;
+        }
+        if (body.targetType === "mission_output") {
+          throw new ValidationError("Mission output inspection requires a completed NEXUS job ID");
+        }
         const evaluation = await services.missions.evaluateArtifactIndependently({
           workspaceId: body.workspaceId,
           targetType: body.targetType,

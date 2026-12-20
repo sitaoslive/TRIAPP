@@ -217,6 +217,9 @@ class SqliteDatabase:
     def apply_core_schema(self) -> None:
         """Apply core TRINITY REBIRTH tables for SQLite test runs."""
         self._conn.executescript(CORE_SQLITE_SCHEMA)
+        columns = self._conn.execute("PRAGMA table_info(quality_inspections)").fetchall()
+        if not any(column[1] == "artifact_binding_json" for column in columns):
+            self._conn.execute("ALTER TABLE quality_inspections ADD COLUMN artifact_binding_json TEXT")
         self._conn.commit()
 
     def health_check(self) -> bool:
@@ -384,6 +387,7 @@ CREATE TABLE IF NOT EXISTS quality_inspections (
   passed INTEGER NOT NULL,
   critical_defects_json TEXT NOT NULL,
   evidence_summary TEXT NOT NULL,
+  artifact_binding_json TEXT,
   inspected_at TEXT NOT NULL
 );
 

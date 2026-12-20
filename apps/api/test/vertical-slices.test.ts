@@ -104,14 +104,11 @@ describe("Prompt 02 Sections 57–60: Four Complete Vertical Slices", () => {
         actualCostCents: 20,
       });
 
-      const inspection = await services.missions.recordSentinelInspection({
-        workspaceId: personalHq.id,
-        targetType: "mission_output",
-        targetId: mission.id,
-        criticalDefects: [],
-        evidenceSummary: `Verified asset ${evidenceAsset.id} (${evidenceAsset.sha256Checksum})`,
+      const { inspection, artifactHash } = await services.missions.inspectMissionOutput({
+        workspaceId: personalHq.id, missionId: mission.id, jobId: job.id, actorUserId: ownerId,
       });
       expect(inspection.passed).toBe(true);
+      expect(artifactHash).toBe(evidenceAsset.sha256Checksum);
 
       const completed = await services.missions.completeMissionWithSentinelEvidence({
         workspaceId: personalHq.id,

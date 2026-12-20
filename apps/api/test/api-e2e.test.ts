@@ -40,7 +40,7 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
       await db.close();
     });
 
-    return { baseUrl, auth: app.services.auth };
+    return { baseUrl, auth: app.services.auth, services: app.services };
   }
 
   it("enforces auth, workspace isolation, budget policy, emergency halt, and fail-closed Hermes over HTTP", async () => {
@@ -190,7 +190,7 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
   });
 
   it("supports projects, missions, SENTINEL completion, memory, commerce P&L, approvals, and audit logs over HTTP", async () => {
-    const { baseUrl, auth } = await startApp();
+    const { baseUrl, auth, services } = await startApp();
     const ownerToken = auth.signToken("owner-daniela");
     const headers = {
       "content-type": "application/json",
@@ -249,7 +249,26 @@ describe("WP-3A: Authenticated Workspace-Scoped REST API E2E", () => {
         },
       }),
     });
-    expect(sentinelRes.status).toBe(201);
+    expect(sentinelRes.status).toBe(400);
+    const job = await services.nexus.submitJob({
+      workspaceId, jobType: "apex.plan.generate", idempotencyKey: `mission:${mission.id}`,
+      payload: { missionId: mission.id }, estimatedCostCents: 0, provider: "omniroute", prepaidWalletVerified: false,
+    });
+    expect((await services.nexus.leaseNextJob(workspaceId, "test-worker", 60))?.id).toBe(job.id);
+    const missionAsset = await services.assets.registerAsset({
+      workspaceId, actorUserId: "owner-daniela", assetType: "agent_evidence",
+      filename: "landing-page.md", mimeType: "text/markdown", content: "# Landing page draft",
+    });
+    await services.nexus.completeJob({
+      workspaceId, jobId: job.id, workerId: "test-worker", actualCostCents: 0,
+      result: { assetId: missionAsset.id, checksum: missionAsset.sha256Checksum },
+    });
+    const bound = await fetch(`${baseUrl}/v1/sentinel/inspect`, {
+      method: "POST", headers,
+      body: JSON.stringify({ workspaceId, targetType: "mission_output", targetId: mission.id, jobId: job.id }),
+    });
+    expect(bound.status).toBe(201);
+    expect(await bound.json()).toMatchObject({ artifactHash: missionAsset.sha256Checksum });
 
     const completeRes = await fetch(`${baseUrl}/v1/missions/complete`, {
       method: "POST",

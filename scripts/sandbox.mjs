@@ -22,5 +22,6 @@ else {
     compose("exec", "-T", "worker", "python", "-c", "import os, urllib.request, urllib.error; r=urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=5); assert r.status == 200; req=urllib.request.Request('http://127.0.0.1:8080/v1/worker/metrics', headers={'Authorization':'Bearer '+os.environ['INTERNAL_WORKER_SECRET']}); assert urllib.request.urlopen(req,timeout=5).status == 200");
     compose("exec", "-T", "web", "node", "-e", "Promise.all([fetch('http://api:3001/v1/workspaces'),fetch('http://worker:8080/v1/worker/metrics')]).then(rs=>{if(rs[0].status!==401||rs[1].status!==401)process.exit(1)}).catch(()=>process.exit(1))");
     compose("exec", "-T", "api", "npx", "--no-install", "tsx", "deploy/sandbox/finance-smoke.ts");
+    compose("exec", "-T", "api", "npx", "--no-install", "tsx", "deploy/sandbox/mission-smoke.ts");
   }
 }
