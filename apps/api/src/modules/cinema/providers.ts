@@ -1,4 +1,26 @@
 import { AppError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { resilientFetch, type CostAttributionHook } from "../integrations/http-client.js";
+
+export interface CinemaProviderTransport {
+  timeoutMs?: number;
+  maxAttempts?: number;
+  backoffBaseMs?: number;
+  fetchImpl?: typeof fetch;
+  sleepImpl?: (ms: number) => Promise<void>;
+  onCostAttribution?: CostAttributionHook;
+}
+
+function transportOpts(t: CinemaProviderTransport, provider: string, operation: string, estimatedCostCents: number) {
+  return {
+    provider, operation, estimatedCostCents,
+    ...(t.timeoutMs !== undefined ? { timeoutMs: t.timeoutMs } : {}),
+    ...(t.maxAttempts !== undefined ? { maxAttempts: t.maxAttempts } : {}),
+    ...(t.backoffBaseMs !== undefined ? { backoffBaseMs: t.backoffBaseMs } : {}),
+    ...(t.fetchImpl ? { fetchImpl: t.fetchImpl } : {}),
+    ...(t.sleepImpl ? { sleepImpl: t.sleepImpl } : {}),
+    ...(t.onCostAttribution ? { onCostAttribution: t.onCostAttribution } : {}),
+  };
+}
 
 export interface StructuredImagePromptSpec {
   objective: string;
@@ -109,10 +131,16 @@ export function buildLtxMotionPrompt(spec: StructuredMotionPromptSpec): string {
 export class OpenAiImageAdapter implements ImageProviderClient {
   private readonly apiKey: string | undefined;
   private readonly baseUrl: string;
+  private readonly transport: CinemaProviderTransport;
 
-  public constructor(opts: { apiKey?: string | undefined; baseUrl?: string } = {}) {
+  public constructor(opts: { apiKey?: string | undefined; baseUrl?: string } & CinemaProviderTransport = {}) {
     this.apiKey = opts.apiKey?.trim() || undefined;
     this.baseUrl = (opts.baseUrl ?? "https://api.openai.com/v1").replace(/\/$/, "");
+    this.transport = opts;
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.apiKey);
   }
 
   public async generateImage(req: ImageGenerationRequest): Promise<ImageGenerationResult> {
@@ -127,7 +155,7 @@ export class OpenAiImageAdapter implements ImageProviderClient {
       throw new ValidationError("Image generation prompt is required");
     }
 
-    const res = await fetch(`${this.baseUrl}/images/generations`, {
+    const res = await resilientFetch(`${this.baseUrl}/images/generations`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -140,7 +168,7 @@ export class OpenAiImageAdapter implements ImageProviderClient {
         size: req.size,
         ...(req.background ? { background: req.background } : {}),
       }),
-    });
+    }, transportOpts(this.transport, "openai_images", "images.generations", req.model === "gpt-image-1-mini" ? 2 : 8));
 
     if (!res.ok) {
       throw new AppError({
@@ -177,14 +205,20 @@ export class OpenAiImageAdapter implements ImageProviderClient {
 export class LtxDirectVideoAdapter implements VideoProviderClient {
   private readonly apiKey: string | undefined;
   private readonly baseUrl: string;
+  private readonly transport: CinemaProviderTransport;
 
-  public constructor(opts: { apiKey?: string | undefined; baseUrl?: string } = {}) {
+  public constructor(opts: { apiKey?: string | undefined; baseUrl?: string } & CinemaProviderTransport = {}) {
+    this.transport = opts;
     this.apiKey = opts.apiKey?.trim() || undefined;
     const base = (opts.baseUrl ?? "https://api.ltx.video/v1").replace(/\/$/, "");
     if (base.toLowerCase().includes("fal.ai") || base.toLowerCase().includes("fal.run")) {
       throw new ValidationError("Part 04 Section 2 forbids routing LTX video generation through fal.ai");
     }
     this.baseUrl = base;
+  }
+
+  public isConfigured(): boolean {
+    return Boolean(this.apiKey);
   }
 
   public async submitVideoJob(req: VideoGenerationRequest): Promise<VideoSubmissionResult> {
@@ -200,7 +234,7 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
     }
 
     const endpoint = req.mode === "image_to_video" ? "image-to-video" : "text-to-video";
-    const res = await fetch(`${this.baseUrl}/${endpoint}`, {
+    const res = await resilientFetch(`${this.baseUrl}/${endpoint}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -213,7 +247,7 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
         duration: req.durationSeconds,
         aspect_ratio: req.aspectRatio,
       }),
-    });
+    }, transportOpts(this.transport, "ltx_direct", `video.${endpoint}`, 0));
 
     if (!res.ok) {
       throw new AppError({

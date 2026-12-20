@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { ValidationError } from "../../errors/app-error.js";
+import { detectPromptInjection, sanitizeDocumentText } from "../security/untrusted-content.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 const ALLOWED_DOC_MIMES = new Set([
@@ -22,6 +23,9 @@ export interface IngestedDocumentRecord {
   byteSize: number;
   sourceAttribution: string;
   parsedText: string;
+  /** C-017: stored text is data-only; signals quarantine it from instruction use. */
+  trustLevel: "untrusted_data_only";
+  injectionSignals: string[];
   deduplicated: boolean;
   createdAt: string;
 }
@@ -59,10 +63,8 @@ export class DocumentIngestionService {
       throw new ValidationError(`Document size must be between 1 and ${MAX_DOC_BYTES} bytes`);
     }
 
-    const sanitized = params.rawContent
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-      .replace(/\u0000/g, "")
-      .trim();
+    const sanitized = sanitizeDocumentText(params.rawContent);
+    const injectionSignals = detectPromptInjection(sanitized).signals;
     const contentSha256 = createHash("sha256").update(sanitized).digest("hex");
 
     const existing = await this.db.query<{
@@ -90,6 +92,8 @@ export class DocumentIngestionService {
         byteSize: Number(row.byte_size),
         sourceAttribution: row.source_attribution,
         parsedText: row.parsed_text,
+        trustLevel: "untrusted_data_only",
+        injectionSignals: detectPromptInjection(row.parsed_text).signals,
         deduplicated: true,
         createdAt: row.created_at,
       };
@@ -123,6 +127,8 @@ export class DocumentIngestionService {
       byteSize,
       sourceAttribution: params.sourceAttribution.trim(),
       parsedText: sanitized,
+      trustLevel: "untrusted_data_only",
+      injectionSignals,
       deduplicated: false,
       createdAt,
     };

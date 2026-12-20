@@ -82,6 +82,21 @@ export class ProviderCircuitBreaker {
     return "degraded";
   }
 
+  public snapshot(): CircuitSnapshotEntry[] {
+    return [...this.entries.entries()].map(([key, e]) => ({ key, ...e }));
+  }
+
+  public restore(entries: readonly CircuitSnapshotEntry[]): void {
+    this.entries.clear();
+    for (const e of entries.slice(0, 500)) {
+      this.entries.set(e.key, {
+        consecutiveFailures: Math.max(0, Math.floor(e.consecutiveFailures)),
+        state: e.state,
+        openedUntilMs: e.openedUntilMs,
+      });
+    }
+  }
+
   public disable(key: string): void {
     this.entries.set(key, {
       consecutiveFailures: this.failureThreshold,
@@ -89,4 +104,11 @@ export class ProviderCircuitBreaker {
       openedUntilMs: null,
     });
   }
+}
+
+export interface CircuitSnapshotEntry {
+  key: string;
+  consecutiveFailures: number;
+  state: ProviderHealthState;
+  openedUntilMs: number | null;
 }

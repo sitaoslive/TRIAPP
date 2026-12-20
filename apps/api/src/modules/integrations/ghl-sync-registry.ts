@@ -16,12 +16,15 @@ export interface GhlCapabilityEntry {
 }
 
 export const GHL_CAPABILITY_MATRIX: readonly GhlCapabilityEntry[] = [
-  { capability: "contacts.upsert", support: "supported_api", sourceOfTruth: "ghl", notes: "GHL REST v2 /contacts/upsert" },
-  { capability: "opportunities.manage", support: "supported_api", sourceOfTruth: "ghl", notes: "GHL REST v2 /opportunities/" },
-  { capability: "pipelines.list", support: "read_only", sourceOfTruth: "ghl", notes: "Discover existing stages before creating records" },
-  { capability: "social_planner.schedule_post", support: "supported_api", sourceOfTruth: "ghl", notes: "Requires read-after-write verification before reporting published" },
-  { capability: "conversations.send_message", support: "supported_api", sourceOfTruth: "ghl", notes: "Consent & suppression enforced by TRIAPP prior to send" },
-  { capability: "webhooks.contact_and_opportunity", support: "webhook_event", sourceOfTruth: "ghl", notes: "Loop-guarded via origin=triapp_sync" },
+  { capability: "contacts.upsert", support: "supported_api", sourceOfTruth: "ghl", notes: "GhlAdapter.upsertContact (idempotent, deduped); fail-closed without GHL_API_KEY/GHL_LOCATION_ID" },
+  { capability: "contacts.get_search", support: "read_only", sourceOfTruth: "ghl", notes: "GhlAdapter.getContact/searchContacts" },
+  { capability: "opportunities.manage", support: "supported_api", sourceOfTruth: "ghl", notes: "GhlAdapter.createOpportunity/getOpportunity/updateOpportunity" },
+  { capability: "pipelines.list", support: "read_only", sourceOfTruth: "ghl", notes: "GhlAdapter.listPipelines; discover stages before creating records" },
+  { capability: "workflows.list_enroll", support: "supported_api", sourceOfTruth: "ghl", notes: "GhlAdapter.listWorkflows/addContactToWorkflow; enrollment approval-gated" },
+  { capability: "social_planner.accounts_list", support: "read_only", sourceOfTruth: "ghl", notes: "GhlAdapter.listSocialAccounts/listSocialPosts (read-after-write verification)" },
+  { capability: "social_planner.schedule_post", support: "supported_api", sourceOfTruth: "ghl", notes: "GhlAdapter.scheduleSocialPost; owner-approval gated, idempotent" },
+  { capability: "conversations.send_message", support: "manual_configuration_required", sourceOfTruth: "ghl", notes: "NOT implemented in adapter; no send path exists, do not claim it" },
+  { capability: "webhooks.contact_and_opportunity", support: "webhook_event", sourceOfTruth: "ghl", notes: "GhlAdapter.verifyWebhook (RSA signature + dedupe); loop-guarded via origin=triapp_sync" },
   { capability: "funnels.visual_layout", support: "manual_configuration_required", sourceOfTruth: "ghl", notes: "Managed inside GHL UI; never assume undocumented API" },
   { capability: "payments.verified_settlement", support: "webhook_event", sourceOfTruth: "payment_processor", notes: "Stripe signed webhooks remain authoritative for settlement" },
 ];

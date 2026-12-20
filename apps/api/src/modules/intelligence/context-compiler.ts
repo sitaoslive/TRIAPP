@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { ValidationError } from "../../errors/app-error.js";
+import { detectPromptInjection, wrapUntrustedContent } from "../security/untrusted-content.js";
 
 /**
  * Part III Section 19: Formal 8-Tier Knowledge Trust Hierarchy.
@@ -63,6 +64,8 @@ export interface CompiledAgentContext {
   }>;
   excludedConfidentialCount: number;
   excludedExpiredCount: number;
+  /** C-017: facts quarantined for prompt-injection signals. */
+  excludedInjectionCount: number;
   estimatedTokens: number;
   tokenBudget: number;
   remainingBudgetCents: number;
@@ -142,6 +145,7 @@ export class KnowledgeContextCompiler {
     const asOfMs = (params.asOf ?? new Date()).getTime();
     let excludedConfidentialCount = 0;
     let excludedExpiredCount = 0;
+    let excludedInjectionCount = 0;
 
     const eligible = params.candidateFacts.filter((fact) => {
       // Strict cross-workspace isolation
@@ -154,6 +158,11 @@ export class KnowledgeContextCompiler {
         (fact.sensitivity === "confidential" || fact.sensitivity === "owner_private")
       ) {
         excludedConfidentialCount += 1;
+        return false;
+      }
+      // C-017: injection-suspicious content never enters agent context.
+      if (detectPromptInjection(`${fact.topic} ${fact.content}`).suspicious) {
+        excludedInjectionCount += 1;
         return false;
       }
       // Temporal validity window check (preserves historical facts while filtering expired/superseded)
@@ -191,7 +200,10 @@ export class KnowledgeContextCompiler {
       selectedFacts.push({
         id: fact.id,
         topic: fact.topic,
-        content: fact.content,
+        // C-017: tiers below approved internal records are delimited DATA.
+        content: TRUST_TIER_RANK[fact.trustTier] >= 4
+          ? wrapUntrustedContent(`knowledge:${fact.trustTier}:${fact.id}`, fact.content)
+          : fact.content,
         trustTier: fact.trustTier,
         verifiedAt: fact.verifiedAt,
       });
@@ -205,6 +217,7 @@ export class KnowledgeContextCompiler {
       selectedFacts,
       excludedConfidentialCount,
       excludedExpiredCount,
+      excludedInjectionCount,
       estimatedTokens: usedTokens,
       tokenBudget: params.tokenBudget,
       remainingBudgetCents: params.remainingBudgetCents,

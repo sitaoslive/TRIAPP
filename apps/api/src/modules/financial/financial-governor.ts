@@ -6,7 +6,9 @@ import {
   type BudgetReservation,
 } from "@triapp/contracts";
 import type { DatabaseClient } from "../../db/types.js";
+import { approvalPayloadHash } from "../governance/governance-service.js";
 import {
+  AuthorizationError,
   BudgetPolicyError,
   ConflictError,
   NotFoundError,
@@ -26,7 +28,19 @@ export interface ReserveBudgetInput {
   idempotencyKey: string;
   provider: string;
   estimatedCostCents: number | null | undefined;
+  /**
+   * Legacy sandbox hint only. Outside NODE_ENV=test this boolean is ignored:
+   * prepaid evidence must come from a server-side registered/persisted wallet
+   * (findings B-006/C-007). It never authorizes spend by itself in production.
+   */
   prepaidWalletVerified: boolean;
+  /** When set, an approved approval_requests row for this workspace/target/cost gates the reservation (C-008). */
+  approvalId?: string;
+  /** C-008 binding: when set, the approval must match these exactly. */
+  approvalActionType?: string;
+  approvalTargetId?: string;
+  approvalPayload?: unknown;
+  actorUserId?: string;
   now?: Date;
 }
 
@@ -74,6 +88,31 @@ export class FinancialGovernor {
     });
   }
 
+  /**
+   * Persists a server-side verified prepaid wallet balance (finding A-012).
+   * This DB row — not a caller boolean — is the evidence reserveBudget trusts.
+   * Registration is an operator/platform action; there is no top-up path here:
+   * recording a balance never moves money.
+   */
+  public async registerVerifiedPrepaidWalletPersisted(
+    provider: string,
+    balanceCents: number,
+    ttlSeconds = 3600,
+    now: Date = new Date(),
+  ): Promise<void> {
+    this.registerVerifiedPrepaidWallet(provider, balanceCents, ttlSeconds, now);
+    const expiresAt = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
+    await this.db.query(
+      `INSERT INTO prepaid_wallets (provider, balance_cents, verified_at, expires_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (provider) DO UPDATE SET
+         balance_cents = EXCLUDED.balance_cents,
+         verified_at = EXCLUDED.verified_at,
+         expires_at = EXCLUDED.expires_at`,
+      [provider.trim().toLowerCase(), balanceCents, now.toISOString(), expiresAt],
+    );
+  }
+
   public getVerifiedPrepaidWalletBalance(provider: string, now: Date = new Date()): number | null {
     const entry = this.verifiedPrepaidWallets.get(provider.trim().toLowerCase());
     if (!entry) {
@@ -101,6 +140,13 @@ export class FinancialGovernor {
       input.monthlyCapCents < 0
     ) {
       throw new ValidationError("Budget caps must be non-negative integer cents");
+    }
+    if (input.dailyCapCents > this.globalDailyCapCents) {
+      throw new BudgetPolicyError(
+        `Daily cap cannot exceed the global prepaid ceiling of ${this.globalDailyCapCents} cents (USD 5/day, no top-ups)`,
+        "BUDGET_EXCEEDED",
+        { window: "global_daily", capCents: this.globalDailyCapCents },
+      );
     }
     if (input.dailyCapCents > input.weeklyCapCents || input.weeklyCapCents > input.monthlyCapCents) {
       throw new ValidationError("Budget caps must satisfy daily <= weekly <= monthly");
@@ -176,6 +222,13 @@ export class FinancialGovernor {
       );
     }
     const estimatedCostCents = input.estimatedCostCents;
+    if (estimatedCostCents > this.globalDailyCapCents) {
+      throw new BudgetPolicyError(
+        `Estimated cost exceeds the global prepaid ceiling of ${this.globalDailyCapCents} cents (USD 5/day)`,
+        "BUDGET_EXCEEDED",
+        { window: "global_daily", requestedCents: estimatedCostCents, capCents: this.globalDailyCapCents },
+      );
+    }
     if (!input.idempotencyKey.trim() || !input.provider.trim()) {
       throw new ValidationError("idempotencyKey and provider are required");
     }
@@ -187,6 +240,17 @@ export class FinancialGovernor {
     const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
     return this.db.withTransaction(async (tx) => {
+      // C-005: serialize check-then-insert per workspace AND globally on
+      // Postgres so concurrent reservations cannot both pass the caps.
+      // SQLite path is already serialized by BEGIN IMMEDIATE + tx queue.
+      if (this.db.engine === "postgres") {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+          `budget-reservation:global`,
+        ]);
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+          `budget-reservation:${input.workspaceId}`,
+        ]);
+      }
       // Idempotency check first
       const existingRes = await tx.query<{
         id: string;
@@ -229,6 +293,104 @@ export class FinancialGovernor {
         });
       }
 
+      // C-008: approvals actually gate execution. Mandatory above the
+      // threshold (0 in staging/production), bound to workspace/action/
+      // target/payload-hash/cost, expiring, and consumed single-use inside
+      // this same transaction — a later failure rolls the consumption back,
+      // a successful reservation can never reuse the approval. Idempotent
+      // replays returned above without consuming again.
+      const approvalThreshold = Number(
+        process.env.TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS ??
+          (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging"
+            ? "0" : "500"),
+      );
+      if (input.approvalId !== undefined ||
+          (Number.isFinite(approvalThreshold) && estimatedCostCents > approvalThreshold)) {
+        if (!input.approvalId) {
+          throw new AuthorizationError(
+            "Approved approval request is required for this paid action",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        const appr = await tx.query<{
+          status: string; estimated_cost_cents: number | string;
+          action_type: string; target_id: string;
+          payload_hash: string | null; expires_at: string | null;
+          consumed_at: string | null;
+        }>(
+          `SELECT status, estimated_cost_cents, action_type, target_id,
+                  payload_hash, expires_at, consumed_at
+           FROM approval_requests WHERE id = $1 AND workspace_id = $2`,
+          [input.approvalId, input.workspaceId],
+        );
+        const row = appr.rows[0];
+        if (!row || row.status !== "approved") {
+          throw new AuthorizationError(
+            "Paid action blocked: approval is missing, pending, rejected, expired, or belongs to another workspace",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (row.consumed_at) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was already consumed (single-use)",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (!row.expires_at || Date.parse(row.expires_at) <= now.getTime()) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval has expired", "AUTHORIZATION_DENIED",
+          );
+        }
+        if (input.approvalActionType !== undefined &&
+            input.approvalActionType !== row.action_type) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was granted for a different actionType",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (input.approvalTargetId !== undefined &&
+            input.approvalTargetId !== row.target_id) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was granted for a different targetId",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        if (input.approvalPayload !== undefined) {
+          const expected = approvalPayloadHash({
+            actionType: row.action_type, targetId: row.target_id,
+            estimatedCostCents: Number(row.estimated_cost_cents),
+            payload: input.approvalPayload,
+          });
+          const unbound = approvalPayloadHash({
+            actionType: row.action_type, targetId: row.target_id,
+            estimatedCostCents: Number(row.estimated_cost_cents),
+          });
+          if (row.payload_hash !== unbound && row.payload_hash !== expected) {
+            throw new AuthorizationError(
+              "Paid action blocked: execution payload does not match the approved payload hash",
+              "AUTHORIZATION_DENIED",
+            );
+          }
+        }
+        if (estimatedCostCents > Number(row.estimated_cost_cents)) {
+          throw new AuthorizationError(
+            "Paid action blocked: cost exceeds the approved amount",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+        const consumed = await tx.query(
+          `UPDATE approval_requests SET consumed_at = $1, consumed_by = $2
+           WHERE id = $3 AND workspace_id = $4 AND status = 'approved' AND consumed_at IS NULL`,
+          [nowIso, input.actorUserId ?? `provider:${input.provider}`, input.approvalId, input.workspaceId],
+        );
+        if (consumed.rowCount === 0) {
+          throw new AuthorizationError(
+            "Paid action blocked: approval was already consumed (single-use)",
+            "AUTHORIZATION_DENIED",
+          );
+        }
+      }
+
       const policyRes = await tx.query<{
         prepaid_only: boolean | number;
         daily_cap_cents: number | string;
@@ -249,12 +411,47 @@ export class FinancialGovernor {
       }
 
       const mustBePrepaid = this.globalPrepaidOnly || Boolean(policyRow.prepaid_only);
-      const walletEntry = this.verifiedPrepaidWallets.get(input.provider.trim().toLowerCase());
-      const walletExpired = walletEntry !== undefined && now.getTime() > walletEntry.expiresAtMs;
+      const providerKey = input.provider.trim().toLowerCase();
+      // A-012: persisted wallet evidence first (survives restarts), then the
+      // in-memory registry. A caller boolean is honored ONLY under
+      // NODE_ENV=test sandbox runs and never when server-side verification
+      // is required (B-006/C-007).
       let walletVerified = false;
-      if (walletEntry !== undefined) {
-        walletVerified = !walletExpired && walletEntry.balanceCents >= estimatedCostCents;
-      } else if (!this.requireServerSideWalletVerification) {
+      let walletEvidenceFound = false;
+      try {
+        const walletRes = await tx.query<{
+          balance_cents: number | string;
+          expires_at: string;
+        }>(
+          `SELECT balance_cents, expires_at FROM prepaid_wallets WHERE provider = $1`,
+          [providerKey],
+        );
+        const walletRow = walletRes.rows[0];
+        if (walletRow) {
+          walletEvidenceFound = true;
+          walletVerified =
+            Date.parse(walletRow.expires_at) > now.getTime() &&
+            Number(walletRow.balance_cents) >= estimatedCostCents;
+        }
+      } catch {
+        // Table absent on an unmigrated DB: no evidence, fail closed below
+        // unless the in-memory registry has a fresh entry.
+        walletEvidenceFound = false;
+      }
+      if (!walletEvidenceFound) {
+        const walletEntry = this.verifiedPrepaidWallets.get(providerKey);
+        if (walletEntry !== undefined) {
+          walletEvidenceFound = true;
+          walletVerified =
+            now.getTime() <= walletEntry.expiresAtMs &&
+            walletEntry.balanceCents >= estimatedCostCents;
+        }
+      }
+      if (
+        !walletEvidenceFound &&
+        !this.requireServerSideWalletVerification &&
+        process.env.NODE_ENV === "test"
+      ) {
         walletVerified = input.prepaidWalletVerified;
       }
       if (mustBePrepaid && !walletVerified) {
@@ -394,10 +591,71 @@ export class FinancialGovernor {
         throw new ConflictError(`Cannot commit reservation in status "${row.status}"`);
       }
 
+      // C-003: settlement can never exceed the reservation, the workspace
+      // caps, or the global USD 5/day prepaid ceiling. Explicit error,
+      // reservation stays held so the caller can release/re-reserve.
+      const reservedCents = Number(row.reserved_cents);
+      if (actualCostCents > reservedCents) {
+        throw new BudgetPolicyError(
+          `Settlement (${actualCostCents} cents) exceeds reserved amount (${reservedCents} cents); blocked`,
+          "BUDGET_EXCEEDED",
+          { window: "reservation", reservedCents, requestedCents: actualCostCents },
+        );
+      }
+      const policyRes = await tx.query<{
+        daily_cap_cents: number | string;
+        weekly_cap_cents: number | string;
+        monthly_cap_cents: number | string;
+      }>(
+        `SELECT daily_cap_cents, weekly_cap_cents, monthly_cap_cents
+         FROM budget_policies WHERE workspace_id = $1`,
+        [workspaceId],
+      );
+      const policy = policyRes.rows[0];
+      if (!policy) {
+        throw new BudgetPolicyError(
+          "No budget policy configured for workspace; settlement fails closed",
+          "BUDGET_EXCEEDED",
+        );
+      }
+      const commitNow = new Date();
+      const windows: Array<{ name: string; sinceMs: number; cap: number; global?: boolean }> = [
+        { name: "global_daily", sinceMs: 24 * 60 * 60 * 1000, cap: this.globalDailyCapCents, global: true },
+        { name: "daily", sinceMs: 24 * 60 * 60 * 1000, cap: Number(policy.daily_cap_cents) },
+        { name: "weekly", sinceMs: 7 * 24 * 60 * 60 * 1000, cap: Number(policy.weekly_cap_cents) },
+        { name: "monthly", sinceMs: 30 * 24 * 60 * 60 * 1000, cap: Number(policy.monthly_cap_cents) },
+      ];
+      for (const w of windows) {
+        const sinceIso = new Date(commitNow.getTime() - w.sinceMs).toISOString();
+        // Sum others (excluding this reservation, counted at actual cost).
+        const sumRes = w.global
+          ? await tx.query<{ total: number | string | null }>(
+              `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
+               FROM budget_reservations
+               WHERE status IN ('held', 'committed') AND created_at >= $1 AND id <> $2`,
+              [sinceIso, reservationId],
+            )
+          : await tx.query<{ total: number | string | null }>(
+              `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
+               FROM budget_reservations
+               WHERE workspace_id = $1 AND status IN ('held', 'committed')
+                 AND created_at >= $2 AND id <> $3`,
+              [workspaceId, sinceIso, reservationId],
+            );
+        const othersUsed = Number(sumRes.rows[0]?.total ?? 0);
+        if (othersUsed + actualCostCents > w.cap) {
+          throw new BudgetPolicyError(
+            `Settlement exceeds ${w.name} cap (${w.cap} cents); blocked`,
+            "BUDGET_EXCEEDED",
+            { window: w.name, usedCents: othersUsed, requestedCents: actualCostCents, capCents: w.cap },
+          );
+        }
+      }
+
       await tx.query(
         `UPDATE budget_reservations
          SET status = 'committed', settled_cents = $1, updated_at = $2
-         WHERE id = $3 AND workspace_id = $4`,
+         WHERE id = $3 AND workspace_id = $4 AND status = 'held'`,
         [actualCostCents, now, reservationId, workspaceId],
       );
 
@@ -471,6 +729,7 @@ export class FinancialGovernor {
   public async recoverExpiredReservations(
     maxAgeSeconds = 900,
     now = new Date(),
+    workspaceId?: string,
   ): Promise<{ recoveredCount: number; releasedCents: number }> {
     if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds <= 0) {
       throw new ValidationError("maxAgeSeconds must be a positive integer");
@@ -479,11 +738,21 @@ export class FinancialGovernor {
     const nowIso = now.toISOString();
 
     return this.db.withTransaction(async (tx) => {
-      const stale = await tx.query<{ id: string; reserved_cents: number | string }>(
-        `SELECT id, reserved_cents FROM budget_reservations
-         WHERE status = 'held' AND created_at <= $1`,
-        [cutoffIso],
-      );
+      // Bounded batch (D-016/D-017); workspace-scoped unless platform caller
+      // explicitly passes no workspace (route enforces platform admin then).
+      const stale = workspaceId
+        ? await tx.query<{ id: string; reserved_cents: number | string }>(
+            `SELECT id, reserved_cents FROM budget_reservations
+             WHERE status = 'held' AND created_at <= $1 AND workspace_id = $2
+             ORDER BY created_at ASC LIMIT 500`,
+            [cutoffIso, workspaceId],
+          )
+        : await tx.query<{ id: string; reserved_cents: number | string }>(
+            `SELECT id, reserved_cents FROM budget_reservations
+             WHERE status = 'held' AND created_at <= $1
+             ORDER BY created_at ASC LIMIT 500`,
+            [cutoffIso],
+          );
       let releasedCents = 0;
       for (const row of stale.rows) {
         releasedCents += Number(row.reserved_cents);
