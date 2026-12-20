@@ -31,6 +31,7 @@ import {
   SHOWROOM_STYLES,
   type DesignShowroomService,
 } from "../modules/commerce/design-showroom.js";
+import { ProductFactoryBriefSchema, type ProductFactoryService } from "../modules/commerce/product-factory.js";
 import type { UnifiedCommercialOsService } from "../modules/commerce/unified-commercial-os.js";
 import type { EmergencyControlsService } from "../modules/control/emergency-controls.js";
 import type { EventOutboxService } from "../modules/events/outbox-service.js";
@@ -1140,6 +1141,7 @@ export interface CoreRouteServices {
   contextCompiler: KnowledgeContextCompiler;
   goalAutonomy: GoalAndAutonomyEngine;
   unifiedCommercial: UnifiedCommercialOsService;
+  productFactory: ProductFactoryService;
   designShowroom: DesignShowroomService;
   wealthExpansion: WealthAndExpansionService;
   platformOps: UniversalPlatformOpsService;
@@ -4585,6 +4587,38 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           unreadOnly,
         );
         sendJson(ctx.res, 200, { conversations });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/product-factory/plans",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(ProductFactoryBriefSchema, await readJsonBody(ctx.req));
+        const plan = await services.productFactory.prepare(principal.userId, body);
+        sendJson(ctx.res, 200, { plan });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/product-factory/plans",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim();
+        const planId = ctx.url.searchParams.get("planId")?.trim();
+        if (!workspaceId || !planId) throw new ValidationError("workspaceId and planId are required");
+        const plan = await services.productFactory.get(workspaceId, principal.userId, planId);
+        sendJson(ctx.res, 200, { plan });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/product-factory/provision-hidden-catalog",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), planId: z.string().min(1), approvalId: z.string().min(1) }).strict(), await readJsonBody(ctx.req));
+        const plan = await services.productFactory.provision(body.workspaceId, principal.userId, body.planId, body.approvalId);
+        sendJson(ctx.res, 200, { plan });
       },
     },
     {

@@ -1523,4 +1523,18 @@ CREATE TABLE IF NOT EXISTS design_showroom_shares (
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS product_factory_plans (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  product_code TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  plan_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'provisioning', 'catalog_verified', 'blocked_uncertain')),
+  ghl_product_id TEXT,
+  ghl_price_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, product_code)
+);
 """

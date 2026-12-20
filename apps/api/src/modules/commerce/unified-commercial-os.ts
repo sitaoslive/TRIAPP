@@ -59,15 +59,18 @@ export class UnifiedCommercialOsService {
   private readonly db: DatabaseClient;
   private readonly workspaces: WorkspaceService;
   private readonly outbox: EventOutboxService;
+  private readonly allowFixturePublication: boolean;
 
   public constructor(deps: {
     db: DatabaseClient;
     workspaces: WorkspaceService;
     outbox: EventOutboxService;
+    allowFixturePublication?: boolean;
   }) {
     this.db = deps.db;
     this.workspaces = deps.workspaces;
     this.outbox = deps.outbox;
+    this.allowFixturePublication = deps.allowFixturePublication === true;
   }
 
   /**
@@ -454,14 +457,14 @@ export class UnifiedCommercialOsService {
         params.name.trim(),
         params.offerCode.trim(),
         params.funnelUrl.trim(),
-        params.checkoutConfigured,
-        params.fulfillmentConnected,
-        params.mobileVerified,
-        params.sandboxCheckoutVerified,
-        params.visitorsCount ?? 0,
-        params.checkoutInitiations ?? 0,
-        params.completedPurchases ?? 0,
-        params.paymentFailures ?? 0,
+        this.allowFixturePublication && params.checkoutConfigured,
+        this.allowFixturePublication && params.fulfillmentConnected,
+        this.allowFixturePublication && params.mobileVerified,
+        this.allowFixturePublication && params.sandboxCheckoutVerified,
+        this.allowFixturePublication ? (params.visitorsCount ?? 0) : 0,
+        this.allowFixturePublication ? (params.checkoutInitiations ?? 0) : 0,
+        this.allowFixturePublication ? (params.completedPurchases ?? 0) : 0,
+        this.allowFixturePublication ? (params.paymentFailures ?? 0) : 0,
         nowIso,
         nowIso,
       ],
@@ -471,6 +474,10 @@ export class UnifiedCommercialOsService {
 
   public async publishFunnel(workspaceId: string, actorUserId: string, funnelId: string) {
     await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "owner");
+    if (!this.allowFixturePublication) throw new PolicyBlockedError(
+      "Native funnel publication requires independent provider and commercial runtime evidence; a local record cannot publish a GHL funnel.",
+      "APPROVAL_REQUIRED", 403,
+    );
     const res = await this.db.query<{
       checkout_configured: boolean | number;
       fulfillment_connected: boolean | number;
@@ -503,7 +510,7 @@ export class UnifiedCommercialOsService {
       "UPDATE commercial_funnels SET published = TRUE, updated_at = $1 WHERE id = $2 AND workspace_id = $3",
       [nowIso, funnelId, workspaceId],
     );
-    return { funnelId, published: true, publishedAtUtc: nowIso };
+    return { funnelId, published: true, publishedAtUtc: nowIso, simulated: true, runtimeVerified: false };
   }
 
   public async analyzeFunnelBottleneck(workspaceId: string, actorUserId: string, funnelId: string) {

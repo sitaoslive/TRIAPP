@@ -849,3 +849,11 @@ Append-only engineering evidence log. Every phase and work package records exact
 - YAML parse and shell syntax verified locally; new remote run and actual provider/device certification pending. No full fresh local pre-commit suite due clone TLS failure. See `docs/operations/GITHUB_SYSTEM_SANDBOX.md`.
 
 - First independent system sandbox job succeeded: 152 Vitest tests, 12 commercial reruns, 23 Python tests, zero skipped across JUnit reports; build, guards, types, coverage, compiled preflight and bundle checksum/restore passed. Android job blocked at missing sdkmanager before compilation; explicitly install SDK command line tools and API 35, then rerun. No production action.
+
+## Product factory / GHL hidden catalog increment — 2026-12-20
+
+- Added immutable workspace-scoped product launch plan, organic campaign and workflow drafts, estimated unit economics (never booked as revenue), and exact-plan owner approval.
+- Native GHL catalog provisioning requires registered disabled local product, complete preflight, existing-product collision checks, approved location, emergency gates, atomic execution claim, hidden product readback, and exact USD one-time price readback. Uncertain writes are not retried.
+- Hardened legacy funnel readiness flag handling: fixture publication is explicitly simulated and production publication fails closed pending independent evidence.
+- Added three-way schema/RLS migration and fixture acceptance test. Local Node 24 TypeScript syntax transformation passed for eight modified/new TS files; Python compilation and SQLite application verified 87 tables with matching Python/TS table sets. Full typecheck/Vitest and new CI/sandbox run required; no production migration, provider changes, publication, spend or payment activation performed by this change.
+- Outstanding: agent-generated market research and creative products, native funnel/workflow materialization, social publishing with provider readback, live checkout/fulfillment, attribution and independently verified commercial release.

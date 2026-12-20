@@ -39,3 +39,8 @@
 
 | `RTM-SANDBOX-01` | System | Dedicated isolated GitHub Actions test and evidence workflow | `.github/workflows/system-sandbox.yml`, `scripts/run-isolated-sandbox.sh` | First system sandbox job passed: 152 Vitest, 12 commercial reruns, 23 Python; verified backup/restore | `SANDBOX_VERIFIED` |
 | `RTM-SANDBOX-02` | Android | Debug build, available JVM tests and lint gate without production signing | `.github/workflows/system-sandbox.yml` | Execution pending; emulator/device not certified | `IMPLEMENTED_CI_PENDING` |
+
+ 
+| RTM-PF-01 | Product factory | Immutable launch plans, isolated product economics and organic copy/workflow drafts | `apps/api/src/modules/commerce/product-factory.ts` | `apps/api/test/product-factory.test.ts` (CI required) | IMPLEMENTED_PENDING_CI |
+| RTM-PF-02 | Product factory | Owner-approved hidden catalog writes and exact product/price verification, no uncertain retry | `product-factory.ts`, `external-adapters.ts` | Mock provider acceptance; live readback not executed | IMPLEMENTED_PENDING_CI |
+| RTM-PF-03 | Product factory | Prevent unverified funnel publication and fictitious commercial metrics | `unified-commercial-os.ts` | Fixture test; native publishing remains blocked | IMPLEMENTED_PENDING_CI |

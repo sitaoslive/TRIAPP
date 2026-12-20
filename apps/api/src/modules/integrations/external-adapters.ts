@@ -70,6 +70,45 @@ export class GhlRestV2Adapter {
     return { apiKey: this.apiKey, locationId: this.locationId };
   }
 
+
+  /** Catalog writes are only invoked by the approved product factory; no retry on uncertainty. */
+  public async createHiddenCatalogProduct(input: { name: string; description: string; productType: "DIGITAL" | "PHYSICAL" | "SERVICE" }) {
+    const { apiKey, locationId } = this.requireAuth();
+    const response = await this.fetchImpl(`${this.baseUrl}/products`, {
+      method: "POST", headers: { Authorization: `Bearer ${apiKey}`, Version: "v3", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, locationId, availableInStore: false }),
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: `GHL product creation unconfirmed (HTTP ${response.status})` });
+    const row = await response.json() as Record<string, unknown>;
+    if (typeof row?._id !== "string" || !row._id) throw new ValidationError("Missing GHL product ID");
+    return row._id;
+  }
+
+  public async verifyHiddenCatalogProduct(productId: string, name: string, productType: string) {
+    const { apiKey, locationId } = this.requireAuth();
+    const url = new URL(`${this.baseUrl}/products/${encodeURIComponent(productId)}`);
+    url.searchParams.set("locationId", locationId);
+    const response = await this.fetchImpl(url, { headers: { Authorization: `Bearer ${apiKey}`, Version: "v3" }, redirect: "error", signal: AbortSignal.timeout(this.timeoutMs) });
+    if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "GHL product readback failed" });
+    const row = await response.json() as Record<string, unknown>;
+    if (row?._id !== productId || row.locationId !== locationId || row.name !== name ||
+      row.productType !== productType || row.availableInStore !== false) {
+      throw new ValidationError("GHL product identity, location, type or hidden status not verified");
+    }
+  }
+
+  public async createCatalogOneTimePrice(productId: string, priceCents: number) {
+    const { apiKey } = this.requireAuth();
+    if (!Number.isSafeInteger(priceCents) || priceCents <= 0) throw new ValidationError("Invalid catalog price");
+    const response = await this.fetchImpl(`${this.baseUrl}/products/${encodeURIComponent(productId)}/price`, {
+      method: "POST", headers: { Authorization: `Bearer ${apiKey}`, Version: "v3", "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Standard", type: "one_time", currency: "USD", amount: priceCents / 100 }),
+      redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: `GHL price creation unconfirmed (HTTP ${response.status})` });
+  }
+
   /** Provider readback for a mapped CRM record, returning no private contact fields. */
   public async readMappedCrmEntity(entityType: "contact" | "opportunity", externalId: string) {
     const {apiKey, locationId} = this.requireAuth();

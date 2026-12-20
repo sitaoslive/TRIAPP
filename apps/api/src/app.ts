@@ -18,6 +18,7 @@ import { CapabilityStoreService } from "./modules/capabilities/capability-store.
 import { CinemaService } from "./modules/cinema/cinema-service.js";
 import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.js";
 import { DesignShowroomService } from "./modules/commerce/design-showroom.js";
+import { ProductFactoryService } from "./modules/commerce/product-factory.js";
 import { UnifiedCommercialOsService } from "./modules/commerce/unified-commercial-os.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
@@ -107,6 +108,7 @@ export interface BuiltApiApplication {
     contextCompiler: KnowledgeContextCompiler;
     goalAutonomy: GoalAndAutonomyEngine;
     unifiedCommercial: UnifiedCommercialOsService;
+    productFactory: ProductFactoryService;
     designShowroom: DesignShowroomService;
     wealthExpansion: WealthAndExpansionService;
     platformOps: UniversalPlatformOpsService;
@@ -310,10 +312,12 @@ export function buildApiApplication(deps: {
   const youtube = new YouTubeBusinessEngine(deps.db);
   const contextCompiler = new KnowledgeContextCompiler(deps.db);
   const goalAutonomy = new GoalAndAutonomyEngine(deps.db);
+  const productFactory = new ProductFactoryService({ db: deps.db, workspaces, emergency, ghl: integrations.ghl });
   const unifiedCommercial = new UnifiedCommercialOsService({
     db: deps.db,
     workspaces,
     outbox,
+    allowFixturePublication: deps.config.NODE_ENV === "test",
   });
   const designShowroom = new DesignShowroomService({
     db: deps.db,
@@ -369,6 +373,7 @@ export function buildApiApplication(deps: {
     contextCompiler,
     goalAutonomy,
     unifiedCommercial,
+    productFactory,
     designShowroom,
     wealthExpansion,
     platformOps,
@@ -429,6 +434,7 @@ export function buildApiApplication(deps: {
       contextCompiler,
       goalAutonomy,
       unifiedCommercial,
+      productFactory,
       designShowroom,
       wealthExpansion,
       platformOps,
