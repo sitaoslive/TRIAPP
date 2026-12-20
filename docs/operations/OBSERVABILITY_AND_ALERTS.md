@@ -20,9 +20,21 @@ Implemented in code (sandbox-verified; live delivery is owner-configured):
 - **Alert evaluation** (`evaluateAlerts`): readiness down (critical), 5xx
   rate > 5% over >= 20 requests (critical), p95 > 2000ms (warning),
   dead-lettered outbox events > 0 (warning).
-- **Alert hook**: on 5xx responses (throttled to 1/min) firing alerts are
-  POSTed as JSON to `ALERT_WEBHOOK_URL` if configured; otherwise logged as
-  `alert_hook {status: "not_configured"}` — never a fake delivery.
+- **Alert hook**: on 5xx responses firing alerts are POSTed as JSON to
+  `ALERT_WEBHOOK_URL` if configured, with per-alert 15-minute
+  cooldown/dedupe (`AlertDispatcher`), real readiness probing (so
+  `readiness_down` can fire), and an HMAC-SHA256 signature header
+  (`X-Triapp-Alert-Signature`, keyed with the internal worker secret).
+  Fail-closed sink: non-https URLs are refused (loopback http allowed
+  for test receivers); otherwise logged as
+  `alert_hook {status: "not_configured"|"failed"}` at error level —
+  never a fake delivery. Outcomes count in
+  `triapp_alert_dispatch_total{status}`; rate-limit outcomes in
+  `triapp_rate_limit_total{outcome,scope}` (scope is `shared` with the
+  Postgres store, `single_instance` when labeled in-memory).
+- **Alert rules + SLOs**: `deploy/observability/alert-rules.yaml`
+  (Prometheus) and `docs/operations/SLO.md`. Targets only — no live
+  compliance claimed.
 
 ## Owner actions to make alerting real (live, not done by agents)
 

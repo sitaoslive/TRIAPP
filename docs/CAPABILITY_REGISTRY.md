@@ -22,7 +22,7 @@ Every runtime capability must be registered here with its truthful operational s
 | `CAP-EVENT-OUTBOX` | Messaging | Transactional outbox, idempotent deduplication, retry/DLQ | `ACTIVE_LOCAL` | WP-2D verified |
 | `CAP-NEXUS-CORE` | Orchestration | Deterministic job state machine, leases, heartbeats, budget gate | `ACTIVE_LOCAL` | WP-2E verified |
 | `CAP-HERMES-CORE` | Communications | Quiet-hours, opt-out suppression & fail-closed dispatch router | `ACTIVE_LOCAL` | WP-2F verified |
-| `CAP-EXT-SUPABASE` | External DB | Live Supabase `triapp` isolated schema (22 tables, 22 RLS policies, 0 security advisor findings) on `Trinityai` (`fboljvcgbtoijbfbojjs`) | `ACTIVE_LOCAL` | Live-verified via Supabase MCP (`WP-3B`) |
+| `CAP-EXT-SUPABASE` | External DB | Supabase `triapp` isolated schema — table count from `docs/operations/COUNTS.generated.json` (A-009/D-022); live state not re-verified on the remediation branch | `ACTIVE_LOCAL` | Live-verified via Supabase MCP (`WP-3B`) |
 | `CAP-EXT-STRIPE` | Commerce | Live checkout & webhook settlement | `BLOCKED_EXTERNAL` | Requires tax confirmation & Stripe keys |
 | `CAP-EXT-GHL` | CRM | Outbound GoHighLevel messaging & booking relay | `BLOCKED_EXTERNAL` | Requires verified sender, address, unsubscribe & HMAC |
 | `CAP-EXT-AI-MEDIA` | AI Providers | Neokens, Apify, fal.ai, LTX, ElevenLabs execution | `BLOCKED_EXTERNAL` | Requires owner budget policy & prepaid verification |

@@ -1,0 +1,52 @@
+# D-008 Prometheus alert rules for triapp-api /metrics.
+# Owner action: load into the chosen Prometheus/Alertmanager (or translate
+# to the uptime monitor) and point the receiver at a monitored channel.
+# The in-process evaluateAlerts() thresholds mirror these values; the
+# external rules exist because a dead process cannot alert about itself.
+groups:
+  - name: triapp-api
+    rules:
+      - alert: TriappApiDown
+        expr: up{job="triapp-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "triapp-api scrape failing / process down"
+          runbook: "docs/operations/OBSERVABILITY_AND_ALERTS.md"
+      - alert: TriappHighErrorRate
+        expr: |
+          sum(rate(triapp_http_errors_total[5m]))
+            / clamp_min(sum(rate(triapp_http_requests_total[5m])), 1) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "5xx error rate above 5% for 5m (SLO burn)"
+      - alert: TriappHighP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(triapp_http_request_duration_ms_bucket[5m])) by (le)) > 2000
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 latency above 2000ms for 10m"
+      - alert: TriappRateLimitStoreUnavailable
+        expr: |
+          sum(increase(triapp_rate_limit_total{outcome="store_unavailable"}[5m])) > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Rate-limit store failing; API is fail-closed (503)"
+      - alert: TriappAlertDispatchFailing
+        expr: |
+          sum(increase(triapp_alert_dispatch_total{status=~"failed|not_configured"}[15m])) > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "Alert webhook delivery failing or not configured"
+      - alert: TriappRateLimitDeniedSpike
+        expr: |
+          sum(rate(triapp_rate_limit_total{outcome="denied"}[5m])) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Sustained rate-limit denials (possible abuse or NAT starvation)"

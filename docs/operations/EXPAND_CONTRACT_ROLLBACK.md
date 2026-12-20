@@ -27,6 +27,18 @@ schema changes, not down-migrations.
    from backup (docs/BACKUP_AND_RECOVERY.md) into staging, validate, then
    owner-approved cutover. Never hand-edit production schema under pressure.
 
+## Per-class rollback (D-011, `npm run migrations:rollback-plan`)
+
+The classifier labels every migration expand / policy / data / contract /
+mixed and prints its rollback action. Migrations from 20261221 onward
+must carry `-- expand-contract: expand|contract-approved` and
+`-- rollback:` header annotations; `scripts/migration-guard.mjs` fails
+CI without them and also rejects unannotated DROP VIEW/FUNCTION/INDEX/
+CONSTRAINT and DELETE FROM. The A-010 public-mirror drop is the worked
+contract example: `supabase/contract/20261221_public_duplicate_drop.sql.gated`
+(owner session flag + zero-row re-verification, outside migrations/,
+never auto-executed).
+
 ## Not yet done (honest status)
 
 - No staging rollback drill has been executed/timed (needs owner staging).

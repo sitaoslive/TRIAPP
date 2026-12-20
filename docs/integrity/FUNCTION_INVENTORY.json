@@ -1,17 +1,41 @@
 {
-  "generatedAt": "2026-12-20T16:38:18.826Z",
-  "headSha": "47bfbb8",
+  "generatedAt": "2026-12-20T18:17:07.738Z",
+  "headSha": "b21e2c2",
   "totals": {
-    "exportedSymbols": 243,
-    "httpRoutes": 235,
+    "exportedSymbols": 266,
+    "httpRoutes": 252,
     "duplicateRoutes": 0,
-    "databaseTables": 87,
+    "databaseTables": 89,
     "registeredUiActions": 68
   },
   "routes": [
     {
       "method": "POST",
       "path": "/v1/auth/login"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/session"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/auth/refresh"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/auth/logout"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/devices/push-token"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/devices/push-token"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/devices/push-token"
     },
     {
       "method": "POST",
@@ -124,6 +148,50 @@
     {
       "method": "GET",
       "path": "/v1/agents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agents/readiness"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agents/run"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/model-gateway/readiness"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/model-gateway/catalog/verify"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hermes/inbound"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hermes/sessions/recover"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hermes/sessions/recoverable"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apex/decision-cycle"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apex/decisions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apex/delegate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apex/briefing/model"
     },
     {
       "method": "POST",
@@ -1037,7 +1105,9 @@
     "voice_sessions",
     "design_showroom_sessions",
     "design_showroom_shares",
-    "prepaid_wallets"
+    "prepaid_wallets",
+    "device_push_tokens",
+    "rate_limit_buckets"
   ],
   "uiActions": [
     "NAV_HOME",
@@ -1143,6 +1213,13 @@
       "file": "apps/api/src/config/env.ts",
       "kind": "function",
       "symbol": "loadConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/db/pagination.ts",
+      "kind": "function",
+      "symbol": "clampPagination",
       "classification": "verified"
     },
     {
@@ -1373,7 +1450,21 @@
       "language": "typescript",
       "file": "apps/api/src/logging/observability.ts",
       "kind": "function",
+      "symbol": "isAllowedAlertWebhookUrl",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
       "symbol": "dispatchAlertHook",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "class",
+      "symbol": "AlertDispatcher",
       "classification": "verified"
     },
     {
@@ -1437,6 +1528,13 @@
       "file": "apps/api/src/modules/agents/governed-tools.ts",
       "kind": "function",
       "symbol": "registerGovernedTools",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/governed-tools.ts",
+      "kind": "function",
+      "symbol": "manifestToolCoverage",
       "classification": "verified"
     },
     {
@@ -1519,6 +1617,27 @@
     {
       "language": "typescript",
       "file": "apps/api/src/modules/auth/token-service.ts",
+      "kind": "function",
+      "symbol": "buildSessionCookie",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/token-service.ts",
+      "kind": "function",
+      "symbol": "buildClearSessionCookie",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/token-service.ts",
+      "kind": "function",
+      "symbol": "sessionCookieFromHeader",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/token-service.ts",
       "kind": "class",
       "symbol": "AuthTokenService",
       "classification": "verified"
@@ -1588,6 +1707,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/commerce/image-metadata.ts",
+      "kind": "function",
+      "symbol": "stripImageMetadata",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/commerce/unified-commercial-os.ts",
       "kind": "function",
       "symbol": "normalizeEmail",
@@ -1605,6 +1731,13 @@
       "file": "apps/api/src/modules/commerce/unified-commercial-os.ts",
       "kind": "class",
       "symbol": "UnifiedCommercialOsService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/vision-adapter.ts",
+      "kind": "class",
+      "symbol": "OmniRouteVisionAdapter",
       "classification": "verified"
     },
     {
@@ -1661,6 +1794,20 @@
       "file": "apps/api/src/modules/hermes/hermes-router.ts",
       "kind": "class",
       "symbol": "WebhookHermesTransport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/hermes/hermes-router.ts",
+      "kind": "class",
+      "symbol": "HttpChannelHermesTransport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/hermes/hermes-router.ts",
+      "kind": "function",
+      "symbol": "hermesDispatchApprovalPayload",
       "classification": "verified"
     },
     {
@@ -2099,6 +2246,20 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/providers/http-adapters.ts",
+      "kind": "class",
+      "symbol": "OpenAiCompatibleHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/http-adapters.ts",
+      "kind": "class",
+      "symbol": "ClaudeHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/providers/model-gateway.ts",
       "kind": "function",
       "symbol": "parseVerifiedModelCatalog",
@@ -2109,6 +2270,20 @@
       "file": "apps/api/src/modules/providers/model-gateway.ts",
       "kind": "class",
       "symbol": "CanonicalModelGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/push/push-token-service.ts",
+      "kind": "function",
+      "symbol": "hashPushToken",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/push/push-token-service.ts",
+      "kind": "class",
+      "symbol": "PushTokenService",
       "classification": "verified"
     },
     {
@@ -2171,6 +2346,13 @@
       "language": "typescript",
       "file": "apps/api/src/modules/security/pii-filter.ts",
       "kind": "function",
+      "symbol": "normalizeForPiiScan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/pii-filter.ts",
+      "kind": "function",
       "symbol": "detectPii",
       "classification": "verified"
     },
@@ -2183,9 +2365,37 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/security/pii-filter.ts",
+      "kind": "function",
+      "symbol": "redactPii",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/pii-filter.ts",
+      "kind": "function",
+      "symbol": "buildSanitizedLexSummary",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/security/rate-limit-store.ts",
       "kind": "class",
       "symbol": "InMemoryRateLimitStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/rate-limit-store.ts",
+      "kind": "class",
+      "symbol": "PostgresRateLimitStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/security/rate-limit-store.ts",
+      "kind": "function",
+      "symbol": "rateLimitStoreForEngine",
       "classification": "verified"
     },
     {
@@ -2739,6 +2949,27 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "loginOwner",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "refreshOwnerSession",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "logoutOwner",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchOwnerSession",
       "classification": "verified"
     },
     {

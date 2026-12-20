@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-20T16:38:18.826Z",
-  "headSha": "47bfbb8",
-  "variableCount": 76,
+  "generatedAt": "2026-12-20T18:17:07.738Z",
+  "headSha": "b21e2c2",
+  "variableCount": 87,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -180,7 +180,7 @@
     },
     {
       "name": "NEOKENS_BASE_URL",
-      "hasDefault": false,
+      "hasDefault": true,
       "secret": false,
       "failClosedWhenMissing": false,
       "layer": "backend_api"
@@ -190,6 +190,27 @@
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_MODEL_POLICY_JSON",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_VERIFIED_BALANCE_CENTS",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "NEOKENS_BALANCE_VERIFIED_AT",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {
@@ -445,7 +466,63 @@
       "layer": "backend_api"
     },
     {
+      "name": "OPENAI_BASE_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "OPENAI_VERIFIED_MODELS_JSON",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ANTHROPIC_API_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ANTHROPIC_BASE_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "ANTHROPIC_VERIFIED_MODELS_JSON",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
       "name": "HERMES_WEBHOOK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "python_worker"
+    },
+    {
+      "name": "HERMES_EMAIL_WEBHOOK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "python_worker"
+    },
+    {
+      "name": "HERMES_SMS_WEBHOOK_URL",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "python_worker"
+    },
+    {
+      "name": "HERMES_PUSH_WEBHOOK_URL",
       "hasDefault": false,
       "secret": false,
       "failClosedWhenMissing": false,

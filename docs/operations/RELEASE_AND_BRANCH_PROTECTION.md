@@ -6,6 +6,13 @@
 `APP_VERSION`, enforced by `node scripts/check-env-manifest.mjs`.
 Current version: see `docs/operations/COUNTS.generated.json`.
 
+## Release check automation (D-015, dry-run)
+
+`npm run release:check` (`scripts/release-check.mjs`) verifies version sync
+across the three places, CHANGELOG entry, generated counts currency, tag
+collision, and tree state — without tagging, pushing, or deploying. It
+prints the exact owner tag command when ready.
+
 ## Release procedure (owner-approved; agents do not tag/push)
 
 1. Merge the release PR to `main` with all required checks green.

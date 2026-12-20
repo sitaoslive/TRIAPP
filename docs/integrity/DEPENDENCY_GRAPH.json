@@ -1,13 +1,14 @@
 {
-  "generatedAt": "2026-12-20T16:38:18.826Z",
-  "headSha": "47bfbb8",
-  "nodeCount": 108,
-  "edgeCount": 402,
+  "generatedAt": "2026-12-20T18:17:07.738Z",
+  "headSha": "b21e2c2",
+  "nodeCount": 112,
+  "edgeCount": 428,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
     "apps/api/src/app.ts",
     "apps/api/src/config/env.ts",
+    "apps/api/src/db/pagination.ts",
     "apps/api/src/db/postgres.ts",
     "apps/api/src/db/schema.ts",
     "apps/api/src/db/sqlite.ts",
@@ -37,7 +38,9 @@
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
     "apps/api/src/modules/commerce/design-showroom.ts",
+    "apps/api/src/modules/commerce/image-metadata.ts",
     "apps/api/src/modules/commerce/unified-commercial-os.ts",
+    "apps/api/src/modules/commerce/vision-adapter.ts",
     "apps/api/src/modules/control/emergency-controls.ts",
     "apps/api/src/modules/events/outbox-service.ts",
     "apps/api/src/modules/financial/financial-governor.ts",
@@ -72,6 +75,7 @@
     "apps/api/src/modules/protocol/execution-protocol.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
+    "apps/api/src/modules/push/push-token-service.ts",
     "apps/api/src/modules/revenue/acquisition-factory.ts",
     "apps/api/src/modules/revenue/customer-journey.ts",
     "apps/api/src/modules/revenue/profit-engine.ts",
@@ -199,6 +203,16 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/commerce/design-showroom.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/commerce/vision-adapter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/push/push-token-service.ts",
       "relation": "imports"
     },
     {
@@ -508,12 +522,37 @@
     },
     {
       "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/agents/agent-runtime.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/hermes/hermes-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/providers/model-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/tools/tool-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/assets/asset-service.ts",
       "relation": "imports"
     },
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/auth/token-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/push/push-token-service.ts",
       "relation": "imports"
     },
     {
@@ -917,6 +956,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/agents/governed-tools.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -949,6 +993,31 @@
     {
       "from": "apps/api/src/modules/agents/governed-tools.ts",
       "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/revenue/acquisition-factory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/cinema/cinema-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/integrations/external-adapters.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/governed-tools.ts",
+      "to": "apps/api/src/modules/skills/skill-factory.ts",
       "relation": "imports"
     },
     {
@@ -1187,6 +1256,21 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/modules/commerce/image-metadata.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/design-showroom.ts",
+      "to": "apps/api/src/modules/security/pii-filter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/image-metadata.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/commerce/unified-commercial-os.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1204,6 +1288,21 @@
     {
       "from": "apps/api/src/modules/commerce/unified-commercial-os.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/vision-adapter.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/vision-adapter.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/commerce/vision-adapter.ts",
+      "to": "apps/api/src/modules/commerce/design-showroom.ts",
       "relation": "imports"
     },
     {
@@ -1289,6 +1388,16 @@
     {
       "from": "apps/api/src/modules/hermes/hermes-router.ts",
       "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-router.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/hermes/hermes-router.ts",
+      "to": "apps/api/src/modules/hermes/hermes-session-service.ts",
       "relation": "imports"
     },
     {
@@ -1633,6 +1742,11 @@
     },
     {
       "from": "apps/api/src/modules/platform/universal-platform-ops.ts",
+      "to": "apps/api/src/db/pagination.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/platform/universal-platform-ops.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
@@ -1732,6 +1846,16 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/push/push-token-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/push/push-token-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue/acquisition-factory.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1784,6 +1908,11 @@
     {
       "from": "apps/api/src/modules/revenue/revenue-engine.ts",
       "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/revenue-engine.ts",
+      "to": "apps/api/src/db/pagination.ts",
       "relation": "imports"
     },
     {
@@ -1934,6 +2063,11 @@
     {
       "from": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
       "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/wealth/wealth-expansion-service.ts",
+      "to": "apps/api/src/db/pagination.ts",
       "relation": "imports"
     },
     {

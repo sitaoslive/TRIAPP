@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-20T16:38:18.826Z",
-  "headSha": "47bfbb8",
-  "eventCount": 37,
+  "generatedAt": "2026-12-20T18:17:07.738Z",
+  "headSha": "b21e2c2",
+  "eventCount": 38,
   "events": [
     {
       "eventType": "approval.requested",
@@ -72,6 +72,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/revenue/acquisition-factory.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "hermes.message.received",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/hermes/hermes-router.ts"
       ],
       "transport": "transactional_outbox"
     },
