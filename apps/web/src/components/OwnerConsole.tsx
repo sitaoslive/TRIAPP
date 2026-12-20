@@ -36,6 +36,8 @@ import {
   fetchWorkflowCatalog,
   fetchWorkspaces,
   loginOwner,
+  refreshOwnerSession,
+  logoutOwner,
   saveOwnerSession,
   loadOwnerSession,
   clearOwnerSession,
@@ -106,7 +108,23 @@ export function OwnerConsole() {
     }
   };
   const handleOwnerLogout = () => {
+    // C-021: revoke server-side too (jti + push tokens + cookie), then wipe local.
+    const token = bearerToken;
     clearOwnerSession(); setBearerToken(""); setSessionExpiresAt(null); setOwnerPassword("");
+    if (token) void logoutOwner(API_BASE_URL, token).catch(() => undefined);
+  };
+  const handleOwnerRefresh = async () => {
+    // C-021 visible refresh: rotation revokes the previous token server-side.
+    try {
+      const res = await refreshOwnerSession(API_BASE_URL, bearerToken);
+      const expiresAtEpochMs = Date.now() + res.expiresInSeconds * 1000;
+      saveOwnerSession({ token: res.token, expiresAtEpochMs, userId: res.userId });
+      setBearerToken(res.token); setSessionExpiresAt(expiresAtEpochMs);
+    } catch (err) {
+      clearOwnerSession(); setBearerToken(""); setSessionExpiresAt(null);
+      setActionError(err instanceof Error ? err.message : "Session refresh failed; log in again.");
+      setActive("APEX");
+    }
   };
   const [workspaceId, setWorkspaceId] = useState("");
   const [workspaces, setWorkspaces] = useState<WorkspaceListResponse["workspaces"]>([]);
@@ -538,7 +556,10 @@ export function OwnerConsole() {
             ? `Session active until ${new Date(sessionExpiresAt).toLocaleTimeString()} · Workspace: ${workspaceId || "unselected"}`
             : "Owner session required (fail-closed)"}
           {bearerToken.trim() ? (
-            <button type="button" className="nav-btn" onClick={handleOwnerLogout}>Log out</button>
+            <>
+              <button type="button" className="nav-btn" onClick={() => void runOnce("handleOwnerRefresh", handleOwnerRefresh)}>Refresh session</button>
+              <button type="button" className="nav-btn" onClick={handleOwnerLogout}>Log out</button>
+            </>
           ) : (
             <button type="button" className="nav-btn" onClick={() => setActive("APEX")}>
               Connect session
@@ -561,7 +582,7 @@ export function OwnerConsole() {
         ))}
       </nav>
 
-      <section className="panel" aria-live="polite">
+      <section className="panel" aria-live="polite" aria-label={`${active} panel`}>
         <h2>{active}</h2>
         {actionError && <p className="muted" role="alert">Error: {actionError}</p>}
 
@@ -660,15 +681,22 @@ export function OwnerConsole() {
             <div className="status-row">
               {bearerToken ? (
                 <>
-                  <span className="status-chip">Owner session active{sessionExpiresAt ? ` until ${new Date(sessionExpiresAt).toLocaleTimeString()}` : ""}</span>
+                  <span className="status-chip" role="status">Owner session active{sessionExpiresAt ? ` until ${new Date(sessionExpiresAt).toLocaleTimeString()} (${Math.max(0, Math.round((sessionExpiresAt - Date.now()) / 60000))} min left)` : ""}</span>
+                  <button type="button" className="nav-btn" onClick={() => void runOnce("handleOwnerRefresh", handleOwnerRefresh)}>Refresh session</button>
                   <button type="button" className="nav-btn" onClick={handleOwnerLogout}>Log out</button>
                 </>
               ) : (
                 <>
-                  <label>Owner email <input type="email" placeholder="Owner email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} aria-label="Owner email" autoComplete="username" onKeyDown={(e) => { if (e.key === "Enter") void runOnce("handleOwnerLogin", handleOwnerLogin); }} /></label>
-                  <label>Owner password <input type="password" placeholder="Owner password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} aria-label="Owner password" autoComplete="current-password" onKeyDown={(e) => { if (e.key === "Enter") void runOnce("handleOwnerLogin", handleOwnerLogin); }} /></label>
-                  <button type="button" className="nav-btn" disabled={busyCount > 0} onClick={() => void runOnce("handleOwnerLogin", handleOwnerLogin)}>Log in</button>
-                  {loginError && <span role="alert">{loginError}</span>}
+                  <form
+                    aria-label="Owner login"
+                    onSubmit={(e) => { e.preventDefault(); void runOnce("handleOwnerLogin", handleOwnerLogin); }}
+                    style={{ display: "contents" }}
+                  >
+                    <label htmlFor="owner-email">Owner email <input id="owner-email" name="email" type="email" required placeholder="Owner email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} autoComplete="username" aria-describedby={loginError ? "owner-login-error" : undefined} /></label>
+                    <label htmlFor="owner-password">Owner password <input id="owner-password" name="password" type="password" required placeholder="Owner password" value={ownerPassword} onChange={(e) => setOwnerPassword(e.target.value)} autoComplete="current-password" aria-describedby={loginError ? "owner-login-error" : undefined} /></label>
+                    <button type="submit" className="nav-btn" disabled={busyCount > 0}>Log in</button>
+                    {loginError && <span id="owner-login-error" role="alert">{loginError}</span>}
+                  </form>
                 </>
               )}
               <input
@@ -764,6 +792,7 @@ export function OwnerConsole() {
                 type="text"
                 className="session-input"
                 placeholder="Teach APEX: describe a process to auto-build a certified skill..."
+                aria-label="Skill description to auto-build"
                 value={autoBuildInput}
                 onChange={(e) => setAutoBuildInput(e.target.value)}
               />

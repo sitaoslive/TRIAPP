@@ -1663,12 +1663,50 @@ export interface OwnerLoginResponse { token: string; tokenType: string; expiresI
 export async function loginOwner(apiBaseUrl: string, email: string, password: string): Promise<OwnerLoginResponse> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
   const res = await apiFetch(`${normalized}/v1/auth/login`, {
-    method: "POST", cache: "no-store",
+    method: "POST", cache: "no-store", credentials: "include",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
   if (!res.ok) throw new Error(`Owner login failed with HTTP ${res.status}`);
   return (await res.json()) as OwnerLoginResponse;
+}
+
+/** C-021: refresh with server-side rotation (old token revoked). */
+export async function refreshOwnerSession(
+  apiBaseUrl: string, bearerToken: string,
+): Promise<OwnerLoginResponse> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await apiFetch(`${normalized}/v1/auth/refresh`, {
+    method: "POST", cache: "no-store", credentials: "include",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
+    body: "{}",
+  });
+  if (!res.ok) throw new Error(`Session refresh failed with HTTP ${res.status}; log in again`);
+  return (await res.json()) as OwnerLoginResponse;
+}
+
+/** C-021: server logout (revokes token + push tokens, clears cookie). */
+export async function logoutOwner(apiBaseUrl: string, bearerToken: string): Promise<void> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await apiFetch(`${normalized}/v1/auth/logout`, {
+    method: "POST", cache: "no-store", credentials: "include",
+    headers: { "content-type": "application/json", authorization: `Bearer ${bearerToken}` },
+    body: "{}",
+  });
+  if (!res.ok) throw new Error(`Logout failed with HTTP ${res.status}`);
+}
+
+/** C-021: visible session state (user + expiry) from the server. */
+export async function fetchOwnerSession(
+  apiBaseUrl: string, bearerToken: string,
+): Promise<{ userId: string; expiresAt: number; expiresInSeconds: number }> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const res = await apiFetch(`${normalized}/v1/auth/session`, {
+    method: "GET", cache: "no-store", credentials: "include",
+    headers: { authorization: `Bearer ${bearerToken}` },
+  });
+  if (!res.ok) throw new Error(`Session check failed with HTTP ${res.status}`);
+  return (await res.json()) as { userId: string; expiresAt: number; expiresInSeconds: number };
 }
 
 const SESSION_KEY = "triapp.owner.session";

@@ -29,7 +29,14 @@
     "migrations:guard": "node scripts/migration-guard.mjs",
     "docs:truth": "node scripts/docs-truth.mjs",
     "backup:db:dry-run": "node scripts/backup-db.mjs --dry-run",
-    "restore:db": "node scripts/restore-db.mjs"
+    "restore:db": "node scripts/restore-db.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "schema:check": "node scripts/phase2-db-schema-check.mjs --strict && node scripts/generate-schema-mirrors.mjs --check",
+    "schema:catalog": "node scripts/phase2-db-schema-check.mjs --write-catalog",
+    "schema:generate": "node scripts/generate-schema-mirrors.mjs",
+    "db:reconcile-public": "node scripts/public-duplicate-reconcile.mjs",
+    "db:restore-drill": "node scripts/db-restore-drill.mjs",
+    "migrations:rollback-plan": "node scripts/migration-rollback-plan.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

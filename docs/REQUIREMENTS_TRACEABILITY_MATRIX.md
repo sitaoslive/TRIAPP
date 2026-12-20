@@ -32,3 +32,4 @@
 | `RTM-028` | REM-20261220 | TRINITY OMNI audit remediation: 6 P0 + P1/P2/P3 code-side, fail-closed external adapters | branch `trinity-omni/full-remediation-20261220` (see Milestone 56) | Vitest + pytest + guards/build/typecheck/coverage in sandbox | `SANDBOX_VERIFIED_CODE_ONLY` |
 
 Phase-2 evidence: phase2-agents/security/ops/db/e2e/android-static tests; scripts/env-manifest.json + check-env-manifest.mjs; scripts/phase2-db-schema-check.mjs --strict; docs/DEPLOYMENT_RUNBOOK.md; supabase/PHASE2_DB_RUNBOOK.md.
+| `RTM-029` | PHASE3-A | Agent runtime/APEX/Hermes/ModelGateway/approvals residual closure (A-005,B-001,B-002,B-004,B-005,C-008) | `apps/api/src/modules/agents/`, `apex/`, `hermes/`, `providers/`, `tools/`, `apps/api/src/http/routes.ts`, `apps/api/src/app.ts` | `apps/api/test/phase3-a-agents-apex-hermes.test.ts` (6 synthetic tests) + full Vitest | `SANDBOX_VERIFIED_CODE_ONLY` |

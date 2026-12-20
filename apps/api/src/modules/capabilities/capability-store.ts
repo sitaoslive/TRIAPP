@@ -1,5 +1,5 @@
 import type { DatabaseClient } from "../../db/types.js";
-import type { AgentManifestRegistry } from "../agents/agent-registry.js";
+import { CORE_AGENT_MANIFESTS, type AgentManifestRegistry } from "../agents/agent-registry.js";
 import type { McpServerRegistry } from "../mcp/mcp-registry.js";
 
 export interface CapabilityStoreSnapshot {
@@ -73,12 +73,15 @@ export class CapabilityStoreService {
     return {
       generatedAt: new Date().toISOString(),
       database: { status: dbHealth.status, engine: dbHealth.engine },
-      coreAgents: this.agents.list().map((a) => ({
+      // Core agents only (commercial specialists are listed via /v1/agents).
+      coreAgents: this.agents.list()
+        .filter((a) => CORE_AGENT_MANIFESTS.some((c) => c.agentId === a.agentId))
+        .map((a) => ({
         agentId: a.agentId,
         name: a.name,
         maxAutonomyLevel: a.maxAutonomyLevel,
-        maxCostCentsPerRun: a.maxCostCentsPerRun,
-      })),
+          maxCostCentsPerRun: a.maxCostCentsPerRun,
+        })),
       mcpServers: servers.map((s) => ({
         serverId: s.serverId,
         name: s.name,

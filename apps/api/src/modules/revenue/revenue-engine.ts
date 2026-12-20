@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
+import { clampPagination } from "../../db/pagination.js";
 import { NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -154,8 +155,11 @@ export class RevenueIntelligenceEngine {
   public async listOffers(
     workspaceId: string,
     actorUserId: string,
+    limit?: number,
+    offset?: number,
   ): Promise<CommercialOfferRecord[]> {
     await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
+    const page = clampPagination(limit, offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -167,8 +171,8 @@ export class RevenueIntelligenceEngine {
       turnaround_days: number | string;
       deliverables_json: string;
       active: boolean | number;
-    }>("SELECT * FROM commercial_offers WHERE workspace_id = $1 ORDER BY active_price_cents DESC LIMIT 200", [
-      workspaceId,
+    }>("SELECT id, workspace_id, offer_code, name, category, active_price_cents, estimated_margin_bps, turnaround_days, deliverables_json, active FROM commercial_offers WHERE workspace_id = $1 ORDER BY active_price_cents DESC LIMIT $2 OFFSET $3", [
+      workspaceId, page.limit, page.offset,
     ]);
 
     return res.rows.map((r) => ({
@@ -263,8 +267,11 @@ export class RevenueIntelligenceEngine {
   public async rankOpportunities(
     workspaceId: string,
     actorUserId: string,
+    limit?: number,
+    offset?: number,
   ): Promise<OpportunityRecord[]> {
     await this.workspaces.assertWorkspaceAccess(workspaceId, actorUserId, "viewer");
+    const page = clampPagination(limit, offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -280,10 +287,10 @@ export class RevenueIntelligenceEngine {
       evidence_summary: string;
       status: "evaluated" | "experimenting" | "approved" | "rejected";
     }>(
-      `SELECT * FROM commercial_opportunities
+      `SELECT id, workspace_id, title, category, estimated_revenue_cents, expected_margin_bps, startup_cost_cents, time_to_first_sale_days, risk_score, compliance_verified, expected_value_score, evidence_summary, status FROM commercial_opportunities
        WHERE workspace_id = $1
-       ORDER BY expected_value_score DESC, created_at DESC LIMIT 200`,
-      [workspaceId],
+       ORDER BY expected_value_score DESC, created_at DESC LIMIT $2 OFFSET $3`,
+      [workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((r) => ({

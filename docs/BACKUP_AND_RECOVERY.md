@@ -54,7 +54,20 @@ Fail-closed rules: no `DATABASE_URL`, no `pg_dump`/`pg_restore`, missing or
 mismatched checksum, or missing confirmation => exit 1, nothing written.
 The connection URL is never printed.
 
-**Honest status:** scripts + dry-run/checksum paths are sandbox-verified.
+Ephemeral dump/restore drill (D-010): `scripts/db-restore-drill.mjs`
+refuses non-ephemeral database names, dumps the source, restores into a
+fresh target, and exact-count-verifies every triapp table with measured
+dump/restore durations:
+
+```bash
+TRIAPP_DRILL_EPHEMERAL=1 \
+TRIAPP_DRILL_SOURCE_URL=postgres://.../triapp_ephemeral \
+TRIAPP_DRILL_TARGET_URL=postgres://.../triapp_drill_target \
+npm run db:restore-drill
+```
+
+**Honest status:** scripts + dry-run/checksum paths are sandbox-verified;
+the ephemeral drill result is recorded in the phase-3 partition report.
 No live backup or staging restore drill has been executed, so RPO/RTO are
 NOT yet demonstrated. Owner drill: take a backup, restore to staging, time
 it, and record date/duration/RPO/RTO here. Supabase PITR, if enabled on the

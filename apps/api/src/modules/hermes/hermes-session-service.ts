@@ -195,6 +195,43 @@ export class HermesSessionService {
     return { id: params.sessionId, status: "closed" };
   }
 
+  /**
+   * B-004 session recovery after restart/interruption: resumes (paused ->
+   * active), returns bounded checkpoint turns and an explicit recovery
+   * state. Closed sessions and cross-workspace access fail closed via
+   * resumeSession; nothing is silently recreated.
+   */
+  public async recoverSession(params: {
+    sessionId: string; workspaceId: string; actorUserId: string;
+  }): Promise<{ session: HermesSessionRecord;
+    turns: Array<{ role: string; content: string; at: string }>;
+    recoveryState: "resumed_with_checkpoint" | "resumed_empty";
+    lastTurnAt: string | null }> {
+    const session = await this.resumeSession({
+      sessionId: params.sessionId, expectedWorkspaceId: params.workspaceId,
+      actorUserId: params.actorUserId });
+    const rawTurns = Array.isArray(session.modelConfig.turns)
+      ? session.modelConfig.turns as Array<Record<string, unknown>> : [];
+    const turns = rawTurns.slice(-50).map((t) => ({
+      role: String(t.role ?? "unknown").slice(0, 40),
+      content: String(t.content ?? "").slice(0, 4000),
+      at: String(t.at ?? "") }));
+    return { session, turns,
+      recoveryState: turns.length ? "resumed_with_checkpoint" : "resumed_empty",
+      lastTurnAt: turns.length ? turns[turns.length - 1]!.at || null : null };
+  }
+
+  /** Recoverable (active/paused) sessions for a workspace, newest first. */
+  public async listRecoverableSessions(workspaceId: string, actorUserId: string): Promise<
+    Array<{ id: string; agentRole: HermesAgentRole; status: HermesSessionStatus;
+      turnsStored: number; updatedAt: string }>> {
+    const sessions = await this.listWorkspaceSessions(workspaceId, actorUserId);
+    return sessions.filter((x) => x.status !== "closed").map((x) => ({
+      id: x.id, agentRole: x.agentRole, status: x.status,
+      turnsStored: Array.isArray(x.modelConfig.turns) ? x.modelConfig.turns.length : 0,
+      updatedAt: x.updatedAt }));
+  }
+
   public async listWorkspaceSessions(
     workspaceId: string,
     actorUserId: string,

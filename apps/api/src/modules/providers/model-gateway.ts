@@ -13,6 +13,8 @@ export interface VerifiedModelDescriptor {
   tier: ModelTaskTier;
   supportsTools: boolean;
   supportsStructuredOutput: boolean;
+  /** C-014: operator-verified vision capability (showroom photo path). */
+  supportsVision?: boolean;
   maxCostCentsPerCall: number;
   catalogueVerified: boolean;
   /** True only when operator verified a genuinely free quota/local route. */
@@ -104,6 +106,7 @@ export function parseVerifiedModelCatalog(
       provider, modelId, tier,
       supportsTools: m.supportsTools === true,
       supportsStructuredOutput: m.supportsStructuredOutput === true,
+      supportsVision: m.supportsVision === true,
       maxCostCentsPerCall: maxCost,
       catalogueVerified: true,
       verifiedFree: m.verifiedFree === true && maxCost === 0,
@@ -115,8 +118,21 @@ export function parseVerifiedModelCatalog(
   });
 }
 
+export interface CatalogVerificationState {
+  provider: string;
+  verification: "discovery_intersected" | "operator_catalog_only" | "discovery_failed" | "not_yet_verified";
+  kept: string[];
+  dropped: string[];
+  verifiedAt: string | null;
+}
+
 export class CanonicalModelGateway {
   private readonly adapters = new Map<string, ModelProviderAdapter>();
+  /** Operator catalog snapshot per provider: discovery intersects this, so a
+   * transient discovery failure (fail-closed, routable catalog cleared) can
+   * be restored by a later successful re-verification (B-002). */
+  private readonly operatorCatalogs = new Map<string, VerifiedModelDescriptor[]>();
+  private readonly verificationStates = new Map<string, CatalogVerificationState>();
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
   private readonly logger: Logger | undefined;
@@ -140,6 +156,15 @@ export class CanonicalModelGateway {
   public registerAdapter(adapter: ModelProviderAdapter): void {
     if (!adapter.provider.trim()) throw new ValidationError("Provider name is required");
     this.adapters.set(adapter.provider, adapter);
+    this.operatorCatalogs.set(adapter.provider, [...adapter.listVerifiedModels()]);
+    this.verificationStates.set(adapter.provider, {
+      provider: adapter.provider, verification: "not_yet_verified",
+      kept: adapter.listVerifiedModels().map((m) => m.modelId), dropped: [], verifiedAt: null,
+    });
+  }
+
+  public catalogVerificationStates(): CatalogVerificationState[] {
+    return [...this.verificationStates.values()];
   }
 
   /**
@@ -149,16 +174,17 @@ export class CanonicalModelGateway {
    * reported as unverified-by-discovery. No discovery call is made for
    * unconfigured adapters (they are not registered).
    */
-  public async verifyCatalogAgainstDiscovery(): Promise<Array<{
-    provider: string; kept: string[]; dropped: string[];
-    verification: "discovery_intersected" | "operator_catalog_only" | "discovery_failed";
-  }>> {
-    const report = [];
+  public async verifyCatalogAgainstDiscovery(now = new Date()): Promise<CatalogVerificationState[]> {
+    const report: CatalogVerificationState[] = [];
     for (const adapter of this.adapters.values()) {
-      const catalog = adapter.listVerifiedModels();
+      const catalog = this.operatorCatalogs.get(adapter.provider) ?? [...adapter.listVerifiedModels()];
       if (!adapter.discoverModels) {
-        report.push({ provider: adapter.provider, kept: catalog.map((m) => m.modelId),
-          dropped: [], verification: "operator_catalog_only" as const });
+        adapter.setVerifiedModels?.(catalog);
+        const state: CatalogVerificationState = { provider: adapter.provider,
+          kept: catalog.map((m) => m.modelId), dropped: [],
+          verification: "operator_catalog_only", verifiedAt: now.toISOString() };
+        this.verificationStates.set(adapter.provider, state);
+        report.push(state);
         continue;
       }
       try {
@@ -166,13 +192,20 @@ export class CanonicalModelGateway {
         const kept = catalog.filter((m) => discovered.has(m.modelId));
         const dropped = catalog.filter((m) => !discovered.has(m.modelId)).map((m) => m.modelId);
         adapter.setVerifiedModels?.(kept);
-        report.push({ provider: adapter.provider, kept: kept.map((m) => m.modelId),
-          dropped, verification: "discovery_intersected" as const });
+        const state: CatalogVerificationState = { provider: adapter.provider,
+          kept: kept.map((m) => m.modelId), dropped,
+          verification: "discovery_intersected", verifiedAt: now.toISOString() };
+        this.verificationStates.set(adapter.provider, state);
+        report.push(state);
       } catch {
         // Discovery failure: fail closed by clearing the routable catalog.
+        // The operator snapshot is retained for a later re-verification.
         adapter.setVerifiedModels?.([]);
-        report.push({ provider: adapter.provider, kept: [],
-          dropped: catalog.map((m) => m.modelId), verification: "discovery_failed" as const });
+        const state: CatalogVerificationState = { provider: adapter.provider, kept: [],
+          dropped: catalog.map((m) => m.modelId),
+          verification: "discovery_failed", verifiedAt: now.toISOString() };
+        this.verificationStates.set(adapter.provider, state);
+        report.push(state);
       }
     }
     return report;
@@ -182,13 +215,16 @@ export class CanonicalModelGateway {
     return [...this.adapters.values()].flatMap((a) => a.listVerifiedModels().filter((m) => m.catalogueVerified));
   }
 
-  public readiness(): { configuredProviders: string[]; verifiedModelCount: number; freeModelCount: number; status: "ready" | "blocked_not_configured" } {
+  public readiness(): { configuredProviders: string[]; verifiedModelCount: number; freeModelCount: number; status: "ready" | "blocked_not_configured"; catalogVerification: CatalogVerificationState[]; models: Array<{ provider: string; modelId: string; tier: ModelTaskTier; maxCostCentsPerCall: number; verifiedFree: boolean }> } {
     const models = this.listVerifiedModels();
     return {
       configuredProviders: [...this.adapters.keys()],
       verifiedModelCount: models.length,
       freeModelCount: models.filter((m) => m.maxCostCentsPerCall === 0 && m.verifiedFree).length,
       status: models.length > 0 ? "ready" : "blocked_not_configured",
+      catalogVerification: this.catalogVerificationStates(),
+      models: models.map((m) => ({ provider: m.provider, modelId: m.modelId, tier: m.tier,
+        maxCostCentsPerCall: m.maxCostCentsPerCall, verifiedFree: Boolean(m.verifiedFree) })),
     };
   }
 
@@ -254,7 +290,8 @@ export class CanonicalModelGateway {
     actualCostCents: number; costSource: CostSource; correlationId: string;
     attempts: Array<{ provider: string; modelId: string; outcome: string }>;
   }> {
-    if (!request.prompt.trim() || request.maxOutputTokens <= 0 || request.maxOutputTokens > 32000) {
+    if (!request.prompt.trim() || request.prompt.length > 100000
+      || request.maxOutputTokens <= 0 || request.maxOutputTokens > 32000) {
       throw new ValidationError("prompt and maxOutputTokens 1..32000 are required");
     }
     if (!Number.isInteger(request.maxCostCents) || request.maxCostCents < 0 || request.maxCostCents > 500) {
@@ -303,6 +340,11 @@ export class CanonicalModelGateway {
           idempotencyKey: `${request.idempotencyKey}:${adapter.provider}:${model.modelId}`,
           correlationId,
         });
+        if (typeof response.text !== "string" || !response.text.trim()) {
+          throw new PolicyBlockedError(
+            `Provider ${adapter.provider}/${model.modelId} returned empty text; not a fake success`,
+            "TRANSPORT_UNCONFIGURED", 502);
+        }
         const settled = this.settleCost(model, response);
         if (settled.cents > request.maxCostCents || settled.cents > model.maxCostCentsPerCall) {
           throw new BudgetPolicyError(

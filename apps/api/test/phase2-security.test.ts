@@ -256,7 +256,7 @@ describe("PHASE2 security/approvals (C-007/C-008/C-014/C-016/C-017/C-018/C-019/C
     });
     const notes = svc.analyzeRoom({ currentRoom: "Sala", notes: "comedor minimalista", hasPhoto: true });
     expect(notes).toMatchObject({ source: "notes_only", confidence: "referencia", materials: [] });
-    const photo = `data:image/png;base64,${Buffer.from("png").toString("base64")}`;
+    const photo = `data:image/png;base64,${Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0]).toString("base64")}`; // synthetic PNG signature
     await expect(svc.analyzeRoomPhoto({
       currentRoom: "Sala", photoDataUrl: photo, consentGranted: false,
     })).rejects.toThrow(/consent/);

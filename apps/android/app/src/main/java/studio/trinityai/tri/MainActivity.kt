@@ -20,7 +20,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +52,7 @@ import studio.trinityai.tri.security.BiometricDecision
 import studio.trinityai.tri.security.BiometricGate
 import studio.trinityai.tri.security.BiometricPolicy
 import studio.trinityai.tri.security.SecureSessionStore
+import studio.trinityai.tri.security.TriSessionLogic
 import studio.trinityai.tri.ui.TriDestinationContent
 import studio.trinityai.tri.widget.TriWidgetAction
 import studio.trinityai.tri.worker.TriSyncScheduler
@@ -126,6 +129,7 @@ class MainActivity : FragmentActivity() {
                             activeWorkspaceName = workspaceName ?: workspaceId,
                             bearerToken = token,
                             apiBaseUrl = apiBaseUrl,
+                            expiresAtEpochMs = meta.getLong("expires_at_epoch_ms", 0L),
                         )
                         statusState.value = "Owner session unlocked with biometrics."
                         TriSyncScheduler.enqueue(this, apiBaseUrl)
@@ -218,8 +222,61 @@ fun TriShell(
                     )
                 }
                 Button(onClick = {
-                    // C-021 logout: wipe encrypted session + in-memory state.
+                    // C-021 refresh with rotation (old token revoked server-side).
+                    val current = activeSession
+                    networkExecutor.execute {
+                        val result = try {
+                            val client = TriApiClient(current.apiBaseUrl)
+                            val (status, body) = client.refreshSession(current.bearerToken)
+                            val parsed = if (status in 200..299) {
+                                TriSessionLogic.parseLoginResponse(body)
+                            } else {
+                                null
+                            }
+                            if (parsed == null) {
+                                "Refresh rejected (HTTP $status); log in again (fail-closed)."
+                            } else {
+                                val expiresAt = TriSessionLogic.expiresAtEpochMs(
+                                    parsed, System.currentTimeMillis(),
+                                )
+                                SecureSessionStore(appContext).save(parsed.token, expiresAt)
+                                appContext.getSharedPreferences("tri_session_meta", android.content.Context.MODE_PRIVATE)
+                                    .edit().putLong("expires_at_epoch_ms", expiresAt).apply()
+                                val auth = current.copy(
+                                    bearerToken = parsed.token, expiresAtEpochMs = expiresAt,
+                                )
+                                mainHandler.post {
+                                    sessionState.value = auth
+                                    state = state.copy(
+                                        session = auth,
+                                        statusDetail = "Session refreshed (rotation applied).",
+                                    )
+                                }
+                                "Session refreshed."
+                            }
+                        } catch (ex: Exception) {
+                            "Refresh unreachable: ${ex.message ?: ex.javaClass.simpleName}"
+                        }
+                        mainHandler.post {
+                            if (result.startsWith("Refresh rejected") ||
+                                result.startsWith("Refresh unreachable")
+                            ) {
+                                state = state.copy(statusDetail = result)
+                            }
+                        }
+                    }
+                }) { Text(text = "Refresh session") }
+                Button(onClick = {
+                    // C-021 logout: revoke server-side, wipe encrypted session.
+                    val current = activeSession
+                    networkExecutor.execute {
+                        runCatching {
+                            TriApiClient(current.apiBaseUrl).logout(current.bearerToken)
+                        }
+                    }
                     SecureSessionStore(appContext).clear()
+                    appContext.getSharedPreferences("tri_session_meta", android.content.Context.MODE_PRIVATE)
+                        .edit().clear().apply()
                     sessionState.value = TriSessionState.Unauthenticated
                     state = state.copy(
                         session = TriSessionState.Unauthenticated,
@@ -228,6 +285,69 @@ fun TriShell(
                 }) { Text(text = "Log out") }
             }
 
+            if (activeSession == null) {
+                TriLoginForm(
+                    onLogin = { apiBaseUrl, workspaceId, email, password ->
+                        state = state.copy(statusDetail = "Logging in (fail-closed)...")
+                        networkExecutor.execute {
+                            val result = try {
+                                val client = TriApiClient(apiBaseUrl)
+                                val (status, body) = client.login(email, password)
+                                val parsed = if (status in 200..299) {
+                                    TriSessionLogic.parseLoginResponse(body)
+                                } else {
+                                    null
+                                }
+                                if (parsed == null) {
+                                    "Login rejected (HTTP $status). Owner session required (fail-closed)."
+                                } else {
+                                    val expiresAt = TriSessionLogic.expiresAtEpochMs(
+                                        parsed, System.currentTimeMillis(),
+                                    )
+                                    SecureSessionStore(appContext).save(parsed.token, expiresAt)
+                                    appContext.getSharedPreferences("tri_session_meta", android.content.Context.MODE_PRIVATE)
+                                        .edit()
+                                        .putString("workspace_id", workspaceId)
+                                        .putString("workspace_name", workspaceId)
+                                        .putString("api_base_url", apiBaseUrl)
+                                        .putString("user_id", parsed.userId)
+                                        .putLong("expires_at_epoch_ms", expiresAt)
+                                        .apply()
+                                    // C-015: register stored FCM token now that a
+                                    // session exists (hash-only on the server).
+                                    TriPushRegistrar.storedToken(appContext)?.let { fcm ->
+                                        runCatching { client.registerPushToken(parsed.token, fcm) }
+                                    }
+                                    TriSyncScheduler.enqueue(appContext, apiBaseUrl)
+                                    mainHandler.post {
+                                        val auth = TriSessionState.Authenticated(
+                                            userId = parsed.userId,
+                                            activeWorkspaceId = workspaceId,
+                                            activeWorkspaceName = workspaceId,
+                                            bearerToken = parsed.token,
+                                            apiBaseUrl = apiBaseUrl,
+                                            expiresAtEpochMs = expiresAt,
+                                        )
+                                        sessionState.value = auth
+                                        state = state.copy(
+                                            session = auth,
+                                            statusDetail = "Owner session active. Push registration attempted if FCM configured.",
+                                        )
+                                    }
+                                    "Owner session active."
+                                }
+                            } catch (ex: Exception) {
+                                "Login unreachable: ${ex.message ?: ex.javaClass.simpleName} (fail-closed)."
+                            }
+                            mainHandler.post {
+                                if (state.session !is TriSessionState.Authenticated) {
+                                    state = state.copy(statusDetail = result)
+                                }
+                            }
+                        }
+                    },
+                )
+            }
             TriDestinationContent(
                 state = state,
                 onRequestAction = { actionLabel ->
@@ -282,5 +402,44 @@ fun TriShell(
                 },
             )
         }
+    }
+}
+
+/** C-015 login form: persists encrypted session + meta so biometric unlock works. */
+@Composable
+fun TriLoginForm(onLogin: (String, String, String, String) -> Unit) {
+    var apiBaseUrl by remember { mutableStateOf("https://trinityai.studio") }
+    var workspaceId by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = apiBaseUrl, onValueChange = { apiBaseUrl = it },
+            label = { Text("API base URL (https)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = workspaceId, onValueChange = { workspaceId = it },
+            label = { Text("Workspace ID") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = email, onValueChange = { email = it },
+            label = { Text("Owner email") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = password, onValueChange = { password = it },
+            label = { Text("Owner password") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = {
+                onLogin(apiBaseUrl.trim(), workspaceId.trim(), email.trim(), password)
+                password = ""
+            },
+            enabled = workspaceId.isNotBlank() && email.isNotBlank() && password.isNotBlank(),
+        ) { Text(text = "Log in") }
     }
 }

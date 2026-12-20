@@ -57,6 +57,31 @@ class TriApiClient(private val baseUrl: String) {
         return obj.toString()
     }
 
+    /** C-021 refresh with rotation: old token is revoked server-side. */
+    fun refreshSession(bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/auth/refresh", bearerToken, "{}")
+
+    /** C-021 logout: revokes token + push tokens server-side. */
+    fun logout(bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/auth/logout", bearerToken, "{}")
+
+    /** C-021 visible session state (user + expiry). */
+    fun fetchSession(bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/auth/session", bearerToken, null)
+
+    /** C-015 register FCM token (server stores hash only; sending uncommissioned). */
+    fun registerPushToken(bearerToken: String, fcmToken: String): Pair<Int, String> =
+        request(
+            "POST", "/v1/devices/push-token", bearerToken,
+            json("platform" to "android", "token" to fcmToken),
+        )
+
+    fun revokePushToken(bearerToken: String, fcmToken: String): Pair<Int, String> =
+        request(
+            "DELETE", "/v1/devices/push-token", bearerToken,
+            json("token" to fcmToken),
+        )
+
     fun fetchApexBriefing(workspaceId: String, bearerToken: String, language: String = "es"): Pair<Int, String> =
         request(
             method = "GET",

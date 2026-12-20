@@ -1,5 +1,4 @@
 import type { Server } from "node:http";
-import { z } from "zod";
 import type { AppConfig } from "./config/env.js";
 import type { DatabaseClient } from "./db/types.js";
 import { createCoreRoutes } from "./http/routes.js";
@@ -7,7 +6,7 @@ import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
 import { UniversalAgentManager } from "./modules/agent-manager/agent-manager.js";
 import { SlashCommandEngine } from "./modules/agent-manager/slash-commands.js";
-import { AgentManifestRegistry } from "./modules/agents/agent-registry.js";
+import { AgentManifestRegistry, createFullAgentRegistry } from "./modules/agents/agent-registry.js";
 import {
   AgentEvaluationRunner,
   SpecialistDelegationService,
@@ -19,13 +18,15 @@ import { CapabilityStoreService } from "./modules/capabilities/capability-store.
 import { CinemaService } from "./modules/cinema/cinema-service.js";
 import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.js";
 import { DesignShowroomService } from "./modules/commerce/design-showroom.js";
+import { OmniRouteVisionAdapter } from "./modules/commerce/vision-adapter.js";
+import { PushTokenService } from "./modules/push/push-token-service.js";
 import { UnifiedCommercialOsService } from "./modules/commerce/unified-commercial-os.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
 import { FinancialGovernor } from "./modules/financial/financial-governor.js";
 import { FeatureFlagService } from "./modules/flags/feature-flags.js";
 import { GovernanceService } from "./modules/governance/governance-service.js";
-import { HermesRouter, WebhookHermesTransport, type HermesTransportAdapter } from "./modules/hermes/hermes-router.js";
+import { HermesRouter, HttpChannelHermesTransport, WebhookHermesTransport, type HermesTransportAdapter } from "./modules/hermes/hermes-router.js";
 import { HermesSessionService } from "./modules/hermes/hermes-session-service.js";
 import {
   ApifyHttpAdapter,
@@ -56,7 +57,7 @@ import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { UniversalPlatformOpsService } from "./modules/platform/universal-platform-ops.js";
 import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluator.js";
 import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol.js";
-import { NeokensHttpAdapter, OmniRouteHttpAdapter } from "./modules/providers/http-adapters.js";
+import { ClaudeHttpAdapter, NeokensHttpAdapter, OmniRouteHttpAdapter, OpenAiCompatibleHttpAdapter } from "./modules/providers/http-adapters.js";
 import { CanonicalModelGateway, parseVerifiedModelCatalog } from "./modules/providers/model-gateway.js";
 import { GovernedAgentRuntime } from "./modules/agents/agent-runtime.js";
 import { registerGovernedTools } from "./modules/agents/governed-tools.js";
@@ -112,6 +113,8 @@ export interface BuiltApiApplication {
     outboxSink: (event: { eventId: string; workspaceId: string; eventType: string; payload: Record<string, unknown> }) => Promise<void>;
     omnirouteAdapter: OmniRouteHttpAdapter;
     neokensAdapter: NeokensHttpAdapter;
+    openaiAdapter: OpenAiCompatibleHttpAdapter;
+    claudeAdapter: ClaudeHttpAdapter;
     integrity: SystemIntegrityEngine;
     revenue: RevenueIntelligenceEngine;
     apex: ApexExecutiveEngine;
@@ -125,6 +128,7 @@ export interface BuiltApiApplication {
     goalAutonomy: GoalAndAutonomyEngine;
     unifiedCommercial: UnifiedCommercialOsService;
     designShowroom: DesignShowroomService;
+    pushTokens: PushTokenService;
     wealthExpansion: WealthAndExpansionService;
     platformOps: UniversalPlatformOpsService;
     integrations: {
@@ -150,7 +154,7 @@ export function buildApiApplication(deps: {
   logger: Logger;
   transports?: readonly HermesTransportAdapter[];
   /** Integrator env additions (see report): verified catalogs / worker / webhook. */
-  verifiedCatalogs?: { omniroute?: string; neokens?: string };
+  verifiedCatalogs?: { omniroute?: string; neokens?: string; openai?: string; claude?: string };
   workerUrl?: string;
   hermesWebhookUrl?: string;
   outboxSinkUrl?: string;
@@ -170,18 +174,26 @@ export function buildApiApplication(deps: {
   );
   const outbox = new EventOutboxService(deps.db, { logger: deps.logger });
   const nexus = new NexusOrchestrator(deps.db, financial, outbox);
-  const hermesWebhookUrl = deps.hermesWebhookUrl ?? extraConfig.HERMES_WEBHOOK_URL;
+  const emergency = new EmergencyControlsService(deps.db);
+  const governance = new GovernanceService(deps.db, workspaces, outbox);
+  const hermesSessions = new HermesSessionService(deps.db, workspaces);
+  const hermesWebhookUrl = deps.hermesWebhookUrl ?? deps.config.HERMES_WEBHOOK_URL;
+  const hermesSecret = deps.config.INTERNAL_WORKER_SECRET
+    ? { secret: deps.config.INTERNAL_WORKER_SECRET } : {};
   const hermes = new HermesRouter(deps.db, {
+    governance, outbox, sessions: hermesSessions,
     transports: [
       ...(deps.transports ?? []),
       ...(hermesWebhookUrl
-        ? [new WebhookHermesTransport({ url: hermesWebhookUrl,
-            ...(deps.config.INTERNAL_WORKER_SECRET ? { secret: deps.config.INTERNAL_WORKER_SECRET } : {}) })]
-        : []),
+        ? [new WebhookHermesTransport({ url: hermesWebhookUrl, ...hermesSecret })] : []),
+      ...(deps.config.HERMES_EMAIL_WEBHOOK_URL
+        ? [new HttpChannelHermesTransport("email", { url: deps.config.HERMES_EMAIL_WEBHOOK_URL, ...hermesSecret })] : []),
+      ...(deps.config.HERMES_SMS_WEBHOOK_URL
+        ? [new HttpChannelHermesTransport("sms", { url: deps.config.HERMES_SMS_WEBHOOK_URL, ...hermesSecret })] : []),
+      ...(deps.config.HERMES_PUSH_WEBHOOK_URL
+        ? [new HttpChannelHermesTransport("push", { url: deps.config.HERMES_PUSH_WEBHOOK_URL, ...hermesSecret })] : []),
     ],
   });
-  const emergency = new EmergencyControlsService(deps.db);
-  const governance = new GovernanceService(deps.db, workspaces, outbox);
   const toolGateway = new ToolGateway({ workspaces, financial, emergency, db: deps.db, logger: deps.logger, governance });
   const memory = new ScopedMemoryService(deps.db, workspaces);
   const missions = new MissionAndSentinelEngine(deps.db, workspaces, outbox);
@@ -191,9 +203,9 @@ export function buildApiApplication(deps: {
     providerSecrets: WebhookGateway.providerSecretsFromEnv(
       deps.config as unknown as Record<string, string | undefined>),
   });
-  const agents = new AgentManifestRegistry();
+  // B-001: core + 15 commercial specialist manifests (20 agents).
+  const agents = createFullAgentRegistry();
   const assets = new PrivateAssetService(deps.db, workspaces);
-  const hermesSessions = new HermesSessionService(deps.db, workspaces);
   const skills = new SkillRegistryService(deps.db, workspaces, agents);
   const mcpServers = new McpServerRegistry(deps.db);
   const documents = new DocumentIngestionService(deps.db, workspaces);
@@ -203,12 +215,13 @@ export function buildApiApplication(deps: {
     financial,
     emergency,
   });
+  const omniVerifiedModels = parseVerifiedModelCatalog(
+    deps.verifiedCatalogs?.omniroute ?? extraConfig.OMNIROUTE_VERIFIED_MODELS_JSON, "omniroute");
   const omnirouteAdapter = new OmniRouteHttpAdapter({
     ...(deps.config.OMNIROUTE_BASE_URL ? { baseUrl: deps.config.OMNIROUTE_BASE_URL } : {}),
     ...(deps.config.OMNIROUTE_API_KEY ? { apiKey: deps.config.OMNIROUTE_API_KEY } : {}),
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
-    verifiedModels: parseVerifiedModelCatalog(
-      deps.verifiedCatalogs?.omniroute ?? extraConfig.OMNIROUTE_VERIFIED_MODELS_JSON, "omniroute"),
+    verifiedModels: omniVerifiedModels,
   });
   const neokensAdapter = new NeokensHttpAdapter({
     ...(deps.config.NEOKENS_BASE_URL ? { baseUrl: deps.config.NEOKENS_BASE_URL } : {}),
@@ -217,6 +230,21 @@ export function buildApiApplication(deps: {
     timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
     verifiedModels: parseVerifiedModelCatalog(
       deps.verifiedCatalogs?.neokens ?? extraConfig.NEOKENS_VERIFIED_MODELS_JSON, "neokens"),
+  });
+  const openaiAdapter = new OpenAiCompatibleHttpAdapter({
+    provider: "openai",
+    ...(deps.config.OPENAI_BASE_URL ? { baseUrl: deps.config.OPENAI_BASE_URL } : {}),
+    ...(deps.config.OPENAI_API_KEY ? { apiKey: deps.config.OPENAI_API_KEY } : {}),
+    timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    verifiedModels: parseVerifiedModelCatalog(
+      deps.verifiedCatalogs?.openai ?? deps.config.OPENAI_VERIFIED_MODELS_JSON, "openai"),
+  });
+  const claudeAdapter = new ClaudeHttpAdapter({
+    ...(deps.config.ANTHROPIC_BASE_URL ? { baseUrl: deps.config.ANTHROPIC_BASE_URL } : {}),
+    ...(deps.config.ANTHROPIC_API_KEY ? { apiKey: deps.config.ANTHROPIC_API_KEY } : {}),
+    timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+    verifiedModels: parseVerifiedModelCatalog(
+      deps.verifiedCatalogs?.claude ?? deps.config.ANTHROPIC_VERIFIED_MODELS_JSON, "claude"),
   });
   const modelGateway = new CanonicalModelGateway({
     financial, emergency, logger: deps.logger,
@@ -245,6 +273,12 @@ export function buildApiApplication(deps: {
   }
   if (neokensAdapter.isConfigured()) {
     modelGateway.registerAdapter(neokensAdapter);
+  }
+  if (openaiAdapter.isConfigured()) {
+    modelGateway.registerAdapter(openaiAdapter);
+  }
+  if (claudeAdapter.isConfigured()) {
+    modelGateway.registerAdapter(claudeAdapter);
   }
   const integrity = new SystemIntegrityEngine({
     db: deps.db,
@@ -412,117 +446,46 @@ export function buildApiApplication(deps: {
     workspaces,
     outbox,
   });
+  // C-014: concrete vision adapter, wired only for an operator-verified
+  // FREE vision model (paid vision needs budget reservation first — no
+  // silent spend). Otherwise undefined = fail-closed 503, never faked.
+  const visionModel = omniVerifiedModels.find(
+    (m) => m.catalogueVerified && m.supportsVision && m.verifiedFree);
+  const visionAdapter = visionModel && deps.config.OMNIROUTE_BASE_URL && deps.config.OMNIROUTE_API_KEY
+    ? new OmniRouteVisionAdapter({
+        baseUrl: deps.config.OMNIROUTE_BASE_URL,
+        apiKey: deps.config.OMNIROUTE_API_KEY,
+        modelId: visionModel.modelId,
+        timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
+      })
+    : undefined;
   const designShowroom = new DesignShowroomService({
     db: deps.db,
     workspaces,
     outbox,
     unifiedCommercial,
     commerce,
+    ...(visionAdapter ? { visionProvider: visionAdapter } : {}),
   });
+  const pushTokens = new PushTokenService(deps.db);
   const platformOps = new UniversalPlatformOpsService({
     db: deps.db,
     workspaces,
   });
 
-  // B-001: registered governed tools (real services; unregistered = blocked).
-  toolGateway.register({
-    toolId: "memory.query", description: "Hybrid memory retrieval (lexical labeled / embedding)",
-    requiredRole: "viewer", estimatedMaxCostCents: 0, requiresApproval: false,
-    inputSchema: z.object({ query: z.string().min(1), limit: z.number().int().min(1).max(50).optional() }),
-    outputSchema: z.object({ results: z.array(z.object({ id: z.string(), content: z.string(), score: z.number(), retrievalMode: z.string() })) }),
-    execute: async (input, ctx) => {
-      const results = await memory.semanticRetrieve({
-        workspaceId: ctx.workspaceId, actorUserId: ctx.actorUserId,
-        query: input.query, limit: input.limit ?? 10, allowLexicalFallback: true,
-      });
-      return { output: { results: results.map((r) => ({ id: r.record.id, content: r.record.content, score: r.score, retrievalMode: r.retrievalMode })) }, actualCostCents: 0 };
-    },
-  });
-  toolGateway.register({
-    toolId: "memory.store", description: "Store scoped memory (approval-gated)",
-    requiredRole: "member", estimatedMaxCostCents: 0, requiresApproval: true,
-    inputSchema: z.object({ content: z.string().min(1), category: z.enum(["executive", "personal", "business", "project", "episodic", "semantic", "procedural", "creative", "technical", "commercial", "financial"]).default("semantic") }),
-    outputSchema: z.object({ id: z.string() }),
-    execute: async (input, ctx) => {
-      const record = await memory.store({
-        workspaceId: ctx.workspaceId, actorUserId: ctx.actorUserId,
-        category: input.category ?? "semantic", epistemicType: "verified_fact",
-        provenance: `agent_tool:${ctx.idempotencyKey}`, confidence: 0.9,
-        sensitivity: "internal", content: input.content,
-      });
-      return { output: { id: record.id }, actualCostCents: 0 };
-    },
-  });
-  toolGateway.register({
-    toolId: "nexus.job.submit", description: "Submit bounded NEXUS job",
-    requiredRole: "member", estimatedMaxCostCents: 0, requiresApproval: false,
-    inputSchema: z.object({ jobType: z.string().min(1), payload: z.record(z.unknown()).default({}) }),
-    outputSchema: z.object({ jobId: z.string(), status: z.string() }),
-    execute: async (input, ctx) => {
-      const job = await nexus.submitJob({
-        workspaceId: ctx.workspaceId, jobType: input.jobType,
-        idempotencyKey: ctx.idempotencyKey, payload: input.payload ?? {}, estimatedCostCents: 0,
-      });
-      return { output: { jobId: job.id, status: job.status }, actualCostCents: 0 };
-    },
-  });
-  toolGateway.register({
-    toolId: "mission.propose", description: "Propose mission as NEXUS job (no execution)",
-    requiredRole: "member", estimatedMaxCostCents: 0, requiresApproval: false,
-    inputSchema: z.object({ title: z.string().min(1), rationale: z.string().default("") }),
-    outputSchema: z.object({ jobId: z.string(), status: z.string() }),
-    execute: async (input, ctx) => {
-      const job = await nexus.submitJob({
-        workspaceId: ctx.workspaceId, jobType: "apex.morning_briefing",
-        idempotencyKey: ctx.idempotencyKey,
-        payload: { proposedMission: input.title, rationale: input.rationale },
-        estimatedCostCents: 0,
-      });
-      return { output: { jobId: job.id, status: "proposed_not_executed" }, actualCostCents: 0 };
-    },
-  });
-  toolGateway.register({
-    toolId: "briefing.prepare", description: "APEX briefing from real state",
-    requiredRole: "owner", estimatedMaxCostCents: 0, requiresApproval: false,
-    inputSchema: z.object({ briefingType: z.enum(["morning", "end_of_day"]).default("morning") }),
-    outputSchema: z.object({ executiveSummary: z.string(), alerts: z.number() }),
-    execute: async (input, ctx) => {
-      const briefing = await apex.generateBriefing({
-        workspaceId: ctx.workspaceId, actorUserId: ctx.actorUserId, briefingType: input.briefingType ?? "morning",
-      });
-      return { output: { executiveSummary: briefing.executiveSummary, alerts: briefing.alerts.length }, actualCostCents: 0 };
-    },
-  });
-  toolGateway.register({
-    toolId: "finance.pnl.compute", description: "Verified P&L from ledger",
-    requiredRole: "viewer", estimatedMaxCostCents: 0, requiresApproval: false,
-    inputSchema: z.object({}),
-    outputSchema: z.object({ collectedRevenueCents: z.number(), netProfitCents: z.number() }),
-    execute: async (_input, ctx) => {
-      const pnl = await commerce.computeVerifiedProfitLoss(ctx.workspaceId);
-      return { output: { collectedRevenueCents: pnl.collectedRevenueCents, netProfitCents: pnl.netProfitCents }, actualCostCents: 0 };
-    },
-  });
-  toolGateway.register({
-    toolId: "sentinel.inspect", description: "Prepare evidence hash (not independent certification)",
-    requiredRole: "viewer", estimatedMaxCostCents: 0, requiresApproval: false,
-    inputSchema: z.object({ targetRef: z.string().min(1) }),
-    outputSchema: z.object({ status: z.string(), targetRef: z.string() }),
-    execute: async (input, ctx) => {
-      const job = await nexus.submitJob({
-        workspaceId: ctx.workspaceId, jobType: "sentinel.integrity_audit",
-        idempotencyKey: ctx.idempotencyKey, payload: { targetRef: input.targetRef },
-        estimatedCostCents: 0,
-      });
-      return { output: { status: `queued:${job.id}:requires_independent_sentinel`, targetRef: input.targetRef }, actualCostCents: 0 };
-    },
-  });
-  registerGovernedTools(toolGateway, { db: deps.db, memory, nexus, apex, commerce, financial });
+  // B-001: single canonical governed-tool registration (core + commercial)
+  // backed by real services; unconfigured backings stay blocked in readiness.
+  registerGovernedTools(toolGateway, { db: deps.db, memory, nexus, apex, commerce, financial,
+    acquisition, cinema, ghlSync, apify: integrations.apify, skillFactory });
   // Non-blocking catalog verification: fail-closed inside gateway if discovery
   // is unavailable; startup must not depend on live providers.
   void modelGateway.verifyCatalogAgainstDiscovery().catch(() => undefined);
   const agentRuntime = new GovernedAgentRuntime({
     agents, tools: toolGateway, gateway: modelGateway, db: deps.db, logger: deps.logger,
+    workspaces,
+    checkpoint: async ({ workspaceId, actorUserId, sessionId, turn }) => {
+      await hermesSessions.checkpointSession({ sessionId, workspaceId, actorUserId, turn });
+    },
     promptHints: async (workspaceId, actorUserId) =>
       (await learning.getActiveAdjustments({ workspaceId, actorUserId }).catch(() => []))
         .filter((a) => a.kind === "prompt_hint").map((a) => a.value),
@@ -590,6 +553,9 @@ export function buildApiApplication(deps: {
     slashCommands,
     omnirouteAdapter,
     neokensAdapter,
+    agentRuntime,
+    modelGateway,
+    toolGateway,
     integrity,
     revenue,
     apex,
@@ -603,6 +569,7 @@ export function buildApiApplication(deps: {
     goalAutonomy,
     unifiedCommercial,
     designShowroom,
+    pushTokens,
     wealthExpansion,
     platformOps,
     integrations,
@@ -654,6 +621,8 @@ export function buildApiApplication(deps: {
       outboxSink,
       omnirouteAdapter,
       neokensAdapter,
+      openaiAdapter,
+      claudeAdapter,
       integrity,
       revenue,
       apex,
@@ -667,6 +636,7 @@ export function buildApiApplication(deps: {
       goalAutonomy,
       unifiedCommercial,
       designShowroom,
+      pushTokens,
       wealthExpansion,
       platformOps,
       integrations,

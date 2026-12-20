@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 
 /**
  * D-008 observability: in-process RED metrics (Rate/Errors/Duration),
@@ -28,6 +28,7 @@ export interface MetricsSnapshot {
   totalErrors: number;
   errorRate: number;
   routes: RouteMetrics[];
+  counters: Record<string, number>;
 }
 
 /** Collapse ids/uuids/numbers in a path so metric cardinality stays bounded. */
@@ -48,6 +49,22 @@ const MAX_ROUTE_SERIES = 500;
 export class MetricsRegistry {
   private readonly startedAtMs = Date.now();
   private readonly series = new Map<string, RouteMetrics>();
+  private readonly counters = new Map<string, number>();
+
+  /** Bounded-cardinality named counter (rate-limit/alert outcomes, D-008). */
+  recordCounter(name: string, labels: Record<string, string> = {}, by = 1): void {
+    const labelText = Object.entries(labels).sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}="${v.replace(/[^A-Za-z0-9_.-]/g, "_")}"`).join(",");
+    const key = labelText ? `${name}{${labelText}}` : name;
+    if (!this.counters.has(key) && this.counters.size >= 200) return;
+    this.counters.set(key, (this.counters.get(key) ?? 0) + by);
+  }
+
+  counterValue(name: string, labels: Record<string, string> = {}): number {
+    const labelText = Object.entries(labels).sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}="${v.replace(/[^A-Za-z0-9_.-]/g, "_")}"`).join(",");
+    return this.counters.get(labelText ? `${name}{${labelText}}` : name) ?? 0;
+  }
 
   record(method: string, path: string, statusCode: number, durationMs: number): void {
     const route = normalizeRoutePath(path);
@@ -85,6 +102,7 @@ export class MetricsRegistry {
       totalErrors,
       errorRate: totalRequests === 0 ? 0 : totalErrors / totalRequests,
       routes,
+      counters: Object.fromEntries([...this.counters.entries()].sort(([a], [b]) => a.localeCompare(b))),
     };
   }
 
@@ -125,6 +143,9 @@ export class MetricsRegistry {
       });
       cumulative += r.buckets[DURATION_BUCKETS_MS.length] ?? 0;
       lines.push(`triapp_http_request_duration_ms_bucket{${labels},le="+Inf"} ${cumulative}`);
+    }
+    for (const [key, value] of [...this.counters.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      lines.push(`${key} ${value}`);
     }
     lines.push("# HELP triapp_uptime_seconds Process uptime");
     lines.push("# TYPE triapp_uptime_seconds gauge");
@@ -239,26 +260,78 @@ export function evaluateAlerts(input: {
 }
 
 /**
- * POST alerts to the owner-configured webhook. Fail-soft by design: alerting
- * must never break request handling. Returns delivery status for logging.
- * No webhook configured => "not_configured" (never a fake success).
+ * POST alerts to the owner-configured webhook. Fail-closed sink (D-008):
+ * only https URLs are accepted (http allowed solely for loopback test
+ * receivers), an optional HMAC-SHA256 signature header is sent when a
+ * signing secret is configured, and every non-delivery is reported as
+ * "not_configured"/"failed" — never a fake success. Alerting must still
+ * never break request handling, so transport errors return "failed".
  */
+export function isAllowedAlertWebhookUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "https:") return true;
+    return url.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export async function dispatchAlertHook(
   alerts: readonly Alert[],
   webhookUrl: string | undefined,
   fetchImpl: typeof fetch = fetch,
+  signingSecret?: string,
 ): Promise<"delivered" | "not_configured" | "failed" | "no_alerts"> {
   if (alerts.length === 0) return "no_alerts";
   if (!webhookUrl?.trim()) return "not_configured";
+  if (!isAllowedAlertWebhookUrl(webhookUrl.trim())) return "failed";
+  const body = JSON.stringify({ source: "triapp-api", alerts, firedAt: new Date().toISOString() });
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (signingSecret?.trim()) {
+    headers["X-Triapp-Alert-Signature"] =
+      `sha256=${createHmac("sha256", signingSecret.trim()).update(body).digest("hex")}`;
+  }
   try {
     const res = await fetchImpl(webhookUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source: "triapp-api", alerts, firedAt: new Date().toISOString() }),
+      headers,
+      body,
       signal: AbortSignal.timeout(5000),
     });
     return res.ok ? "delivered" : "failed";
   } catch {
     return "failed";
+  }
+}
+
+/**
+ * Cooldown/dedupe wrapper: the same alert name is dispatched at most once
+ * per cooldown window, so a sustained incident pages once per window
+ * instead of once per 5xx. State is intentionally in-process (alerting
+ * dedupe, not a correctness boundary) and labeled as such.
+ */
+export class AlertDispatcher {
+  private readonly lastSentMs = new Map<string, number>();
+  public constructor(
+    private readonly webhookUrl: string | undefined,
+    private readonly cooldownMs = 15 * 60_000,
+    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly signingSecret?: string,
+  ) {}
+
+  async dispatch(
+    alerts: readonly Alert[], nowMs: number = Date.now(),
+  ): Promise<"delivered" | "not_configured" | "failed" | "no_alerts" | "suppressed"> {
+    const fresh = alerts.filter(
+      (a) => nowMs - (this.lastSentMs.get(a.name) ?? -Infinity) >= this.cooldownMs,
+    );
+    if (fresh.length === 0) return alerts.length === 0 ? "no_alerts" : "suppressed";
+    const status = await dispatchAlertHook(fresh, this.webhookUrl, this.fetchImpl, this.signingSecret);
+    if (status === "delivered") {
+      for (const a of fresh) this.lastSentMs.set(a.name, nowMs);
+    }
+    return status;
   }
 }

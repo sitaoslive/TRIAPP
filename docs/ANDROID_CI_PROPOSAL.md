@@ -17,7 +17,7 @@
   (AGP 8.7.3), JDK 17, Android SDK platform 35 + build-tools.
 - No `google-services.json`, no signing config, no Play distribution.
   FCM is fail-closed (`UNAVAILABLE_NO_GOOGLE_SERVICES`) until the owner
-  supplies Firebase config. Push token has no server registration endpoint yet.
+  supplies Firebase config. Push token server registry exists (C-015 phase-3: `POST/GET/DELETE /v1/devices/push-token`, hash-only storage, `registered_hash_only`); sending remains uncommissioned without Firebase config + encrypted token store.
 - Local compile attempt (PHASE2 batch 5): Temurin JDK 17 + Android SDK
   platform 35/build-tools 35.0.0 + Gradle 8.11.1 were installed into the
   workspace toolchain (`hidden_files/toolchain`, outside the repo), but the
@@ -69,12 +69,13 @@ Example job delta (illustrative, not applied):
 
 1. Firebase project → `google-services.json` into `apps/android/app/`
    (decide commit vs CI secret) + apply google-services Gradle plugin.
-2. Server endpoint to register/rotate FCM device tokens (backend batch;
-   client currently stores token locally only).
+2. ~~Server endpoint to register/rotate FCM device tokens~~ Done phase-3
+   (hash-only). Remaining: encrypted-at-rest token store + FCM sender.
 3. Server-side `Idempotency-Key` dedupe for `POST /v1/jarvis/command`
    (client already sends the header; body schema is strict).
-4. Login UI wiring that persists session meta (`tri_session_meta`) after
-   `/v1/auth/login`, so biometric unlock has a session to unlock.
+4. ~~Login UI wiring persisting session meta~~ Done phase-3 (`TriLoginForm`
+   -> Keystore session + `tri_session_meta` + FCM registration + refresh/
+   logout). Device verification still owner-gated.
 5. Signed release build + install on the owner Samsung; acceptance:
    widget visible/actions work, queued command survives reboot and applies
    once, biometric unlock/lock, push received. Record evidence with date,

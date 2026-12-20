@@ -1,0 +1,65 @@
+-- ============================================================================
+-- A-010 CONTRACT STEP — GATED, OWNER-ONLY, NOT A MIGRATION.
+-- This file lives outside supabase/migrations/ on purpose: nothing in CI,
+-- deploy, or the app ever executes it. It drops the legacy public.* mirrors
+-- of triapp.* tables ONLY when every guard below passes in one transaction:
+--   1. session flag triapp.owner_drop_approved = 'DROP_PUBLIC_DUPLICATES'
+--      (set explicitly by the owner in the same session, e.g.
+--       SET triapp.owner_drop_approved = 'DROP_PUBLIC_DUPLICATES';)
+--   2. scripts/public-duplicate-reconcile.mjs reported reconciled_empty
+--      (re-verified here: every legacy mirror must contain 0 rows)
+--   3. a fresh verified DB backup exists (docs/BACKUP_AND_RECOVERY.md)
+-- Any guard failure raises and rolls back: zero tables dropped.
+-- Rollback after execution = restore from that backup (D-010/D-011).
+-- expand-contract: contract-approved A-010 legacy public mirrors, owner-gated
+-- ============================================================================
+
+BEGIN;
+
+DO $$
+DECLARE
+  tbl record;
+  legacy_rows bigint;
+  dropped integer := 0;
+BEGIN
+  IF current_setting('triapp.owner_drop_approved', true) IS DISTINCT FROM 'DROP_PUBLIC_DUPLICATES' THEN
+    RAISE EXCEPTION 'A-010 gate closed: set triapp.owner_drop_approved = ''DROP_PUBLIC_DUPLICATES'' in this session (owner only)';
+  END IF;
+
+  -- Guard 2 first (no drops yet): every mirror must be empty.
+  FOR tbl IN
+    SELECT c.relname AS table_name
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'r'
+      AND EXISTS (
+        SELECT 1 FROM pg_class c2
+        JOIN pg_namespace n2 ON n2.oid = c2.relnamespace
+        WHERE n2.nspname = 'triapp' AND c2.relname = c.relname AND c2.relkind = 'r'
+      )
+  LOOP
+    EXECUTE format('SELECT count(*) FROM public.%I', tbl.table_name) INTO legacy_rows;
+    IF legacy_rows > 0 THEN
+      RAISE EXCEPTION 'A-010 gate closed: public.% still holds % row(s); reconcile/migrate first', tbl.table_name, legacy_rows;
+    END IF;
+  END LOOP;
+
+  FOR tbl IN
+    SELECT c.relname AS table_name
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'r'
+      AND EXISTS (
+        SELECT 1 FROM pg_class c2
+        JOIN pg_namespace n2 ON n2.oid = c2.relnamespace
+        WHERE n2.nspname = 'triapp' AND c2.relname = c.relname AND c2.relkind = 'r'
+      )
+  LOOP
+    EXECUTE format('DROP TABLE public.%I', tbl.table_name);
+    dropped := dropped + 1;
+  END LOOP;
+
+  RAISE NOTICE 'A-010: % legacy public mirror(s) dropped under owner gate', dropped;
+END $$;
+
+COMMIT;

@@ -6,6 +6,17 @@ tagged yet; entries below are unreleased work on the remediation branch.
 
 ## Unreleased
 
+- Phase-3 partition C: concrete OmniRoute vision adapter (verified-free
+  model only, paid fail-closed) with EXIF/XMP/text metadata stripping,
+  PII-redacted notes, no-retention analysis contract, route-scoped photo
+  body limit; FCM device-token registry (hash-only, sending
+  uncommissioned) + Android login form/session meta/refresh/logout;
+  strong PII filter + sanitized LEX summary boundary; HttpOnly session
+  cookie + refresh rotation + logout revocation (web+Android); a11y/forms
+  (login form semantics, labels/ids, focus-visible, reduced motion);
+  docs-truth counts extended + generated certification; release-check
+  dry-run automation; journey tests split by domain.
+
 - Phase-2 ops batch: observability (/metrics, access log, traceparent,
   alert hooks), env manifest single source of truth, parse-based Render
   validation, DB backup/restore dry-run + checksum, expand/contract

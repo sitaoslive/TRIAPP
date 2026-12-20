@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
+import { clampPagination } from "../../db/pagination.js";
 import {
   AuthorizationError,
   ConflictError,
@@ -686,8 +687,11 @@ export class WealthAndExpansionService {
   public async listArtCollections(params: {
     workspaceId: string;
     actorUserId: string;
+    limit?: number;
+    offset?: number;
   }): Promise<ArtCollectionRecord[]> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const page = clampPagination(params.limit, params.offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -709,8 +713,8 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM art_collections WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
-      [params.workspaceId],
+      `SELECT id, workspace_id, title, tier, edition_size, physical_engineering_validated, manufacturable, resin_and_material_cents, printing_time_cents, failed_print_allowance_cents, post_processing_cents, finishing_cents, packaging_cents, shipping_and_insurance_cents, payment_fees_cents, returns_allowance_cents, target_price_cents, created_at, updated_at FROM art_collections WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT $2 OFFSET $3`,
+      [params.workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((row) => {
@@ -866,7 +870,7 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM venture_proposals WHERE id = $1 AND workspace_id = $2 LIMIT 1`,
+      `SELECT id, workspace_id, name, business_model, operating_stage, target_customer, problem_statement, estimated_unit_price_cents, estimated_unit_cost_cents, validation_budget_cents, gates_json, launch_approved, owner_approved_by, created_at, updated_at FROM venture_proposals WHERE id = $1 AND workspace_id = $2 LIMIT 1`,
       [params.ventureId, params.workspaceId],
     );
 
@@ -946,8 +950,11 @@ export class WealthAndExpansionService {
   public async listVentureProposals(params: {
     workspaceId: string;
     actorUserId: string;
+    limit?: number;
+    offset?: number;
   }): Promise<VentureProposalRecord[]> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const page = clampPagination(params.limit, params.offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -965,8 +972,8 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM venture_proposals WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
-      [params.workspaceId],
+      `SELECT id, workspace_id, name, business_model, operating_stage, target_customer, problem_statement, estimated_unit_price_cents, estimated_unit_cost_cents, validation_budget_cents, gates_json, launch_approved, owner_approved_by, created_at, updated_at FROM venture_proposals WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT $2 OFFSET $3`,
+      [params.workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((row) => ({
@@ -1070,8 +1077,11 @@ export class WealthAndExpansionService {
   public async listIdeas(params: {
     workspaceId: string;
     actorUserId: string;
+    limit?: number;
+    offset?: number;
   }): Promise<IdeaInboxRecord[]> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const page = clampPagination(params.limit, params.offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -1088,8 +1098,8 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM idea_inbox WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
-      [params.workspaceId],
+      `SELECT id, workspace_id, title, normalized_title, description, business_area, source_channel, priority, triage_status, attached_project_id, duplicate_of_id, created_by, created_at, updated_at FROM idea_inbox WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT $2 OFFSET $3`,
+      [params.workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((row) => ({
@@ -1191,8 +1201,11 @@ export class WealthAndExpansionService {
   public async listPlaybooks(params: {
     workspaceId: string;
     actorUserId: string;
+    limit?: number;
+    offset?: number;
   }): Promise<BusinessPlaybookRecord[]> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const page = clampPagination(params.limit, params.offset);
     const res = await this.db.query<{
       id: string;
       workspace_id: string;
@@ -1210,8 +1223,8 @@ export class WealthAndExpansionService {
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT * FROM business_playbooks WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT 200`,
-      [params.workspaceId],
+      `SELECT id, workspace_id, slug, title, category, version, preconditions_json, steps_json, estimated_cost_cents, risk_level, approval_required, success_criteria, validated, created_at, updated_at FROM business_playbooks WHERE workspace_id = $1 ORDER BY updated_at DESC LIMIT $2 OFFSET $3`,
+      [params.workspaceId, page.limit, page.offset],
     );
 
     return res.rows.map((row) => ({

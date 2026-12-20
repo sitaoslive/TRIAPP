@@ -547,3 +547,231 @@ export class NeokensHttpAdapter implements ModelProviderAdapter {
     };
   }
 }
+
+export interface DirectProviderAdapterConfig {
+  provider?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  timeoutMs?: number;
+  verifiedModels?: readonly VerifiedModelDescriptor[];
+  fetchImpl?: typeof fetch;
+  maxRetries?: number;
+  sleepImpl?: (ms: number) => Promise<void>;
+}
+
+/**
+ * B-002 direct OpenAI-compatible adapter (also usable for any operator-
+ * configured OpenAI-compatible endpoint). Fail-closed: no key, no verified
+ * catalog entry for the requested model, or malformed payload = no result.
+ * The catalog is operator-supplied; discovery only intersects it, the
+ * adapter never invents routable models.
+ */
+export class OpenAiCompatibleHttpAdapter implements ModelProviderAdapter {
+  public readonly provider: string;
+  private readonly baseUrl: string | undefined;
+  private readonly apiKey: string | undefined;
+  private readonly timeoutMs: number;
+  private models: readonly VerifiedModelDescriptor[];
+  private readonly fetchImpl: typeof fetch;
+  private readonly maxRetries: number;
+  private readonly sleepImpl: ((ms: number) => Promise<void>) | undefined;
+
+  public constructor(config: DirectProviderAdapterConfig) {
+    this.provider = (config.provider ?? "openai").trim() || "openai";
+    this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl, this.provider) : undefined;
+    this.apiKey = config.apiKey?.trim() || undefined;
+    this.timeoutMs = config.timeoutMs ?? 30_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+    this.maxRetries = config.maxRetries ?? 2;
+    this.sleepImpl = config.sleepImpl;
+    this.models = config.verifiedModels ?? [];
+  }
+
+  public isConfigured(): boolean { return Boolean(this.baseUrl && this.apiKey); }
+  public listVerifiedModels(): readonly VerifiedModelDescriptor[] { return this.models; }
+  public setVerifiedModels(models: readonly VerifiedModelDescriptor[]): void { this.models = models; }
+
+  private requireConfigured(): { baseUrl: string; apiKey: string } {
+    if (!this.baseUrl || !this.apiKey) {
+      throw new PolicyBlockedError(
+        `${this.provider} adapter is not configured (base URL / API key missing)`,
+        "TRANSPORT_UNCONFIGURED", 503);
+    }
+    return { baseUrl: this.baseUrl, apiKey: this.apiKey };
+  }
+
+  public async healthCheck(): Promise<{ healthy: boolean; reason?: string }> {
+    if (!this.isConfigured()) return { healthy: false, reason: `${this.provider} not configured` };
+    try {
+      const ids = await this.discoverModels();
+      return { healthy: ids.length > 0, ...(ids.length ? {} : { reason: "empty model discovery" }) };
+    } catch (error) {
+      return { healthy: false, reason: error instanceof Error ? error.message : "network error" };
+    }
+  }
+
+  public async discoverModels(): Promise<string[]> {
+    const { baseUrl, apiKey } = this.requireConfigured();
+    const response = await fetchWithBoundedRetry(this.fetchImpl, `${baseUrl}/models`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+    }, { timeoutMs: this.timeoutMs, maxRetries: this.maxRetries,
+      ...(this.sleepImpl ? { sleepImpl: this.sleepImpl } : {}) });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw classifyHttpFailure(this.provider, response.status, body.slice(0, 200));
+    }
+    const payload = await response.json() as { data?: Array<{ id?: string }> };
+    return (payload.data ?? []).map((m) => String(m.id ?? "")).filter(Boolean).slice(0, 500);
+  }
+
+  public async invoke(request: {
+    modelId: string; prompt: string; maxOutputTokens: number; idempotencyKey: string;
+  }): Promise<HttpProviderInvocationResult> {
+    const { baseUrl, apiKey } = this.requireConfigured();
+    const descriptor = this.models.find((m) => m.modelId === request.modelId && m.catalogueVerified);
+    if (!descriptor) {
+      throw new PolicyBlockedError(
+        `${this.provider} model "${request.modelId}" is not in the verified catalog; fail-closed`,
+        "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const response = await fetchWithBoundedRetry(this.fetchImpl, `${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json",
+        Accept: "application/json", "Idempotency-Key": request.idempotencyKey },
+      body: JSON.stringify({ model: request.modelId, max_tokens: request.maxOutputTokens,
+        messages: [{ role: "user", content: request.prompt }] }),
+    }, { timeoutMs: this.timeoutMs, maxRetries: this.maxRetries,
+      ...(this.sleepImpl ? { sleepImpl: this.sleepImpl } : {}) });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw classifyHttpFailure(this.provider, response.status, detail.slice(0, 240));
+    }
+    const payload = await response.json() as {
+      id?: string; choices?: Array<{ message?: { content?: string } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    const text = payload.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502,
+        message: `${this.provider} returned malformed/empty completion` });
+    }
+    const usage = { promptTokens: Number(payload.usage?.prompt_tokens ?? 0),
+      completionTokens: Number(payload.usage?.completion_tokens ?? 0) };
+    const settled = settleCost(response.headers.get(`x-${this.provider}-cost-cents`), descriptor, usage);
+    return { text, actualCostCents: settled.cents, costSource: settled.source,
+      usage: { ...usage, cachedReadTokens: 0, cachedWriteTokens: 0 },
+      providerRequestId: typeof payload.id === "string" ? payload.id : null };
+  }
+}
+
+/**
+ * B-002 direct Claude (Anthropic Messages) adapter. Same fail-closed
+ * catalog contract as the OpenAI-compatible adapter; distinct from the
+ * Neokens relay so each route's cost/budget identity stays separate.
+ */
+export class ClaudeHttpAdapter implements ModelProviderAdapter {
+  public readonly provider = "claude";
+  private readonly baseUrl: string | undefined;
+  private readonly apiKey: string | undefined;
+  private readonly timeoutMs: number;
+  private models: readonly VerifiedModelDescriptor[];
+  private readonly fetchImpl: typeof fetch;
+  private readonly maxRetries: number;
+  private readonly sleepImpl: ((ms: number) => Promise<void>) | undefined;
+
+  public constructor(config: Omit<DirectProviderAdapterConfig, "provider">) {
+    this.baseUrl = config.baseUrl ? normalizeBaseUrl(config.baseUrl, "claude") : undefined;
+    this.apiKey = config.apiKey?.trim() || undefined;
+    this.timeoutMs = config.timeoutMs ?? 45_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+    this.maxRetries = config.maxRetries ?? 2;
+    this.sleepImpl = config.sleepImpl;
+    this.models = config.verifiedModels ?? [];
+  }
+
+  public isConfigured(): boolean { return Boolean(this.baseUrl && this.apiKey); }
+  public listVerifiedModels(): readonly VerifiedModelDescriptor[] { return this.models; }
+  public setVerifiedModels(models: readonly VerifiedModelDescriptor[]): void { this.models = models; }
+
+  private requireConfigured(): { baseUrl: string; apiKey: string } {
+    if (!this.baseUrl || !this.apiKey) {
+      throw new PolicyBlockedError(
+        "claude adapter is not configured (ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY missing)",
+        "TRANSPORT_UNCONFIGURED", 503);
+    }
+    return { baseUrl: this.baseUrl, apiKey: this.apiKey };
+  }
+
+  private headers(apiKey: string): Record<string, string> {
+    return { "x-api-key": apiKey, "anthropic-version": "2023-06-01", Accept: "application/json" };
+  }
+
+  public async healthCheck(): Promise<{ healthy: boolean; reason?: string }> {
+    if (!this.isConfigured()) return { healthy: false, reason: "claude not configured" };
+    try {
+      const ids = await this.discoverModels();
+      return { healthy: ids.length > 0, ...(ids.length ? {} : { reason: "empty model discovery" }) };
+    } catch (error) {
+      return { healthy: false, reason: error instanceof Error ? error.message : "network error" };
+    }
+  }
+
+  public async discoverModels(): Promise<string[]> {
+    const { baseUrl, apiKey } = this.requireConfigured();
+    const response = await fetchWithBoundedRetry(this.fetchImpl, `${baseUrl}/models`, {
+      method: "GET", headers: this.headers(apiKey),
+    }, { timeoutMs: this.timeoutMs, maxRetries: this.maxRetries,
+      ...(this.sleepImpl ? { sleepImpl: this.sleepImpl } : {}) });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw classifyHttpFailure("claude", response.status, body.slice(0, 200));
+    }
+    const payload = await response.json() as { data?: Array<{ id?: string }> };
+    return (payload.data ?? []).map((m) => String(m.id ?? "")).filter(Boolean).slice(0, 500);
+  }
+
+  public async invoke(request: {
+    modelId: string; prompt: string; maxOutputTokens: number; idempotencyKey: string;
+  }): Promise<HttpProviderInvocationResult> {
+    const { baseUrl, apiKey } = this.requireConfigured();
+    const descriptor = this.models.find((m) => m.modelId === request.modelId && m.catalogueVerified);
+    if (!descriptor) {
+      throw new PolicyBlockedError(
+        `claude model "${request.modelId}" is not in the verified catalog; fail-closed`,
+        "TRANSPORT_UNCONFIGURED", 503);
+    }
+    const response = await fetchWithBoundedRetry(this.fetchImpl, `${baseUrl}/messages`, {
+      method: "POST",
+      headers: { ...this.headers(apiKey), "Content-Type": "application/json",
+        "Idempotency-Key": request.idempotencyKey },
+      body: JSON.stringify({ model: request.modelId, max_tokens: request.maxOutputTokens,
+        messages: [{ role: "user", content: request.prompt }] }),
+    }, { timeoutMs: this.timeoutMs, maxRetries: this.maxRetries,
+      ...(this.sleepImpl ? { sleepImpl: this.sleepImpl } : {}) });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw classifyHttpFailure("claude", response.status, detail.slice(0, 240));
+    }
+    const payload = await response.json() as {
+      id?: string; content?: Array<{ type?: string; text?: string }>;
+      usage?: { input_tokens?: number; output_tokens?: number;
+        cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+    };
+    const text = (payload.content ?? [])
+      .filter((b) => b.type === "text" && typeof b.text === "string")
+      .map((b) => b.text).join("\n");
+    if (!text.trim()) {
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502,
+        message: "claude returned empty text content" });
+    }
+    const usage = { promptTokens: Number(payload.usage?.input_tokens ?? 0),
+      completionTokens: Number(payload.usage?.output_tokens ?? 0) };
+    const settled = settleCost(response.headers.get("x-claude-cost-cents"), descriptor, usage);
+    return { text, actualCostCents: settled.cents, costSource: settled.source,
+      usage: { ...usage,
+        cachedReadTokens: Number(payload.usage?.cache_read_input_tokens ?? 0),
+        cachedWriteTokens: Number(payload.usage?.cache_creation_input_tokens ?? 0) },
+      providerRequestId: typeof payload.id === "string" ? payload.id : null };
+  }
+}

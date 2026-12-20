@@ -5,6 +5,8 @@ import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 import type { CommerceAndFinancialLedger } from "./commerce-ledger.js";
 import type { UnifiedCommercialOsService } from "./unified-commercial-os.js";
+import { stripImageMetadata } from "./image-metadata.js";
+import { redactPii } from "../security/pii-filter.js";
 
 export const SHOWROOM_STYLES = ["Orgánico moderno", "Minimalista"] as const;
 export type ShowroomStyle = (typeof SHOWROOM_STYLES)[number];
@@ -190,6 +192,11 @@ export interface ShowroomRoomAnalysis {
   /** C-014 provenance: never claim vision that did not happen. */
   source: "notes_only" | "authorized_vision_provider";
   visionProviderId: string | null;
+  /** C-014 kiosk privacy: the photo is never persisted by this service. */
+  photoStored: false;
+  retention: "none_ephemeral_provider_only" | "none_not_sent";
+  metadataStripped: boolean;
+  notesRedactedCategories: string[];
 }
 
 export class DesignShowroomService {
@@ -283,6 +290,10 @@ export class DesignShowroomService {
       confidence: "referencia",
       source: "notes_only",
       visionProviderId: null,
+      photoStored: false,
+      retention: "none_not_sent",
+      metadataStripped: false,
+      notesRedactedCategories: [],
     };
   }
 
@@ -314,9 +325,13 @@ export class DesignShowroomService {
         "TRANSPORT_UNCONFIGURED", 503,
       );
     }
+    // C-014: strip EXIF/XMP/text metadata and redact PII from notes
+    // BEFORE anything leaves the server; verify magic bytes vs MIME.
+    const stripped = stripImageMetadata(params.photoDataUrl);
+    const redacted = params.notes !== undefined ? redactPii(params.notes) : null;
     const result = await this.visionProvider.analyzeRoomPhoto({
-      photoDataUrl: params.photoDataUrl, currentRoom: params.currentRoom,
-      ...(params.notes !== undefined ? { notes: params.notes } : {}),
+      photoDataUrl: stripped.photoDataUrl, currentRoom: params.currentRoom,
+      ...(redacted ? { notes: redacted.text } : {}),
     });
     if (!(SHOWROOM_ROOMS as readonly string[]).includes(result.detectedRoom) ||
         !(SHOWROOM_STYLES as readonly string[]).includes(result.detectedStyle) ||
@@ -332,6 +347,10 @@ export class DesignShowroomService {
       confidence: "media",
       source: "authorized_vision_provider",
       visionProviderId: this.visionProvider.providerId,
+      photoStored: false,
+      retention: "none_ephemeral_provider_only",
+      metadataStripped: stripped.metadataStripped,
+      notesRedactedCategories: redacted?.categories ?? [],
     };
   }
 

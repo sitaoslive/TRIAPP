@@ -634,8 +634,6 @@ CREATE TABLE IF NOT EXISTS semantic_cache_entries (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_semantic_cache_scope
-  ON semantic_cache_entries (workspace_id, route_id, prompt_version, dependency_version, expires_at);
 
 CREATE TABLE IF NOT EXISTS certification_evidence (
   id TEXT PRIMARY KEY,
@@ -1312,18 +1310,100 @@ CREATE TABLE IF NOT EXISTS prepaid_wallets (
   expires_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_budget_reservations_status_created
-  ON budget_reservations (status, created_at);
-CREATE INDEX IF NOT EXISTS idx_financial_transactions_ws_category_ref
-  ON financial_transactions (workspace_id, category, external_ref);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_financial_transactions_replay_guard
-  ON financial_transactions (workspace_id, category, external_ref)
-  WHERE external_ref IS NOT NULL
-    AND category IN ('refund', 'chargeback', 'gross_sale', 'collected_revenue');
-CREATE INDEX IF NOT EXISTS idx_approval_requests_ws_status
-  ON approval_requests (workspace_id, status, created_at);
-CREATE INDEX IF NOT EXISTS idx_memory_records_ws_archived
-  ON memory_records (workspace_id, archived, created_at);
+
+CREATE TABLE IF NOT EXISTS device_push_tokens (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  platform TEXT NOT NULL CHECK (platform = 'android'),
+  token_hash TEXT NOT NULL,
+  token_last4 TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'registered_hash_only'
+    CHECK (status IN ('registered_hash_only', 'revoked')),
+  created_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL,
+  UNIQUE (user_id, token_hash)
+);
+
+CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+  bucket_key TEXT PRIMARY KEY,
+  hit_count INTEGER NOT NULL DEFAULT 0 CHECK (hit_count >= 0),
+  window_reset_at_ms INTEGER NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- BEGIN GENERATED INDEXES (scripts/generate-schema-mirrors.mjs; source: supabase/migrations)
+CREATE INDEX IF NOT EXISTS idx_triapp_workspace_memberships_user_id ON workspace_memberships (user_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_budget_reservations_workspace_created ON budget_reservations (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_event_outbox_pending_schedule ON event_outbox (status, next_attempt_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_triapp_event_outbox_workspace_id ON event_outbox (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_nexus_jobs_workspace_status ON nexus_jobs (workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_triapp_nexus_jobs_reservation_id ON nexus_jobs (reservation_id) WHERE reservation_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_worker_heartbeats_last_seen ON worker_heartbeats (last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_worker_heartbeats_workspace_id ON worker_heartbeats (workspace_id) WHERE workspace_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_hermes_dispatches_workspace_created ON hermes_dispatches (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_projects_workspace_id ON projects (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_missions_workspace_project ON missions (workspace_id, project_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_missions_project_id ON missions (project_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_memory_records_workspace_category ON memory_records (workspace_id, category);
+CREATE INDEX IF NOT EXISTS idx_triapp_quality_inspections_target ON quality_inspections (workspace_id, target_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_orders_workspace_status ON orders (workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_triapp_orders_product_id ON orders (product_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_entitlements_workspace_id ON entitlements (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_entitlements_product_id ON entitlements (product_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_financial_transactions_workspace ON financial_transactions (workspace_id, occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_financial_transactions_project_id ON financial_transactions (project_id) WHERE project_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_audit_logs_workspace_created ON audit_logs (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_tool_invocations_workspace_created ON tool_invocations (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_tool_invocations_reservation_id ON tool_invocations (reservation_id) WHERE reservation_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_approval_requests_workspace_status ON approval_requests (workspace_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_model_usage_logs_workspace_created ON model_usage_logs (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_model_usage_logs_mission_id ON model_usage_logs (mission_id) WHERE mission_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_model_usage_logs_reservation_id ON model_usage_logs (reservation_id) WHERE reservation_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_webhook_receipts_workspace_received ON webhook_receipts (workspace_id, received_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_private_assets_workspace_type ON private_assets (workspace_id, asset_type);
+CREATE INDEX IF NOT EXISTS idx_triapp_hermes_sessions_workspace_status ON hermes_sessions (workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_triapp_hermes_sessions_project_id ON hermes_sessions (project_id) WHERE project_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_hermes_sessions_mission_id ON hermes_sessions (mission_id) WHERE mission_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_triapp_skills_registry_workspace_status ON skills_registry (workspace_id, lifecycle_status);
+CREATE INDEX IF NOT EXISTS idx_triapp_knowledge_documents_workspace_created ON knowledge_documents (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_semantic_cache_scope ON semantic_cache_entries (workspace_id, route_id, prompt_version, dependency_version, expires_at);
+CREATE INDEX IF NOT EXISTS idx_triapp_cert_evidence_ws ON certification_evidence (workspace_id, capability_id, executed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_health_probes_ws ON system_health_probes (workspace_id, component, checked_at DESC);
+CREATE INDEX IF NOT EXISTS idx_skill_schedules_ws_due ON skill_schedules (workspace_id, paused, next_run_at);
+CREATE INDEX IF NOT EXISTS idx_prospect_businesses_ws_tier ON prospect_businesses (workspace_id, qualification_tier, suppressed);
+CREATE INDEX IF NOT EXISTS idx_creative_previews_ws_prospect ON creative_previews (workspace_id, prospect_id);
+CREATE INDEX IF NOT EXISTS idx_recurring_subscriptions_ws_status ON recurring_subscriptions (workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_customer_referrals_ws ON customer_referrals (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_sync_mappings_ws ON integration_sync_mappings (workspace_id, external_provider);
+CREATE INDEX IF NOT EXISTS idx_yt_plans_ws ON youtube_production_plans (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_persistent_goals_ws ON persistent_goals (workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_kg_edges_ws_target ON knowledge_graph_edges (workspace_id, to_type, to_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_delivery_records_ws_order ON delivery_records (workspace_id, order_id, delivered_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_revision_requests_ws_created ON revision_requests (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_customer_feedback_ws_order ON customer_feedback (workspace_id, order_id, recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_portfolio_items_ws_created ON portfolio_items (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_customer_profiles_ws_state ON customer_profiles (workspace_id, journey_state, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_customer_conversations_ws_unread ON customer_conversations (workspace_id, unread, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_commercial_funnels_ws_pub ON commercial_funnels (workspace_id, published, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_content_attributions_ws_content ON content_attributions (workspace_id, content_id, recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_idea_inbox_ws_norm ON idea_inbox (workspace_id, normalized_title);
+CREATE INDEX IF NOT EXISTS idx_triapp_idea_inbox_ws_status ON idea_inbox (workspace_id, triage_status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_venture_proposals_ws_stage ON venture_proposals (workspace_id, operating_stage, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_art_collections_ws_tier ON art_collections (workspace_id, tier, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_business_playbooks_ws_cat ON business_playbooks (workspace_id, category, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_execution_traces_ws_time ON execution_traces (workspace_id, recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_oss_evaluations_ws_dec ON oss_evaluations (workspace_id, decision, evaluated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_compute_benchmarks_ws_eng ON compute_benchmarks (workspace_id, engine, benchmarked_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_voice_sessions_ws_owner ON voice_sessions (workspace_id, owner_user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_showroom_sessions_ws_updated ON design_showroom_sessions (workspace_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_triapp_showroom_shares_ws_session ON design_showroom_shares (workspace_id, session_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_triapp_financial_transactions_replay_guard ON financial_transactions (workspace_id, category, external_ref) WHERE external_ref IS NOT NULL AND category IN ('refund', 'chargeback', 'gross_sale', 'collected_revenue');
+CREATE INDEX IF NOT EXISTS idx_triapp_budget_reservations_status_created ON budget_reservations (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_triapp_approval_requests_ws_status ON approval_requests (workspace_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_triapp_approval_requests_expiry ON approval_requests (workspace_id, status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_triapp_device_push_tokens_user_status ON device_push_tokens (user_id, status);
+CREATE INDEX IF NOT EXISTS idx_triapp_rate_limit_buckets_reset ON rate_limit_buckets (window_reset_at_ms);
+-- END GENERATED INDEXES
 `;
 
 export async function applyCoreSchema(db: DatabaseClient): Promise<void> {

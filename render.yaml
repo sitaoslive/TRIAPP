@@ -91,6 +91,22 @@ envVarGroups:
         sync: false
       - key: HERMES_WEBHOOK_URL
         sync: false
+      - key: OPENAI_BASE_URL
+        sync: false
+      - key: OPENAI_VERIFIED_MODELS_JSON
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_BASE_URL
+        sync: false
+      - key: ANTHROPIC_VERIFIED_MODELS_JSON
+        sync: false
+      - key: HERMES_EMAIL_WEBHOOK_URL
+        sync: false
+      - key: HERMES_SMS_WEBHOOK_URL
+        sync: false
+      - key: HERMES_PUSH_WEBHOOK_URL
+        sync: false
       - key: OUTBOX_SINK_URL
         sync: false
 
