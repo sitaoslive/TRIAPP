@@ -194,7 +194,7 @@ describe("A-017/D-017 schema single-source + index parity + pagination", () => {
     const catalog = JSON.parse(read("docs/integrity/SCHEMA_CATALOG.generated.json")) as {
       tableCount: number; tables: Record<string, string[]>;
     };
-    expect(catalog.tableCount).toBe(89);
+    expect(catalog.tableCount).toBe(119);
     expect(catalog.tables.rate_limit_buckets).toContain("bucket_key");
   });
 
@@ -265,7 +265,7 @@ describe("D-010/D-011 drill + rollback guards", () => {
     const plan = JSON.parse(out) as Array<{ file: string; primary: string; annotated: boolean }>;
     expect(plan.length).toBeGreaterThanOrEqual(27);
     const latest = plan[plan.length - 1]!;
-    expect(latest.file).toContain("rate_limit_buckets");
+    expect(latest.file).toContain("revenue_quant");
     expect(latest.primary).toBe("expand");
     expect(latest.annotated).toBe(true);
     const guard = execFileSync("node", ["scripts/migration-guard.mjs"], {

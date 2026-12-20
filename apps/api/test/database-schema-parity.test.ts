@@ -36,7 +36,7 @@ describe("Database Schema & Migration 3-Way Parity + RLS Security Certification"
     "utf8",
   );
 
-  it("maintains exact 89-table 3-way parity across Supabase SQL migrations, TypeScript schema.ts, and Python db.py", () => {
+  it("maintains exact 119-table 3-way parity across Supabase SQL migrations, TypeScript schema.ts, and Python db.py", () => {
     const migrationTables = extractTables(
       combinedMigrationsSql,
       /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?triapp\.([a-z_][a-z0-9_]*)/gi,
@@ -59,10 +59,10 @@ describe("Database Schema & Migration 3-Way Parity + RLS Security Certification"
     expect(tsTables.length).toBe(tsSet.size);
     expect(pyTables.length).toBe(pySet.size);
 
-    // Exact 89 canonical triapp tables (87 + rate_limit_buckets A-019 + device_push_tokens C-015)
-    expect(migrationSet.size).toBe(89);
-    expect(tsSet.size).toBe(89);
-    expect(pySet.size).toBe(89);
+    // Exact 119 canonical triapp tables (89 + 30 revenue/quant)
+    expect(migrationSet.size).toBe(119);
+    expect(tsSet.size).toBe(119);
+    expect(pySet.size).toBe(119);
 
     // Exact set equality
     const sortedMigrations = [...migrationSet].sort();
