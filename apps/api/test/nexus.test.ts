@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { BudgetPolicyError } from "../src/errors/app-error.js";
@@ -31,6 +31,28 @@ describe("WP-2E: NexusOrchestrator", () => {
     const nexus = new NexusOrchestrator(db, governor, outbox);
     return { db, workspace, governor, outbox, nexus };
   }
+
+  it("reserves protocol jobs for their specific authorized execution lease", async () => {
+    const { workspace, nexus } = await setup();
+    const job = await nexus.submitJob({ workspaceId: workspace.id, jobType: "protocol:finance.daily-reconciliation", idempotencyKey: "protocol-only", payload: {}, estimatedCostCents: 0 });
+    expect(await nexus.leaseNextJob(workspace.id, "generic-worker")).toBeNull();
+    expect((await nexus.leaseSpecificJob(workspace.id, job.id, "protocol-worker"))?.id).toBe(job.id);
+  });
+
+  it("does not complete a cancelled lease or accept unreserved spend", async () => {
+    const { workspace, nexus } = await setup();
+    const job = await nexus.submitJob({workspaceId:workspace.id, jobType:"fixture", idempotencyKey:"cancel-race",payload:{},estimatedCostCents:0});
+    await nexus.leaseSpecificJob(workspace.id,job.id,"worker-a");
+    await expect(nexus.completeJob({workspaceId:workspace.id,jobId:job.id,workerId:"worker-a",result:{},actualCostCents:1})).rejects.toThrow(/held reservation/);
+    const original = nexus.getJob.bind(nexus);
+    vi.spyOn(nexus,"getJob").mockImplementationOnce(async (...args)=>{
+      const snapshot = await original(...args);
+      await nexus.cancelJob({workspaceId:workspace.id,jobId:job.id});
+      return snapshot;
+    });
+    await expect(nexus.completeJob({workspaceId:workspace.id,jobId:job.id,workerId:"worker-a",result:{},actualCostCents:0})).rejects.toThrow(/lease changed/);
+    expect((await nexus.getJob(workspace.id,job.id)).status).toBe("cancelled");
+  });
 
   it("blocks paid jobs without budget policy and settles budget on complete/fail", async () => {
     const { workspace, governor, outbox, nexus } = await setup();

@@ -160,7 +160,7 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
       await app.services.skillFactory.registerSchedule({
         workspaceId: ws.id,
         actorUserId: "owner-cron-1",
-        skillId: "daily-executive-briefing",
+        skillId: "finance.daily-reconciliation",
         cronExpression: "*/15 * * * *",
         timezone: "America/Bogota",
         missedRunPolicy: "run_once",

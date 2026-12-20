@@ -91,6 +91,37 @@ describe("V5 profit engine safety regression", () => {
     expect(runner).toHaveBeenCalledOnce();
   });
 
+  it("defers competing schedule runners and consumes only one verified terminal occurrence", async () => {
+    const { app, db, makeWorkspace } = await setup();
+    const ws = await makeWorkspace("v5-scheduler-race");
+    const now = new Date("2026-12-19T12:00:00Z");
+    const schedule=await app.services.skillFactory.registerSchedule({workspaceId:ws.id,actorUserId:"owner",skillId:"finance.daily-reconciliation",cronExpression:"*/15 * * * *",nextRunAt:now,maxExecutions:2,now});
+    const original = app.services.commerce.computeVerifiedProfitLoss.bind(app.services.commerce);
+    let entered!: () => void;
+    let release!: () => void;
+    const running = new Promise<void>(resolve=>{entered=resolve;});
+    const gate = new Promise<void>(resolve=>{release=resolve;});
+    const spy = vi.spyOn(app.services.commerce,"computeVerifiedProfitLoss").mockImplementationOnce(async (...args)=>{entered(); await gate; return original(...args);});
+    const run=()=>app.services.skillFactory.runDueSchedules({workspaceId:ws.id,actorUserId:"owner",now});
+    const first=run();
+    await running;
+    try {
+      const second=await run();
+      expect(second.executed).toBe(0);
+      expect(second.results[0]?.status).toBe("deferred_active_lease");
+      const persisted=await db.query<{executions_count:number}>("SELECT executions_count FROM skill_schedules WHERE id=$1",[schedule.scheduleId]);
+      expect(persisted.rows[0]?.executions_count).toBe(0);
+    } finally { release(); }
+    expect((await first).executed).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    // Simulate a crash after verified job completion but before consuming the occurrence.
+    await db.query("UPDATE skill_schedules SET executions_count=0,next_run_at=$1 WHERE id=$2",[now.toISOString(),schedule.scheduleId]);
+    expect((await run()).executed).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await run()).dueFound).toBe(0);
+    spy.mockRestore();
+  });
+
   it("uses Colombia month-to-date rather than lifetime profit for monthly goals", async () => {
     const { app, db, makeWorkspace } = await setup();
     const ws = await makeWorkspace("v5-monthly");

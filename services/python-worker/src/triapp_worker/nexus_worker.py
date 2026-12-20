@@ -101,7 +101,7 @@ class NexusWorkerRuntime:
             candidate = tx.fetchone(
                 f"""
                 SELECT id FROM nexus_jobs
-                WHERE workspace_id = $1
+                WHERE workspace_id = $1 AND job_type NOT LIKE 'protocol:%'
                   AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $2))
                   {"AND job_type = $3" if job_type is not None else ""}
                 ORDER BY created_at ASC
@@ -142,17 +142,19 @@ class NexusWorkerRuntime:
         job_id: str,
         result: dict[str, Any],
         actual_cost_cents: int | None = None,
+        expected_lease_expires_at: str | None = None,
         now: datetime | None = None,
     ) -> None:
         timestamp = now or datetime.now(timezone.utc)
         now_iso = timestamp.isoformat()
 
+        lock_clause = " FOR UPDATE" if self._db.dialect == "postgres" else ""
         with self._db.transaction() as tx:
             row = tx.fetchone(
-                """
-                SELECT status, leased_by, estimated_cost_cents, reservation_id
+                f"""
+                SELECT status, leased_by, lease_expires_at, estimated_cost_cents, reservation_id
                 FROM nexus_jobs
-                WHERE id = $1 AND workspace_id = $2
+                WHERE id = $1 AND workspace_id = $2{lock_clause}
                 """,
                 (job_id, workspace_id),
             )
@@ -160,14 +162,20 @@ class NexusWorkerRuntime:
                 raise KeyError(f"NEXUS job not found: {job_id}")
             if str(row["status"]) != "leased" or str(row["leased_by"]) != self._worker_id:
                 raise PermissionError("Job is not actively leased by this worker.")
+            if expected_lease_expires_at is not None and str(row["lease_expires_at"]) != expected_lease_expires_at:
+                raise PermissionError("Job lease changed; reconcile before reporting an outcome.")
 
             reservation_id = row["reservation_id"]
+            if actual_cost_cents is not None and (type(actual_cost_cents) is not int or actual_cost_cents < 0):
+                raise ValueError("Actual cost must be a non-negative integer.")
+            if reservation_id is None and (int(row["estimated_cost_cents"]) > 0 or (actual_cost_cents or 0) > 0):
+                raise ValueError("Paid job completion requires a held reservation.")
             if reservation_id is not None:
-                settled = (
-                    actual_cost_cents
-                    if actual_cost_cents is not None
-                    else int(row["estimated_cost_cents"])
-                )
+                if actual_cost_cents is None:
+                    raise ValueError("Paid job requires actual cost evidence before settlement.")
+                settled = actual_cost_cents
+                if self._db.dialect == "postgres":
+                    tx.fetchone("SELECT pg_advisory_xact_lock(547210, 16)")
                 self._finance.commit_reservation(
                     workspace_id,
                     str(reservation_id),
@@ -200,17 +208,19 @@ class NexusWorkerRuntime:
         job_id: str,
         error_message: str,
         release_budget: bool = False,
+        expected_lease_expires_at: str | None = None,
         now: datetime | None = None,
     ) -> None:
         timestamp = now or datetime.now(timezone.utc)
         now_iso = timestamp.isoformat()
 
+        lock_clause = " FOR UPDATE" if self._db.dialect == "postgres" else ""
         with self._db.transaction() as tx:
             row = tx.fetchone(
-                """
-                SELECT status, leased_by, reservation_id
+                f"""
+                SELECT status, leased_by, lease_expires_at, reservation_id
                 FROM nexus_jobs
-                WHERE id = $1 AND workspace_id = $2
+                WHERE id = $1 AND workspace_id = $2{lock_clause}
                 """,
                 (job_id, workspace_id),
             )
@@ -218,9 +228,13 @@ class NexusWorkerRuntime:
                 raise KeyError(f"NEXUS job not found: {job_id}")
             if str(row["status"]) != "leased" or str(row["leased_by"]) != self._worker_id:
                 raise PermissionError("Job is not actively leased by this worker.")
+            if expected_lease_expires_at is not None and str(row["lease_expires_at"]) != expected_lease_expires_at:
+                raise PermissionError("Job lease changed; reconcile before reporting an outcome.")
 
             reservation_id = row["reservation_id"]
             if reservation_id is not None and release_budget:
+                if self._db.dialect == "postgres":
+                    tx.fetchone("SELECT pg_advisory_xact_lock(547210, 16)")
                 self._finance.release_reservation(
                     workspace_id,
                     str(reservation_id),
@@ -261,6 +275,7 @@ class NexusWorkerRuntime:
                     job_id=job.id,
                     error_message="Paid job missing verified budget reservation_id",
                     release_budget=False,
+                    expected_lease_expires_at=job.lease_expires_at,
                     now=timestamp,
                 )
                 return {"outcome": "failed", "job_id": job.id, "reason": "PREPAID_ONLY_VIOLATION"}
@@ -277,6 +292,7 @@ class NexusWorkerRuntime:
                 job_id=job.id,
                 error_message=f"No registered handler for job_type '{job.job_type}'",
                 release_budget=True,
+                expected_lease_expires_at=job.lease_expires_at,
                 now=timestamp,
             )
             return {"outcome": "failed", "job_id": job.id, "reason": "UNSUPPORTED_JOB_TYPE"}
@@ -289,15 +305,29 @@ class NexusWorkerRuntime:
                 job_id=job.id,
                 error_message=str(exc) or exc.__class__.__name__,
                 release_budget=False,
+                expected_lease_expires_at=job.lease_expires_at,
                 now=timestamp,
             )
             return {"outcome": "failed", "job_id": job.id, "reason": "HANDLER_ERROR"}
 
+        if (job.reservation_id is not None and actual_cost_cents is None) or (
+            actual_cost_cents is not None and (
+                type(actual_cost_cents) is not int or actual_cost_cents < 0
+                or (job.reservation_id is None and actual_cost_cents > 0)
+            )
+        ):
+            self.fail_job(
+                workspace_id=workspace_id, job_id=job.id,
+                error_message="Actual cost evidence missing, invalid or unreserved; reconciliation required.",
+                release_budget=False, expected_lease_expires_at=job.lease_expires_at, now=timestamp,
+            )
+            return {"outcome": "failed", "job_id": job.id, "reason": "UNKNOWN_COST_BLOCKED"}
         self.complete_job(
             workspace_id=workspace_id,
             job_id=job.id,
             result=result,
             actual_cost_cents=actual_cost_cents,
+            expected_lease_expires_at=job.lease_expires_at,
             now=timestamp,
         )
         return {"outcome": "completed", "job_id": job.id, "job_type": job.job_type}

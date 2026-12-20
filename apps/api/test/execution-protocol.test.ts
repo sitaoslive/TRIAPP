@@ -22,6 +22,39 @@ describe("Governed 5-Authority Execution Protocol (APEX -> NEXUS -> FINANCE -> H
     }
   });
 
+  it("binds a replay to persisted capability, caller, budget and payload before acquiring a lease", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    openDbs.push(db);
+    await applyCoreSchema(db);
+    const app = buildApiApplication({config:loadConfig({NODE_ENV:"test", TRINITY_AUTH_TOKEN_SECRET:TEST_SECRET}), db, logger:createLogger("error")});
+    const {workspace} = await app.services.workspaces.createWorkspace({slug:"protocol-binding",name:"Protocol binding",ownerUserId:"owner"});
+    const base = {workspaceId:workspace.id,actorUserId:"owner",producerAgent:"hermes-fixture",capabilityId:"cap:fixture",idempotencyKey:"binding",estimatedCostCents:0,payload:{second:2,first:1}};
+    const job = await app.services.nexus.submitJob({workspaceId:workspace.id,jobType:"protocol:cap:fixture",idempotencyKey:"binding",estimatedCostCents:0,
+      payload:{correlationId:"persisted-correlation",producerAgent:base.producerAgent,capabilityId:base.capabilityId,actorUserId:"owner",provider:null,input:base.payload}});
+    let calls = 0;
+    const hermesExecutor = async () => { calls++; return {output:{verified:"fixture"},actualCostCents:0,evidenceSummary:"fixture"}; };
+    const rejected = await app.services.protocol.executeStep({...base,payload:{first:99,second:2},hermesExecutor});
+    expect(rejected.status).toBe("blocked");
+    expect(rejected.error?.code).toBe("IDEMPOTENCY_CONFLICT");
+    expect(calls).toBe(0);
+    expect((await app.services.nexus.getJob(workspace.id,job.id)).status).toBe("pending");
+    const ok = await app.services.protocol.executeStep({...base,payload:{first:1,second:2},hermesExecutor});
+    expect(ok.status).toBe("completed");
+    expect(ok.correlationId).toBe("persisted-correlation");
+    expect(calls).toBe(1);
+    expect(await app.services.nexus.readVerifiedCheckReceipt(workspace.id,job.id)).toBeTruthy();
+    await app.services.missions.recordSentinelInspection({workspaceId:workspace.id,targetType:"mission_output",targetId:job.id,criticalDefects:["new evidence invalidates previous approval"],evidenceSummary:"Independent follow-up"});
+    expect(await app.services.nexus.readVerifiedCheckReceipt(workspace.id,job.id)).toBeNull();
+
+    await new Promise<void>(resolve=>app.server.listen(0,"127.0.0.1",resolve));
+    openServers.push(app.server);
+    const url = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/v1/nexus/jobs`;
+    for (const [jobType,idempotencyKey] of [["protocol:cap:fixture","generic"],["fixture","sched:reserved"],["fixture","operational-check:reserved"]]) {
+      const response = await fetch(url,{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${app.services.auth.signToken("owner")}`},body:JSON.stringify({workspaceId:workspace.id,jobType,idempotencyKey,estimatedCostCents:0,payload:{},prepaidWalletVerified:false})});
+      expect(response.status).toBe(403);
+    }
+  });
+
   it("executes full 5-authority pipeline with FINANCE reservation, Hermes execution, and independent SENTINEL verification", async () => {
     const db = new SqliteDatabaseClient(":memory:");
     openDbs.push(db);

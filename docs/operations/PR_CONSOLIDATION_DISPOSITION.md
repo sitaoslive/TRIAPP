@@ -57,3 +57,17 @@ and ancestry, then close superseded PRs with traceable evidence; preserve branch
 
 External provider credentials, production GHL/Stripe/Supabase/Render operation and actual
 Samsung device acceptance are not established by source inclusion or synthetic tests.
+
+## Governed execution follow-up
+
+The consolidated NEXUS/Hermes/SENTINEL and scheduling implementations now bind
+reused jobs to the exact persisted execution identity and input, exclude reserved
+protocol jobs from generic worker leasing, and require current independent
+inspection for replay recovery. Concurrent schedule runners do not consume an
+active occurrence; only verified completion is counted as executed. The Python
+worker no longer treats estimated costs as actual provider charges and rejects
+stale lease outcomes. Legacy pending protocol records without the new binding
+fail closed and need explicit reconciliation; no migration or destructive
+cleanup is performed. TypeScript payment-settlement versus terminal-state
+atomicity and interrupted execution recovery still require additional review.
+These improvements do not establish semantic equivalence for all older PRs.

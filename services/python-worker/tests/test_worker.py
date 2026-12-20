@@ -966,3 +966,57 @@ def test_apex_worker_requires_durable_plan_receipt(monkeypatch, valid: bool) -> 
             assert json.loads(row["result_json"])["assetId"] == "asset-fixture"
     finally:
         db.close()
+
+
+def test_nexus_worker_missing_actual_cost_does_not_commit_estimate() -> None:
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc)
+        stamp = now.isoformat()
+        db.execute(
+            """INSERT INTO budget_reservations
+               (id, workspace_id, idempotency_key, provider, reserved_cents, settled_cents, status, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, NULL, 'held', $6, $6)""",
+            ("res-unknown", "ws-1", "nexus:unknown", "openai", 40, stamp),
+        )
+        db.execute(
+            """INSERT INTO nexus_jobs
+               (id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+                reservation_id, leased_by, lease_expires_at, payload_json, result_json, last_error, created_at, updated_at)
+               VALUES ($1, $2, 'unknown.cost', $3, 'pending', 40, $4, NULL, NULL, '{}', NULL, NULL, $5, $5)""",
+            ("job-unknown", "ws-1", "unknown", "res-unknown", stamp),
+        )
+        runtime = NexusWorkerRuntime(db, worker_id="worker-unknown")
+        out = runtime.process_next_job("ws-1", {"unknown.cost": lambda _: ({"result": "unverified"}, None)}, now=now)
+        assert out == {"outcome": "failed", "job_id": "job-unknown", "reason": "UNKNOWN_COST_BLOCKED"}
+        assert db.fetchone("SELECT status, settled_cents FROM budget_reservations WHERE id=$1", ("res-unknown",)) == {"status": "held", "settled_cents": None}
+        assert db.fetchone("SELECT status, result_json FROM nexus_jobs WHERE id=$1", ("job-unknown",)) == {"status": "failed", "result_json": None}
+        assert db.fetchone("SELECT event_id FROM event_outbox WHERE event_type='nexus.job.completed'") is None
+    finally:
+        db.close()
+
+def test_nexus_worker_excludes_governed_jobs_and_rejects_stale_same_worker_lease() -> None:
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc)
+        for job_id, job_type in [("protocol-job", "protocol:finance.daily-reconciliation"), ("free-job", "free.check")]:
+            db.execute(
+                """INSERT INTO nexus_jobs
+                   (id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
+                    reservation_id, leased_by, lease_expires_at, payload_json, result_json, last_error, created_at, updated_at)
+                   VALUES ($1, 'ws-1', $2, $1, 'pending', 0, NULL, NULL, NULL, '{}', NULL, NULL, $3, $3)""",
+                (job_id, job_type, now.isoformat()),
+            )
+        runtime = NexusWorkerRuntime(db, worker_id="shared-worker")
+        first = runtime.lease_next_job("ws-1", lease_seconds=30, now=now)
+        assert first is not None and first.id == "free-job"
+        later = now + timedelta(seconds=31)
+        second = runtime.lease_next_job("ws-1", lease_seconds=30, now=later)
+        assert second is not None and second.id == first.id
+        with pytest.raises(PermissionError, match="lease changed"):
+            runtime.complete_job(workspace_id="ws-1", job_id=first.id, result={}, expected_lease_expires_at=first.lease_expires_at, now=later)
+        runtime.complete_job(workspace_id="ws-1", job_id=second.id, result={"ok": True}, expected_lease_expires_at=second.lease_expires_at, now=later)
+        assert runtime.lease_next_job("ws-1", now=later) is None
+        assert db.fetchone("SELECT status FROM nexus_jobs WHERE id=$1", ("protocol-job",)) == {"status": "pending"}
+    finally:
+        db.close()

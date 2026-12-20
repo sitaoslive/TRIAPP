@@ -6,6 +6,7 @@ import type { EmergencyControlsService } from "../control/emergency-controls.js"
 import { nextAutonomousOccurrence } from "../workflows/autonomous-scheduler.js";
 import type { CommerceAndFinancialLedger } from "../commerce/commerce-ledger.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
+import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import type { GovernedExecutionProtocol } from "../protocol/execution-protocol.js";
 import type { RevenueIntelligenceEngine } from "../revenue/revenue-engine.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -106,6 +107,7 @@ export class SkillFactoryEngine {
   private readonly commerce: CommerceAndFinancialLedger;
   private readonly assets: PrivateAssetService;
   private readonly protocol: GovernedExecutionProtocol;
+  private readonly nexus: NexusOrchestrator;
   private readonly emergency: EmergencyControlsService;
 
   public constructor(deps: {
@@ -116,6 +118,7 @@ export class SkillFactoryEngine {
     commerce: CommerceAndFinancialLedger;
     assets: PrivateAssetService;
     protocol: GovernedExecutionProtocol;
+    nexus: NexusOrchestrator;
     emergency: EmergencyControlsService;
   }) {
     this.db = deps.db;
@@ -125,6 +128,7 @@ export class SkillFactoryEngine {
     this.commerce = deps.commerce;
     this.assets = deps.assets;
     this.protocol = deps.protocol;
+    this.nexus = deps.nexus;
     this.emergency = deps.emergency;
   }
 
@@ -1568,11 +1572,11 @@ export class SkillFactoryEngine {
       const nextRunIso = nextAutonomousOccurrence(row.cron_expression, row.timezone, nowDate).toISOString();
       const nextAfterDue = nextAutonomousOccurrence(row.cron_expression, row.timezone, new Date(row.next_run_at));
       if (row.missed_run_policy === "skip" && nextAfterDue <= nowDate) {
-        await this.db.query(
-          "UPDATE skill_schedules SET next_run_at = $1, updated_at = $2 WHERE id = $3 AND workspace_id = $4 AND next_run_at = $5",
+        const skipped = await this.db.query(
+          "UPDATE skill_schedules SET next_run_at = $1, updated_at = $2 WHERE id = $3 AND workspace_id = $4 AND next_run_at = $5 AND paused = FALSE",
           [nextRunIso, nowIso, row.id, params.workspaceId, row.next_run_at],
         );
-        results.push({ scheduleId: row.id, skillId: row.skill_id, status: "skipped_missed_run" });
+        results.push({ scheduleId: row.id, skillId: row.skill_id, status: skipped.rowCount === 1 ? "skipped_missed_run" : "superseded" });
         continue;
       }
       const envelope = await this.invokeCertifiedSkill({
@@ -1583,15 +1587,33 @@ export class SkillFactoryEngine {
         input: JSON.parse(row.input_json) as Record<string, unknown>,
         now: nowDate,
       });
-      // Advance to the next actual cron occurrence; never run a catch-up loop.
+      let status: string = envelope.status;
+      let verified = envelope.status === "completed" && envelope.sentinelVerified;
+      if (envelope.error?.code === "NEXUS_LEASE_CONFLICT" && envelope.nexusJobId) {
+        const job = await this.nexus.getJob(params.workspaceId, envelope.nexusJobId);
+        if (job.status === "pending" || job.status === "leased") {
+          // The competing runner is still executing this occurrence. Do not consume it.
+          results.push({ scheduleId: row.id, skillId: row.skill_id, status: "deferred_active_lease" });
+          continue;
+        }
+        // A previous runner may have finished but crashed before advancing the schedule.
+        verified = job.status === "completed" && Boolean(await this.nexus.readVerifiedCheckReceipt(params.workspaceId, job.id));
+        status = verified ? "completed" : job.status === "completed" ? "blocked_unverified_receipt" : job.status;
+      }
+      if (envelope.error?.code === "EMERGENCY_HALT_ACTIVE") {
+        results.push({ scheduleId: row.id, skillId: row.skill_id, status: "deferred_halt" });
+        continue;
+      }
+      // Consume the occurrence once. Only independently verified completion is counted as executed.
+      // Failed/blocked outcomes still consume the bounded attempt, never a catch-up loop.
       const advanced = await this.db.query(
         `UPDATE skill_schedules
          SET executions_count = executions_count + 1, last_run_at = $1, next_run_at = $2, updated_at = $1
-         WHERE id = $3 AND workspace_id = $4 AND next_run_at = $5`,
+         WHERE id = $3 AND workspace_id = $4 AND next_run_at = $5 AND paused = FALSE AND executions_count < max_executions`,
         [nowIso, nextRunIso, row.id, params.workspaceId, row.next_run_at],
       );
-      if (advanced.rowCount === 1) executed += 1;
-      results.push({ scheduleId: row.id, skillId: row.skill_id, status: envelope.status });
+      if (advanced.rowCount === 1 && verified) executed += 1;
+      results.push({ scheduleId: row.id, skillId: row.skill_id, status: advanced.rowCount === 1 ? status : "superseded" });
     }
     return { dueFound: dueRes.rows.length, executed, results };
   }

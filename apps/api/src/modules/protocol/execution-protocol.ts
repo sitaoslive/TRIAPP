@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { AppError, ConflictError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import { compileCandidatePlan, type CandidateStep } from "../capabilities/operational-graph.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
@@ -176,6 +177,10 @@ function classifyProtocolError(
             : "Configure verified provider credentials in .env.",
         authority: "HERMES",
       };
+    }
+    if (code === "IDEMPOTENCY_CONFLICT") {
+      return { code, category: "governance_policy", message: err.message, retryable: false,
+        recoveryAction: "Use a new request key or reconcile the original persisted job.", authority: "NEXUS" };
     }
     if (code === "VALIDATION_ERROR") {
       return {
@@ -462,7 +467,7 @@ export class GovernedExecutionProtocol {
     req: GovernedStepRequest,
   ): Promise<ExecutionProtocolEnvelope<Record<string, unknown>>> {
     const executionId = randomUUID();
-    const correlationId = req.correlationId?.trim() || randomUUID();
+    let correlationId = req.correlationId?.trim() || randomUUID();
     const now = req.now ?? new Date();
     const authoritiesInvolved: CanonicalAuthority[] = ["APEX"];
 
@@ -595,6 +600,8 @@ export class GovernedExecutionProtocol {
           correlationId,
           producerAgent: req.producerAgent,
           capabilityId: req.capabilityId,
+          actorUserId: req.actorUserId,
+          provider: req.provider?.trim() ?? null,
           input: req.payload,
         },
         estimatedCostCents: req.estimatedCostCents,
@@ -607,7 +614,22 @@ export class GovernedExecutionProtocol {
       nexusJobId = job.id;
       financeReservationId = job.reservationId;
 
-      const workerId = `hermes:${req.producerAgent.trim()}`;
+      // A reused key cannot change the capability, caller, provider, budget or payload.
+      // Compare the persisted JSON content, not transient correlation IDs or key order.
+      const persisted: unknown = JSON.parse(job.payloadJson);
+      const bound = persisted && typeof persisted === "object" && !Array.isArray(persisted) ? persisted as Record<string, unknown> : {};
+      if (job.jobType !== `protocol:${req.capabilityId.trim()}` ||
+          job.estimatedCostCents !== req.estimatedCostCents ||
+          (job.reservationId !== null) !== (req.estimatedCostCents > 0) ||
+          bound.producerAgent !== req.producerAgent || bound.capabilityId !== req.capabilityId ||
+          bound.actorUserId !== req.actorUserId || bound.provider !== (req.provider?.trim() ?? null) ||
+          typeof bound.correlationId !== "string" || !bound.correlationId ||
+          (req.correlationId?.trim() && bound.correlationId !== req.correlationId.trim()) ||
+          !isDeepStrictEqual(bound.input, JSON.parse(JSON.stringify(req.payload)))) {
+        throw new ConflictError("Persisted NEXUS execution does not match the authorized request", "IDEMPOTENCY_CONFLICT");
+      }
+      correlationId = bound.correlationId;
+      const workerId = `hermes:${req.producerAgent.trim()}:${executionId}`;
       const leased = await this.nexus.leaseSpecificJob(req.workspaceId, job.id, workerId, 60, now);
       if (!leased || leased.id !== job.id) {
         return {

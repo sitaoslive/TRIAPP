@@ -1377,6 +1377,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(SubmitJobBodySchema, await readJsonBody(ctx.req));
         if (body.jobType.trim() === "apex.reasoning_plan" || body.idempotencyKey.trim().startsWith("apex:")) throw new AuthorizationError("Use owner APEX command routing to create planning jobs");
+        if (body.jobType.trim().startsWith("protocol:") || /^(?:sched:|operational-check:)/.test(body.idempotencyKey.trim())) {
+          throw new AuthorizationError("Use the governed protocol or skill scheduler to create reserved execution jobs");
+        }
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         if (body.estimatedCostCents > 0) {
           await services.emergency.assertNotHalted([

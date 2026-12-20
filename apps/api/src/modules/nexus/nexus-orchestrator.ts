@@ -145,7 +145,7 @@ export class NexusOrchestrator {
     return this.db.withTransaction(async (tx) => {
       const candidate = await tx.query<{ id: string }>(
         `SELECT id FROM nexus_jobs
-         WHERE workspace_id = $1
+         WHERE workspace_id = $1 AND job_type NOT LIKE 'protocol:%'
            AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $2))
          ORDER BY created_at ASC
          LIMIT 1`,
@@ -159,7 +159,7 @@ export class NexusOrchestrator {
       const claimed = await tx.query(
         `UPDATE nexus_jobs
          SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
-         WHERE id = $4 AND workspace_id = $5
+         WHERE id = $4 AND workspace_id = $5 AND job_type NOT LIKE 'protocol:%'
            AND (status = 'pending' OR (status = 'leased' AND reservation_id IS NULL AND estimated_cost_cents = 0 AND lease_expires_at <= $3))`,
         [workerId.trim(), leaseExpiresAt, nowIso, next.id, workspaceId],
       );
@@ -224,6 +224,12 @@ export class NexusOrchestrator {
       throw new ConflictError("Job is not actively leased by this worker");
     }
 
+    if (params.actualCostCents !== undefined && (!Number.isSafeInteger(params.actualCostCents) || params.actualCostCents < 0)) {
+      throw new ValidationError("Actual cost must be a non-negative integer");
+    }
+    if (job.reservationId === null && (job.estimatedCostCents > 0 || (params.actualCostCents ?? 0) > 0)) {
+      throw new ConflictError("Paid job completion requires a held reservation");
+    }
     if (job.reservationId !== null) {
       if (params.actualCostCents === undefined) throw new ValidationError("A paid job requires actual cost evidence before settlement");
       const settled = params.actualCostCents;
@@ -237,12 +243,13 @@ export class NexusOrchestrator {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
     await this.db.withTransaction(async (tx) => {
-      await tx.query(
+      const updated = await tx.query(
         `UPDATE nexus_jobs
          SET status = 'completed', result_json = $1, lease_expires_at = NULL, updated_at = $2
-         WHERE id = $3 AND workspace_id = $4`,
-        [JSON.stringify(params.result), nowIso, params.jobId, params.workspaceId],
+         WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5 AND lease_expires_at = $6`,
+        [JSON.stringify(params.result), nowIso, params.jobId, params.workspaceId, params.workerId, job.leaseExpiresAt],
       );
+      if (updated.rowCount !== 1) throw new ConflictError("Job lease changed before completion; reconcile current state");
       await this.outbox.enqueue(
         {
           eventId: `nexus.job.completed:${params.jobId}`,
@@ -277,12 +284,13 @@ export class NexusOrchestrator {
 
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
-    await this.db.query(
+    const updated = await this.db.query(
       `UPDATE nexus_jobs
        SET status = 'failed', last_error = $1, lease_expires_at = NULL, updated_at = $2
-       WHERE id = $3 AND workspace_id = $4`,
-      [params.errorMessage.slice(0, 1000), nowIso, params.jobId, params.workspaceId],
+       WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5 AND lease_expires_at = $6`,
+      [params.errorMessage.slice(0, 1000), nowIso, params.jobId, params.workspaceId, params.workerId, job.leaseExpiresAt],
     );
+    if (updated.rowCount !== 1) throw new ConflictError("Job lease changed before failure; reconcile current state");
 
     return this.getJob(params.workspaceId, params.jobId);
   }
@@ -492,11 +500,13 @@ export class NexusOrchestrator {
     if (!result || typeof result.sentinelInspectionId !== "string" || !result.output ||
         typeof result.output !== "object" || Array.isArray(result.output)) return null;
     const hash = createHash("sha256").update(JSON.stringify(result.output)).digest("hex").slice(0, 16);
-    const inspected = await this.db.query<{ evidence_summary: string }>(
-      "SELECT evidence_summary FROM quality_inspections WHERE id = $1 AND workspace_id = $2 AND target_id = $3 AND target_type = 'mission_output' AND inspector = 'SENTINEL' AND passed = $4",
-      [result.sentinelInspectionId, workspaceId, jobId, true],
+    const inspected = await this.db.query<{ id: string; passed: boolean | number; evidence_summary: string }>(
+      "SELECT id, passed, evidence_summary FROM quality_inspections WHERE workspace_id = $1 AND target_id = $2 AND target_type = 'mission_output' AND inspector = 'SENTINEL' ORDER BY inspected_at DESC, id DESC LIMIT 1",
+      [workspaceId, jobId],
     );
-    const summary = inspected.rows[0]?.evidence_summary;
+    const latest = inspected.rows[0];
+    if (!latest || !Boolean(latest.passed) || latest.id !== result.sentinelInspectionId) return null;
+    const summary = latest.evidence_summary;
     return summary?.startsWith("[SENTINEL_INDEPENDENT_V1 ") && summary.includes(` sha256=${hash}]`)
       ? result.sentinelInspectionId : null;
   }
