@@ -1,3 +1,4 @@
+import { publicationApprovalTarget } from "../src/modules/cinema/cinema-service.js";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApiApplication } from "../src/app.js";
@@ -42,7 +43,7 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
       await new Promise<void>((resolve) => app.server.close(() => resolve()));
       await db.close();
     });
-    return { baseUrl, services: app.services };
+    return { baseUrl, db, services: app.services };
   }
 
   it("enforces Provider Constitution: fail-closed adapters without keys and strictly forbids fal.ai", async () => {
@@ -75,7 +76,7 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
   });
 
   it("certifies Vertical Slices 1–5: OpenAI image -> SENTINEL gate -> Direct LTX -> Timeline -> Carousel -> GHL Schedule", async () => {
-    const { baseUrl, services } = await startApp();
+    const { baseUrl, db, services } = await startApp();
     const owner = "owner-daniela";
     const token = services.auth.signToken(owner);
     const headers = { "content-type": "application/json", authorization: `Bearer ${token}` };
@@ -310,27 +311,48 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
     });
     expect(wrongVersion.status).toBe(409);
 
-    const schedRes = await fetch(`${baseUrl}/v1/cinema/schedules`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        workspaceId,
-        campaignId: campaign.id,
-        channel: "instagram_reels",
-        ghlAccountRef: "ghl_ig_trinitystudio",
-        approvedAssetId: keyframeAsset.id,
-        approvedAssetVersion: 1,
-        caption: "Launch film — verified export",
-        scheduledForIso: "2026-12-20T15:00:00.000Z",
-        idempotencyKey: "pub-001",
-      }),
+    const proposal = {
+      workspaceId, campaignId: campaign.id, channel: "instagram_reels" as const,
+      ghlAccountRef: "ghl_ig_trinitystudio", approvedAssetId: keyframeAsset.id, approvedAssetVersion: 1,
+      caption: "Launch film — verified export", scheduledForIso: "2026-12-20T15:00:00.000Z",
+      idempotencyKey: "pub-001",
+    };
+    const submitSchedule = (payload: typeof proposal) => fetch(`${baseUrl}/v1/cinema/schedules`, {
+      method: "POST", headers, body: JSON.stringify(payload),
     });
+    expect((await submitSchedule(proposal)).status).toBe(403);
+    const approval = await services.governance.createApprovalRequest({
+      workspaceId, requestedBy: owner, actionType: "cinema.publish",
+      targetId: publicationApprovalTarget(proposal), summary: "Approve exact publication",
+    });
+    await services.governance.decideApproval({
+      workspaceId, approvalId: approval.id, decidedBy: owner, decision: "approved", reason: "Fixture approval",
+    });
+    expect((await submitSchedule({...proposal, caption: "Different caption"})).status).toBe(403);
+    const schedRes = await submitSchedule(proposal);
     expect(schedRes.status).toBe(201);
     const { schedule } = (await schedRes.json()) as {
       schedule: { id: string; status: string; deduplicated: boolean };
     };
     expect(schedule.status).toBe("scheduled"); // NEVER 'published' on schedule!
     expect(schedule.deduplicated).toBe(false);
+    expect((await submitSchedule(proposal)).status).toBe(200);
+    expect((await submitSchedule({...proposal, caption: "Changed caption"})).status).toBe(409);
+    for (const nextStatus of ["publishing", "published", "measuring_performance"] as const) {
+      await expect(services.cinema.transitionCampaignStatus({
+        workspaceId, campaignId: campaign.id, actorUserId: owner, nextStatus,
+      })).rejects.toMatchObject({statusCode: 403});
+    }
+
+    // A persisted schedule altered after approval must not reach a provider.
+    await db.query("UPDATE publication_schedules SET caption = $1 WHERE id = $2", ["Tampered caption", schedule.id]);
+    await expect(services.cinema.submitPublication({
+      workspaceId, actorUserId: owner, scheduleId: schedule.id, approvedSha256: "a".repeat(64),
+    })).rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining("exact publication payload") });
+    const persisted = await db.query<{ status: string; external_post_id: string | null }>(
+      "SELECT status, external_post_id FROM publication_schedules WHERE id = $1", [schedule.id],
+    );
+    expect(persisted.rows[0]).toMatchObject({status: "scheduled", external_post_id: null});
 
     // Confirm explicit live publication
     await expect(services.cinema.confirmPublished({

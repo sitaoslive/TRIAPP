@@ -40,7 +40,9 @@ jobs:
           path: coverage/
       - run: npm run deploy:preflight
       - run: npm run backup:verify
-      - run: npm run commission:verify
+      # The strict credential verifier is tested in Vitest with isolated success and
+      # failure fixtures. Real credentials must never be injected into PR CI.
+      # Live commissioning is a separate, manual main-only environment workflow.
 
   python-worker-integrity:
     name: Python Worker Pytest Suite

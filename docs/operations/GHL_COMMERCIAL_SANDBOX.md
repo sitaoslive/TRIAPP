@@ -33,3 +33,15 @@ Authorized connector reads returned 51 workflows (24 published and 27 draft), 9 
 The 12-test commercial suite includes signed webhook collision, exact replay, forged location/workspace, invalid signature, ambiguous binding, version conflicts, mocked provider readback, two exact core USD prices, malformed/incomplete/duplicate price checks and authorization boundaries. It uses synthetic data and no live provider calls. The price audit does not create hidden products, verify actual checkout selection or reconcile the other 14 catalog records. Product creation, visual funnels, payment test settlement and Telegram membership cannot be certified by these fixtures.
 
 Consolidated candidate additionally requires `GHL_WORKSPACE_ID` equal to the independently configured `GHL_RECONCILE_WORKSPACE_ID`. Never establish workspace binding from an inbound webhook or caller's mapping assertion.
+
+### Governed Cinema publication
+
+The owner must approve the exact proposed campaign, asset ID/version, channel, GHL account,
+caption, scheduled UTC instant and timezone using the existing governance approval action
+`cinema.publish`. An unapproved schedule request returns 403 with its canonical approval target.
+Create and decide that approval through the existing owner governance controls, then replay the
+identical schedule request. A changed payload requires a fresh approval and idempotency key.
+At submission, the server rechecks the persisted payload approval, owner access, GHL workspace
+binding, emergency controls and matching asset digest; the existing explicit external upload
+confirmation and trusted GHL readback remain mandatory. A scheduled record is not a published post.
+Previously created schedules lacking exact approval are blocked before any provider action.

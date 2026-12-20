@@ -1,3 +1,4 @@
+import { publicationApprovalTarget } from "../src/modules/cinema/cinema-service.js";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApiApplication } from "../src/app.js";
@@ -208,6 +209,17 @@ describe("Full Audit Coverage: Restart-Safe Proactive Deduplication & All Wired 
     });
     expect(carRes.status).toBe(201);
 
+    const approval = await services.governance.createApprovalRequest({
+      workspaceId: wsA, requestedBy: owner, actionType: "cinema.publish",
+      targetId: publicationApprovalTarget({
+        campaignId: campaign.id, channel: "instagram_carousel", ghlAccountRef: "ghl_atome_ig",
+        approvedAssetId: asset.id, approvedAssetVersion: 1, caption: "Obsidian Series",
+        scheduledForIso: "2026-12-21T16:00:00.000Z",
+      }), summary: "Approve exact publication",
+    });
+    await services.governance.decideApproval({
+      workspaceId: wsA, approvalId: approval.id, decidedBy: owner, decision: "approved", reason: "Fixture approval",
+    });
     const schedRes = await fetch(`${baseUrl}/v1/cinema/schedules`, {
       method: "POST",
       headers,

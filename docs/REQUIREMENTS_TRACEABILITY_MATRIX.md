@@ -122,3 +122,6 @@ Implemented dedicated container installation, authenticated model discovery, rev
 | P0-09 | Android setup-android package override | Upstream v3 action metadata identifies obsolete default "tools"; CI must re-run actual Android compilation/lint/tests | SOURCE_FIXED_UNVERIFIED |
 
 | `RTM-APEX-PLAN-01` | P0-05 | Mission-bound zero-cost advisory planning and verified owner review | `POST /v1/missions/plan`, `GET /v1/apex/plans`, `mission-engine.ts`, existing NEXUS worker, web console and Android TRI | `apex-mission-wiring.test.ts`, worker receipt test; remote Android and production provider commissioning pending | `TESTED` |
+
+| P1 social publication / PR #4 | Canonical Cinema approval restored alongside GHL transport | Exact-payload owner approval, modified replay denial, persisted caption tamper rejection, campaign status spoofing denial in Cinema HTTP/service regressions | LOCAL_TESTED; live publication not commissioned |
+| P0 release/commissioning | Separate credential-free PR CI and restricted manual main-only configuration verifier | Commissioning boundary test plus existing 25-setting success/failure and prepaid-ceiling fixtures; Render auto-deploy off validation | LOCAL_TESTED; protected environment setup and live acceptance pending |

@@ -1,0 +1,60 @@
+name: TRINITY REBIRTH — Restricted production commissioning
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-ref:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject non-main runs before secret access
+        env:
+          REQUESTED_REF: ${{ github.ref }}
+        run: test "$REQUESTED_REF" = "refs/heads/main"
+
+  commissioning:
+    needs: validate-ref
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production-commissioning
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Strict configuration check (no deployment or external calls)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          TRINITY_AUTH_TOKEN_SECRET: ${{ secrets.TRINITY_AUTH_TOKEN_SECRET }}
+          INTERNAL_WORKER_SECRET: ${{ secrets.INTERNAL_WORKER_SECRET }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          GHL_API_KEY: ${{ secrets.GHL_API_KEY }}
+          GHL_LOCATION_ID: ${{ secrets.GHL_LOCATION_ID }}
+          GHL_WORKSPACE_ID: ${{ secrets.GHL_WORKSPACE_ID }}
+          GHL_WEBHOOK_PUBLIC_KEY: ${{ secrets.GHL_WEBHOOK_PUBLIC_KEY }}
+          OMNIROUTE_BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
+          OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_API_KEY }}
+          NEOKENS_BASE_URL: ${{ secrets.NEOKENS_BASE_URL }}
+          NEOKENS_API_KEY: ${{ secrets.NEOKENS_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LTX_API_KEY: ${{ secrets.LTX_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ACADEMY_CHANNEL_ID: ${{ secrets.TELEGRAM_ACADEMY_CHANNEL_ID }}
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_WORKFLOW_SERVICE_ID: ${{ secrets.RENDER_WORKFLOW_SERVICE_ID }}
+          RENDER_WORKFLOW_SLUG: ${{ secrets.RENDER_WORKFLOW_SLUG }}
+          TRINITY_PREPAID_ONLY: ${{ vars.TRINITY_PREPAID_ONLY }}
+          TRINITY_MAX_DAILY_BUDGET_CENTS: ${{ vars.TRINITY_MAX_DAILY_BUDGET_CENTS }}
+        run: npm run commission:verify

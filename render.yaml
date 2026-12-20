@@ -32,7 +32,7 @@ services:
     runtime: node
     region: oregon
     plan: starter
-    autoDeploy: false
+    autoDeployTrigger: "off"
     buildCommand: npm ci && npm run build
     startCommand: node apps/api/dist/index.js
     healthCheckPath: /health/live
@@ -102,7 +102,7 @@ services:
     runtime: node
     region: oregon
     plan: starter
-    autoDeploy: false
+    autoDeployTrigger: "off"
     buildCommand: npm ci && npm run build --workspace=@triapp/web
     startCommand: npm run start --workspace=@triapp/web
     healthCheckPath: /
@@ -119,7 +119,7 @@ services:
     runtime: python
     region: oregon
     plan: starter
-    autoDeploy: false
+    autoDeployTrigger: "off"
     rootDir: services/python-worker
     buildCommand: pip install -e .
     startCommand: uvicorn triapp_worker.app:app --host 0.0.0.0 --port 8080
@@ -138,6 +138,7 @@ services:
 
   - type: cron
     name: trinity-scheduler-dispatcher
+    autoDeployTrigger: "off"
     runtime: node
     region: oregon
     plan: starter

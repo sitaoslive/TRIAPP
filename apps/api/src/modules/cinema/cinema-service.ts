@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { ConflictError, NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
@@ -63,6 +63,21 @@ export interface MediaJobRecord {
   status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   resultAssetId: string | null;
   deduplicated: boolean;
+}
+
+/** Stable owner approval target for the complete publication payload. */
+export function publicationApprovalTarget(params: {
+  campaignId: string; approvedAssetId: string; approvedAssetVersion: number;
+  channel: PublicationChannel; ghlAccountRef: string; caption: string;
+  scheduledForIso: string; timezone?: string;
+}): string {
+  const date = new Date(params.scheduledForIso);
+  if (!Number.isFinite(date.getTime())) throw new ValidationError("Invalid publication date");
+  return createHash("sha256").update(JSON.stringify([
+    params.campaignId, params.approvedAssetId, params.approvedAssetVersion,
+    params.channel, params.ghlAccountRef.trim(), params.caption.trim(),
+    date.toISOString(), params.timezone ?? "America/New_York",
+  ])).digest("hex");
 }
 
 export interface PublicationScheduleRecord {
@@ -247,6 +262,9 @@ export class CinemaService {
     }
     if (row.status === "completed" || row.status === "cancelled") {
       throw new ConflictError(`Cannot transition terminal campaign status '${row.status}'`);
+    }
+    if (["published", "publishing", "measuring_performance"].includes(params.nextStatus)) {
+      throw new PolicyBlockedError("External campaign status requires verified provider evidence", "APPROVAL_REQUIRED", 403);
     }
     const nowIso = (params.now ?? new Date()).toISOString();
     await this.db.query(
@@ -665,6 +683,31 @@ export class CinemaService {
     };
   }
 
+  private async assertPublicationApproval(workspaceId: string, targetId: string): Promise<void> {
+    const approval = await this.db.query<{ id: string }>(
+      `SELECT id FROM approval_requests WHERE workspace_id = $1
+       AND action_type = 'cinema.publish' AND target_id = $2
+       AND status = 'approved' AND decided_by IS NOT NULL`, [workspaceId, targetId],
+    );
+    if (!approval.rows[0]) throw new PolicyBlockedError(
+      `Owner approval of the exact publication payload is required (cinema.publish target: ${targetId}).`,
+      "APPROVAL_REQUIRED", 403,
+    );
+  }
+
+  /** Convert persisted schedule fields using the same canonical encoding as the request. */
+  private scheduleApprovalTarget(row: {
+    campaign_id: string; approved_asset_id: string; approved_asset_version: number | string;
+    channel: PublicationChannel; ghl_account_ref: string; caption: string; scheduled_for: string; timezone: string;
+  }): string {
+    return publicationApprovalTarget({
+      campaignId: row.campaign_id, approvedAssetId: row.approved_asset_id,
+      approvedAssetVersion: Number(row.approved_asset_version), channel: row.channel,
+      ghlAccountRef: row.ghl_account_ref, caption: row.caption,
+      scheduledForIso: row.scheduled_for, timezone: row.timezone,
+    });
+  }
+
   /**
    * Sections 37–38 & 59: Governed GHL Publication Scheduler.
    * Schedules as 'scheduled' (NEVER 'published'), deduplicates by idempotencyKey,
@@ -686,6 +729,9 @@ export class CinemaService {
   }): Promise<PublicationScheduleRecord> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
 
+    const targetId = publicationApprovalTarget(params);
+    const idempotencyKey = params.idempotencyKey.trim();
+    if (!idempotencyKey) throw new ValidationError("Publication idempotency key is required");
     const dup = await this.db.query<{
       id: string;
       campaign_id: string;
@@ -702,10 +748,12 @@ export class CinemaService {
       `SELECT id, campaign_id, channel, ghl_account_ref, approved_asset_id, approved_asset_version,
               caption, scheduled_for, timezone, status, external_post_id
        FROM publication_schedules WHERE workspace_id = $1 AND idempotency_key = $2`,
-      [params.workspaceId, params.idempotencyKey],
+      [params.workspaceId, idempotencyKey],
     );
     if (dup.rows[0]) {
       const r = dup.rows[0];
+      if (this.scheduleApprovalTarget(r) !== targetId) throw new ConflictError("Publication idempotency key already used for a different payload");
+      await this.assertPublicationApproval(params.workspaceId, targetId);
       return {
         id: r.id,
         workspaceId: params.workspaceId,
@@ -733,6 +781,13 @@ export class CinemaService {
         "Approved asset version mismatch; an approval for one version cannot authorize modified content.",
       );
     }
+
+    const campaign = await this.db.query<{ id: string }>(
+      "SELECT id FROM creative_campaigns WHERE id = $1 AND workspace_id = $2",
+      [params.campaignId, params.workspaceId],
+    );
+    if (!campaign.rows[0]) throw new NotFoundError("Campaign not found in workspace");
+    await this.assertPublicationApproval(params.workspaceId, targetId);
 
     const id = randomUUID();
     const timezone = params.timezone ?? "America/New_York";
@@ -793,10 +848,10 @@ export class CinemaService {
 
   private async getSchedule(workspaceId: string, scheduleId: string) {
     const res = await this.db.query<{
-      channel: PublicationChannel; ghl_account_ref: string; caption: string; scheduled_for: string;
+      campaign_id: string; timezone: string; channel: PublicationChannel; ghl_account_ref: string; caption: string; scheduled_for: string;
       approved_asset_id: string; approved_asset_version: number | string; status: PublicationScheduleRecord["status"];
       external_post_id: string | null;
-    }>("SELECT channel, ghl_account_ref, caption, scheduled_for, approved_asset_id, approved_asset_version, status, external_post_id FROM publication_schedules WHERE id = $1 AND workspace_id = $2", [scheduleId, workspaceId]);
+    }>("SELECT campaign_id, timezone, channel, ghl_account_ref, caption, scheduled_for, approved_asset_id, approved_asset_version, status, external_post_id FROM publication_schedules WHERE id = $1 AND workspace_id = $2", [scheduleId, workspaceId]);
     if (!res.rows[0]) throw new NotFoundError("Scheduled publication not found");
     return res.rows[0];
   }
@@ -811,9 +866,10 @@ export class CinemaService {
   /** Explicit owner dispatch only. A lost response leaves a reconciliation lock, never automatic resubmission. */
   public async submitPublication(params: { workspaceId: string; actorUserId: string; scheduleId: string; approvedSha256: string }) {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const schedule = await this.getSchedule(params.workspaceId, params.scheduleId);
+    await this.assertPublicationApproval(params.workspaceId, this.scheduleApprovalTarget(schedule));
     this.ghl.assertWorkspaceBinding(params.workspaceId);
     await this.emergency.assertNotHalted([{ scopeType: "global_external_comms", scopeId: "global" }, { scopeType: "provider", scopeId: "ghl" }, { scopeType: "workspace", scopeId: params.workspaceId }]);
-    const schedule = await this.getSchedule(params.workspaceId, params.scheduleId);
     if (schedule.external_post_id || schedule.status !== "scheduled") throw new ConflictError("Publication already dispatched or requires manual reconciliation");
     const { asset, content } = await this.assets.getAssetContent({ workspaceId: params.workspaceId, actorUserId: params.actorUserId, assetId: schedule.approved_asset_id });
     if (asset.version !== Number(schedule.approved_asset_version) || asset.sha256Checksum !== params.approvedSha256) {

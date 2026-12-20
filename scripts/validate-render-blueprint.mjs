@@ -29,6 +29,13 @@ if (/^\s*sync:\s*false\s*$/m.test(groupSection)) {
   violations.push("Render ignores sync: false in envVarGroups; define secrets on services");
 }
 const serviceBlocks = (content.split(/^services:\s*$/m)[1] ?? "").split(/^  - type: /m);
+for (const service of requiredServices) {
+  const name = service.slice("name: ".length);
+  const block = serviceBlocks.find(part => part.includes(service + "\n")) ?? "";
+  if (!/^    autoDeployTrigger: "off"$/m.test(block) || /^    autoDeploy:/m.test(block)) {
+    violations.push(name + " must explicitly disable automatic deploys");
+  }
+}
 const requiredSecrets = {
   "trinity-api": ["DATABASE_URL", "TRINITY_AUTH_TOKEN_SECRET", "INTERNAL_WORKER_SECRET", "OMNIROUTE_API_KEY", "NEOKENS_API_KEY", "APIFY_API_TOKEN", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "RENDER_API_KEY", "RENDER_WORKFLOW_SERVICE_ID"],
   "trinity-nexus-worker": ["DATABASE_URL"],
