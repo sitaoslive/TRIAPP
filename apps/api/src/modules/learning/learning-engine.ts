@@ -168,6 +168,9 @@ export class ContinuousLearningEngine {
     workspaceId: string; eventId: string; eventType: string;
   }, now = new Date()): Promise<{ id: string; inserted: boolean } | null> {
     const definitions = {
+      "mission.completed": ["workflow", "success", "A persisted mission reached completion.",
+        "Completion is scoped to its recorded evidence; it is not verified market success or revenue.",
+        "Compare independent verification and actual outcomes before proposing an adjustment."],
       "nexus.job.completed": ["tool_execution", "success", "NEXUS recorded a completed job.",
         "Inspect independent result verification before treating completion as task quality.",
         "Review execution evidence and compare validated outcomes."],

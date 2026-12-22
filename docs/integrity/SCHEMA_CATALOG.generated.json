@@ -36,10 +36,11 @@
     "20261221120000_triapp_rate_limit_buckets.sql",
     "20261222000000_triapp_revenue_quant.sql",
     "20261222010000_triapp_ghl_unique_bindings.sql",
-    "20261222150000_triapp_phone_frontend_completion.sql"
+    "20261222150000_triapp_phone_frontend_completion.sql",
+    "20261222180000_triapp_nexus_durable_fabric_checkout.sql"
   ],
-  "tableCount": 124,
-  "indexCount": 107,
+  "tableCount": 127,
+  "indexCount": 110,
   "legacyPublicMirrors": [
     "budget_policies",
     "budget_reservations",
@@ -295,6 +296,20 @@
       "source_commit",
       "test_id",
       "verification_method",
+      "workspace_id"
+    ],
+    "commercial_checkout_bindings": [
+      "approval_id",
+      "checkout_url",
+      "created_at",
+      "customer_id",
+      "ghl_contact_id",
+      "ghl_opportunity_id",
+      "order_id",
+      "request_sha256",
+      "status",
+      "stripe_session_id",
+      "updated_at",
       "workspace_id"
     ],
     "commercial_funnels": [
@@ -873,6 +888,21 @@
       "id",
       "provenance",
       "sensitivity",
+      "workspace_id"
+    ],
+    "mission_agent_dependencies": [
+      "job_id",
+      "prerequisite_job_id",
+      "workspace_id"
+    ],
+    "mission_agent_steps": [
+      "actor_user_id",
+      "created_at",
+      "job_id",
+      "mission_id",
+      "plan_sha256",
+      "spec_json",
+      "step_key",
       "workspace_id"
     ],
     "missions": [

@@ -157,6 +157,8 @@ export class CommerceAndFinancialLedger {
      * exact-currency payment. Omitted only by legacy internal callers that
      * already verified the signed event upstream.
      */
+    /** Only the cryptographically verified live webhook supplies this for a bound checkout. */
+    verifiedLiveCheckoutSessionId?: string;
     paidAmountCents?: number;
     currency?: string;
     paymentStatus?: string;
@@ -211,6 +213,16 @@ export class CommerceAndFinancialLedger {
       const orderRow = orderRes.rows[0];
       if (!orderRow) {
         throw new NotFoundError("Order not found in workspace");
+      }
+      const checkout = (await tx.query<{stripe_session_id:string|null;status:string}>(
+        "SELECT stripe_session_id,status FROM commercial_checkout_bindings WHERE workspace_id=$1 AND order_id=$2",
+        [params.workspaceId,params.orderId])).rows[0];
+      if (checkout && (checkout.status !== "session_created" || !checkout.stripe_session_id ||
+          params.verifiedLiveCheckoutSessionId !== checkout.stripe_session_id ||
+          params.externalPaymentId !== checkout.stripe_session_id ||
+          params.paidAmountCents !== Number(orderRow.amount_cents) || params.currency?.toLowerCase() !== "usd" ||
+          params.paymentStatus !== "paid")) {
+        throw new ConflictError("Bound commercial checkout requires exact signed live session evidence");
       }
       // P0-05: exact amount only — partial AND overpayment both block the
       // grant (overpayment needs reconciliation, never silent acceptance).
@@ -412,6 +424,7 @@ export class CommerceAndFinancialLedger {
 
     let parsed: {
       type?: string;
+      livemode?: boolean;
       data?: {
         object?: {
           id?: string;
@@ -440,6 +453,7 @@ export class CommerceAndFinancialLedger {
     }
 
     if (parsed.type === "checkout.session.completed") {
+      if (parsed.livemode === false) throw new ConflictError("Stripe test-mode payment cannot grant live entitlement");
       const orderRes = await this.db.query<{ amount_cents: number | string }>(
         "SELECT amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
         [orderId, workspaceId],
@@ -482,6 +496,7 @@ export class CommerceAndFinancialLedger {
         paidAmountCents: paidCents,
         currency: obj.currency ?? "usd",
         paymentStatus: obj.payment_status,
+        ...(parsed.livemode === true ? { verifiedLiveCheckoutSessionId: obj.id } : {}),
         now,
       });
       return {
