@@ -1,0 +1,58 @@
+name: Contabo staging SSH verification
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: contabo-staging-ssh-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify restricted Contabo SSH identity
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: contabo-staging
+    steps:
+      - name: Verify pinned host and non-root SSH access
+        shell: bash
+        env:
+          CONTABO_HOST: ${{ secrets.CONTABO_HOST }}
+          CONTABO_USER: ${{ secrets.CONTABO_USER }}
+          CONTABO_SSH_PRIVATE_KEY: ${{ secrets.CONTABO_SSH_PRIVATE_KEY }}
+          CONTABO_SSH_KNOWN_HOSTS: ${{ secrets.CONTABO_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${CONTABO_HOST:?Missing CONTABO_HOST}"
+          : "${CONTABO_SSH_PRIVATE_KEY:?Missing private key}"
+          : "${CONTABO_SSH_KNOWN_HOSTS:?Missing pinned host key}"
+          [[ "${CONTABO_USER:-}" == "triapp-ci" ]] || { echo "Unexpected SSH identity" >&2; exit 1; }
+          [[ "$CONTABO_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || { echo "Invalid SSH host" >&2; exit 1; }
+
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          printf '%s\n' "$CONTABO_SSH_PRIVATE_KEY" > "$workdir/key"
+          printf '%s\n' "$CONTABO_SSH_KNOWN_HOSTS" > "$workdir/known_hosts"
+          chmod 600 "$workdir/key" "$workdir/known_hosts"
+          ssh-keygen -y -P '' -f "$workdir/key" >/dev/null
+          ssh-keygen -F "$CONTABO_HOST" -f "$workdir/known_hosts" >/dev/null
+
+          output="$(timeout 25s ssh -F /dev/null \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o IdentityAgent=none \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$workdir/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=10 \
+            -o ConnectionAttempts=1 \
+            -o ClearAllForwardings=yes \
+            -o RequestTTY=no \
+            -i "$workdir/key" \
+            "$CONTABO_USER@$CONTABO_HOST" verify)"
+          [[ "$output" == "TRIAPP_CONTABO_SSH_OK" ]] || { echo "Unexpected verification response" >&2; exit 1; }
+          echo "Restricted Contabo staging SSH verification passed."

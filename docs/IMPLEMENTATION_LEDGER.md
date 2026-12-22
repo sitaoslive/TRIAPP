@@ -943,3 +943,11 @@ reflects signed independent-mode state; upstream AGPL adapter modes
 and outbound remain disabled. Route /v1/ventures/license-decisions
 exposes signed records. Credential storage + e2e3b2b rotation still
 pending owner-side. Revenue USD 0; production NO-GO.
+
+## 2026-12-22 — Contabo staging restricted SSH verification
+
+- Status: `SANDBOX_VERIFIED_CODE_ONLY`; remote verification pending.
+- Artifact: `.github/workflows/contabo-verify.yml`. Manual dispatch on main only; zero repository permissions, environment-scoped credentials, pinned SSH host key, non-root triapp-ci identity, no forwarding/TTY, bounded timeout, exact read-only verification response. No application deployment or production database access.
+- Existing main baseline: 9d577e9, System Integrity CI run 51103995231 passed TypeScript guards/build/typecheck/Vitest, deployment preflight, commissioning verification and Python pytest.
+- Pre-commit draft artifact checks: YAML parse, Bash syntax, isolated repository security guard check, five simulated SSH cases (success, wrong response, root identity, invalid pinned host key and missing host). Fresh full suite and bundle backup could not be executed in the assistant environment; owner explicitly authorized opening the draft verification PR before those checks, requiring successful CI before merge and live SSH verification. Backup verification remains an outstanding evidence item.
+- GitHub staging environment and four secret names inspected without reading secret values. Render remains primary; production deployment, migration, service changes, and automatic application deployment are not commissioned.
