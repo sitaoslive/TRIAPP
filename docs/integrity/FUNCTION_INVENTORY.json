@@ -1,14 +1,54 @@
 {
-  "generatedAt": "2026-12-22T20:57:48.430Z",
-  "headSha": "aa3f286",
+  "generatedAt": "2026-12-22T21:14:09.935Z",
+  "headSha": "1bda61c",
   "totals": {
-    "exportedSymbols": 916,
-    "httpRoutes": 376,
+    "exportedSymbols": 934,
+    "httpRoutes": 386,
     "duplicateRoutes": 0,
     "databaseTables": 124,
     "registeredUiActions": 128
   },
   "routes": [
+    {
+      "method": "GET",
+      "path": "/v1/excellence/registry"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/compile"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/concepts/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/council/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/quality-gate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/correction/plan"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/production/plan"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/certify"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/excellence/benchmarks"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/excellence/command/plan"
+    },
     {
       "method": "GET",
       "path": "/v1/revenue/business-types"
@@ -2658,6 +2698,132 @@
       "file": "apps/api/src/modules/events/outbox-service.ts",
       "kind": "class",
       "symbol": "EventOutboxService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/certification.ts",
+      "kind": "function",
+      "symbol": "benchmarkSuite",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/certification.ts",
+      "kind": "function",
+      "symbol": "evaluateBenchmarkRegression",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/certification.ts",
+      "kind": "function",
+      "symbol": "certifyProduction",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/certification.ts",
+      "kind": "function",
+      "symbol": "provisioningPlan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/certification.ts",
+      "kind": "function",
+      "symbol": "planCommand",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/creative-intelligence.ts",
+      "kind": "function",
+      "symbol": "validateCreativeDna",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/creative-intelligence.ts",
+      "kind": "function",
+      "symbol": "checkForbiddenStyles",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/creative-intelligence.ts",
+      "kind": "function",
+      "symbol": "classifyReferenceUse",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/creative-intelligence.ts",
+      "kind": "function",
+      "symbol": "evaluateConcepts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/critic-council.ts",
+      "kind": "function",
+      "symbol": "classifyQuality",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/critic-council.ts",
+      "kind": "function",
+      "symbol": "aggregateCouncil",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/critic-council.ts",
+      "kind": "function",
+      "symbol": "planCorrection",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/production.ts",
+      "kind": "function",
+      "symbol": "selectRecipe",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/production.ts",
+      "kind": "function",
+      "symbol": "validateProductionRecord",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/production.ts",
+      "kind": "function",
+      "symbol": "planParallelProduction",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-registry.ts",
+      "kind": "function",
+      "symbol": "seedPromptLibrary",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-registry.ts",
+      "kind": "class",
+      "symbol": "PromptRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-registry.ts",
+      "kind": "function",
+      "symbol": "compilePrompt",
       "classification": "verified"
     },
     {
