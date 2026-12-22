@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-20T22:42:29.750Z",
-  "headSha": "7db14b8",
-  "nodeCount": 166,
-  "edgeCount": 596,
+  "generatedAt": "2026-12-22T15:30:36.094Z",
+  "headSha": "dd2a9d1",
+  "nodeCount": 174,
+  "edgeCount": 634,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -140,6 +140,14 @@
     "apps/api/src/modules/skills/skill-factory.ts",
     "apps/api/src/modules/skills/skill-registry.ts",
     "apps/api/src/modules/tools/tool-gateway.ts",
+    "apps/api/src/modules/ventures/acquisition.ts",
+    "apps/api/src/modules/ventures/commissioning.ts",
+    "apps/api/src/modules/ventures/discovery.ts",
+    "apps/api/src/modules/ventures/finance-ops.ts",
+    "apps/api/src/modules/ventures/index.ts",
+    "apps/api/src/modules/ventures/license-decisions.ts",
+    "apps/api/src/modules/ventures/pilots.ts",
+    "apps/api/src/modules/ventures/seo.ts",
     "apps/api/src/modules/voice/voice-session-service.ts",
     "apps/api/src/modules/wealth/wealth-expansion-service.ts",
     "apps/api/src/modules/webhooks/webhook-gateway.ts",
@@ -842,6 +850,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/growth/index.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/ventures/index.ts",
       "relation": "imports"
     },
     {
@@ -2917,6 +2930,191 @@
     {
       "from": "apps/api/src/modules/tools/tool-gateway.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/acquisition.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/acquisition.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/acquisition.ts",
+      "to": "apps/api/src/modules/growth/compliance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/acquisition.ts",
+      "to": "apps/api/src/modules/growth/sales.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/acquisition.ts",
+      "to": "apps/api/src/modules/growth/upstreams.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/commissioning.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/discovery.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/discovery.ts",
+      "to": "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/discovery.ts",
+      "to": "apps/api/src/modules/security/outbound-url.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/discovery.ts",
+      "to": "apps/api/src/modules/security/untrusted-content.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/finance-ops.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/finance-ops.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/finance-ops.ts",
+      "to": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/finance-ops.ts",
+      "to": "apps/api/src/modules/providers/model-routing.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/discovery.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/seo.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/acquisition.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/finance-ops.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/pilots.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/license-decisions.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/commissioning.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/discovery.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/seo.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/acquisition.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/finance-ops.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/license-decisions.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/commissioning.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/license-decisions.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/license-decisions.ts",
+      "to": "apps/api/src/modules/ventures/finance-ops.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/pilots.ts",
+      "to": "apps/api/src/modules/ventures/discovery.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/pilots.ts",
+      "to": "apps/api/src/modules/ventures/seo.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/pilots.ts",
+      "to": "apps/api/src/modules/growth/compliance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/pilots.ts",
+      "to": "apps/api/src/modules/ventures/acquisition.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/pilots.ts",
+      "to": "apps/api/src/modules/ventures/finance-ops.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/seo.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/seo.ts",
+      "to": "apps/api/src/modules/growth/marketing.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/seo.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
       "relation": "imports"
     },
     {

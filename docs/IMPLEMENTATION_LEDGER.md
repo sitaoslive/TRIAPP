@@ -893,3 +893,53 @@ experimentation/finance, sales/compliance/CRM/GHL descriptors, SENTINEL
 QA + defensive security, pilots A-F sandbox, NL command mapping.
 Routes +4, env manifest 145. No outbound/publication/spend/offensive
 capability; revenue USD 0; production NO-GO; Android compile BLOCKED.
+
+## 2026-12-22 — TRINITY VENTURES §§1-55 (sandbox verified)
+Branch trinity-omni/ventures-20261222 from b4bd0ac (owner approved
+processing checkout as-is; push/PR/merge only if CI passes). Upstreams
+audited read-only, never executed/vendored: ReverseBusiness dfd7d81 MIT
+(own adapter), AltoRank 6cf37f1 AGPL-3.0-only (independent capability,
+adapter disabled, awaiting_license_review), ACA skills e505001 MIT
+27 verified, ACA platform c14cbc1 FSL-1.1-ALv2 (no competing resale).
+Implemented modules/ventures/{discovery,seo,acquisition,finance-ops,
+pilots}: dissection+SSRF/IP guards, 100pt scoring+gates, validation,
+lifecycle, SEO/content/human publishing approval, ACA/Sellbird/GHL
+unification (GHL authoritative, outbound disabled), catalogue
+proposed_not_verified, scenario/attribution, ledger guard
+(hypothetical never enters actual ledger), SENTINEL checklist,
+emergency controls, pilots A-F. Routes +6 (/v1/ventures/*), env
+manifest 165, tables 119 (no migration; §47 reuse). Web/Android wired.
+Revenue USD 0; production NO-GO; Android compile BLOCKED (no JDK/SDK);
+secret rotation e2e3b2b still pending owner-side.
+
+## 2026-12-22 — License decisions + credential commissioning (sandbox verified)
+Branch trinity-omni/license-credentials-20261222 from main dd2a9d1
+(owner re-confirmed processing checkout as-is; push/PR/merge only if
+CI passes). modules/ventures/license-decisions.ts: registry +
+state machine (human approver required, agents cannot self-approve),
+SENTINEL catalogue gate, adapter-mode gate, zero-copied-code scan.
+AltoRank/Sellbird recommended approved_independent (no dual/commercial
+AGPL license published), ACA FSL subscriber/internal, permissive
+recorded; docs/operations/LICENSE_DECISIONS.md (not legal advice).
+modules/ventures/commissioning.ts: ACA OAuth-preferred, DataForSEO
+caps default 0=blocked with per-call estimates, GSC readonly service
+account; fail-closed, zero network, secrets never echoed, outbound
+disabled regardless; docs/operations/CREDENTIAL_COMMISSIONING.md.
+Routes +2 (/v1/ventures/{license-decisions,commissioning} = 325),
+env manifest 171 (+6: DataForSEO caps, GSC). No credentials exist yet;
+owner sign-off + credential storage + e2e3b2b rotation pending.
+Revenue USD 0; production NO-GO.
+
+## 2026-12-22 — Owner license sign-off recorded (sandbox verified)
+Branch trinity-omni/license-signoff-20261222 from main d32d9e0.
+Owner verbatim 2026-12-22 10:55 America/Bogota: "I sign: AltoRank
+and Sellbird approved_independent, ACA subscriber/FSL-internal".
+Recorded as SIGNED_LICENSE_DECISIONS in
+modules/ventures/license-decisions.ts (approver owner, decidedAt
+2026-12-22, reviewBy 2027-06-22, counselReviewed false — sign-off is
+not counsel review; ACA maps to approved_commercial subscriber/
+FSL-internal, competing resale prohibited). SENTINEL catalogue gate
+reflects signed independent-mode state; upstream AGPL adapter modes
+and outbound remain disabled. Route /v1/ventures/license-decisions
+exposes signed records. Credential storage + e2e3b2b rotation still
+pending owner-side. Revenue USD 0; production NO-GO.

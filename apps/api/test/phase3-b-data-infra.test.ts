@@ -264,8 +264,11 @@ describe("D-010/D-011 drill + rollback guards", () => {
     });
     const plan = JSON.parse(out) as Array<{ file: string; primary: string; annotated: boolean }>;
     expect(plan.length).toBeGreaterThanOrEqual(27);
+    const revenueQuant = plan.find((entry) => entry.file.includes("revenue_quant"));
+    expect(revenueQuant?.primary).toBe("expand");
+    expect(revenueQuant?.annotated).toBe(true);
     const latest = plan[plan.length - 1]!;
-    expect(latest.file).toContain("revenue_quant");
+    expect(latest.file).toContain("ghl_unique_bindings");
     expect(latest.primary).toBe("expand");
     expect(latest.annotated).toBe(true);
     const guard = execFileSync("node", ["scripts/migration-guard.mjs"], {

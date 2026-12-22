@@ -113,6 +113,12 @@ import {
   DEFAULT_AUTOMATION_MODE, GROWTH_UPSTREAMS, SELLBIRD_LICENSE_REVIEW_STATUS,
   SELLBIRD_OUTBOUND_ENABLED, growthRegistryCounts, mapGrowthCommand, runAllPilots,
 } from "../modules/growth/index.js";
+import {
+  LICENSE_UPSTREAMS, OWNER_LICENSE_SIGN_OFF, SIGNED_LICENSE_DECISIONS,
+  VENTURE_UPSTREAMS, assertNoSecretValues, commissioningStatus,
+  effectiveLicenseState, listScheduledIntelligence, listVentureServices,
+  mapVenturesCommand, runVenturesPilots, venturesRegistryCounts,
+} from "../modules/ventures/index.js";
 import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
 
 const CreateWorkspaceBodySchema = z
@@ -2755,6 +2761,124 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, {
           mapped: mapGrowthCommand(body.command), executed: false,
           honesty: "Mapping only; ambiguous or spend/publish/send language requires owner approval and never authorizes external action.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/status",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          capability: "TRINITY VENTURES",
+          outboundEnabled: false, externalPublicationEnabled: false,
+          dailySpendBudgetUsd: 0, verifiedRevenueUsd: 0,
+          authoritativeCrm: "ghl", productionStatus: "NO-GO",
+          registryCounts: venturesRegistryCounts(),
+          honesty: "Sandbox-verified capability; AltoRank AGPL adapter disabled awaiting license review; ACA outbound disabled; hypothetical revenue never enters the actual ledger; live-verified 0%.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/upstreams",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          upstreams: VENTURE_UPSTREAMS,
+          honesty: "Audited read-only at pinned SHAs, never executed or vendored; ReverseBusiness MIT own adapter, AltoRank AGPL-3.0-only, ACA skills MIT 27 verified, ACA platform FSL-1.1-ALv2.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/services",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          services: listVentureServices(),
+          honesty: "Prices are configurable proposals labeled proposed_not_verified, not verified market rates or earnings.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/schedules",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          schedules: listScheduledIntelligence(),
+          honesty: "Definitions only; no automatic external campaigns or business creation without owner approval.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/pilots",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          pilots: runVenturesPilots(),
+          honesty: "Sandbox pilots A-F only; zero publication/outbound/spend/network side effects.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/license-decisions",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          upstreams: LICENSE_UPSTREAMS.map((u) => ({
+            ...u, effectiveState: effectiveLicenseState(u.id),
+            signedDecision: SIGNED_LICENSE_DECISIONS[u.id] ?? null,
+          })),
+          ownerSignOff: OWNER_LICENSE_SIGN_OFF,
+          honesty: "Engineering decision support, not legal advice. Owner signed 2026-12-22: AltoRank/Sellbird approved_independent (independent capability only, upstream AGPL adapters remain disabled), ACA subscriber/FSL-internal; agents cannot self-approve; counsel review required before commercial launch.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/commissioning",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        const env = {
+          ACA_ENABLED: process.env.ACA_ENABLED === "true",
+          ACA_BASE_URL: process.env.ACA_BASE_URL,
+          ACA_API_KEY: process.env.ACA_API_KEY,
+          ACA_MCP_URL: process.env.ACA_MCP_URL,
+          ACA_WORKSPACE_ID: process.env.ACA_WORKSPACE_ID,
+          ACA_OUTBOUND_ENABLED: process.env.ACA_OUTBOUND_ENABLED === "true",
+          DATAFORSEO_LOGIN: process.env.DATAFORSEO_LOGIN,
+          DATAFORSEO_PASSWORD: process.env.DATAFORSEO_PASSWORD,
+          DATAFORSEO_DAILY_CAP_USD: Number(process.env.DATAFORSEO_DAILY_CAP_USD ?? 0),
+          DATAFORSEO_MONTHLY_CAP_USD: Number(process.env.DATAFORSEO_MONTHLY_CAP_USD ?? 0),
+          GSC_ENABLED: process.env.GSC_ENABLED === "true",
+          GSC_PROPERTY: process.env.GSC_PROPERTY,
+          GSC_SERVICE_ACCOUNT_EMAIL: process.env.GSC_SERVICE_ACCOUNT_EMAIL,
+          GSC_SERVICE_ACCOUNT_PRIVATE_KEY: process.env.GSC_SERVICE_ACCOUNT_PRIVATE_KEY,
+        };
+        const status = commissioningStatus(env);
+        assertNoSecretValues(JSON.stringify(status), env);
+        sendJson(ctx.res, 200, {
+          ...status,
+          honesty: "Configured yes/no only; secret values never returned; zero network calls; DataForSEO caps default 0 = blocked; ACA outbound disabled regardless of credentials.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/ventures/command/map",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, command: z.string().min(1).max(2000),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          mapped: mapVenturesCommand(body.command), executed: false,
+          honesty: "Mapping only; never authorizes spend, publication, or outbound communication.",
         });
       },
     },

@@ -69,13 +69,26 @@ verify_reports() {
   python - "$evidence" <<'PY'
 import pathlib, sys, xml.etree.ElementTree as ET
 root = pathlib.Path(sys.argv[1])
+# S24/S25 are intentional, named BLOCKED scenarios (physical Samsung device /
+# live provider round-trip). They are reported as blocked, never as passed.
+# Any other skipped test, and any failure/error, still fails this gate.
+allowed_blocked = ("S24 BLOCKED_DEVICE:", "S25 BLOCKED_LIVE:")
 for name in ("vitest.xml", "commercial.xml", "python.xml"):
     report = ET.parse(root / name).getroot()
     cases = list(report.iter("testcase"))
-    bad = [c for c in cases if any(c.find(tag) is not None for tag in ("skipped", "failure", "error"))]
-    if not cases or bad:
-        raise SystemExit(f"{name}: {len(cases)} cases, {len(bad)} failed/skipped; blocked")
-    print(f"{name}: {len(cases)} passed; 0 failed/skipped")
+    bad = [c for c in cases if any(c.find(tag) is not None for tag in ("failure", "error"))]
+    skipped = [c for c in cases if c.find("skipped") is not None]
+    unexpected_skipped = [
+        c for c in skipped
+        if not any(marker in c.get("name", "") for marker in allowed_blocked)
+    ]
+    if not cases or bad or unexpected_skipped:
+        raise SystemExit(
+            f"{name}: {len(cases)} cases, {len(bad)} failed/error, "
+            f"{len(unexpected_skipped)} unexpected skipped; blocked"
+        )
+    passed = len(cases) - len(skipped)
+    print(f"{name}: {passed} passed; 0 failed/error; {len(skipped)} named BLOCKED skipped (not certified)")
 PY
 }
 run_gate report-integrity verify_reports
@@ -88,7 +101,7 @@ run_gate report-integrity verify_reports
   done
   echo
   if (( failed == 0 )); then
-    echo '**PASS — isolated system checks only; no live certification.**'
+    echo '**PASS — isolated system checks only; S24/S25 remain BLOCKED (device/live), no live certification.**'
   else
     echo '**BLOCKED — one or more mandatory sandbox gates failed.**'
   fi
