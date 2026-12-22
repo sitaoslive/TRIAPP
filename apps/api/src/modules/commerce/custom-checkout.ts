@@ -44,8 +44,8 @@ export function nativeOfferComponent(line: CheckoutOfferLine) {
 
 export interface TestOrderInput {
   core: CheckoutOfferLine;
-  bump?: CheckoutOfferLine;
-  upsell?: CheckoutOfferLine;
+  bump?: CheckoutOfferLine | undefined;
+  upsell?: CheckoutOfferLine | undefined;
   bumpSelected: boolean;
   upsellAccepted: boolean;
   attribution: CheckoutAttribution;
