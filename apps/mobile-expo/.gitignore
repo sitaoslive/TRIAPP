@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+web-build/
+/ios/
+/android/
+*.log
+.DS_Store
+.env*.local
+
+# Generated from assets/icon.base64.txt (no binaries in git)
+assets/icon.png

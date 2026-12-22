@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "name": "TRI",
+    "slug": "p03ddf06eda134dc1b00f1402983c51a9",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "p03ddf06eda134dc1b00f1402983c51a9",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.androidappblueprint.kpchrd"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true,
+          "faceIDPermission": "TRI uses Face ID to unlock your private session."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "TRI uses Face ID to unlock your private session and confirm sensitive actions."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "TRI listens only while you hold a conversation with APEX, to turn what you say into text.",
+          "speechRecognitionPermission": "TRI turns your spoken requests to APEX into text.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ]
+    ],
+    "android": {
+      "package": "app.androidappblueprint.kpchrd",
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "backgroundColor": "#000000"
+  }
+}

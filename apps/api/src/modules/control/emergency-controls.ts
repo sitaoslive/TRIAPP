@@ -53,6 +53,48 @@ export class EmergencyControlsService {
     });
   }
 
+
+  /**
+   * Expo frontend wiring (BT-07): honest read-back of halt state. A scope
+   * with no stored row reports halted=false with null reason/updatedBy/
+   * updatedAt — absence is stated, never dressed up as a recorded resume.
+   */
+  public async getControlState(
+    scopeType: EmergencyControlScope,
+    scopeId: string,
+  ): Promise<{
+    scopeType: EmergencyControlScope;
+    scopeId: string;
+    halted: boolean;
+    reason: string | null;
+    updatedBy: string | null;
+    updatedAt: string | null;
+  }> {
+    const parsedScope = EmergencyControlScopeSchema.parse(scopeType);
+    const res = await this.db.query<{
+      halted: boolean | number;
+      reason: string;
+      updated_by: string;
+      updated_at: string;
+    }>(
+      `SELECT halted, reason, updated_by, updated_at FROM emergency_controls
+       WHERE scope_type = $1 AND scope_id = $2`,
+      [parsedScope, scopeId],
+    );
+    const row = res.rows[0];
+    if (!row) {
+      return { scopeType: parsedScope, scopeId, halted: false, reason: null, updatedBy: null, updatedAt: null };
+    }
+    return {
+      scopeType: parsedScope,
+      scopeId,
+      halted: Boolean(row.halted),
+      reason: row.reason,
+      updatedBy: row.updated_by,
+      updatedAt: row.updated_at,
+    };
+  }
+
   public async isHalted(scopeType: EmergencyControlScope, scopeId: string): Promise<boolean> {
     const res = await this.db.query<{ halted: boolean | number }>(
       `SELECT halted FROM emergency_controls WHERE scope_type = $1 AND scope_id = $2`,

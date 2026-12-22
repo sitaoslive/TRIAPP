@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* RGB channels so tailwind.config.ts can add alpha; lib/theme.ts mirrors them as hex. TRI brand palette: Pure Black,
+   Graphite, Trinity Orange, Editorial White, Smoke. The app is dark in both appearances. */
+@layer base {
+  :root {
+    --background: 0 0 0;
+    --foreground: 244 243 239;
+    --card: 22 22 22;
+    --card-foreground: 244 243 239;
+    --primary: 255 106 0;
+    --primary-foreground: 0 0 0;
+    --secondary: 34 34 34;
+    --secondary-foreground: 244 243 239;
+    --muted: 34 34 34;
+    --muted-foreground: 179 179 179;
+    --destructive: 255 92 80;
+    --destructive-foreground: 0 0 0;
+    --border: 46 46 46;
+    --input: 28 28 28;
+  }
+
+  .dark:root {
+    --background: 0 0 0;
+    --foreground: 244 243 239;
+    --card: 22 22 22;
+    --card-foreground: 244 243 239;
+    --primary: 255 106 0;
+    --primary-foreground: 0 0 0;
+    --secondary: 34 34 34;
+    --secondary-foreground: 244 243 239;
+    --muted: 34 34 34;
+    --muted-foreground: 179 179 179;
+    --destructive: 255 92 80;
+    --destructive-foreground: 0 0 0;
+    --border: 46 46 46;
+    --input: 28 28 28;
+  }
+}
+
+/* react-native-web lets Text flex-shrink (native Yoga does not), so a one-line
+   tab label in the fixed-height tab item gets squeezed and clips its glyphs. */
+[role="tablist"] [role="tab"] > div[dir] {
+  flex-shrink: 0;
+}

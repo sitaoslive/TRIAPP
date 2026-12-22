@@ -1683,6 +1683,30 @@
       "inApiEnvSchema": true
     },
     {
+      "key": "EXPO_PUBLIC_TRI_API_URL",
+      "scope": "mobile",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": false,
+      "inRenderYaml": false,
+      "inApiEnvSchema": false
+    },
+    {
+      "key": "EXPO_PUBLIC_TRI_ENV",
+      "scope": "mobile",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": true,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": false,
+      "inRenderYaml": false,
+      "inApiEnvSchema": false
+    },
+    {
       "key": "EXTERNAL_PUBLICATION_ENABLED",
       "scope": "api",
       "status": "active",

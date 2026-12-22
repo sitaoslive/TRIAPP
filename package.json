@@ -8,7 +8,8 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/api",
+    "apps/web"
   ],
   "scripts": {
     "lint:guards": "node scripts/ci-guards.mjs",
@@ -42,7 +43,8 @@
     "license:scan": "node scripts/license-scan.mjs",
     "secret:scan": "node scripts/secret-scan.mjs",
     "staging:preflight": "node scripts/staging-preflight.mjs",
-    "deploy:readiness": "node scripts/deployment-readiness.mjs"
+    "deploy:readiness": "node scripts/deployment-readiness.mjs",
+    "mobile:check": "npm --prefix apps/mobile-expo run check"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

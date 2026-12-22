@@ -3325,6 +3325,62 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "GET",
+      path: "/v1/controls/emergency",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        // BT-07 read-back: every execution halt scope the phone must show,
+        // stated exactly as stored (absent row = halted false, null fields).
+        const scopes = [
+          { scopeType: "workspace" as const, scopeId: workspaceId },
+          { scopeType: "global_autonomous_missions" as const, scopeId: "global" },
+          { scopeType: "global_paid_execution" as const, scopeId: "global" },
+          { scopeType: "global_external_comms" as const, scopeId: "global" },
+        ];
+        const controls = [];
+        for (const scope of scopes) {
+          controls.push(await services.emergency.getControlState(scope.scopeType, scope.scopeId));
+        }
+        sendJson(ctx.res, 200, {
+          controls,
+          halted: controls.some((control) => control.halted),
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/missions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const limitRaw = ctx.url.searchParams.get("limit");
+        const limit = limitRaw === null ? undefined : Number(limitRaw);
+        const missions = await services.missions.listMissions({
+          workspaceId,
+          actorUserId: principal.userId,
+          ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+        });
+        sendJson(ctx.res, 200, { missions });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/missions/detail",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const missionId = requireQueryParam(ctx.url, "missionId");
+        const mission = await services.missions.getMission({
+          workspaceId,
+          missionId,
+          actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { mission });
+      },
+    },
+    {
       method: "POST",
       path: "/v1/projects",
       handler: async (ctx) => {
