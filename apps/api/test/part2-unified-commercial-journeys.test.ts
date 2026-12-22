@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import { UnifiedCommercialOsService } from "../src/modules/commerce/unified-commercial-os.js";
 import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
@@ -68,6 +69,16 @@ describe("Part II — Unified Commercial OS (Customer 360, 17-State Journey, Uni
         ownerUserId: "owner-daniela",
       })
     ).workspace;
+
+    const strict = new UnifiedCommercialOsService({ db, workspaces: app.services.workspaces, outbox: app.services.outbox });
+    const unverified = await strict.createFunnel({workspaceId:wsA.id, actorUserId:"owner-daniela",
+      name:"Unverified fixture",offerCode:"FALSE",funnelUrl:"https://example.invalid",
+      checkoutConfigured:true,fulfillmentConnected:true,mobileVerified:true,sandboxCheckoutVerified:true,
+      completedPurchases:500,visitorsCount:1000});
+    await expect(strict.publishFunnel(wsA.id,"owner-daniela",unverified.funnelId)).rejects.toThrow(/independent provider/);
+    const unverifiedAnalysis = await strict.analyzeFunnelBottleneck(wsA.id,"owner-daniela",unverified.funnelId);
+    expect(unverifiedAnalysis.metricsVerified).toBe(false);
+    expect(unverifiedAnalysis.purchases).toBe(0);
 
     // 1. Customer 360 Profile Upsert + Normalization + Ambiguous Name Protection (Section 5)
     const c1Res = await fetch(`${baseUrl}/v1/customers/profiles`, {

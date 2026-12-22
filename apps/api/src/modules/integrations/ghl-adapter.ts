@@ -1,5 +1,5 @@
 import { createVerify, timingSafeEqual } from "node:crypto";
-import { AppError, AuthorizationError, ValidationError } from "../../errors/app-error.js";
+import { AppError, AuthorizationError, ConflictError, ValidationError } from "../../errors/app-error.js";
 import {
   EventDedupeLedger,
   approvalRequired,
@@ -199,6 +199,7 @@ export class GhlAdapter {
       "ghl.contact.upsert", locationId, (input.email ?? input.phone ?? "").trim().toLowerCase(),
     ]);
     const firstClaim = this.writeDedupe.claim(key);
+    if (!firstClaim) throw new ConflictError("Duplicate or uncertain GHL write; reconcile provider state before resubmission", "IDEMPOTENCY_CONFLICT");
     const payload = await this.request<{ contact?: RawContact; new?: boolean }>(
       "contacts.upsert", "/contacts/upsert",
       {
@@ -272,6 +273,7 @@ export class GhlAdapter {
       "ghl.opportunity.create", locationId, input.contactId, input.pipelineId, input.name.trim(),
     ]);
     const firstClaim = this.writeDedupe.claim(key);
+    if (!firstClaim) throw new ConflictError("Duplicate or uncertain GHL write; reconcile provider state before resubmission", "IDEMPOTENCY_CONFLICT");
     const payload = await this.request<{ opportunity?: RawOpportunity }>(
       "opportunities.create", "/opportunities/",
       {
@@ -388,6 +390,7 @@ export class GhlAdapter {
       "ghl.social.schedule", locationId, input.accountIds.join(","), input.scheduleDateIso, input.summary.trim(),
     ]);
     const firstClaim = this.writeDedupe.claim(key);
+    if (!firstClaim) throw new ConflictError("Duplicate or uncertain GHL write; reconcile provider state before resubmission", "IDEMPOTENCY_CONFLICT");
     const payload = await this.request<{ results?: { post?: { _id?: string; status?: string; summary?: string; scheduleDate?: string } } }>(
       "social.schedule", `/social-media-posting/${encodeURIComponent(locationId)}/posts`,
       {

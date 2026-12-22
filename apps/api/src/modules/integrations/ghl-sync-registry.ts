@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { ValidationError } from "../../errors/app-error.js";
+import { ConflictError, ValidationError } from "../../errors/app-error.js";
 
 export type GhlCapabilitySupport =
   | "supported_api"
@@ -24,7 +24,7 @@ export const GHL_CAPABILITY_MATRIX: readonly GhlCapabilityEntry[] = [
   { capability: "social_planner.accounts_list", support: "read_only", sourceOfTruth: "ghl", notes: "GhlAdapter.listSocialAccounts/listSocialPosts (read-after-write verification)" },
   { capability: "social_planner.schedule_post", support: "supported_api", sourceOfTruth: "ghl", notes: "GhlAdapter.scheduleSocialPost; owner-approval gated, idempotent" },
   { capability: "conversations.send_message", support: "manual_configuration_required", sourceOfTruth: "ghl", notes: "NOT implemented in adapter; no send path exists, do not claim it" },
-  { capability: "webhooks.contact_and_opportunity", support: "webhook_event", sourceOfTruth: "ghl", notes: "GhlAdapter.verifyWebhook (RSA signature + dedupe); loop-guarded via origin=triapp_sync" },
+  { capability: "webhooks.contact_and_opportunity", support: "webhook_event", sourceOfTruth: "ghl", notes: "WebhookGateway Ed25519 signature, trusted binding, durable receipt and outbox; loop-guarded via origin=triapp_sync" },
   { capability: "funnels.visual_layout", support: "manual_configuration_required", sourceOfTruth: "ghl", notes: "Managed inside GHL UI; never assume undocumented API" },
   { capability: "payments.verified_settlement", support: "webhook_event", sourceOfTruth: "payment_processor", notes: "Stripe signed webhooks remain authoritative for settlement" },
 ];
@@ -77,36 +77,37 @@ export class GhlSyncRegistryService {
     }
 
     const nowIso = (params.now ?? new Date()).toISOString();
-    const existingRes = await this.db.query<{
-      id: string;
-      last_known_version: number | string;
-    }>(
-      `SELECT id, last_known_version FROM integration_sync_mappings
-       WHERE workspace_id = $1 AND external_provider = 'ghl' AND external_entity_type = $2 AND internal_entity_id = $3`,
-      [params.workspaceId, params.entityType, params.internalEntityId.trim()],
-    );
-    const existing = existingRes.rows[0];
-    const currentVersion = existing ? Number(existing.last_known_version) : 0;
+    const existing = (await this.listWorkspaceSyncRecords(params.workspaceId)).find(row =>
+      row.entityType === params.entityType && row.internalEntityId === params.internalEntityId.trim());
+    const currentVersion = existing?.lastKnownVersion ?? 0;
     const incomingVersion = params.incomingVersion ?? currentVersion + 1;
-
-    let conflictState: string | null = null;
-    let syncStatus: GhlSyncRecord["syncStatus"] = params.verifiedReadAfterWrite
-      ? "synced"
-      : "pending_verification";
-
-    if (existing && incomingVersion < currentVersion) {
-      conflictState = `stale_version_conflict(incoming=${incomingVersion} < current=${currentVersion})`;
-      syncStatus = "conflict";
+    if (!Number.isSafeInteger(incomingVersion) || incomingVersion < 1) throw new ValidationError("Invalid incoming version");
+    if (existing && incomingVersion <= currentVersion) {
+      // Report the conflict without replacing the last known binding/evidence.
+      return { ...existing, syncStatus: "conflict",
+        conflictState: `stale_version_conflict(incoming=${incomingVersion} <= current=${currentVersion})` };
     }
-
-    const nextVersion = Math.max(incomingVersion, currentVersion, 1);
+    if (existing && (existing.locationId !== params.locationId.trim() ||
+      existing.externalEntityId !== params.externalEntityId.trim() || existing.sourceOfTruth !== params.sourceOfTruth)) {
+      throw new ConflictError("Existing external binding cannot be reassigned; explicit reconciliation required");
+    }
+    const duplicate = await this.db.query(
+      `SELECT id FROM integration_sync_mappings WHERE external_provider='ghl'
+         AND external_account_id=$1 AND external_entity_type=$2 AND external_entity_id=$3
+         AND (workspace_id<>$4 OR internal_entity_id<>$5)`,
+      [params.locationId.trim(),params.entityType,params.externalEntityId.trim(),params.workspaceId,params.internalEntityId.trim()],
+    );
+    if (duplicate.rowCount > 0) throw new ConflictError("External record is already bound to another internal record");
+    const conflictState = null;
+    const syncStatus: GhlSyncRecord["syncStatus"] = params.verifiedReadAfterWrite ? "synced" : "pending_verification";
+    const nextVersion = incomingVersion;
     const payloadChecksum = createHash("sha256")
       .update(`${params.workspaceId}:${params.locationId}:${params.entityType}:${params.internalEntityId}:${params.externalEntityId}:${nextVersion}`)
       .digest("hex");
-    const lastVerifiedAt = params.verifiedReadAfterWrite ? nowIso : null;
+    const lastVerifiedAt = params.verifiedReadAfterWrite ? nowIso : (existing?.lastVerifiedAt ?? null);
     const id = existing?.id ?? randomUUID();
 
-    await this.db.query(
+    const written = await this.db.query(
       `INSERT INTO integration_sync_mappings
         (id, workspace_id, external_provider, external_account_id, external_entity_type,
          internal_entity_id, external_entity_id, source_of_truth, last_known_version,
@@ -121,7 +122,11 @@ export class GhlSyncRegistryService {
          conflict_state = EXCLUDED.conflict_state,
          payload_checksum = EXCLUDED.payload_checksum,
          last_synced_at = EXCLUDED.last_synced_at,
-         last_verified_at = EXCLUDED.last_verified_at`,
+         last_verified_at = EXCLUDED.last_verified_at
+       WHERE integration_sync_mappings.last_known_version < EXCLUDED.last_known_version
+         AND integration_sync_mappings.external_account_id = EXCLUDED.external_account_id
+         AND integration_sync_mappings.external_entity_id = EXCLUDED.external_entity_id
+         AND integration_sync_mappings.source_of_truth = EXCLUDED.source_of_truth`,
       [
         id,
         params.workspaceId,
@@ -139,6 +144,7 @@ export class GhlSyncRegistryService {
       ],
     );
 
+    if (written.rowCount !== 1) throw new ConflictError("Mapping changed concurrently; reconcile current state");
     return {
       id,
       workspaceId: params.workspaceId,

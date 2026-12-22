@@ -421,7 +421,7 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
     });
     expect(ghlSyncRes.status).toBe(200);
     const ghlSyncJson = (await ghlSyncRes.json()) as { record: { syncStatus: string } };
-    expect(ghlSyncJson.record.syncStatus).toBe("synced");
+    expect(ghlSyncJson.record.syncStatus).toBe("pending_verification");
     expect(
       (
         await app.services.ghlSync.isLoopbackWebhookEvent({
