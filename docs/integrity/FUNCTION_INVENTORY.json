@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-22T16:58:40.102Z",
-  "headSha": "ae55974",
+  "generatedAt": "2026-12-22T17:55:20.222Z",
+  "headSha": "66612f4",
   "totals": {
-    "exportedSymbols": 775,
+    "exportedSymbols": 816,
     "httpRoutes": 326,
     "duplicateRoutes": 0,
     "databaseTables": 119,
-    "registeredUiActions": 93
+    "registeredUiActions": 128
   },
   "routes": [
     {
@@ -1528,7 +1528,42 @@
     "PREPARE_MARKETING_CAMPAIGN",
     "LOAD_QUANT_STATUS",
     "RUN_QUANT_BACKTEST",
-    "QUANT_EMERGENCY_CONTROL"
+    "QUANT_EMERGENCY_CONTROL",
+    "OWNER_LOGIN",
+    "OWNER_SESSION_REFRESH",
+    "OWNER_LOGOUT",
+    "OWNER_SESSION_STATUS",
+    "LOAD_ROUTING_DASHBOARD",
+    "RESOLVE_SHOWROOM_SHARE",
+    "LOAD_REVENUE_BUSINESS_TYPES",
+    "LOAD_REVENUE_PILOT_CATALOGUE",
+    "LOAD_QUANT_STRATEGIES_RISK_BOTS",
+    "LOAD_QUANT_UPSTREAM_BROKERS_DESK",
+    "LOAD_QWEN4_STATUS",
+    "LOAD_GROWTH_STATUS_PILOTS",
+    "LOAD_VENTURES_STATUS_PILOTS",
+    "REVENUE_BUSINESS_EMERGENCY_STOP",
+    "REVENUE_BUSINESS_RESUME",
+    "REVENUE_BUSINESS_ARCHIVE",
+    "LOAD_KDP_PROJECTS",
+    "SET_KDP_METADATA",
+    "KDP_RIGHTS_SCREEN",
+    "KDP_PREFLIGHT",
+    "KDP_PROJECT_ROYALTY_QUOTE",
+    "CREATE_REVENUE_PRODUCT",
+    "LOAD_REVENUE_MARKETPLACES",
+    "EVALUATE_MARKETPLACE",
+    "LOAD_REVENUE_FINANCE_REPORT",
+    "QUANT_EMERGENCY_KILL",
+    "QUANT_EMERGENCY_RESUME",
+    "LOAD_QUANT_RISK_POLICY",
+    "LOAD_QUANT_BOTS",
+    "LOAD_QUANT_EXPERIMENTS",
+    "LOAD_QUANT_BROKERS",
+    "LOAD_QUANT_DESK",
+    "LOAD_QUANT_DIVISION",
+    "LOAD_GROWTH_PILOTS",
+    "LOAD_VENTURES_PILOTS"
   ],
   "symbols": [
     {
@@ -1834,6 +1869,118 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/logging/observability.ts",
+      "kind": "function",
+      "symbol": "evaluateSlo",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "AgentFabricError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "MissionQueue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "function",
+      "symbol": "validateHandoff",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "function",
+      "symbol": "sentinelGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "InMemoryMemoryStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "ScopedMemory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "RouteScorecards",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "FabricOutbox",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "VoiceNotificationPolicy",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "function",
+      "symbol": "validateSandboxProfile",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "function",
+      "symbol": "planEngineerTask",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "StagingDeployPipeline",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "function",
+      "symbol": "prJanitorReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "class",
+      "symbol": "ProviderVerificationMatrix",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "kind": "function",
+      "symbol": "validateSamsungEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/agent-manager/agent-manager.ts",
       "kind": "class",
       "symbol": "UniversalAgentManager",
@@ -2065,6 +2212,48 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "kind": "function",
+      "symbol": "crc32",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "kind": "function",
+      "symbol": "generateDraftSvg",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "kind": "function",
+      "symbol": "generateDraftPng",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "kind": "function",
+      "symbol": "inspectAssetBytes",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "kind": "function",
+      "symbol": "extractSvgBrandUsage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "kind": "function",
+      "symbol": "runCreativeSandboxPipeline",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/cinema/creative-store.ts",
       "kind": "class",
       "symbol": "FileCreativeProjectStore",
@@ -2229,6 +2418,27 @@
       "file": "apps/api/src/modules/governance/governance-service.ts",
       "kind": "class",
       "symbol": "GovernanceService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/governance/upstream-parity.ts",
+      "kind": "class",
+      "symbol": "UpstreamParityError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/governance/upstream-parity.ts",
+      "kind": "function",
+      "symbol": "parityRecord",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/governance/upstream-parity.ts",
+      "kind": "function",
+      "symbol": "validateParityRegistry",
       "classification": "verified"
     },
     {
@@ -5075,6 +5285,27 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "kind": "function",
+      "symbol": "resolveCommercialPilotLane",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "kind": "class",
+      "symbol": "CommercialPilotHarness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "kind": "function",
+      "symbol": "pilotEconomicsScenario",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/revenue-engine/digital-products.ts",
       "kind": "function",
       "symbol": "assertFormatHonesty",
@@ -5148,6 +5379,55 @@
       "file": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
       "kind": "function",
       "symbol": "reconcileKdpReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "kind": "function",
+      "symbol": "sandboxFontText",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "kind": "function",
+      "symbol": "buildSandboxPdf",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "kind": "function",
+      "symbol": "generateSandboxBookFiles",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "kind": "function",
+      "symbol": "verifySandboxBookFiles",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "kind": "function",
+      "symbol": "buildStoreZip",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "kind": "function",
+      "symbol": "verifyStoreZip",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "kind": "function",
+      "symbol": "runKdpSandboxPipeline",
       "classification": "verified"
     },
     {
@@ -6420,8 +6700,22 @@
     {
       "language": "typescript",
       "file": "apps/api/src/modules/youtube/youtube-business-engine.ts",
+      "kind": "function",
+      "symbol": "isValidYouTubeRightsEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/youtube/youtube-business-engine.ts",
       "kind": "class",
       "symbol": "YouTubeBusinessEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/youtube/youtube-package.ts",
+      "kind": "function",
+      "symbol": "buildYouTubeUploadReadyPackage",
       "classification": "verified"
     },
     {
@@ -6891,6 +7185,34 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "resolveShowroomShare",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/contract-coverage.ts",
+      "kind": "function",
+      "symbol": "resolveActionTarget",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/contract-coverage.ts",
+      "kind": "function",
+      "symbol": "resolveActionCoverage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/contract-coverage.ts",
+      "kind": "function",
+      "symbol": "describeHttpError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/contract-coverage.ts",
+      "kind": "function",
+      "symbol": "structuredRows",
       "classification": "verified"
     },
     {

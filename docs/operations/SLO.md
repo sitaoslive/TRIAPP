@@ -28,3 +28,11 @@ signature header `X-Triapp-Alert-Signature` keyed with the internal
 worker secret), external uptime probe, Prometheus scrape of `/metrics`
 with the internal secret, then a staging 5xx drill recorded in
 OBSERVABILITY_AND_ALERTS.md.
+
+Implementation note (2026-12-22, Layer 10): error-budget/burn logic is
+now deterministic code — `evaluateSlo` in
+`apps/api/src/logging/observability.ts` (99.5% target, >2% of budget in
+1h = critical, >5% in 6h = warning, exhausted = freeze non-essential
+deploys, insufficient-data guard) with tests in
+`apps/api/test/infra-prep-10.test.ts`. Live measurement remains owner
+monitoring; no compliance claimed.

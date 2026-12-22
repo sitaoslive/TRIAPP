@@ -241,3 +241,58 @@ reconciliation; final regenerated counts: 326 routes, 119 tables, 29
 migrations, 101 API + 5 web + 2 contracts vitest files, 172 env-manifest
 variables.
 The measured-counts table above remains the dated `9d577e9` record.
+
+| Dependabot actions group #17/#18/#19 (2026-12-22) | `.github/workflows/ci.yml` (EXCLUDED from auto-integration push, workflow permission) | YAML parse OK; lint:guards exit 0 | Sandbox verified on branch bf463f3; workflow file held out of integration PR pending workflows permission; production NO-GO |
+
+| Dependabot python group #22 (2026-12-22) | `services/python-worker/pyproject.toml` | pytest 9.2.0, 30 passed, exit 0 | Sandbox verified; production NO-GO |
+
+| Dependabot typescript subset #24/#25 (2026-12-22) | `package.json`, `package-lock.json`, `docs/operations/DEPENDENCY_GROUPS_20261222.md` | render/guards/integrity/build/typecheck exit 0; Vitest 99 files 1033 passed/2 skipped | Sandbox verified; #21 TS7 + #23 zod4 deferred (2 / 1346 typecheck errors); android deferred to PR #35; production NO-GO |
+
+
+| Quality gates Layer 5 (2026-12-22) | vitest.config.ts thresholds, scripts/{sbom-generate,license-scan,secret-scan}.mjs, scripts/license-allowlist.json, docs/security/sbom.cdx.json, stryker.config.json, docs/operations/{QUALITY_GATES_20261222,MUTATION_TESTING}.md | Sandbox verified: coverage 88.88/89.29/74.77/88.88 (vitest 3.2.7 lockfile) vs floors 85/84/72/82; SBOM 295 components drift-check; license scan 124 prod/171 dev, strong copyleft prod 0, 15 allowlisted; secret scan 0 violations + self-test; suite 100 files 1038 passed/2 skipped | Mutation NOT YET RUN (config only, sequenced behind Layer 1 vitest 5); CI workflow wiring pending workflows permission; counsel confirmation of allowlist pending; production NO-GO |
+
+| Lovable sanitized handoff pack §17 (2026-12-22) | docs/lovable-handoff/* (8 files, docs-only) | Route/token inspection at 23807a6 + secret scan + full suite (see ledger) | Owner review before any upload; nothing uploaded; production NO-GO |
+
+| Upstream parity audit Layer 7 (2026-12-22) | modules/governance/upstream-parity.ts, docs/operations/UPSTREAM_PARITY_AUDIT_20261222.md | Sandbox verified (growth-upstreams parity tests + full suite; 14 pinned, 2 UNKNOWN, 3 adapter candidates, 0 enabled) | Skills Hub/UltraSales identity owner-pending; adapter designs await owner approval; production NO-GO |
+
+Layer 2 old-PR gap-fill addendum (2026-12-22, branch
+`trinity-omni/auto-old-pr-gapfill-20261222` from main `8856a58`):
+`docs/OLD_PR_SEMANTIC_REVIEW_20261222.md` re-verified against actual PR
+heads with exact per-PR disposition table; ported #1 symlink backup guard
+(`scripts/backup-repo.mjs`, `backup-repo.test.ts`) and #11 Colombia
+month-to-date monthly-profit milestones
+(`old-pr-gapfill-monthly-profit.test.ts`). No PR closed; #2/#10/#15 remain
+port-review, #42/#35 scope untouched. Production NO-GO.
+
+## Layer 4 Web HQ addendum (2026-12-22, base 8856a58)
+
+| Requirement | Evidence | State |
+|---|---|---|
+| §18 every Web HQ action maps to manifest method+path; unknown = feature-disabled | `apps/web/src/lib/contract-coverage.ts`, registry 128 actions / 120 HTTP refs / 118 manifest / 2 proven server health / 0 unknown; `apps/web/test/web-hq-contract-coverage.test.ts` | sandbox verified |
+| §16/§18 no raw JSON as UX, no fake revenue/metrics, no disconnected actions | structured share table + gate labels; grep zero `JSON.stringify`/`<pre` in components+showroom; error paths throw | sandbox verified |
+| §20 browser E2E owner journeys | Playwright absent (heavy download); deterministic mocked-transport owner-flow tests instead; exact setup command in ledger | partial |
+| Production GO / live revenue | No deployment, publication, spend, or live verification in this layer | NO-GO, USD 0, live-verified 0% |
+
+| Layer 8 creative/YouTube/KDP sandbox pipelines (2026-12-22) | modules/cinema/creative-sandbox.ts, modules/youtube/youtube-package.ts, modules/revenue-engine/kdp-sandbox.ts, docs/operations/CREATIVE_SANDBOX_PIPELINES_20261222.md | Sandbox verified (auto-creative-sandbox 13 tests + full suite; deterministic DRAFT/SYNTHETIC, fail-closed negatives) | Owner gates: taste gold set, paid generation budget, publishing/upload/KDP manual publish + proof; production NO-GO, revenue USD 0 |
+
+### Layer 9 commercial pilot preparation (2026-12-22, blueprint §13-15)
+| Requirement | Implementation | Tests | State | Owner gate |
+|---|---|---|---|---|
+| One-lane checkout-to-delivery, test mode only | `revenue-engine/commercial-pilot-harness.ts` reusing pilot-catalogue/stripeModeFromKey/unit-economics/types; commerce-ledger stays authoritative | `commercial-pilot-harness.test.ts` (20) | SANDBOX_VERIFIED | Product choice + price confirmation; Stripe test keys; GHL mapping; budget USD 0 default; explicit GO |
+| Refund/support runbooks + stop-loss | `docs/operations/COMMERCIAL_PILOT_RUNBOOK_20261222.md` (draft templates, not sent) | n/a (doc) + harness refund/revocation tests | SANDBOX_VERIFIED (prep only) | Support channel + template/refund-authority approval |
+| Unit-economics on USD 0 baseline | `pilotEconomicsScenario()` over `unit-economics.ts`, illustrative algebra labeled not-forecast | scenario + sensitivity + negative-contribution tests | SANDBOX_VERIFIED | Demand evidence; pricing/stop-loss sign-off |
+Full suite at this layer: 109 vitest files, 1134 passed / 2 skipped.
+Revenue USD 0; production NO-GO; live-verified 0%.
+
+| Layer 10 infra prep (2026-12-22) | docs/adr/ADR-005-contabo-vs-render-runtime.md (PROPOSED); docs/operations/STAGING_COMMISSIONING_20261222.md; scripts/staging-preflight.mjs; evaluateSlo in apps/api/src/logging/observability.ts | infra-prep-10.test.ts; staging:preflight exit 0 local pass + BLOCKED list; backup:verify bundle ok, backup/drill fail-closed exits 1/2 | Sandbox verified preparation only; ADR decision, secret rotation, staging #3/#8, live Contabo run, monitoring all owner/live; production NO-GO |
+
+### Agent Fabric (Layer 11, 2026-12-22)
+| ID | Requirement | Implementation | Evidence | State |
+|---|---|---|---|---|
+| AF-1 | Mission queue, leases, stall/re-dispatch, blocked-park, evidence completion | agent-fabric MissionQueue | agent-fabric.test.ts | sandbox verified |
+| AF-2 | Handoffs cannot widen authorization; SENTINEL fail-closed | validateHandoff, sentinelGate | agent-fabric.test.ts | sandbox verified |
+| AF-3 | Scoped shared memory, supersession, sync cursor, forget/export | ScopedMemory | agent-fabric.test.ts | sandbox verified; live sync blocked-owner |
+| AF-4 | OmniRoute scorecards, unknown price blocks, demotion, Qwen4 exact | RouteScorecards | agent-fabric.test.ts | sandbox verified; live inference blocked-owner |
+| AF-5 | Background/voice outbox, outbound off | FabricOutbox, VoiceNotificationPolicy | agent-fabric.test.ts | sandbox verified; delivery blocked-owner |
+| AF-6 | Engineer sandbox profile, draft-PR-only; deploy pipeline + rollback | planEngineerTask, StagingDeployPipeline | agent-fabric.test.ts | sandbox verified; staging/prod blocked-owner |
+| AF-7 | PR janitor report-only; provider matrix; Samsung evidence | prJanitorReport, ProviderVerificationMatrix, validateSamsungEvidence | agent-fabric.test.ts | sandbox verified; closure/live/device blocked-owner |

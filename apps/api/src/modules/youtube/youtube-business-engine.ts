@@ -62,7 +62,8 @@ const STAGE_ORDER: readonly YouTubePipelineStage[] = [
   "learning",
 ];
 
-function isValidRightsEvidence(evidence?: YouTubeRightsEvidence): boolean {
+/** Asset-level rights evidence check, shared with the upload-ready package builder. */
+export function isValidYouTubeRightsEvidence(evidence?: YouTubeRightsEvidence): boolean {
   if (!evidence) return false;
   return (
     SHA256_HEX_RE.test(evidence.evidenceSha256.trim()) &&
@@ -106,14 +107,14 @@ export class YouTubeBusinessEngine {
       );
     }
 
-    if (params.rightsEvidence && !isValidRightsEvidence(params.rightsEvidence)) {
+    if (params.rightsEvidence && !isValidYouTubeRightsEvidence(params.rightsEvidence)) {
       throw new ValidationError(
         "rightsEvidence must include a valid 64-hex evidenceSha256, provenanceSource (>= 5 chars), and verifiedBy (>= 3 chars)",
       );
     }
 
     // Section 18: Never mark rightsValidated=true solely from caller-provided licenseType.
-    const rightsValidated = isValidRightsEvidence(params.rightsEvidence);
+    const rightsValidated = isValidYouTubeRightsEvidence(params.rightsEvidence);
 
     const rankingItems =
       params.format === "original_ranking_editorial"
@@ -172,7 +173,7 @@ export class YouTubeBusinessEngine {
     planId: string;
     evidence: YouTubeRightsEvidence;
   }): Promise<YouTubeProductionPlan> {
-    if (!isValidRightsEvidence(params.evidence)) {
+    if (!isValidYouTubeRightsEvidence(params.evidence)) {
       throw new ValidationError(
         "Valid asset-level rights evidence (64-hex SHA-256, provenanceSource, verifiedBy) is required",
       );

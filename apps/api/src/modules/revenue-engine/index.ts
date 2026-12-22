@@ -28,6 +28,7 @@ export * from "./marketplaces.js";
 export * from "./portfolio-finance.js";
 export * from "./pilot-catalogue.js";
 export * from "./unit-economics.js";
+export * from "./commercial-pilot-harness.js";
 
 export interface DigitalRevenueEngineSnapshot {
   version: 1;

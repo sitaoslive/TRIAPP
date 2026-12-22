@@ -158,3 +158,82 @@ onto current main rather than reviving the branch; otherwise close.
   **#10** (operational graph), **#2** (optimizer catalogue/policy layer).
 - No PR was closed or modified by this review; closing any of them needs
   explicit owner authorization (blueprint §6).
+
+## Gap-fill addendum — 2026-12-22 (Layer 2, branch `trinity-omni/auto-old-pr-gapfill-20261222`)
+
+Re-verified against current main `8856a58` by fetching
+`refs/pull/<n>/head` for #1, #2, #4, #5, #6, #7, #9, #10, #11, #12, #15
+(plus #13, #33, #35, #42 for overlap checks) and diffing each head against
+its merge-base with main. **No PR was closed, commented on or modified.**
+Dependabot PRs were skipped (Layer 1 territory). Where this addendum
+conflicts with the review above, the addendum wins.
+
+### Corrections to the review above
+
+- All eleven historical heads match the table exactly
+  (#1 `a0561e0`, #2 `4ab7013`, #4 `59f40f9`, #5 `258f0e6`, #6 `c72c0bd`,
+  #7 `307180d`, #9 `ebccea4`, #10 `8aed1c5`, #11 `b06924d`, #12 `f70065d`,
+  #15 `66d2133`), and merge-base diff sizes match the table except:
+  #10 is +787/-53 over 23 files only against its stack base #6 (`c72c0bd`);
+  against main's merge-base `2bc704e` it is 115 files (+5131/-885), i.e. it
+  carries all of #6. #1's merge-base with main is `6e3af50`, not `fbd6f55`
+  (`fbd6f55` is not an ancestor of #1's head; the recorded base could not be
+  reproduced from the PR ref).
+- #13 merged-on-main confirmed: `23807a6` is 21 files, +551/-0, identical
+  footprint to head `d6398b3`.
+- #7 "equivalent-on-main" was incomplete: the sibling-prefix backup fix and
+  the SENTINEL `artifactPayload` fix are on main, but the symlink
+  (`realpath`) backup-destination guard from #1 (also in #6/#10/#12) and its
+  regression test `apps/api/test/backup-repo.test.ts` were absent — main's
+  prefix check could be bypassed by a symlink into the repo. **Ported in
+  this branch** (`scripts/backup-repo.mjs` + verbatim #1 test).
+- #11's two spot-checks are resolved: (a) timezone cadence is equivalent —
+  main `workflow-executor.ts` `isCronDue` evaluates five-field cron in
+  `America/Bogota`; #11's `nextAutonomousOccurrence` helper is absent but
+  has no consumer on main, so it was not ported (dead code). (b) Monthly
+  profit was **not** on main: wealth milestones compared monthly targets
+  against lifetime profit. **Ported in this branch**: period-scoped
+  `computeVerifiedProfitLoss(workspaceId, {from, through})`, Colombia
+  month-to-date `monthlyVerifiedProfitCents`/`monthlyPeriod` on the wealth
+  report, monthly milestones (except first-sale) measured month-to-date,
+  with the #11 regression adapted as
+  `apps/api/test/old-pr-gapfill-monthly-profit.test.ts`.
+- #9's canonical successor is now PR #42 (P0 GHL; #33 also still open).
+  Both #42 and #33 already carry `system-sandbox.yml`,
+  `scripts/run-isolated-sandbox.sh`, `ghl-adapter.ts` and
+  `ghl-sync-registry.ts`, so #9's GHL audit/sandbox scope overlaps in-flight
+  work and was not ported here.
+- #5's `ghl-live-evidence.test.ts` (location-bound discovery, publication
+  evidence) has no exact equivalent in main's
+  `remediation-c-integrations.test.ts` (fail-closed adapter shapes), but it
+  is GHL scope owned by #42; not ported here.
+- #4/#5's `20261219000024_triapp_private_asset_payloads.sql` is absent on
+  main, but main's `private_assets.storage_key` design supersedes the
+  payload-table design; porting would require three-way schema parity work,
+  so it is not a small fix and was not ported.
+- #12's `apps/android/gradle.properties` is absent on main but is added by
+  both #35 and #42; skipped as overlap.
+
+### Exact per-PR disposition (2026-12-22, main `8856a58`)
+
+| PR | Head | Merge-base diff | Added files absent on main | Disposition |
+|---:|---|---|---:|---|
+| #1 | `a0561e0` | 33 files +564/-236 | 9 | Superseded; symlink backup guard + test **ported here**; `deploy/sandbox/*` + `scripts/sandbox.mjs` remain unique infra assets (owner decision, not a small fix); close candidate after owner approval |
+| #2 | `4ab7013` | 46 files +1879/-412 | 22 | Unique-change (partial): optimizer catalogue/policy/dispatch-gate + Render-workflows/n8n assets still absent; needs infra ADR + semantic port, not small; keep for port-review |
+| #4 | `59f40f9` | 43 files +1216/-330 | 2 | Superseded (incl. private-asset-payload design, see above); close candidate after owner approval |
+| #5 | `258f0e6` | 44 files +1292/-335 | 3 | Superseded; GHL evidence test gap belongs to #42 scope; close candidate after owner approval |
+| #6 | `c72c0bd` | 109 files +4369/-857 | 37 | Superseded consolidation of #1/#2/#5; unique files are those PRs' sets; close candidate after owner approval |
+| #7 | `307180d` | 9 files +218/-76 | 0 | Equivalent-on-main (verified again); close candidate after owner approval |
+| #9 | `ebccea4` | 31 files +1161/-147 | 14 | Superseded by #42/#33 GHL line; reconcile any inventory-audit remainder inside #42, then close after owner approval |
+| #10 | `8aed1c5` | 115 files +5131/-885 vs main (23 files vs #6) | 39 | Unique-change (partial): `operational-graph.ts` still absent; rest is #6; semantic port-review only, not small |
+| #11 | `b06924d` | 14 files +314/-43 | 1 | Superseded after this branch: monthly-profit semantics **ported here**, cadence equivalent via `isCronDue`; close candidate after owner approval once this branch merges |
+| #12 | `f70065d` | 145 files +7928/-1311 | 56 | Superseded consolidation; unique files are #1/#2/#5/#9/#10/#11 sets plus #35/#42-owned `gradle.properties`; close candidate after owner approval |
+| #15 | `66d2133` | 25 files +852/-31 | 7 | Unique-change (partial): product-revenue intelligence/sandbox/UI still absent, migration number collides with main `20261220000024_triapp_rls_workspace_scoped_remediation.sql`; semantic port-review only, not small |
+| #13 | `d6398b3` | merged as `23807a6` | 0 | Merged-on-main; no action (Claude CLI validation still outstanding) |
+
+Nothing else qualified as a genuinely unique, small, tested,
+non-overlapping fix: every remaining absent file is either a larger
+capability port (#2/#10/#15), in-flight #42/#35 scope (#5 GHL evidence,
+#9, #12 gradle), superseded design (#4/#5 payload table), or infra assets
+needing an owner/ADR decision (#1 sandbox, #2 omniroute/render-workflows).
+Revenue USD 0; production NO-GO; live-verified 0%.

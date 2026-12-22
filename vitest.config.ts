@@ -16,7 +16,13 @@ export default defineConfig({
       include: ["apps/api/src/**/*.ts", "packages/contracts/src/**/*.ts"],
       // D-003: thresholds are a floor to ratchet, measured in CI; not a claim
       // of the 95/90 target, which remains open until coverage proves it.
-      thresholds: { lines: 80, functions: 80, branches: 60, statements: 80 } // measured 87.5/88.5/70.4 on 2026-12-20,
+      // Ratcheted 2026-12-22 (Layer 5 quality gates) to just below measured
+      // on main a25d7bf. Lockfile toolchain (vitest 3.2.7, CI parity):
+      // lines 88.88, functions 89.29, branches 74.77, statements 88.88.
+      // Preinstalled vitest 5.1.2 tree measured lower (86.51/85.99/73.69/
+      // 83.89); floors sit below both so the Layer 1 vitest 5 merge does
+      // not flake the gate.
+      thresholds: { lines: 85, functions: 84, branches: 72, statements: 82 },
     },
   },
 });

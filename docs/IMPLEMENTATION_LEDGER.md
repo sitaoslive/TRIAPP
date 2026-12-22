@@ -978,3 +978,266 @@ S25 live roundtrip. Revenue USD 0; production NO-GO; autoDeploy false.
 
 ### Contabo verification trigger follow-up
 PR #38 passed System Integrity CI run 51108291786 and merged at 8a0b9f1. Manual workflow dispatch did not register a run after two attempts; add a narrow main-branch push trigger only when the verification workflow file changes. Existing command and environment restrictions unchanged. YAML/Bash/policy and isolated guard checks passed; full follow-up PR CI and live verification still pending. No deployment, production changes, or backup verification claimed.
+
+## 2026-12-22 — Dependabot actions group (#17/#18/#19, sandbox verified)
+Branch trinity-omni/auto-deps-actions-20261222 from main a25d7bf.
+actions/checkout v4->v7, actions/setup-node v4->v7,
+actions/setup-python v5->v7 in .github/workflows/ci.yml only
+(contabo-verify.yml untouched). YAML parse OK; lint:guards exit 0.
+Workflow-file push may require workflows permission (403 risk) —
+kept isolated in this branch. No deploy/publish/spend.
+Revenue USD 0; production NO-GO; live-verified 0%.
+Integration note: ci.yml change EXCLUDED from auto-integration branch (held on bf463f3) pending workflows permission; only ledger/RTM entries integrated.
+
+## 2026-12-22 — Dependabot python group (#22, sandbox verified)
+Branch trinity-omni/auto-deps-python-20261222 from main a25d7bf.
+pytest cap widened >=8.3.0,<9.0.0 -> <10.0.0 in
+services/python-worker/pyproject.toml. Reinstalled in venv;
+pytest 9.2.0: 30 passed, exit 0 (1 pre-existing Starlette warning).
+
+## 2026-12-22 — Dependabot typescript group subset (#24/#25, sandbox verified)
+Branch trinity-omni/auto-deps-typescript-20261222 from main a25d7bf.
+Full group trial failed typecheck (exit 2, 1348 errors); bisected:
+zod 4.6.7 (#23) = 1346 errors, typescript 7.1.2 (#21) = 2 errors,
+both deferred with exact evidence in
+docs/operations/DEPENDENCY_GROUPS_20261222.md (also records android
+#20/#26/#27/#28/#29 deferred until PR #35 merges). Committed subset:
+@types/node ^26.6.12, vitest ^5.1.2, @vitest/coverage-v8 ^5.1.2.
+Final state: render/guards/integrity/build/typecheck exit 0;
+Vitest 99 files, 1033 passed/2 skipped, exit 0.
+No deploy/publish/spend. Revenue USD 0; production NO-GO;
+live-verified 0%.
+
+## 2026-12-22 — Layer 5 quality gates (sandbox verified, mutation partial)
+Branch trinity-omni/auto-quality-gates-20261222 from main a25d7bf (owner
+2026-12-22: fully-automatic layers in sequence, push/PR/merge only if CI
+green; nothing deployed/published/spent). Coverage re-measured and
+thresholds ratcheted in vitest.config.ts to lines 85/functions 84/
+branches 72/statements 82 (was 80/80/60/80): lockfile vitest 3.2.7
+measured 88.88/89.29/74.77/88.88 after npm ci; preinstalled vitest 5.1.2
+tree measured 86.51/85.99/73.69/83.89; floors below both. 95/90 target
+still open, not claimed. New zero-dependency gates: scripts/
+sbom-generate.mjs (deterministic CycloneDX-lite, docs/security/
+sbom.cdx.json, 295 components, --check drift), scripts/license-scan.mjs
++ license-allowlist.json (295 third-party: 124 prod/171 dev; MIT 227,
+ISC 21, Apache-2.0 18, LGPL 14 sharp/libvips allowlisted, rgbcolor
+unknown-form allowlisted MIT-electable, strong copyleft prod 0;
+fail-closed fixture verified), scripts/secret-scan.mjs (tracked files,
+0 violations, 9/9 synthetic self-test fixtures flagged at runtime, 4/4
+placeholders pass; complements ci-guards). Mutation testing PARTIAL:
+stryker.config.json scoped to financial-governor/auth/commerce-ledger +
+docs/operations/MUTATION_TESTING.md, NOT YET RUN, no score claimed;
+install sequenced behind Layer 1 vitest 5. Workflow files untouched;
+proposed CI steps in docs/operations/QUALITY_GATES_20261222.md. Suite:
+100 files, 1038 passed / 2 skipped. Revenue USD 0; production NO-GO;
+live-verified 0%; counsel confirmation of license allowlist and e2e3b2b
+secret rotation still pending owner-side.
+
+## 2026-12-22 — Lovable sanitized handoff pack (docs-only, Layer 6)
+Branch trinity-omni/auto-lovable-pack-20261222 from main 23807a6.
+Created docs/lovable-handoff/ (README, SCREEN_SPEC, DESIGN_TOKENS +
+tokens.json, API_CONTRACT_SNAPSHOT, SYNTHETIC_FIXTURES.json,
+ACCEPTANCE_CHECKLIST, EXCLUSIONS) per blueprint §16-§18. Route snapshot
+verified by registration scan: 325 registrations in routes.ts (297 unique
+paths, GET 107/POST 215/PATCH 2/DELETE 1) + 2 health routes in server.ts.
+Tokens reconciled: five canonical colors match web globals.css and Android
+TrinityTheme.kt; discrepancies recorded (web-only border token, no web font
+loading, no Android custom typography, ad-hoc shades). Error semantics
+corrected from source (validation 400; 422 narrow business result).
+Nothing uploaded to Lovable or anywhere; owner review required before any
+upload. No source/workflow/package changes. Revenue USD 0; production
+NO-GO; live-verified 0%.
+
+## 2026-12-22 — Layer 7 upstream parity audit gap-fill (sandbox verified)
+
+Branch trinity-omni/auto-upstream-audits-20261222 from main 372f407.
+Blueprint §8 candidates not previously pinned were audited read-only
+via GitHub API (HEAD pin + LICENSE + root tree; nothing cloned,
+installed, executed, or vendored): NousResearch/hermes-agent
+8868ca718caa MIT+fork notice, ruvnet/ruflo 497369ce8b09 MIT,
+msitarzewski/agency-agents b279797b8f44 MIT (adapter candidate),
+agency-agents-app 05ee5fb1dc67 MIT (reject), open-jarvis/OpenJarvis
+7a012ddb75e1 Apache-2.0, vercel-labs/skills 248fea646fa7 MIT
+(adapter candidate; find-skills inside), vercel-labs/agent-skills
+18e8440f8e9e NOASSERTION, Jakeschincariol/seed-skill fde88957238b
+MIT, DietrichGebert/ponytail c01848810e99 MIT, Panniantong/Agent-Reach
+c42e01add0a4 MIT (adapter candidate, registry pattern only; cookie
+reuse rejected), eracle/OpenOutreach fe956a7c2025 Apache-2.0,
+Open Higgsfield variants wide-trace b16a0efe4d7e NOASSERTION
+(reject), synvia-corp 3a97b780d096 MIT, TechBeme 4444c7fcd9e7 MIT.
+Skills Hub and UltraSales recorded UNKNOWN (identity not
+established; nothing invented). Registry + validators in
+modules/governance/upstream-parity.ts, tests in
+growth-upstreams.test.ts (parity describe block), full audit in
+docs/operations/UPSTREAM_PARITY_AUDIT_20261222.md. No adapter
+enabled, outbound disabled, signed license decisions unchanged.
+Revenue USD 0; live-verified 0%; production NO-GO.
+
+## 2026-12-22 — Layer 2 historical PR gap-fill (sandbox verified)
+Branch trinity-omni/auto-old-pr-gapfill-20261222 from main 8856a58.
+Re-verified docs/OLD_PR_SEMANTIC_REVIEW_20261222.md against actual PR
+heads (refs/pull/*/head) for #1,2,4,5,6,7,9,10,11,12,15 (#13 merged
+23807a6 noted); addendum with corrections + exact per-PR disposition
+table appended, nothing closed. Two genuinely unique small fixes ported:
+(1) #1 symlink realpath backup-destination guard in
+scripts/backup-repo.mjs + verbatim backup-repo.test.ts (main prefix
+check was symlink-bypassable); (2) #11 Colombia month-to-date monthly
+profit milestones (period-scoped computeVerifiedProfitLoss,
+monthlyVerifiedProfitCents/monthlyPeriod, adapted regression test) —
+main compared monthly targets to lifetime profit. Cadence equivalent
+via workflow-executor isCronDue (America/Bogota); nextAutonomousOccurrence
+not ported (no consumer). Remaining absent files are larger ports
+(#2/#10/#15), #42/#35 scope (#5 GHL evidence, #9, gradle.properties),
+superseded design (#4/#5 payload table) or infra/ADR assets (#1 sandbox).
+Revenue USD 0; production NO-GO; live-verified 0%; nothing deployed.
+
+## 2026-12-22 — Layer 4 Web HQ contract coverage (branch trinity-omni/auto-web-hq-20261222, base 8856a58)
+
+- Status: `SANDBOX_VERIFIED_CODE_ONLY`; production NO-GO, verified revenue
+  USD 0, live-verified 0%. Nothing deployed/published/spent.
+- Action registry completed from 93 to 128 actions (13 previously wired but
+  unregistered: auth login/refresh/logout/session, routing dashboard,
+  showroom share resolve, revenue types/pilots, quant
+  strategies/risk/bots/experiments/upstream/brokers/desk/division, Qwen4,
+  growth, ventures) and multi-route operations split into single-route actions (business
+  control, KDP studio, quant emergency, products/marketplaces/finance;
+  the integrity engine requires one target per action). Result:
+  120 HTTP route references, 118 in the canonical route manifest, 2
+  server-level health probes (`GET /health/live`, `GET /health/ready`,
+  registered in `apps/api/src/http/server.ts` outside `createCoreRoutes`,
+  hence outside the generated manifest — proven against source in tests),
+  7 navigation, 2 browser-capability, 0 unknown/guessed.
+- New `apps/web/src/lib/contract-coverage.ts`: target resolution against
+  the manifest with explicit feature-disabled state for unknown routes,
+  actionable 401/403/409/422/429/503 copy, and bounded/redacted
+  structured-row rendering. Raw-JSON-as-UX removed: showroom share page
+  (was `JSON.stringify(...).slice(0,600)`) now renders a structured
+  table with loading/error/ready states; RevenueQuant rights/preflight
+  booleans render as passed/failed/not reported. Grep evidence: zero
+  `JSON.stringify`/`<pre` in `apps/web/src/components` + showroom page.
+- Browser E2E: PARTIAL. Playwright is not installed (optional peer only
+  in package-lock) and adding it needs a heavy browser download; instead
+  `apps/web/test/web-hq-contract-coverage.test.ts` (15 tests) exercises
+  owner flows deterministically with mocked transport (login/session/
+  workspaces/refresh/logout, approval queue + reject, 401/403/409/503
+  throwing instead of fabricating revenue, USD 0 honesty) plus
+  registry/manifest/source-path coverage that fails on guessed routes.
+  Setup when authorized: `npm install -D @playwright/test && npx playwright install chromium`.
+
+## 2026-12-22 — Layer 8 creative/YouTube/KDP sandbox pipelines (sandbox verified)
+Branch trinity-omni/auto-creative-sandbox-20261222 from main 8856a58.
+Owner: "Launch all fully-automatic layers in sequence, push + PR + merge
+only if CI green" (11:29 America/Bogota) + "continue" (12:09); nothing
+deployed/published/spent, no external APIs/OAuth/credentials.
+Deterministic local DRAFT/SYNTHETIC proofs reusing creative-qa (§10.2
+92/97, evaluator!=producer), brand-tokens, youtube rights evidence
+(exported isValidYouTubeRightsEvidence), KdpEngine stage gates +
+manual_required package, kdp-byte-preflight-v1 (Type3 CharProcs now
+recognised as embedded-by-construction), DigitalProductFactory.
+New: cinema/creative-sandbox.ts (SVG+PNG pure-TS, decode/brand/QA
+fail-closed, manifest only on pass), youtube/youtube-package.ts
+(script/storyboard/metadata/chapters/SRT/VTT/rights ledger,
+NOT_UPLOADED, analytics UNKNOWN), revenue-engine/kdp-sandbox.ts
+(actual interior 24pp 8.625x11.25in + full-wrap cover PDFs, Type3
+stroke font, ZIP CRC-verified, entitlement-ready linkIssued=false).
+Negatives proven: off-palette colour, missing rights, evaluator==
+producer, corrupted PNG/PDF/ZIP, critical defect, sub-92 score,
+unauthorized clip, reused-without-commentary, missing disclosure,
+misleading metadata, wrong trim, metadata-only package.
+Docs: docs/operations/CREATIVE_SANDBOX_PIPELINES_20261222.md.
+NOT claimed: taste/premium quality (owner gold set pending), paid
+generation, publishing/upload, ASIN, royalties, print proof.
+Revenue USD 0; production NO-GO; live-verified 0%.
+
+## 2026-12-22 — Layer 9 commercial pilot preparation (sandbox verified, test-mode only)
+Branch trinity-omni/auto-commercial-pilot-20261222 from main 8856a58.
+Owner: 2026-12-22 11:29 America/Bogota launch fully-automatic layers,
+push+PR+merge only if CI green; 12:09 continue. No live sale, outbound,
+ad spend, publishing, deployment or credentials; parent pushes/PRs/merges.
+New `revenue-engine/commercial-pilot-harness.ts` (exported via index) +
+`commercial-pilot-harness.test.ts` (20 tests) + runbook
+`docs/operations/COMMERCIAL_PILOT_RUNBOOK_20261222.md`. Reused:
+pilot-catalogue (lane/price), stripe-checkout stripeModeFromKey (live-key
+rejection), unit-economics (contribution/break-even/required-units),
+types primitives; commerce-ledger remains authoritative live path; no
+GHL adapter/commerce files edited (open #42 avoided).
+Lane pilot-printables-home, USD 10.00 catalogue planning price, proposed
+not owner-confirmed, sample spec not for publication. TRINITY TO START
+($13 historical) verified absent from pilot catalogue, not invented.
+Deterministic lifecycle: synthetic opt-in -> test-mode checkout (fake
+processor) -> HMAC-signed webhook -> exact amount/currency/product/status
+-> entitlement + expiring synthetic delivery link -> TEST/SIMULATED
+receipt -> refund -> revocation -> reconciliation -> illustrative
+contribution. Negatives: wrong amount/currency/product, bad signature,
+unpaid, replay + duplicate fulfillment deduped, refund-after-delivery
+revocation, cumulative over-refund, ambiguous reconcile-first, live
+mode/key blocked. All amounts TEST_SIMULATED_NEVER_REAL; baseline USD 0.
+Unit-economics scenario illustrative algebra only (contribution USD 7.68
+on stated assumptions, break-even 14 vs USD 100 fixed, 100 sales to gross
+USD 1k, sensitivity + stage gates 0->first sale->$1k; NOT forecast).
+Verification: npm ci 0, render:validate 0, lint:guards 0,
+integrity:audit 0 (184 nodes/664 edges/0 cycles; generated integrity docs
+regenerated for new module), build 0, typecheck 0, docs-truth regen
+(102 API vitest files), full Vitest 109 files, 1134 passed / 2 skipped.
+Owner gates before any live pilot: product choice, price confirmation,
+Stripe test keys via secure storage, GHL mapping, budget USD 0 default,
+support readiness, explicit GO. Revenue USD 0; production NO-GO;
+live-verified 0%.
+
+## 2026-12-22 — Layer 10 infra preparation (sandbox verified, owner/live blocked)
+Branch trinity-omni/auto-infra-prep-20261222 from main 8856a58.
+ADR-005 Contabo vs Render PROPOSED (recommend stay Render-native,
+evaluate hybrid; live Contabo SSH result UNKNOWN; costs UNKNOWN, none
+invented; single-scheduler fencing + migration/rollback + owner
+sign-off block; runtime config unchanged). Staging commissioning
+checklist (secret rotation first, Supabase staging/RLS/PITR/restore
+#8, private ingress, heartbeat/fencing, TLS, read-only provider
+probes) + scripts/staging-preflight.mjs (local invariants only, zero
+network: autoDeploy false x3, fail-closed flags, placeholder secrets,
+migration guard assets, no live-secret shapes in tracked files;
+BLOCKED owner/live list printed). Backup drill sandbox: backup:verify
+bundle verified (3,248,920 bytes); backup:db:dry-run fails closed
+without DATABASE_URL (exit 1); db:restore-drill fails closed without
+ephemeral config (exit 2); pg_dump/pg_restore absent locally; no live
+DB touched. SLO gap closed in code: evaluateSlo error-budget/burn
+(>2%/1h critical, >5%/6h warning, exhausted freezes deploys) in
+logging/observability.ts + tests; live measurement still owner
+monitoring. Production NO-GO; revenue USD 0; live-verified 0%.
+
+## 2026-12-22 — Agent Fabric coordination protocol core (Layer 11, sandbox)
+Branch trinity-omni/auto-agent-fabric-20261222 from main 8856a58. Owner
+directive 12:04 + authorization 12:06 America/Bogota (checkout as-is,
+push+PR+merge only if CI green). New module
+apps/api/src/modules/agent-fabric/agent-fabric.ts + 17 tests, enhance-only
+over missions/nexus/agents/memory (sanitizeMemoryContent reused)/
+providers (Qwen4 exact id reused)/events/control/learning/proactive/
+voice/push/integrity/governance/hermes/agent-manager/protocol. Built
+sandbox: mission queue+leases+heartbeat/stall/bounded re-dispatch+
+blocked-park named owner gate+evidence-bundle completion; handoffs that
+cannot widen authorization + SENTINEL fail-closed gates; scoped memory
+(episodic/semantic/procedural, cross-scope rejected, supersession,
+per-device sync cursor, forget/export); OmniRoute scorecards (unknown
+price blocks, demotion, paid needs owner approval, Qwen4 substitute
+rejected); background/voice outbox (idempotency, retry budget,
+dead-letter, digest, consent/quiet-hours/dedup, outbound off, never
+sent); software-engineer sandbox profile + draft-PR-only plan;
+staging deploy pipeline with auto-rollback (production needs separate
+authorization); PR janitor report-only; provider matrix unverified/
+blocked-owner until signed roundtrip; Samsung evidence validator
+(emulator != acceptance). Doc: docs/operations/AGENT_FABRIC_20261222.md.
+NOT claimed: secret rotation e2e3b2b, credentials/OAuth, staging,
+physical Samsung, live Contabo/provider roundtrips, production GO.
+Revenue USD 0; live-verified 0%; production NO-GO; no deploy/publish/
+spend/outbound/live trading/paid inference.
+
+## 2026-12-22 — Auto-layer integration branch (Layers 1-11, sandbox)
+Branch trinity-omni/auto-integration-20261222 from main 8856a58.
+Integrated in sequence: deps-actions (ledger/RTM only; ci.yml v7 bump
+EXCLUDED, held on bf463f3 pending workflows permission), deps-python,
+deps-typescript, quality-gates, lovable-pack, upstream-audits,
+old-pr-gapfill, web-hq, creative-sandbox, commercial-pilot, infra-prep,
+agent-fabric. Ledger/RTM append conflicts union-resolved; generated
+integrity/counts/certification/SBOM regenerated with repo scripts
+(integrity:audit, docs-truth --write, sbom:generate), not hand-merged.
+No deploy/publish/spend/outbound/live trading/paid inference/credentials.
+Revenue USD 0; production NO-GO; live-verified 0%.

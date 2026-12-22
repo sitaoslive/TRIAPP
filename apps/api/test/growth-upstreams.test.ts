@@ -28,6 +28,21 @@ import {
   type CapabilityEntryInput,
 } from "../src/modules/growth/upstreams.js";
 
+import {
+  UPSTREAM_PARITY_ADAPTERS_ENABLED,
+  UPSTREAM_PARITY_AUDIT_DATE,
+  UPSTREAM_PARITY_BASE,
+  UPSTREAM_PARITY_OUTBOUND_ENABLED,
+  UPSTREAM_PARITY_REGISTRY,
+  parityRecord,
+  validateParityRegistry,
+} from "../src/modules/governance/upstream-parity.js";
+
+const parityDoc = readFileSync(
+  new URL("../../../docs/operations/UPSTREAM_PARITY_AUDIT_20261222.md", import.meta.url),
+  "utf8",
+);
+
 const doc = readFileSync(
   new URL("../../../docs/operations/GROWTH_UPSTREAM_AUDIT.md", import.meta.url),
   "utf8",
@@ -353,5 +368,66 @@ describe("audit document", () => {
     for (const entry of MARKETING_SKILL_REGISTRY) {
       expect(doc).toContain(entry.id.replace(/^marketing-/, ""));
     }
+  });
+});
+
+describe("upstream parity audit registry (Layer 7, 2026-12-22)", () => {
+  it("covers every blueprint §8 gap candidate with a disposition", () => {
+    const counts = validateParityRegistry();
+    expect(counts.total).toBe(16);
+    expect(counts.pinned).toBe(14);
+    expect(counts.unknown).toBe(2);
+    expect(counts.adapterCandidates).toBe(3);
+    expect(UPSTREAM_PARITY_AUDIT_DATE).toBe("2026-12-22");
+    expect(UPSTREAM_PARITY_BASE).toBe("372f407");
+  });
+
+  it("pins identified upstreams to full SHAs with stated licenses", () => {
+    for (const r of UPSTREAM_PARITY_REGISTRY) {
+      if (r.disposition === "unknown_identity") continue;
+      expect(r.pinnedSha).toMatch(/^[0-9a-f]{40}$/);
+      expect(r.repo).toContain("/");
+      expect(r.license).not.toBe("UNKNOWN");
+      expect(parityDoc).toContain(r.pinnedSha!.slice(0, 12));
+    }
+    expect(parityRecord("nous-hermes-agent").license).toBe("MIT");
+    expect(parityRecord("openjarvis").license).toBe("Apache-2.0");
+    expect(parityRecord("openoutreach").license).toBe("Apache-2.0");
+    expect(parityRecord("vercel-agent-skills").license).toBe("NOASSERTION");
+    expect(parityRecord("open-higgsfield-wide-trace").disposition).toBe("reject");
+  });
+
+  it("keeps UNKNOWN identities unasserted (Skills Hub, UltraSales)", () => {
+    for (const id of ["skills-hub", "ultrasales"]) {
+      const r = parityRecord(id);
+      expect(r.repo).toBeNull();
+      expect(r.pinnedSha).toBeNull();
+      expect(r.license).toBe("UNKNOWN");
+      expect(r.inspected.length).toBeGreaterThan(0);
+    }
+    expect(parityDoc).toContain("UNKNOWN");
+  });
+
+  it("enables no adapter, outbound, or runtime adoption", () => {
+    expect(UPSTREAM_PARITY_ADAPTERS_ENABLED).toBe(false);
+    expect(UPSTREAM_PARITY_OUTBOUND_ENABLED).toBe(false);
+    for (const r of UPSTREAM_PARITY_REGISTRY) {
+      expect(r.gates.length).toBeGreaterThan(0);
+      expect(r.ownerModule.length).toBeGreaterThan(0);
+    }
+    const adapters = UPSTREAM_PARITY_REGISTRY.filter(
+      (r) => r.disposition === "adapter_candidate",
+    ).map((r) => r.id);
+    expect(adapters).toEqual(["agency-agents", "vercel-skills-cli", "agent-reach"]);
+  });
+
+  it("does not duplicate already-audited upstreams or signed decisions", () => {
+    const repos = UPSTREAM_PARITY_REGISTRY.map((r) => r.repo ?? "");
+    for (const already of ["altorank", "sellbird", "sapper", "reversebusiness", "aca", "marketingskills"]) {
+      expect(repos.some((repo) => repo.toLowerCase().includes(already))).toBe(false);
+    }
+    expect(parityDoc).toContain("approved_independent");
+    expect(parityDoc).toContain("NO-GO");
+    expect(parityDoc).toContain("USD 0");
   });
 });
