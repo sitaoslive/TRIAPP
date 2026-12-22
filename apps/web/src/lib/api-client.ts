@@ -29,6 +29,7 @@ export async function apiFetch(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const onCallerAbort = () => controller.abort();
   init.signal?.addEventListener("abort", onCallerAbort, { once: true });
+  if (init.signal?.aborted) controller.abort();
   try {
     return await fetch(input, { ...init, signal: controller.signal });
   } catch (err) {

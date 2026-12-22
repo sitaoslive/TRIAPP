@@ -146,3 +146,32 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+.tri-intelligence { display: grid; gap: 16px; margin-top: 16px; }
+.tri-heading { display: flex; align-items: center; gap: 16px; padding: 18px; background: #111; border: 1px solid var(--trinity-border); border-radius: 16px; }
+.tri-heading p { color: var(--trinity-smoke); margin-top: 4px; }
+.tri-orb { width: 62px; height: 62px; flex: 0 0 62px; display: grid; place-items: center; border-radius: 50%; border: 1px solid #ff6a00; background: radial-gradient(circle, #ff6a0033, #0c0c0c 68%); box-shadow: 0 0 25px #ff6a0033; }
+.tri-orb span { width: 20px; height: 20px; background: #ff6a00; border-radius: 50%; box-shadow: 0 0 16px #ff6a00; }
+.tri-orb-listening { border-color: #ffc08c; }
+.tri-orb-waiting span, .tri-orb-speaking span { animation: tri-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes tri-pulse { to { transform: scale(1.45); opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .tri-orb span { animation: none; } }
+.tri-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 14px; }
+.tri-conversation, .tri-monitor, .tri-memory { min-width: 0; background: #101010; border: 1px solid var(--trinity-border); border-radius: 14px; padding: 14px; display: grid; gap: 12px; align-content: start; }
+.tri-turns { min-height: 180px; max-height: 430px; overflow: auto; display: grid; gap: 12px; align-content: start; }
+.tri-turn { padding: 12px; border: 1px solid #333; border-radius: 12px; overflow-wrap: anywhere; }
+.tri-turn-user { background: #261a12; margin-left: 10%; }
+.tri-turn-assistant { background: #171717; margin-right: 10%; }
+.tri-turn p { white-space: pre-wrap; margin-top: 8px; }
+.tri-intelligence small { display: block; color: var(--trinity-smoke); font-size: .8rem; overflow-wrap: anywhere; }
+.tri-compose, .tri-memory form { display: grid; gap: 10px; }
+.tri-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tri-intelligence label { display: block; font-size: .87rem; }
+.tri-intelligence textarea, .tri-intelligence select { background: #181818; color: var(--trinity-white); border: 1px solid #454545; border-radius: 8px; padding: 9px; font: inherit; }
+.tri-intelligence textarea { display: block; width: 100%; resize: vertical; }
+.tri-intelligence input[type=checkbox] { width: auto; }
+.tri-monitor { max-height: 620px; overflow: auto; }
+.tri-monitor h4 { border-bottom: 1px solid #333; padding-bottom: 5px; }
+.tri-monitor p { overflow-wrap: anywhere; font-size: .87rem; }
+.tri-memory > summary { cursor: pointer; }
+@media(max-width: 760px) { .tri-grid { grid-template-columns: minmax(0, 1fr); } .tri-monitor { max-height: 370px; } }
