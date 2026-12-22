@@ -18,3 +18,4 @@ export * from "./sales.js";
 export * from "./compliance.js";
 export * from "./sentinel-qa.js";
 export * from "./pilots.js";
+export * from "./distribution.js";

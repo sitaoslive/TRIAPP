@@ -102,6 +102,11 @@ import {
 import {
   buildTestOrder, customCheckoutConfig, evaluateEntitlement, sandboxBrandQaEvidence, scoreCheckoutBrandQa,
 } from "../modules/commerce/custom-checkout.js";
+import {
+  AFFILIATE_PROGRAMS, advanceDmLane, distributionStatus, evaluateAffiliateRevenue,
+  evaluateGroupDistribution, evaluateYouTubeChannel, planApifyImport, routeKeyword,
+  scoreCreator,
+} from "../modules/growth/distribution.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import { AgentMissionPlanSchema, type DurableAgentFabric } from "../modules/agent-fabric/durable-agent-fabric.js";
@@ -1800,6 +1805,108 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
   ];
+
+  // ---- Revenue distribution automation: sandbox evaluation only.
+  // No publishing/outbound/spending/enrollment/live; revenue only verified settled.
+  const distributionRoutes: RouteDefinition[] = [
+    {
+      method: "GET",
+      path: "/v1/growth/distribution/status",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { status: distributionStatus(), affiliatePrograms: AFFILIATE_PROGRAMS });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/growth/distribution/affiliate/evaluate",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), programId: z.string().min(1),
+          settledMinor: z.number().int().nonnegative(), refundedMinor: z.number().int().nonnegative(),
+          evidenceKind: z.enum(["verified_settled", "reported", "simulated", "test_mode"]),
+          disclosurePresent: z.boolean(), language: z.enum(["en", "es"]),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { evaluation: evaluateAffiliateRevenue(body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/growth/distribution/creator/score",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          creator: z.object({
+            handle: z.string().min(1), followers: z.number().int().nonnegative(),
+            engagementRate: z.number().min(0).max(1), language: z.enum(["en", "es"]),
+            country: z.string().min(2), nicheFit: z.number().min(0).max(100),
+            fakeEngagementSuspected: z.boolean(),
+          }).strict(),
+          groupPlan: z.object({
+            platform: z.enum(["facebook", "instagram"]), language: z.enum(["en", "es"]),
+            country: z.string().min(2), adminPermission: z.boolean(),
+            groupRulesAllowPromo: z.boolean(), valueFirstContent: z.boolean(),
+            identicalCrossPosts: z.number().int().nonnegative(),
+            affiliateDisclosure: z.boolean(), hasAffiliateLink: z.boolean(),
+          }).strict().optional(),
+          youtubeChannel: z.object({
+            id: z.string().min(1), language: z.enum(["en", "es"]), niche: z.string().min(1),
+            subscribers: z.number().int().nonnegative(), watchHours12mo: z.number().nonnegative(),
+            shortsViews90d: z.number().nonnegative(), videosPerWeek: z.number().nonnegative(),
+            originalContent: z.boolean(),
+          }).strict().optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          creator: scoreCreator(body.creator),
+          group: body.groupPlan ? evaluateGroupDistribution(body.groupPlan) : null,
+          youtube: body.youtubeChannel ? evaluateYouTubeChannel(body.youtubeChannel) : null,
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/growth/distribution/dm-lane/advance",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), text: z.string().default(""),
+          state: z.enum(["awaiting_comment", "public_reply_drafted", "dm_drafted",
+            "awaiting_consent", "consented_tagged", "human_handoff", "suppressed", "window_closed_stop"]),
+          event: z.enum(["keyword_comment", "public_reply_approved", "dm_approved",
+            "consent_form_submitted", "opt_out", "complaint", "window_expired"]),
+          initiatedByUser: z.boolean(), suppressed: z.boolean(), consentCheckbox: z.boolean(),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { keyword: routeKeyword(body.text), lane: advanceDmLane(body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/growth/distribution/apify-import/plan",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          records: z.array(z.object({
+            name: z.string(), phone: z.string().optional(), website: z.string().optional(),
+            city: z.string(), country: z.string().min(2), language: z.enum(["en", "es"]),
+            niche: z.string().min(1), rating: z.number().optional(),
+            reviews: z.number().int().nonnegative().optional(), hasWebsite: z.boolean(),
+          }).strict()),
+          suppressedKeys: z.array(z.string()).default([]),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { plan: planApifyImport(body.records, body.suppressedKeys) });
+      },
+    },
+  ];
+
   const autonomousOsRoutes: RouteDefinition[] = [
     {
       method: "GET",
@@ -9834,5 +9941,6 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     ...excellenceRoutes,
     ...autonomousOsRoutes,
     ...checkoutRoutes,
+    ...distributionRoutes,
   ];
 }
