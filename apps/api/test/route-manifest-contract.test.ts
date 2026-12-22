@@ -49,9 +49,11 @@ describe("Section 18 — canonical route manifest contract", () => {
       .sort();
     expect(manifestKeys).toEqual(runtimeKeys);
     expect(manifest.routeCount).toBe(runtimeRoutes.length);
-    // Exact pin: 326 after main 372f407 (#43) added one route; update only
-    // with a regenerated manifest and a named route change.
-    expect(manifest.routeCount).toBe(326);
+    // Exact pin: 329 after the Expo frontend wiring layer added
+    // GET /v1/missions, GET /v1/missions/detail and GET /v1/controls/emergency
+    // (BT-02/BT-07 read-back); update only with a regenerated manifest and a
+    // named route change.
+    expect(manifest.routeCount).toBe(329);
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });

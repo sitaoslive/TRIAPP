@@ -1,0 +1,30 @@
+# TRI phone app — work waiting outside the app
+
+Generated from `expo/lib/tri/tickets.ts`. Each item is shown in the app as "Not available" with its ticket id; none is faked.
+These describe what the phone app could not bind to. The TRIAPP repository is the authority on what the server already has.
+
+| Ticket | Area | What is missing | What it needs | Owner |
+|---|---|---|---|---|
+| BT-01 | Home, Personal HQ | Calendar, deadlines and reminders | The TRIAPP server has no calendar or reminder route. It needs them, with source and last-sync time. | TRIAPP server |
+| BT-02 | Missions | Mission steps and inspection evidence | List and detail bound 2026-12-22 (GET /v1/missions, /v1/missions/detail). Still missing in the reply: steps, agent, cost, artifact hash, independent inspection. | TRIAPP server |
+| BT-03 | Studio | Creative projects, concept boards and finished assets | The server accepts cinema brands, campaigns, scenes and jobs but has no route to list them. It needs list routes, versions and private signed download links. | TRIAPP server |
+| BT-04 | Studio | Independent quality evidence for creative work | The server can inspect quality on request but does not list the results. It needs an evaluation record per asset version: scores by criterion, critical defects, what was inspected. | TRIAPP server |
+| BT-05 | APEX | Conversations stored on the server | Thread list, history and deletion routes; until then history stays on this phone. | TRIAPP server |
+| BT-06 | APEX | Spoken replies and live progress from the server | Audio or streamed replies and a mission id returned with each command. | TRIAPP server |
+| BT-07 | Control | Pause state for trading and skills | Workspace/global halt read-back bound 2026-12-22 (GET /v1/controls/emergency). Trading/skills pause read-back still missing; audit-log record shown for those. | TRIAPP server |
+| BT-08 | Notifications | Alerts while the app is closed | The app asks for permission, keeps quiet hours and raises alerts while it is open. Alerts while it is closed need the server to send them: its sending is switched off, and the app needs the Firebase configuration. Delivery must then be verified on a physical phone. | TRIAPP server |
+| BT-09 | YouTube | Channel connection, uploads and results | Connection status, rights ledger, upload read-back and platform metrics. | TRIAPP server |
+| BT-10 | Products and KDP | KDP package files to download | Print packages are now shown with their preflight result, checked files, checklist and quote. Still missing: a private link to download each file, and saving the checklist state. | TRIAPP server |
+| BT-11 | Growth | GoHighLevel records with trusted read-back | The list of what the connection supports is shown. Still missing: a route that lists the contacts, pipelines and sync results the server wrote, with their read-after-write check. | TRIAPP server |
+| BT-12 | Finance | Processor-verified payments, refunds and delivery | Verified profit and loss is shown. Still missing: a route that lists orders with their payment, refund and delivery state; today an order can only be created or verified, not read. | TRIAPP server |
+| BT-13 | APEX | Attach a file or image to a command | A private signed upload route with permission and hash check. | TRIAPP server |
+| BT-14 | All actions | Idempotency keys for actions | The command route accepts no repeat-safe key from the phone, so the app never sends a message again on its own. A message written offline, or whose answer was lost, is kept on the phone until the owner sends it. Automatic retry needs the server to accept a key on every action. | TRIAPP server |
+| BT-15 | Personal HQ | Personal inbox, schedule and quiet hours | Consent-scoped connectors with last-sync truth, kept apart from business data. | TRIAPP server |
+| BT-16 | All screens | Reply formats for the server routes not yet shown | The server's route list is now built into the app. Its reply formats are defined in each handler, not in the contract, so each new screen needs its reply read from the code and pinned. | Owner |
+| BT-17 | Marketing, branding, YouTube | Reading back campaigns, brands and Shorts | Marketing campaigns and creative brands can be sent to the server but not listed, and YouTube has no Shorts format, upload read-back or channel results. Each needs a read route before the app can show it. | TRIAPP server |
+| BT-18 | Marketing, skills | Lists behind the single-record readings | The server can show one customer (customers/360), one funnel's bottleneck, one skill's dependency impact and one skill package when given an id, but has no route to list customers or funnels, and the app has no screen that yields the other ids yet. Each needs a list route, or an id in a reply the app already reads. | TRIAPP server |
+| BT-19 | Approvals | Which business a request belongs to | An approval carries an action and a target but no business. The app can gather requests by business only when the target is the business itself; the rest are gathered by kind of action. It needs a business id on each approval. | TRIAPP server |
+| BT-20 | What we sell | Pictures and store pages of what is on sale | Products, offers and print packages are shown with their name, price, contents and state. Still missing: a private link to each preview file or cover, the address of the live store page, and whether its checkout is open, so the owner can see exactly what a buyer sees. | TRIAPP server |
+| BT-21 | Alerts | APEX ringing the phone | While TRI is open APEX speaks up and takes over the screen. Ringing the phone like a call while TRI is closed needs the server to send the alert (BT-08); a real phone call needs a telephone service on the server, which it does not have. | TRIAPP server |
+| NC-01 | Phone home screen | Home-screen widget | Stays in the Kotlin app; this app offers in-app quick actions instead. | Kotlin app |
+| NC-02 | Release | Samsung acceptance (S24/S25) | Install, permissions, biometric, background and notification checks on a physical phone. | Owner |
