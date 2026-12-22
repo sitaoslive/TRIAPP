@@ -1,0 +1,143 @@
+name: TRI — Bounded Engineering Repair
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_draft:
+        description: Open a draft PR for verified generated drift (never merge)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 7 * * *'
+
+permissions: {}
+
+concurrency:
+  group: tri-engineering-main
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.TRI_ENGINEERING_SCHEDULE == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.repair.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Identify and prepare bounded deterministic repair
+        id: repair
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tri-repair"
+          node scripts/tri-engineering.mjs --apply > "$RUNNER_TEMP/tri-repair/report.json"
+          cat "$RUNNER_TEMP/tri-repair/report.json"
+          if git diff --quiet HEAD; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/tri-engineering.mjs --validate
+            git diff --binary HEAD > "$RUNNER_TEMP/tri-repair/candidate.patch"
+            (cd "$RUNNER_TEMP/tri-repair" && sha256sum candidate.patch > candidate.sha256)
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install dependencies and verify source
+        if: steps.repair.outputs.changed == 'true'
+        run: |
+          npm ci
+          npm run lint:guards
+          npm run schema:check
+          npm run build
+          npm run typecheck
+          npm run test
+          npm run render:validate
+      - uses: actions/setup-python@v5
+        if: steps.repair.outputs.changed == 'true'
+        with:
+          python-version: '3.12'
+      - name: Verify Python worker
+        if: steps.repair.outputs.changed == 'true'
+        working-directory: services/python-worker
+        run: |
+          python -m pip install -e ".[dev]"
+          pytest -q tests
+      - name: Verify exact tested patch
+        if: steps.repair.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/tri-engineering.mjs --validate
+          git diff --binary HEAD > "$RUNNER_TEMP/tri-repair/recheck.patch"
+          cmp "$RUNNER_TEMP/tri-repair/candidate.patch" "$RUNNER_TEMP/tri-repair/recheck.patch"
+          rm "$RUNNER_TEMP/tri-repair/recheck.patch"
+          npm run deploy:preflight
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tri-engineering-candidate
+          path: ${{ runner.temp }}/tri-repair/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-draft:
+    needs: candidate
+    if: needs.candidate.outputs.changed == 'true' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_draft == true) || (github.event_name == 'schedule' && vars.TRI_ENGINEERING_AUTO_PR == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: tri-engineering-candidate
+          path: ${{ runner.temp }}/tri-repair
+      - name: Publish tested candidate only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/tri-repair"
+          sha256sum -c candidate.sha256
+          cd "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git apply --check "$RUNNER_TEMP/tri-repair/candidate.patch"
+          git apply "$RUNNER_TEMP/tri-repair/candidate.patch"
+          # Check paths and file identity before running any repository script
+          # in the write-capable job.
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              docs/operations/COUNTS.generated.json|docs/operations/CERTIFICATION.generated.md|apps/api/src/db/schema.ts|services/python-worker/src/triapp_worker/db.py) ;;
+              *) echo "Unexpected path"; exit 1 ;;
+            esac
+          done < <(git diff --name-only -z HEAD)
+          test -z "$(git diff --summary HEAD)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          node scripts/tri-engineering.mjs --validate
+          branch="tri-engineering/repair-${GITHUB_SHA:0:12}"
+          if git ls-remote --exit-code origin "refs/heads/$branch"; then
+            echo "Existing repair branch; refusing duplicate or overwrite"
+            exit 0
+          else
+            test "$?" = 2
+          fi
+          git switch -c "$branch"
+          git add -- docs/operations/COUNTS.generated.json docs/operations/CERTIFICATION.generated.md apps/api/src/db/schema.ts services/python-worker/src/triapp_worker/db.py
+          git config user.name "TRI Engineering"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Repair verified generated repository drift"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --draft --base main --head "$branch" --title "TRI: repair verified generated drift" --body "Deterministic allowlisted repair from main $GITHUB_SHA. Candidate workflow $GITHUB_RUN_ID verified build, guards, typecheck, Vitest, Python worker and preflight. No provider calls or deployment. This token-created draft requires independent repository CI/review before merge."

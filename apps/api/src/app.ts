@@ -500,6 +500,7 @@ export function buildApiApplication(deps: {
     // Produce durable workspace-scoped notifications from actual committed domain events.
     // No model, paid operation, or external notification is needed for this action.
     await proactive.observeTrustedEvent(event);
+    await learning.observeTrustedOutcome(event);
     if (event.eventType === "hermes.dispatch.requested") {
       await createHermesOutboxSink(hermes, governance)(event);
       return;

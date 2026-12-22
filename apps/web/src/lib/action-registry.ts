@@ -13,6 +13,7 @@ export interface FrontendActionSpec {
 }
 
 export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
+  { actionId: "TRI_LEARNING", intent: "Inspect execution-derived learning evidence", requiredPermission: "owner", target: "GET /v1/learning/records", errorBehavior: "Shows unavailable learning evidence", testReference: "apps/web/test/tri-intelligence.test.ts" },
   { actionId: "TRI_ADVISORY", intent: "Request verified-free text-only model advice with per-turn consent", requiredPermission: "owner", target: "POST /v1/jarvis/command", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
   { actionId: "TRI_ACTIVITY_MONITOR", intent: "Refresh scoped activity, decisions, goals and approvals", requiredPermission: "authenticated", target: "GET /v1/events/stream", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
   { actionId: "TRI_DECISIONS", intent: "Read APEX decision evidence", requiredPermission: "authenticated", target: "GET /v1/apex/decisions", errorBehavior: "Show unavailable data", testReference: "apps/web/test/tri-intelligence.test.ts" },

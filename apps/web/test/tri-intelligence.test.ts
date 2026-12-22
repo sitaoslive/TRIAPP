@@ -5,7 +5,7 @@ import { loadConfig } from "../../api/src/config/env.js";
 import { applyCoreSchema } from "../../api/src/db/schema.js";
 import { SqliteDatabaseClient } from "../../api/src/db/sqlite.js";
 import { createLogger } from "../../api/src/logging/logger.js";
-import { getActivity, getGoals, getMemories, parseActivity, sendTriTurn, triRequest } from "../src/lib/tri-intelligence";
+import { getActivity, getGoals, getMemories, getLearningObservations, parseActivity, sendTriTurn, triRequest } from "../src/lib/tri-intelligence";
 
 describe("TRI executive intelligence", () => {
   const cleanups: Array<() => Promise<void>> = [];
@@ -73,6 +73,27 @@ describe("TRI executive intelligence", () => {
     expect(saved.records[0]?.content).toBe("Review before posting");
     await triRequest(scope, "/v1/memory/forget", { workspaceId: scope.workspaceId, memoryId: saved.records[0]!.id });
     expect((await getMemories(scope)).records).toEqual([]);
+  });
+  it("learns only from durable internal outcome evidence, deduplicates replay and never applies observations", async () => {
+    const { app, scope } = await setup();
+    const event = { workspaceId: scope.workspaceId, eventId: "trusted-failure", eventType: "nexus.job.dead_letter", payload: { error: "private untrusted payload" } };
+    expect(await app.services.learning.observeTrustedOutcome(event)).toBeNull();
+    await app.services.outbox.enqueue(event);
+    await app.services.outboxSink(event);
+    await app.services.outboxSink(event);
+    const records = (await getLearningObservations(scope)).records;
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ outcome: "failure", status: "recorded", evidenceRef: "outbox:trusted-failure" });
+    expect(JSON.stringify(records)).not.toContain("private untrusted payload");
+    const other = await app.services.workspaces.createWorkspace({ slug: "isolated-learning", name: "Other", ownerUserId: "other" });
+    expect(await app.services.learning.observeTrustedOutcome({ ...event, workspaceId: other.workspace.id })).toBeNull();
+    await expect(getLearningObservations({ ...scope, workspaceId: other.workspace.id })).rejects.toThrow(/403/);
+    await expect(app.services.learning.applyLearning({ workspaceId: scope.workspaceId, actorUserId: "owner", learningId: records[0]!.id, approvedByOwner: true })).rejects.toThrow(/evidence only/);
+    expect(await app.services.learning.getActiveAdjustments({ workspaceId: scope.workspaceId, actorUserId: "owner" })).toEqual([]);
+    const success = { ...event, eventId: "trusted-success", eventType: "quality.inspection.passed" };
+    await app.services.outbox.enqueue(success);
+    await app.services.outboxSink(success);
+    expect((await getLearningObservations(scope)).records.map(record => record.outcome).sort()).toEqual(["failure", "success"]);
   });
   it("filters malformed, foreign, quiet-hours and duplicate activity frames", () => {
     const frame = (workspaceId: string, type: string, eventId = "x") => "data: " + JSON.stringify({

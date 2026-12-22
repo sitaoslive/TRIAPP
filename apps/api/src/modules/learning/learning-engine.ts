@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
@@ -98,6 +98,10 @@ export function evaluateSelfImprovementProposal(proposal: SelfImprovementProposa
   if (!proposal.title.trim() || !proposal.targetRef.trim()) reasons.push("title and targetRef are required");
   if (e.touchesGovernanceOrFinance) reasons.push("governance/finance changes can never self-apply");
   if (!Number.isInteger(e.testsPassed) || e.testsPassed <= 0) reasons.push("passing sandbox tests are required evidence");
+  if (!Number.isInteger(e.testsFailed) || e.testsFailed !== 0) reasons.push("zero failed tests must be explicitly measured");
+  if (!Number.isInteger(e.sampleSize) || e.sampleSize < 20) reasons.push("sample size must be a measured integer >= 20");
+  if (![e.regressionScore, e.maxRegressionScore, e.costDeltaCentsPerDay, e.metricBefore, e.metricAfter].every(Number.isFinite)
+      || e.regressionScore < 0 || e.maxRegressionScore < 0) reasons.push("finite measured metrics and nonnegative regression scores are required");
   if (e.testsFailed > 0) reasons.push(`${e.testsFailed} failing test(s) block promotion`);
   if (e.regressionScore > e.maxRegressionScore) reasons.push("regression score exceeds guardrail ceiling");
   if (e.sampleSize < 20) reasons.push("sampleSize >= 20 required for a measurable claim");
@@ -151,6 +155,63 @@ export class ContinuousLearningEngine {
         "Owner approval required: supply a consumable approvalId (caller boolean is test-sandbox only)",
         "APPROVAL_REQUIRED", 403);
     }
+  }
+
+  /**
+   * Internal outbox consumer: learn from a persisted domain event, not a
+   * caller's assertion. Fixed summaries intentionally exclude payloads,
+   * raw errors, prompts, customer records and credentials.
+   * Source identity is scoped, deterministic and replay-safe. Observation
+   * is not validation, approval, model training or a runtime adjustment.
+   */
+  public async observeTrustedOutcome(event: {
+    workspaceId: string; eventId: string; eventType: string;
+  }, now = new Date()): Promise<{ id: string; inserted: boolean } | null> {
+    const definitions = {
+      "nexus.job.completed": ["tool_execution", "success", "NEXUS recorded a completed job.",
+        "Inspect independent result verification before treating completion as task quality.",
+        "Review execution evidence and compare validated outcomes."],
+      "nexus.job.dead_letter": ["regression", "failure", "NEXUS recorded a terminal job failure.",
+        "Reproduce and investigate the failure before proposing a repair.",
+        "Review the authorized job evidence and add a regression test."],
+      "quality.inspection.passed": ["regression", "success", "SENTINEL recorded a passing inspection.",
+        "Retain the inspection evidence as a candidate for comparative evaluation.",
+        "Review the inspection scope and compare future results."],
+      "quality.inspection.failed": ["regression", "failure", "SENTINEL recorded a failed inspection.",
+        "A failed inspection requires root-cause analysis; do not promote the result.",
+        "Review the inspection evidence and prepare a regression test."],
+    } as const;
+    if (!Object.hasOwn(definitions, event.eventType)) return null;
+    const definition = definitions[event.eventType as keyof typeof definitions];
+    const source = await this.db.query<{ event_id: string }>(
+      "SELECT event_id FROM event_outbox WHERE workspace_id = $1 AND event_id = $2 AND event_type = $3",
+      [event.workspaceId, event.eventId, event.eventType]);
+    if (!source.rows[0]) return null;
+    const id = "trusted-outcome:" + createHash("sha256")
+      .update(JSON.stringify([event.workspaceId, event.eventId, event.eventType])).digest("hex");
+    const result = await this.db.query(
+      `INSERT INTO learning_records
+        (id, workspace_id, source_domain, outcome, observation, lesson_learned, proposed_action,
+         touches_governance_or_finance, status, evidence_ref, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'recorded',$9,$10) ON CONFLICT (id) DO NOTHING`,
+      [id, event.workspaceId, ...definition, false, `outbox:${event.eventId}`, now.toISOString()]);
+    return { id, inserted: result.rowCount === 1 };
+  }
+
+  public async listObservedOutcomes(params: { workspaceId: string; actorUserId: string }): Promise<Array<{
+    id: string; sourceDomain: string; outcome: string; status: string;
+    observation: string; lessonLearned: string; proposedAction: string; evidenceRef: string; createdAt: string;
+  }>> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
+    const result = await this.db.query<{
+      id: string; source_domain: string; outcome: string; status: string; observation: string;
+      lesson_learned: string; proposed_action: string; evidence_ref: string; created_at: string;
+    }>(`SELECT id, source_domain, outcome, status, observation, lesson_learned, proposed_action,
+      evidence_ref, created_at FROM learning_records WHERE workspace_id = $1 AND id LIKE 'trusted-outcome:%'
+      ORDER BY created_at DESC, id DESC LIMIT 50`, [params.workspaceId]);
+    return result.rows.map(row => ({ id: row.id, sourceDomain: row.source_domain,
+      outcome: row.outcome, status: row.status, observation: row.observation, lessonLearned: row.lesson_learned,
+      proposedAction: row.proposed_action, evidenceRef: row.evidence_ref, createdAt: row.created_at }));
   }
 
   public async recordLearning(params: {
@@ -339,6 +400,9 @@ export class ContinuousLearningEngine {
     approvalId?: string; approvedByOwner?: boolean; experimentId?: string; now?: Date;
   }): Promise<{ learningId: string; status: "applied" }> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
+    if (params.learningId.startsWith("trusted-outcome:")) {
+      throw new PolicyBlockedError("Trusted observations are evidence only; create a separately validated learning proposal", "APPROVAL_REQUIRED", 403);
+    }
     await this.assertOwnerApproval({ ...params,
       actionType: "learning.apply", targetId: params.learningId });
     const row = await this.db.query<{ id: string; status: string; touches_governance_or_finance: boolean | number }>(
