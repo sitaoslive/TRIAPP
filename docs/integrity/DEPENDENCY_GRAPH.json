@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T19:44:19.804Z",
-  "headSha": "8aa1b37",
-  "nodeCount": 208,
-  "edgeCount": 740,
+  "generatedAt": "2026-12-22T19:51:01.712Z",
+  "headSha": "ce5c921",
+  "nodeCount": 209,
+  "edgeCount": 743,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -145,6 +145,7 @@
     "apps/api/src/modules/revenue-engine/kdp-reports.ts",
     "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
     "apps/api/src/modules/revenue-engine/kdp.ts",
+    "apps/api/src/modules/revenue-engine/lifecycle.ts",
     "apps/api/src/modules/revenue-engine/market-evidence.ts",
     "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
     "apps/api/src/modules/revenue-engine/marketplaces.ts",
@@ -3102,6 +3103,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/lifecycle.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue-engine/ip-assets.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -3169,6 +3175,16 @@
     {
       "from": "apps/api/src/modules/revenue-engine/kdp.ts",
       "to": "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/lifecycle.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/lifecycle.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
       "relation": "imports"
     },
     {

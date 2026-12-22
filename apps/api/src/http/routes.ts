@@ -96,7 +96,7 @@ import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansi
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import {
-  DigitalRevenueEngine, KDP_PIPELINE_STAGES, PortfolioFinance, assessOpportunity,
+  DigitalRevenueEngine, KDP_PIPELINE_STAGES, PortfolioFinance, RevenueLifecycleEngine, SandboxGhlPort, assessOpportunity,
   buildPilotCatalogue, generateAiDisclosure, importKdpReportCsv, reconcileKdpReport,
 } from "../modules/revenue-engine/index.js";
 import {
@@ -1270,6 +1270,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
   // go through requireApprovalOrOwnerDirect exactly like existing routes.
   // ---------------------------------------------------------------------
   const revenueEngine = services.revenueEngine ?? new DigitalRevenueEngine();
+  const lifecycle = new RevenueLifecycleEngine();
+  const sandboxGhlPort = new SandboxGhlPort();
   const quantRiskLimits: RiskLimits = services.quantRiskLimits ?? DEFAULT_RISK_LIMITS;
   const quant = services.quant ?? new QuantService({ riskLimits: quantRiskLimits });
   const RQ_WS = z.string().min(1);
@@ -6507,6 +6509,189 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
         const analysis = services.ghlSync.analyzeWorkflowGraph(body.workflows);
         sendJson(ctx.res, 200, { analysis });
+      },
+    },
+
+    {
+      method: "GET",
+      path: "/v1/revenue/lifecycle/status",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { status: lifecycle.statusTable(), honesty: "sandbox-verified contracts; live verified 0%, revenue USD 0, production NO-GO" });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/lifecycle/evaluate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), priceMinor: z.number().int().nonnegative(),
+          providerCostMinor: z.number().int().nonnegative(), acquisitionCostMinor: z.number().int().nonnegative(),
+          platformFeeBps: z.number().int().min(0).max(10000), refundReserveBps: z.number().int().min(0).max(10000) }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { evaluation: lifecycle.evaluateProfitability(body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/lifecycle/experiments",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          hypothesis: z.string().min(1), budgetCapMinor: z.number().int().nonnegative(),
+          stopLossMinor: z.number().int().nonnegative(), minSample: z.number().int().positive(),
+          evidenceKind: z.enum(["real", "sandbox", "simulated"]) }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { experiment: lifecycle.createExperiment(body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/lifecycle/experiments/outcome",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          experimentId: z.string().min(1), spendMinor: z.number().int().nonnegative(),
+          visitors: z.number().int().nonnegative(), conversions: z.number().int().nonnegative(),
+          revenueMinor: z.number().int().nonnegative() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 200, { experiment: lifecycle.recordExperimentOutcome(body.experimentId, body.workspaceId, body.businessId, body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/lifecycle/discovery/schedule",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          cadenceHours: z.number().positive(), provider: z.string().min(1) }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { schedule: lifecycle.scheduleDiscovery(body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/lifecycle/prospects",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          source: z.string().min(1), contactKey: z.string().min(1),
+          consentBasis: z.enum(["opt_in", "existing_customer", "none"]),
+          signals: z.object({ intent: z.number().min(0).max(100), fit: z.number().min(0).max(100), recency: z.number().min(0).max(100) }).strict() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { prospect: lifecycle.discoverProspect(body), outreach: "off_by_default" });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/lifecycle/journeys",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          orderRef: z.string().min(1), checkout: z.enum(["created", "verified_test", "verified_live", "failed"]),
+          grossMinor: z.number().int().nonnegative(), feesMinor: z.number().int().nonnegative(),
+          refundsMinor: z.number().int().nonnegative(), costsMinor: z.number().int().nonnegative(),
+          evidenceKind: z.enum(["real", "sandbox", "simulated"]) }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { journey: lifecycle.recordJourney(body) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/lifecycle/reconcile",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const businessId = requireQueryParam(ctx.url, "businessId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { reconciliation: lifecycle.reconcileProfit(workspaceId, businessId),
+          ghlAttribution: lifecycle.ghlAttribution(workspaceId, businessId) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/ghl/lifecycle/contacts",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          name: z.string().min(1), email: z.string().email().optional(), contactKey: z.string().min(1),
+          consentBasis: z.enum(["opt_in", "existing_customer", "none"]), sandbox: z.boolean().default(false),
+          approvalId: z.string().min(1).optional() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        await requireApprovalOrOwnerDirect({ workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "ghl.lifecycle.contact.create", targetId: body.contactKey, payload: { businessId: body.businessId, sandbox: body.sandbox } });
+        if (!body.sandbox) throw new Error("GHL live creation blocked: commissioning owner gate; use sandbox=true for sandbox proof");
+        const record = await lifecycle.ghlCreateContact(sandboxGhlPort, { workspaceId: body.workspaceId, businessId: body.businessId, name: body.name, ...(body.email !== undefined ? { email: body.email } : {}), contactKey: body.contactKey, consentBasis: body.consentBasis });
+        sendJson(ctx.res, 201, { record, evidenceKind: "sandbox", liveVerified: false });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/ghl/lifecycle/funnels/sync",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          funnelKey: z.string().min(1), holder: z.string().min(1), expectedVersion: z.number().int().nonnegative(),
+          publish: z.boolean().default(false), approvalId: z.string().min(1).optional() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const approvalGranted = body.publish ? await requireApprovalOrOwnerDirect({ workspaceId: body.workspaceId, actorUserId: principal.userId,
+          ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
+          actionType: "ghl.lifecycle.funnel.publish", targetId: body.funnelKey, payload: { businessId: body.businessId } }).then(() => true) : false;
+        sendJson(ctx.res, 200, { record: lifecycle.ghlSyncFunnel({ ...body, approvalGranted }) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/learning/lifecycle/decisions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessId: z.string().min(1),
+          decision: z.string().min(1), objective: z.string().min(1),
+          expected: z.object({ metric: z.string().min(1), value: z.number() }).strict(),
+          evidenceKind: z.enum(["real", "sandbox", "simulated"]),
+          attribution: z.object({ strategy: z.string().optional(), model: z.string().optional(), agent: z.string().optional(),
+            workflow: z.string().optional(), channel: z.string().optional(), provider: z.string().optional(), product: z.string().optional() }).strict() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { decision: lifecycle.recordDecision({ workspaceId: body.workspaceId, businessId: body.businessId, decision: body.decision, objective: body.objective, expected: body.expected, evidenceKind: body.evidenceKind, attribution: Object.fromEntries(Object.entries(body.attribution).filter(([, v]) => v !== undefined)) }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/learning/lifecycle/scorecard",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { byBusiness: lifecycle.scorecard(workspaceId, "business"),
+          byAgent: lifecycle.scorecard(workspaceId, "agent"), byStrategy: lifecycle.scorecard(workspaceId, "strategy"),
+          byChannel: lifecycle.scorecard(workspaceId, "channel"), byProvider: lifecycle.scorecard(workspaceId, "provider"),
+          honesty: "simulated/sandbox outcomes excluded from real scorecard" });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/platform/self-healing/incidents",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), title: z.string().min(1),
+          touchesProtectedPolicy: z.boolean() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { incident: lifecycle.openIncident(body),
+          boundary: "never modifies production/financial/security policy without owner authorization" });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/platform/commissioning/providers",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { providers: lifecycle.providerStatus((name) => Boolean(process.env[name]?.trim())),
+          honesty: "adapter exists != live verified; env names only, never values; free-first OmniRoute, no silent paid inference" });
       },
     },
     {
