@@ -445,6 +445,7 @@ export function buildApiApplication(deps: {
     db: deps.db,
     workspaces,
     outbox,
+    allowFixturePublication: deps.config.NODE_ENV === "test",
   });
   // C-014: concrete vision adapter, wired only for an operator-verified
   // FREE vision model (paid vision needs budget reservation first — no

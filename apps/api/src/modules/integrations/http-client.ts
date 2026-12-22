@@ -65,7 +65,11 @@ export async function resilientFetch(
   if (!Number.isFinite(timeoutMs) || timeoutMs < 100 || timeoutMs > 120_000) {
     throw new ValidationError("timeoutMs must be between 100 and 120000");
   }
-  const maxAttempts = Math.min(Math.max(options.maxAttempts ?? 3, 1), 4);
+  const method = (init.method ?? "GET").toUpperCase();
+  // An arbitrary Idempotency-Key is not a provider guarantee. Mutations
+  // are never retried automatically after an ambiguous result.
+  const maxAttempts = method === "GET" || method === "HEAD"
+    ? Math.min(Math.max(options.maxAttempts ?? 3, 1), 4) : 1;
   const backoffBaseMs = options.backoffBaseMs ?? 250;
   const sleep =
     options.sleepImpl ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
