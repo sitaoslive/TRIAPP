@@ -87,6 +87,18 @@
       "inApiEnvSchema": false
     },
     {
+      "key": "CREATIVE_STUDIO_STORE_PATH",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": false,
+      "inApiEnvSchema": true
+    },
+    {
       "key": "DATABASE_CONNECT_TIMEOUT_MS",
       "scope": "api",
       "status": "active",

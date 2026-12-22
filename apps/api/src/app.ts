@@ -395,7 +395,13 @@ export function buildApiApplication(deps: {
       ...(deps.config.SUPABASE_SERVICE_ROLE_KEY ? { serviceRoleKey: deps.config.SUPABASE_SERVICE_ROLE_KEY } : {}),
       timeoutMs: deps.config.PROVIDER_HTTP_TIMEOUT_MS,
     }),
-    creativeStudio: new CreativeStudioPipeline({}),
+    // P0-07: durable creative store from env when set; unset stays
+    // fail-closed (unconfigured store), never a silent in-memory default.
+    creativeStudio: new CreativeStudioPipeline({
+      ...(process.env.CREATIVE_STUDIO_STORE_PATH?.trim()
+        ? { storePath: process.env.CREATIVE_STUDIO_STORE_PATH.trim() }
+        : {}),
+    }),
     profitEngine: new ProfitEngine(),
     customerJourney: new CustomerJourneyEngine({}),
   };

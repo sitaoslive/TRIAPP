@@ -1,0 +1,92 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { RouteManifestSchema } from "@triapp/contracts";
+import { createCoreRoutes } from "../src/http/routes.js";
+// @ts-expect-error plain .mjs generator shared with the CLI script
+import { renderArtifacts } from "../../../scripts/generate-route-manifest.mjs";
+
+/**
+ * Blueprint Section 18: the committed route manifest/OpenAPI must match
+ * actual route registration. Drift in either direction fails here:
+ * 1) artifact vs regenerated-from-source, and
+ * 2) artifact vs runtime createCoreRoutes() registration.
+ */
+describe("Section 18 — canonical route manifest contract", () => {
+  const root = process.cwd();
+  const manifestJson = readFileSync(
+    resolve(root, "docs/contracts/route-manifest.json"),
+    "utf8",
+  );
+  const openApiJson = readFileSync(
+    resolve(root, "docs/contracts/openapi.json"),
+    "utf8",
+  );
+  const manifest = RouteManifestSchema.parse(JSON.parse(manifestJson));
+
+  it("committed artifacts match regeneration from routes.ts source (no drift)", () => {
+    const source = readFileSync(
+      resolve(root, "apps/api/src/http/routes.ts"),
+      "utf8",
+    );
+    const rendered = renderArtifacts(source) as {
+      manifestJson: string;
+      openApiJson: string;
+    };
+    expect(rendered.manifestJson).toBe(manifestJson);
+    expect(rendered.openApiJson).toBe(openApiJson);
+  });
+
+  it("manifest matches runtime createCoreRoutes() registration exactly", () => {
+    // Handlers are never invoked; construction only needs the optional
+    // revenue/quant injections, which default fail-closed.
+    const runtimeRoutes = createCoreRoutes({} as never);
+    const runtimeKeys = runtimeRoutes
+      .map((route) => `${route.method} ${route.path}`)
+      .sort();
+    const manifestKeys = manifest.routes
+      .map((route) => `${route.method} ${route.path}`)
+      .sort();
+    expect(manifestKeys).toEqual(runtimeKeys);
+    expect(manifest.routeCount).toBe(runtimeRoutes.length);
+    // Exact pin: 326 after main 372f407 (#43) added one route; update only
+    // with a regenerated manifest and a named route change.
+    expect(manifest.routeCount).toBe(326);
+    // No duplicate registrations.
+    expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
+  });
+
+  it("every route carries auth/workspace/idempotency/side-effect classification", () => {
+    for (const route of manifest.routes) {
+      expect(route.auth, `${route.method} ${route.path}`).not.toBe("none_detected");
+      expect(route.sideEffectPolicy).toBeTruthy();
+      expect(typeof route.idempotencyKeyReferenced).toBe("boolean");
+      if (route.method === "GET") {
+        expect(route.sideEffectPolicy).toBe("read_only");
+      }
+    }
+    const byKey = new Map(
+      manifest.routes.map((r) => [`${r.method} ${r.path}`, r]),
+    );
+    expect(byKey.get("POST /v1/auth/login")?.auth).toBe("public_credential");
+    expect(byKey.get("POST /v1/webhooks/ghl")?.auth).toBe("webhook_signature");
+    expect(byKey.get("POST /v1/commerce/webhooks/stripe")?.auth).toBe(
+      "webhook_signature",
+    );
+    expect(byKey.get("POST /v1/nexus/jobs")?.haltGateReferenced).toBe(true);
+    // OpenAPI rendering covers the same path set.
+    const openApi = JSON.parse(openApiJson) as {
+      openapi: string;
+      paths: Record<string, Record<string, unknown>>;
+    };
+    expect(openApi.openapi).toBe("3.1.0");
+    const openApiKeys = Object.entries(openApi.paths)
+      .flatMap(([path, ops]) =>
+        Object.keys(ops).map((method) => `${method.toUpperCase()} ${path}`),
+      )
+      .sort();
+    expect(openApiKeys).toEqual(
+      manifest.routes.map((r) => `${r.method} ${r.path}`).sort(),
+    );
+  });
+});

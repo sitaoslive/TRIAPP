@@ -13,6 +13,7 @@ import {
 } from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import { EmergencyControlsService } from "../control/emergency-controls.js";
 
 export interface SubmitNexusJobInput {
   workspaceId: string;
@@ -31,6 +32,8 @@ export class NexusOrchestrator {
   private readonly db: DatabaseClient;
   private readonly financialGovernor: FinancialGovernor;
   private readonly outbox: EventOutboxService;
+  /** Reused canonical halt service over the same DB (P0-10); no second store. */
+  private readonly emergency: EmergencyControlsService;
 
   public constructor(
     db: DatabaseClient,
@@ -40,6 +43,19 @@ export class NexusOrchestrator {
     this.db = db;
     this.financialGovernor = financialGovernor;
     this.outbox = outbox;
+    this.emergency = new EmergencyControlsService(db);
+  }
+
+  /**
+   * P0-10 halt gate shared by direct API submission, scheduler enqueue
+   * (workflow-executor) and background execution (NexusWorkerRuntime).
+   * Mobile reaches the same API, so this is the API-side enforcement point.
+   */
+  public async assertExecutionNotHalted(
+    workspaceId: string,
+    options: { paid?: boolean; externalComms?: boolean } = {},
+  ): Promise<void> {
+    await this.emergency.assertExecutionNotHalted(workspaceId, options);
   }
 
   public async submitJob(input: SubmitNexusJobInput): Promise<NexusJob> {
@@ -58,8 +74,18 @@ export class NexusOrchestrator {
       [input.workspaceId, input.idempotencyKey],
     );
     if (existing.rows[0]) {
+      // Idempotent replay of an already-accepted job creates no new effect,
+      // so it stays readable during a halt; new work below is halt-gated.
       return this.mapJobRow(existing.rows[0]);
     }
+
+    await this.assertExecutionNotHalted(input.workspaceId, {
+      paid: input.estimatedCostCents > 0,
+      externalComms:
+        input.payload.externalMutation === true ||
+        input.payload.externalSideEffect === true ||
+        input.payload.sideEffectPolicy === "external_mutation",
+    });
 
     let reservationId: string | null = null;
     if (input.estimatedCostCents > 0) {

@@ -1,5 +1,16 @@
 # TRINITY REBIRTH — APEX OMNI: Deployment Readiness Report
 
+> **SUPERSEDED COUNTS (2026-12-22, blueprint closure Partition D).** The
+> inventory below is historical (89 routes / 53 tables at its date). Measured
+> at `9d577e9`: **325 HTTP routes, 119 DB tables in source, 29 migrations,
+> 99 TS test files, 24 Android tracked files** (`node
+> scripts/integrity-engine.mjs`; method in
+> `docs/REQUIREMENTS_TRACEABILITY_MATRIX.md`). Source table count is **not**
+> live DB size: live schema parity, deployment and provider commissioning
+> remain unverified, production is **NO-GO**, `autoDeploy: false`, verified
+> revenue **USD 0**. Current decision record:
+> `docs/RELEASE_DECISION_RECORD.md`.
+
 ## Executive Status
 - **Software & Sandbox Readiness:** **READY** (`0` guard violations, `0` circular dependencies, `0` architecture fitness violations, `0` disconnected frontend actions, `53/53` TS↔Python↔Live Supabase `triapp` table parity, `0` Supabase Security Advisor findings on `triapp`).
 - **Live Production Release Gate:** **BLOCKED (Honest Fail-Closed)** pending the 3 external prerequisites below.

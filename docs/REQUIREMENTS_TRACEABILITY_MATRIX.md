@@ -43,5 +43,201 @@ Phase-2 evidence: phase2-agents/security/ops/db/e2e/android-static tests; script
 | Contabo staging SSH verification (2026-12-22) | `.github/workflows/contabo-verify.yml` | YAML and Bash syntax; isolated repository guards; five simulated SSH success/failure checks | Sandbox verified workflow only; full PR CI, backup evidence and remote GitHub-to-VPS verification pending; production NO-GO |
 
 | Contabo automated verification trigger (2026-12-22) | `.github/workflows/contabo-verify.yml` | PR #38 CI passed; narrow main push path trigger checked in isolation | Follow-up CI and live verification pending; no deployment |
-
 | TRI executive intelligence (2026-12-22) | `TriIntelligence.tsx`, `tri-intelligence.ts`, canonical Jarvis route, internal outbox consumer, persistent goal/memory/approval APIs | Targeted local API/client regressions and static integrity checks; see `docs/operations/TRI_EXECUTIVE_INTELLIGENCE.md` | First integration increment only; live model/voice/device, worker and autonomous engineering commissioning pending; production NO-GO |
+
+---
+
+## Blueprint closure extension (2026-12-22, Partition D)
+
+Source: `TRIAPP_OMNI_Master_Audit_and_Autonomous_Revenue_Blueprint.md` rev. 2026-12-22
+(§2 truth states, §5 P0-01..P1-15, §6, §15, §19, §22 49 rows, §23), mapped against
+this checkout at base `9d577e9` (branch `trinity-omni/blueprint-closure-20261222`).
+This section extends RTM-001..029 above; it does not replace them. Historical
+`VERIFIED` labels above predate the §2 state vocabulary and must be read as
+sandbox/code evidence unless a row explicitly says `LIVE_VERIFIED` (only RTM-027,
+for the then-current 22-table schema — not today's 119-table source schema).
+
+### Measured counts at 9d577e9 (reproduce, do not quote from memory)
+
+| Metric | Value | How measured |
+|---|---:|---|
+| Tracked files | 500 | `git ls-files \| wc -l` |
+| HTTP routes | 325 | `node scripts/integrity-engine.mjs` → `routes:325` |
+| DB tables in source | 119 | same → `dbTables:119` (source, **not** live DB size) |
+| Graph nodes / edges / cycles / fitness violations | 174 / 634 / 0 / 0 | same |
+| Env variables (integrity-scanner scope) | 147 | same → `envVariables:147` |
+| Env manifest variables (manifest scope) | 171 | `docs/operations/COUNTS.generated.json` (stamp `dd2a9d1`; numbers re-verified equal at `9d577e9`, stamp itself is stale) |
+| Migrations | 29 | `ls supabase/migrations/*.sql \| wc -l` |
+| TS test files | 99 (94 api + 4 web + 1 contracts) | `git ls-files \| grep -E '\.test\.tsx?$'` |
+| Python test files | 3 | `services/python-worker/tests/test_*.py` |
+| Android tracked files / JVM test files | 24 / 3 | `git ls-files apps/android` |
+
+The 147 vs 171 env counts are different counting scopes (scanner-discovered vs
+manifest-declared), reconciling blueprint §1's 141-vs-165 note; neither is a count
+of connected providers. Live/revenue state for every row below: **production
+NO-GO, `autoDeploy: false`, verified revenue USD 0** unless a row says otherwise.
+No row below is `REVENUE_VERIFIED`; none is `LIVE_VERIFIED` at this SHA.
+
+Status vocabulary (§2): `IDEA` / `SPECIFIED` / `CODE_OBSERVED` / `INTEGRATED` /
+`SANDBOX_VERIFIED` / `LIVE_VERIFIED` / `REVENUE_VERIFIED` / `BLOCKED` / `UNKNOWN`.
+Where code is sandbox-verified but live commissioning is blocked, status is
+`SANDBOX_VERIFIED` and the owner-action column carries the live blocker.
+
+### §22 traceability — 49 rows
+
+Paths are relative to `apps/api/src/modules/` unless stated. Test files are under
+`apps/api/test/` unless stated. "Owner action" = the next human/owner gate; `—`
+means no owner action is the current blocker (engineering work remains).
+
+| # | Requirement (§22) | Module / API / UI | Test evidence | Status | Owner action |
+|---:|---|---|---|---|---|
+| 1 | Constitution, goals, budget | `AGENTS.md`; `financial/financial-governor.ts`; `control/emergency-controls.ts`; `governance/` | `financial.test.ts`, `tool-gateway-and-controls.test.ts` | SANDBOX_VERIFIED | Confirm USD 5/day prepaid-only remains the ceiling (not spend permission) |
+| 2 | Repository reconciliation | This matrix; `docs/OLD_PR_SEMANTIC_REVIEW_20261222.md`; `scripts/integrity-engine.mjs` | `architecture-fitness.test.ts`, `cross-layer-wiring-audit.test.ts` | CODE_OBSERVED | Approve closing superseded PRs after review (none closed by this partition) |
+| 3 | Core API and contracts | `apps/api/src/http/routes.ts` (325 routes); `packages/contracts/` | `contract-compatibility.test.ts`, `api-e2e.test.ts`, `packages/contracts/test/contracts.test.ts` | SANDBOX_VERIFIED | — (generated OpenAPI/client still SPECIFIED, see row 47) |
+| 4 | Supabase data and RLS | `supabase/migrations/` (29); `apps/api/src/db/` | `database-schema-parity.test.ts`, `phase2-db-schema-check.test.ts` | SANDBOX_VERIFIED | Authorize isolated staging project; live schema parity at 119 tables unverified |
+| 5 | APEX executive intelligence | `apex/apex-executive-engine.ts`; `intelligence/goal-and-autonomy-engine.ts`; `/v1/apex/*` | `phase3-a-agents-apex-hermes.test.ts`, `apex-omni-12-acceptance.test.ts` | SANDBOX_VERIFIED | — |
+| 6 | TRINITY personal intelligence / Jarvis | `jarvis/command-router.ts`; `voice/`; `proactive/` | `prompt03-voice-proactive-capabilities.test.ts` | CODE_OBSERVED | Consent + scoped OAuth before any personal calendar/email/files access |
+| 7 | HERMES multi-turn | `hermes/hermes-session-service.ts`, `hermes-router.ts`; `/v1/hermes/*` | `hermes.test.ts`, `phase3-a-agents-apex-hermes.test.ts` | SANDBOX_VERIFIED | — (upstream Hermes parity UNKNOWN, P1-13) |
+| 8 | NEXUS execution | `nexus/nexus-orchestrator.ts`, `worker-runtime.ts`; `events/outbox-service.ts`; `workflows/` | `nexus.test.ts`, `events.test.ts`, `remediation-b-runtime.test.ts` | SANDBOX_VERIFIED | — |
+| 9 | SENTINEL independent QA | `missions/mission-engine.ts`; `protocol/`; `integrity/`; `growth/sentinel-qa.ts`; `/v1/sentinel/*` | `memory-and-missions.test.ts`, `part06-integrity-engine.test.ts` | SANDBOX_VERIFIED | Human taste calibration for creative QA (P0-07) |
+| 10 | Agent Workforce / Sapper/Ruflo/Agency | `agents/`; `agent-manager/`; `growth/workforce.ts`, `upstreams.ts` | `phase2-agents.test.ts`, `growth-workforce-knowledge.test.ts`, `part05-agent-manager.test.ts` | SANDBOX_VERIFIED | — (no duplicate swarm runtime; Ruflo/Agency parity UNKNOWN) |
+| 11 | Skill discovery / Seed Skill / Vercel | `skills/skill-factory.ts`, `skill-registry.ts`; `skills/` (9 packs); `/v1/skill-factory/*` | `skill-factory-e2e.test.ts` | SANDBOX_VERIFIED | Approve any upstream skill import (pin + rights audit first) |
+| 12 | Memory / knowledge / founder intelligence | `memory/memory-service.ts`; `knowledge/document-ingestion.ts`; `intelligence/context-compiler.ts` | `memory-and-missions.test.ts`, `prompt03-intelligence.test.ts` | SANDBOX_VERIFIED | Consent/deletion policy for personal scopes |
+| 13 | OmniRoute, NeoKens, Qwen, token optimizer/Ponytail | `providers/model-gateway.ts`, `model-routing.ts`, `qwen4.ts`, `http-adapters.ts`; `agent-manager/semantic-cache.ts` | `model-gateway.test.ts`, `qwen4-omniroute.test.ts`, `provider-http-adapters-resilience.test.ts` | SANDBOX_VERIFIED | Credentials + pinned Qwen4 revision + capability probes (P0-11); PR #13 Trinity OMNI marketplace/governed engineering skills merged upstream 2026-12-22 (`23807a6`), actual Claude CLI validation still outstanding |
+| 14 | Agent Reach and tool/MCP integration | `tools/tool-gateway.ts`; `mcp/mcp-registry.ts`; `security/untrusted-content.ts`, `outbound-url.ts` | `tool-gateway-and-controls.test.ts`, `phase2-security.test.ts` | CODE_OBSERVED | Approve each external source/adapter scope |
+| 15 | Creative Studio / Cinema / media router | `cinema/cinema-service.ts`, `creative-studio.ts`, `providers.ts`, `brand-tokens.ts`; `/v1/cinema/*` | `part04-cinema.test.ts`, `remediation-c-commercial-creative.test.ts` | CODE_OBSERVED | Approve paid generation budget before any paid render (P0-07) |
+| 16 | Original YouTube/Trinity Viral | `youtube/youtube-business-engine.ts`, `youtube-api-adapter.ts`; `/v1/youtube/*` | `external-integrations-adapters.test.ts` | CODE_OBSERVED | YouTube OAuth + channel ownership; first-pilot approval |
+| 17 | GHL commerce and Social Planner | `integrations/ghl-adapter.ts`, `ghl-sync-registry.ts`; `/v1/ghl/*`, `/v1/funnels/*` | `remediation-c-integrations.test.ts`, `commercial-sandbox-9-scenarios.test.ts` | BLOCKED | PR #33 in flight (trusted signed webhook/readback); then live single-location proof |
+| 18 | Acquisition (ACA, Sellbird, OpenOutreach) | `ventures/acquisition.ts`, `commissioning.ts`; `growth/sales.ts`, `compliance.ts`; `revenue/acquisition-factory.ts` | `ventures-acquisition.test.ts`, `growth-sales-compliance.test.ts`, `client-acquisition-factory.test.ts` | SANDBOX_VERIFIED | ACA/DataForSEO/GSC credentials; outbound stays disabled until explicit approval |
+| 19 | Growth / Marketing Skills / AltoRank / UltraSales | `growth/marketing.ts`, `knowledge.ts`; `ventures/seo.ts`; `/v1/growth/*` | `growth-marketing.test.ts`, `growth-upstreams.test.ts`, `ventures-seo.test.ts` | SANDBOX_VERIFIED | Counsel review of signed license decisions before commercial launch |
+| 20 | Ventures / ReverseBusiness | `ventures/discovery.ts`, `pilots.ts`, `finance-ops.ts`; `/v1/ventures/*` | `ventures-discovery.test.ts`, `ventures-finance-ops.test.ts`, `ventures-routes.test.ts` | SANDBOX_VERIFIED | Approve any venture launch; no competitor cloning |
+| 21 | Digital Revenue Engine | `revenue-engine/` (registry, scoring, IP, KDP, products, marketplaces, finance, pilots, unit-economics); `/v1/revenue/*` | `revenue-engine-business.test.ts`, `revenue-engine-products-finance.test.ts`, `revenue-engine-unit-economics.test.ts` | SANDBOX_VERIFIED | Choose first real offer/product for pilot |
+| 22 | Press / Amazon KDP | `revenue-engine/kdp.ts`, `kdp-reports.ts` | `revenue-engine-kdp.test.ts` | CODE_OBSERVED | Owner-guided KDP upload; real printable PDFs + preflight first (P0-08) |
+| 23 | Digital products / assets / templates / education | `revenue-engine/digital-products.ts`, `ip-assets.ts`; `assets/asset-service.ts`; `integrations/telegram-bot.ts` | `revenue-engine-products-finance.test.ts` | CODE_OBSERVED | Provide/approve actual product bytes + Telegram channel |
+| 24 | Store and marketplace adapters / POD | `revenue-engine/marketplaces.ts`, `pilot-catalogue.ts`; `docs/operations/MARKETPLACE_CAPABILITY_MATRIX.md` | `revenue-engine-business.test.ts` | CODE_OBSERVED | Per-channel account, fees/policy approval; manual path where no API |
+| 25 | Quant research / Carm1ne6 | `quant/` (28 files); `/v1/quant/*`; `docs/operations/QUANT_SBOM.md` | `quant-core.test.ts` + 9 further `quant-*.test.ts`, `quant-carm1ne6-integration.test.ts` | SANDBOX_VERIFIED | Paper-only; live trading requires explicit authorization + certification (not granted) |
+| 26 | FINANCE and portfolio profitability | `financial/financial-governor.ts`; `commerce/commerce-ledger.ts`; `revenue/profit-engine.ts`; `revenue-engine/portfolio-finance.ts`, `unit-economics.ts` | `financial.test.ts`, `commerce-ledger.test.ts`, `revenue-engine-unit-economics.test.ts` | SANDBOX_VERIFIED | Confirm revenue-vs-profit target definition (§15); USD 0 baseline stands |
+| 27 | Infrastructure / scheduler / workers | `render.yaml`; `workflows/autonomous-scheduler.ts`; `services/python-worker/`; `nexus/worker-runtime.ts` | `render-native-cloud-os.test.ts`, `services/python-worker/tests/` (3 files) | CODE_OBSERVED | ADR: Contabo vs current Render-native; single scheduler authority |
+| 28 | Web HQ | `apps/web/` (`OwnerConsole.tsx`, api-client, action-registry) | `apps/web/test/` (4 files) | SANDBOX_VERIFIED | Browser owner acceptance on staging |
+| 29 | Native TRI | `apps/android/` (24 tracked files, 3 JVM test files) | `phase2-android-static.test.ts` (static only); JVM tests not run in main CI | BLOCKED | PR #35 in flight (build/emulator); then physical Samsung S24 acceptance |
+| 30 | Integration dependency graph | `integrity/integrity-engine.ts`; `scripts/integrity-engine.mjs`, `impact-analysis.mjs`; `docs/integrity/` | `part06-integrity-engine.test.ts`, `architecture-fitness.test.ts` | SANDBOX_VERIFIED | — |
+| 31 | Observability and incident mgmt | `/v1/observability/*`; `docs/operations/OBSERVABILITY_AND_ALERTS.md`, `SLO.md`; `deploy/observability` | `part4-universal-platform-ops.test.ts`, `phase2-ops.test.ts` | CODE_OBSERVED | Live alert routing/incident owner on staging |
+| 32 | Self-healing | `events/outbox-service.ts`; `nexus/` leases/retry; `control/emergency-controls.ts` | `remediation-b-runtime.test.ts`, `full-stack-e2e-chaos.test.ts` | SANDBOX_VERIFIED | — |
+| 33 | Autonomous software factory | `platform/universal-platform-ops.ts`; CI `.github/workflows/ci.yml`; `scripts/ci-guards.mjs` | `part4-universal-platform-ops.test.ts`, `audit-coverage.test.ts` | CODE_OBSERVED | Branch protection + workflows permission for `ci.yml` updates |
+| 34 | Business lifecycle | `revenue-engine/business-registry.ts`, `opportunity-scoring.ts`; `ventures/` lifecycle; `revenue/customer-journey.ts` | `revenue-engine-business.test.ts`, `ventures-discovery.test.ts` | SANDBOX_VERIFIED | First end-to-end commercial pilot (sale→support→profit) |
+| 35 | Customer portal / onboarding | `commerce/unified-commercial-os.ts`; `/v1/customers/*` | `part2-unified-commercial-journeys.test.ts` | CODE_OBSERVED | Tenant-scoped customer acceptance with a real customer |
+| 36 | Subscription and entitlement | `commerce/commerce-ledger.ts` (entitlement only after verified payment; refund/dispute revocation); `integrations/stripe-checkout.ts`, `telegram-bot.ts` | `commerce-ledger.test.ts`, `commercial-sandbox-9-scenarios.test.ts` | SANDBOX_VERIFIED | Stripe test-mode keys, then explicit bounded live pilot (P0-05) |
+| 37 | Intellectual property asset management | `revenue-engine/ip-assets.ts` (provenance/license tiers); `assets/asset-service.ts` | `revenue-engine-products-finance.test.ts` | SANDBOX_VERIFIED | Rights evidence for each real asset before sale |
+| 38 | YouTube analytics/monetization | `youtube/youtube-api-adapter.ts` | `external-integrations-adapters.test.ts` | SPECIFIED | Channel + OAuth + actual published video; no monetization promise |
+| 39 | Accounting, taxes, multi-currency | `revenue-engine/portfolio-finance.ts` (integer minor units, currency-checked); `wealth/` | `revenue-engine-products-finance.test.ts`, `part3-wealth-expansion-os.test.ts` | CODE_OBSERVED | Legal/accounting review; FX/tax evidence policy |
+| 40 | Voice, push, offline | `voice/voice-session-service.ts`; `push/push-token-service.ts`; Android widget/WorkManager/FCM service | `phase3-journey-session-push.test.ts`, `prompt03-voice-proactive-capabilities.test.ts` | CODE_OBSERVED | Firebase config + physical-device push/voice proof |
+| 41 | AI benchmarking, simulation | `providers/model-routing.ts`; `learning/learning-engine.ts`; `intelligence/` | `qwen4-omniroute.test.ts`, `prompt03-intelligence.test.ts` | CODE_OBSERVED | Gold-set/taste calibration set from owner |
+| 42 | Performance and scalability | `security/rate-limit-store.ts`; `agent-manager/cache-engine.ts`, `circuit-breaker.ts` | `security-and-concurrency.test.ts`, `provider-http-adapters-resilience.test.ts` | CODE_OBSERVED | Load/soak targets + staging to run them |
+| 43 | Security and dependencies | `security/`; `scripts/ci-guards.mjs`; `docs/operations/QUANT_SBOM.md`, `LICENSE_DECISIONS.md`; `ventures/license-decisions.ts` | `phase2-security.test.ts`, `remediation-a-security-finance.test.ts`, `ventures-license-credentials.test.ts` | SANDBOX_VERIFIED | **P0-01 credential rotation (owner, blocked)**; counsel review |
+| 44 | Safe deployment and recovery | `scripts/backup-repo.mjs`, `backup-db.mjs`, `restore-db.mjs`, `deploy-preflight.mjs`; `docs/BACKUP_AND_RECOVERY.md`, `DEPLOYMENT_RUNBOOK.md` | `phase2-ops-scripts.test.ts` | CODE_OBSERVED | Real backup-restore drill on staging; explicit GO before deploy |
+| 45 | Requirements and acceptance | This matrix; `docs/IMPLEMENTATION_LEDGER.md`; `docs/RELEASE_DECISION_RECORD.md` | `audit-coverage.test.ts`, `exhaustive-wiring-and-functions.test.ts` | CODE_OBSERVED | Sign release decisions per §23 format |
+| 46 | Privacy and customer trust | `security/pii-filter.ts`; `growth/compliance.ts` (consent/suppression); workspace isolation/RLS | `growth-sales-compliance.test.ts`, `workspaces.test.ts` | SANDBOX_VERIFIED | Consent/retention/deletion policy sign-off |
+| 47 | API compatibility | `packages/contracts/`; `apps/api/src/http/routes.ts` | `contract-compatibility.test.ts`, `cross-layer-wiring-audit.test.ts` | CODE_OBSERVED | — (generated OpenAPI + typed clients still to build) |
+| 48 | Consequential actions and spend | `tools/tool-gateway.ts`; `financial/financial-governor.ts`; `control/emergency-controls.ts`; `governance/` approvals | `tool-gateway-and-controls.test.ts`, `financial.test.ts`, `security-and-concurrency.test.ts` | SANDBOX_VERIFIED | Any spend/outbound still needs specific authorization |
+| 49 | Commercial readiness and maintenance | `revenue-engine/pilot-catalogue.ts`; `ventures/pilots.ts`; `growth/pilots.ts` | `growth-sentinel-pilots.test.ts`, `ventures-*.test.ts` | BLOCKED | First real pilot + verified profit; revenue USD 0 today |
+
+### §5 defects P0-01..P1-15
+
+| ID | Finding (blueprint §5) | Where it stands at 9d577e9 | Status | Owner action |
+|---|---|---|---|---|
+| P0-01 | Historical credential exposure | Exposed values remain in git history (commit `e2e3b2b` per ledger/memory); rotation not confirmed done. No secret values reproduced here. | BLOCKED | **Owner rotates/revokes at each provider and confirms completion (never send values); audit usage; no history rewrite without permission** |
+| P0-02 | CI hides missing Android/live acceptance | Main CI has no Android job; S24 (physical Samsung) / S25 (live Stripe/GHL/YouTube) skipped acceptance. PR #35 in flight adds Android build/emulator. | BLOCKED | Merge only on green CI; then physical-device + live round-trip evidence |
+| P0-03 | GHL verification / ambiguous mutation | PR #33 in flight: signed native webhook, unique mapping, replay/outbox reconciliation, no blind POST retry. Not on main. | BLOCKED | Review/merge #33 on green CI; live readback after |
+| P0-04 | Deployment not live | `autoDeploy: false`; staging schema/RLS/health/rollback unverified at 119-table source. | BLOCKED | Authorize staging; explicit production GO decision |
+| P0-05 | Payments revenue not established | Sandbox: signed-event, amount/currency/status, replay, refund/dispute paths in `commerce-ledger.ts` + tests. No live settlement; revenue USD 0. | SANDBOX_VERIFIED | Stripe test-mode commissioning, then bounded live pilot approval |
+| P0-06 | Budget/financial confidence | Governor + atomic reservations sandbox-verified; global multi-connection aggregate proof needs real PostgreSQL staging. Cap USD 5/day prepaid-only, no auto-top-up. | SANDBOX_VERIFIED | Staging DB for concurrency proof; confirm cap policy |
+| P0-07 | Creative QA not premium certification | `cinema/creative-studio.ts` + `creative-qa.ts` code-observed; durable store, completed-video bytes/checksum and independent visual QA incomplete. | CODE_OBSERVED | Gold set + taste calibration; paid-render budget approval |
+| P0-08 | KDP manifest ≠ finished product | `revenue-engine/kdp.ts` package is metadata/hash based; actual interior/cover PDF rendering + print preflight not proven. | CODE_OBSERVED | Approve a real title + proof order when PDFs exist |
+| P0-09 | Android login/endpoint lifecycle | Main still accepts API URL/workspace at login; PR #35 in flight claims build-bound origin + workspace discovery. | BLOCKED | Merge #35 on green CI; Samsung acceptance |
+| P0-10 | Agent/tool/scheduled-action integrity | Tool gateway, fail-closed handlers, halt controls sandbox-verified; full manifest→handler→artifact audit is ongoing (registry-audit work in parallel partitions). | SANDBOX_VERIFIED | — |
+| P0-11 | Live connectors blocked | Adapters fail closed without credentials; ACA/DataForSEO/GSC commissioning gates exist (`ventures/commissioning.ts`), credentials not stored. | BLOCKED | Store minimum-scope credentials server-side; capability probes |
+| P1-12 | One truth for customer/product data | See findings below. | CODE_OBSERVED | Approve canonical ID/consent policy |
+| P1-13 | Upstream registries ≠ runtime parity | See findings below. Licenses signed 2026-12-22: AltoRank/Sellbird `approved_independent`, ACA subscriber/FSL-internal (counsel review still pending). | CODE_OBSERVED | Counsel review; approve any adapter activation |
+| P1-14 | Creative differentiation/brand | Brand tokens + QA rubric code-observed; reference-aware art direction + human calibration not proven. | CODE_OBSERVED | Owner calibration sessions |
+| P1-15 | Sustainable commercialization | `revenue-engine/unit-economics.ts` added this partition (contribution, break-even, payback, funnel algebra, stop-loss; explicit inputs, labeled actual/forecast/illustrative) + `revenue-engine-unit-economics.test.ts` (14 tests). Demand itself remains unproven; revenue USD 0. | SANDBOX_VERIFIED | Demand evidence + pricing/stop-loss sign-off per offer |
+
+### P1-12 findings — canonical ID / consent / entitlement (documented, no code change this partition)
+
+- **Entitlement truth is already single-sourced:** `commerce/commerce-ledger.ts`
+  grants entitlement only after signature-verified, exact amount/currency/status
+  payment evidence, is idempotent on `externalPaymentId`, and revokes on
+  refund/dispute. Telegram access re-checks an `active` entitlement row. This is
+  the canonical path; GHL status alone never grants access (row 17/36).
+- **Customer identity is not yet canonical:** orders carry a free-text
+  `customer_ref` (trimmed, no format/identity resolution), so the same customer
+  can exist under multiple refs across GHL, Stripe and Telegram. No canonical
+  customer ID, dedup/merge rule, or cross-system mapping table was found in
+  `commerce/` at this SHA. Recommendation (needs owner policy + a code
+  partition): canonical `customer_id` issued by TRIAPP, external IDs
+  (GHL contact, Stripe customer, Telegram user) stored as mapped aliases with
+  workspace scope and uniqueness constraints, `customer_ref` kept as display
+  alias only.
+- **Product/license IDs:** revenue-engine uses caller-supplied offer/SKU IDs
+  (`unit-economics.ts` requires explicit `offerId`; digital-products license
+  tiers carry IDs) but there is no enforced global product-ID registry shared
+  with GHL/Stripe product IDs. Same alias-mapping recommendation as customers.
+- **Consent:** consent/suppression logic exists in `growth/compliance.ts`,
+  `growth/sales.ts` and Hermes suppression checks, and outbound is disabled by
+  default; but consent state is not yet one canonical record consulted by every
+  sender (GHL, email, Telegram, push). Recommendation: single consent ledger
+  (subject, channel, purpose, source, timestamp, revocation) checked by the
+  tool gateway before any outbound action.
+- **Support/reporting:** business-specific reporting exists via
+  `portfolio-finance.ts` attribution; support case identity follows the same
+  `customer_ref` limitation above.
+
+### P1-13 findings — upstream SBOM / license consistency (documented, no code change this partition)
+
+- **Signed decisions (2026-12-22):** AltoRank + Sellbird `approved_independent`
+  (independent implementation only; upstream AGPL code not vendored/hosted),
+  ACA subscriber/FSL-internal (no competing resale). Recorded in
+  `ventures/license-decisions.ts` (`SIGNED_LICENSE_DECISIONS`, approver owner,
+  review-by 2027-06-22, `counselReviewed: false`) and
+  `docs/operations/LICENSE_DECISIONS.md`. Sign-off is not counsel review.
+- **SBOM coverage is per-domain, not global:** `docs/operations/QUANT_SBOM.md`
+  (quant), growth SBOM section in `GROWTH_UPSTREAM_AUDIT.md`, ventures pins in
+  `LICENSE_DECISIONS.md`/`VENTURES.md`. No single repo-wide SBOM generated from
+  the lockfile was found; `QUANT_SBOM.md` itself notes regeneration from the
+  lockfile is needed for a full SBOM. Recommendation: one generated SBOM
+  (lockfile + upstream registry) with pinned SHA, license, disposition
+  (adopted/independent/disabled) per upstream, refreshed in CI.
+- **Consistency check:** upstream registries (`growth/upstreams.ts`,
+  `ventures/license-decisions.ts`, `quant/upstream.ts`) agree on the
+  audit-don't-vendor posture and disabled outbound/adapter modes; no upstream
+  runtime parity is claimed anywhere (Hermes/Ruflo/Agency/OpenOutreach remain
+  concept/registry level, `UNKNOWN` parity). ACA skills (27, MIT) vs ACA
+  platform (FSL-1.1-ALv2) are recorded as separate entries — keep them separate
+  in any future SBOM to avoid license conflation.
+- **Pinning:** audited upstreams carry pinned SHAs in their audit docs;
+  re-audit on pin change is policy, not yet CI-enforced.
+
+### Stale-count reconciliation (2026-12-22)
+
+Fixed this partition (see `docs/RELEASE_DECISION_RECORD.md` §5 for the list):
+`docs/DEPLOYMENT_READINESS_REPORT.md` (89 routes / 53 tables → superseded banner
+with measured 325/119 source counts), `apps/android/README.md` (login-session
+persistence and device-token endpoint now exist; 3 JVM test files, not 2),
+`README.md` (measured counts + NO-GO/USD 0 status). Historical ledger entries
+(`docs/IMPLEMENTATION_LEDGER.md`) keep their dated numbers (53/64 tables etc.)
+as history; they are not current claims.
+
+Reconciliation addendum (2026-12-22, merging main `23807a6` into this branch):
+main advanced past the measured base `9d577e9` with #40 TRI executive
+conversation/voice/scoped goals (`9bdc952`, row above the blueprint extension)
+and #13 Trinity OMNI marketplace/governed engineering skills (`23807a6` — no
+longer merely a port candidate; see `docs/OLD_PR_SEMANTIC_REVIEW_20261222.md`).
+Generated artifacts were regenerated at reconciliation, not hand-edited:
+`docs/operations/COUNTS.generated.json` + `CERTIFICATION.generated.md` via
+`node scripts/docs-truth.mjs --write` and `docs/contracts/route-manifest.json`
++ `openapi.json` via `node scripts/generate-route-manifest.mjs` (`--check`
+clean). Main then advanced once more to `372f407` (#43 TRI continuous
+learning/bounded autonomous engineering) and was merged in the same
+reconciliation; final regenerated counts: 326 routes, 119 tables, 29
+migrations, 101 API + 5 web + 2 contracts vitest files, 172 env-manifest
+variables.
+The measured-counts table above remains the dated `9d577e9` record.

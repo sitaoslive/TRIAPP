@@ -21,16 +21,20 @@ Implements Directive Sections 57–60:
 - **Biometrics:** `BiometricGate` (BiometricPrompt, strong biometric or device
   credential) unlocks a Keystore-encrypted stored session in `MainActivity`
   (`FragmentActivity`). No session / no authenticator → stays locked.
-  Note: login UI that persists `tri_session_meta` after `/v1/auth/login` is
-  not wired yet, so there may be no stored session to unlock.
+  Login UI persists the encrypted session + `tri_session_meta` after
+  `/v1/auth/login` (`MainActivity.kt`), so biometric unlock has a stored
+  session to open; live login remains uncertified (no staging/device proof).
 - **FCM:** `TriFirebaseMessagingService` registered; allowlisted types only,
   fixed non-sensitive notification copy (payload text never displayed),
   `POST_NOTIFICATIONS` requested at runtime. **Fail-closed without owner
   Firebase config:** no `google-services.json` is committed and the
   google-services plugin is not applied, so push reports
-  `UNAVAILABLE_NO_GOOGLE_SERVICES` and no token registration is faked
-  (there is also no server endpoint for device tokens yet).
-- **Tests:** JVM unit tests `TriRemediationTest` + `TriPhase2Test`
+  `UNAVAILABLE_NO_GOOGLE_SERVICES` and no token registration is faked.
+  The server endpoint exists (`POST`/`DELETE /v1/devices/push-token`,
+  `push/push-token-service.ts`; client methods in `TriApiClient.kt`);
+  actual FCM delivery still requires owner Firebase config + device proof.
+- **Tests:** JVM unit tests `TriRemediationTest` + `TriPhase2Test` +
+  `TriPhase3Test` (3 JVM test files; 24 tracked Android files total)
   (queue/codec/biometric policy/push policy/widget actions) run via
   `:app:testDebugUnitTest`; static wiring is also asserted in
   `apps/api/test/phase2-android-static.test.ts` (static ≠ compile ≠ device).

@@ -2,6 +2,15 @@
 
 Greenfield, fail-closed, evidence-verified backend and domain foundation for **TRINITY REBIRTH**.
 
+**Status (measured 2026-12-22, blueprint branch reconciled with main
+`372f407`):** sandbox-verified foundation — 326 HTTP routes, 119 DB tables in
+source (not live DB size), 29 migrations, 108 TS test files, 24 Android
+tracked files. Production is **NO-GO**
+(`autoDeploy: false`), verified revenue **USD 0**; live commissioning,
+Android build on main and physical-device acceptance remain blocked. See
+[docs/REQUIREMENTS_TRACEABILITY_MATRIX.md](./docs/REQUIREMENTS_TRACEABILITY_MATRIX.md)
+and [docs/RELEASE_DECISION_RECORD.md](./docs/RELEASE_DECISION_RECORD.md).
+
 ## Authoritative Documentation
 
 - [AGENTS.md](./AGENTS.md) — Project constitution and non-negotiable engineering invariants
