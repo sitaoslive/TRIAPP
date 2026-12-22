@@ -7,6 +7,7 @@
  * not happened are named losses, not assumed passes.
  */
 import {
+  CHECKOUT_ASSET_EVIDENCE,
   CHECKOUT_ASSET_SPEC,
   CHECKOUT_BRAND,
   CHECKOUT_VIEWPORTS,
@@ -183,7 +184,7 @@ export function sandboxBrandQaEvidence(): BrandQaEvidence {
     turnstileDarkConfigured: true,
     turnstileRenderVerified: false,
     nativeBumpUpsellVerified: true,
-    heroLogo: { artifactInspected: false, score: null, criticalDefects: 0, orangeTextPresent: false },
+    heroLogo: { artifactInspected: CHECKOUT_ASSET_EVIDENCE.artifactInspected, score: CHECKOUT_ASSET_EVIDENCE.score, criticalDefects: CHECKOUT_ASSET_EVIDENCE.criticalDefects, orangeTextPresent: CHECKOUT_ASSET_EVIDENCE.orangeTextPresent },
     attributionComplete: true,
     entitlementWebhookVerified: true,
     viewportChecksPassed: CHECKOUT_VIEWPORTS.every((w) => !checkoutViewportCheck(w).horizontalOverflow),
@@ -198,6 +199,7 @@ export function customCheckoutConfig(ownerChosenWallets: readonly string[] = [])
     paymentMethods: checkoutPaymentMethodConfig(ownerChosenWallets),
     turnstile: turnstileCheckoutConfig(),
     assetSpec: CHECKOUT_ASSET_SPEC,
+    assetEvidence: CHECKOUT_ASSET_EVIDENCE,
     viewports: CHECKOUT_VIEWPORTS.map(checkoutViewportCheck),
     testModeOnly: true,
     stripeAllowLive: false,

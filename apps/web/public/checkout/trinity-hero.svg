@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="TRINITY AI — Start with clarity">
+  <rect width="1600" height="900" fill="#000000"/>
+  <rect x="48" y="48" width="1504" height="804" fill="none" stroke="#C9A227" stroke-width="2"/>
+  <circle cx="800" cy="300" r="120" fill="none" stroke="#C9A227" stroke-width="3"/>
+  <circle cx="800" cy="300" r="96" fill="none" stroke="#E3C565" stroke-width="1"/>
+  <path d="M800 228 L862 336 L738 336 Z" fill="none" stroke="#F4F3EF" stroke-width="4" stroke-linejoin="round"/>
+  <text x="800" y="520" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="92" letter-spacing="14" fill="#F4F3EF">TRINITY <tspan fill="#C9A227">AI</tspan></text>
+  <line x1="620" y1="572" x2="980" y2="572" stroke="#C9A227" stroke-width="2"/>
+  <text x="800" y="644" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="40" letter-spacing="6" fill="#F4F3EF">START WITH CLARITY</text>
+  <text x="800" y="712" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="28" letter-spacing="4" fill="#E3C565">TRINITY TO START</text>
+</svg>
