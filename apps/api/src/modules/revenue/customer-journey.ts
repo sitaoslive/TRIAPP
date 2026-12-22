@@ -93,7 +93,7 @@ export class CustomerJourneyEngine {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.customerEmail.trim())) {
       throw new ValidationError("customerEmail must be a valid email");
     }
-    const key = input.idempotencyKey ?? deriveIdempotencyKey([
+    const key = deriveIdempotencyKey([input.idempotencyKey ?? "default",
       "journey", input.workspaceId, input.product.sku, input.customerEmail.trim().toLowerCase(),
       input.synthetic ? "synthetic" : "live",
     ]);
@@ -151,7 +151,7 @@ export class CustomerJourneyEngine {
   public async prepareFunnel(id: string, input: { ownerApproved: boolean }): Promise<CustomerJourney> {
     const journey = this.get(id);
     this.requireStep(journey, ["product_defined", "blocked"], "prepare funnel");
-    if (!this.ports.syncCrm) {
+    if (journey.synthetic || !this.ports.syncCrm) {
       if (journey.synthetic) {
         return this.record(journey, "funnel_ready", "synthetic funnel (no CRM write; labelled synthetic_sandbox)");
       }
@@ -174,7 +174,7 @@ export class CustomerJourneyEngine {
   public async createCheckout(id: string): Promise<CustomerJourney> {
     const journey = this.get(id);
     this.requireStep(journey, ["funnel_ready"], "create checkout");
-    if (!this.ports.createCheckout) {
+    if (journey.synthetic || !this.ports.createCheckout) {
       if (journey.synthetic) {
         journey.checkoutSessionId = `synthetic_session_${journey.id}`;
         journey.checkoutMode = "test";
@@ -207,7 +207,12 @@ export class CustomerJourneyEngine {
   public async verifyPayment(id: string): Promise<CustomerJourney> {
     const journey = this.get(id);
     this.requireStep(journey, ["checkout_created"], "verify payment");
-    if (journey.synthetic || !this.ports.verifyPayment || !journey.checkoutSessionId) {
+    if (!journey.synthetic && (!this.ports.verifyPayment || !journey.checkoutSessionId || journey.checkoutMode !== "live")) {
+      journey.blockedReason = "Live provider verification required";
+      this.record(journey, "blocked", journey.blockedReason);
+      throw blockedUnconfigured("Customer journey payment verification", ["LIVE_STRIPE_PAYMENT"]);
+    }
+    if (journey.synthetic) {
       journey.verifiedRevenueCents = 0;
       return this.record(
         journey, "paid_verified",
@@ -216,8 +221,8 @@ export class CustomerJourneyEngine {
           : "no payment verification port; verified revenue stays USD 0",
       );
     }
-    const result = await this.ports.verifyPayment({ sessionId: journey.checkoutSessionId });
-    if (result.paymentStatus !== "paid") {
+    const result = await this.ports.verifyPayment!({ sessionId: journey.checkoutSessionId! });
+    if (result.paymentStatus !== "paid" || result.amountTotalCents !== journey.product.priceCents) {
       journey.blockedReason = `payment not verified (payment_status=${result.paymentStatus ?? "unknown"})`;
       this.record(journey, "blocked", journey.blockedReason);
       throw new ValidationError(journey.blockedReason);
@@ -231,7 +236,7 @@ export class CustomerJourneyEngine {
   public async deliver(id: string): Promise<CustomerJourney> {
     const journey = this.get(id);
     this.requireStep(journey, ["paid_verified"], "deliver");
-    if (!this.ports.deliver) {
+    if (journey.synthetic || !this.ports.deliver) {
       if (journey.synthetic) {
         journey.deliveryRef = `synthetic_delivery_${journey.id}`;
         return this.record(journey, "delivered", "synthetic delivery (labelled synthetic_sandbox)");
@@ -250,7 +255,7 @@ export class CustomerJourneyEngine {
     const journey = this.get(id);
     this.requireStep(journey, ["delivered"], "open support");
     if (!input.subject.trim()) throw new ValidationError("support subject is required");
-    if (!this.ports.openSupport) {
+    if (journey.synthetic || !this.ports.openSupport) {
       if (journey.synthetic) {
         journey.supportTicketRef = `synthetic_ticket_${journey.id}`;
         return this.record(journey, "support_opened", "synthetic support ticket (labelled synthetic_sandbox)");

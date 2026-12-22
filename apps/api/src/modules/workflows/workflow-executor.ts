@@ -2,21 +2,49 @@ import { createHash } from "node:crypto";
 import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { GovernanceService } from "../governance/governance-service.js";
 import type { NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
-import { BLOCKED_JOB_TYPES, EXECUTABLE_JOB_TYPES as HANDLER_EXECUTABLE_JOB_TYPES } from "../nexus/worker-runtime.js";
+import {
+  GATED_JOB_TYPES,
+  JOB_GATES_BY_TYPE,
+  SEPARATE_PATH_BY_TYPE,
+} from "../nexus/job-gates.js";
+import { EXECUTABLE_JOB_TYPES as HANDLER_EXECUTABLE_JOB_TYPES } from "../nexus/worker-runtime.js";
 import { CANONICAL_AUTONOMOUS_SCHEDULES } from "./autonomous-scheduler.js";
 import { NATIVE_WORKFLOW_CATALOG } from "./native-workflow-catalog.js";
 
 /**
- * Executable = a real handler is registered in the NEXUS worker registry
- * (single source of truth, B-015/B-016). Blocked types carry the registry's
- * explicit reason; unknown types are reported, never fake-executed.
+ * Executable = a directly executable handler is registered in the NEXUS
+ * worker registry (single source of truth, B-015/B-016). Capability-gated
+ * types have a real handler whose approval/transport/budget gates decide at
+ * runtime; separate-path types run via a named scheduler/HTTP path and are
+ * never enqueued as worker jobs. Unknown types are reported, never
+ * fake-executed. There are zero static-blocked entries (2026-12-22).
  */
 export const EXECUTABLE_JOB_TYPES: ReadonlySet<string> = HANDLER_EXECUTABLE_JOB_TYPES;
-const BLOCKED_REASONS: Readonly<Record<string, string>> = BLOCKED_JOB_TYPES;
+export { GATED_JOB_TYPES };
+
+export type HandlerClass = "executable" | "capability_gated" | "separate_path" | "unregistered";
+
+export function handlerClassFor(jobType: string): HandlerClass {
+  if (EXECUTABLE_JOB_TYPES.has(jobType)) return "executable";
+  if (GATED_JOB_TYPES.has(jobType)) return "capability_gated";
+  if (SEPARATE_PATH_BY_TYPE.has(jobType)) return "separate_path";
+  return "unregistered";
+}
+
+function gateReason(jobType: string): string | null {
+  const gate = JOB_GATES_BY_TYPE.get(jobType);
+  if (gate) {
+    return `capability-gated (${gate.gateClass}); handler executes once gates pass; commissioning: ${gate.commissioningAction}`;
+  }
+  const separate = SEPARATE_PATH_BY_TYPE.get(jobType);
+  if (separate) return `separate path via ${separate.executedBy}: ${separate.reason}`;
+  return null;
+}
 
 export interface WorkflowExecutionStatus {
   workflowId: string;
   executable: boolean;
+  handlerClass: HandlerClass;
   blockedReason: string | null;
   requiresOwnerApproval: boolean;
 }
@@ -25,9 +53,10 @@ export function workflowCatalogStatus(): WorkflowExecutionStatus[] {
   return NATIVE_WORKFLOW_CATALOG.map((w) => ({
     workflowId: w.workflowId,
     executable: EXECUTABLE_JOB_TYPES.has(w.workflowId),
+    handlerClass: handlerClassFor(w.workflowId),
     blockedReason: EXECUTABLE_JOB_TYPES.has(w.workflowId)
       ? null
-      : (BLOCKED_REASONS[w.workflowId] ?? `no registered handler for ${w.workflowId} (owning engine ${w.owningEngine}); explicit blocked, not fake-executed`),
+      : (gateReason(w.workflowId) ?? `no registered handler for ${w.workflowId} (owning engine ${w.owningEngine}); explicit blocked, not fake-executed`),
     requiresOwnerApproval: w.requiresOwnerApproval,
   }));
 }
@@ -36,10 +65,11 @@ export function scheduleCatalogStatus(): WorkflowExecutionStatus[] {
   return CANONICAL_AUTONOMOUS_SCHEDULES.map((s) => ({
     workflowId: s.scheduleKey,
     executable: EXECUTABLE_JOB_TYPES.has(s.scheduleKey),
+    handlerClass: handlerClassFor(s.scheduleKey),
     blockedReason: EXECUTABLE_JOB_TYPES.has(s.scheduleKey)
       ? null
-      : (BLOCKED_REASONS[s.scheduleKey] ?? `no registered handler for schedule ${s.scheduleKey}`),
-    requiresOwnerApproval: false,
+      : (gateReason(s.scheduleKey) ?? `no registered handler for schedule ${s.scheduleKey}`),
+    requiresOwnerApproval: JOB_GATES_BY_TYPE.get(s.scheduleKey)?.requiresApproval ?? false,
   }));
 }
 
@@ -124,11 +154,16 @@ export async function enqueueDueSchedules(params: {
   const enqueued: string[] = [];
   const blocked: Array<{ scheduleKey: string; reason: string }> = [];
   for (const schedule of due.slice(0, 25)) {
-    if (!EXECUTABLE_JOB_TYPES.has(schedule.scheduleKey)) {
+    const handlerClass = handlerClassFor(schedule.scheduleKey);
+    if (handlerClass === "separate_path" || handlerClass === "unregistered") {
+      // Separate-path schedules execute via their named scheduler/HTTP path;
+      // they are reported here, never enqueued as worker jobs.
       blocked.push({ scheduleKey: schedule.scheduleKey,
-        reason: BLOCKED_REASONS[schedule.scheduleKey] ?? "no registered handler" });
+        reason: gateReason(schedule.scheduleKey) ?? "no registered handler" });
       continue;
     }
+    // Capability-gated schedules are enqueued; the handler enforces its
+    // approval/transport/budget gates fail-closed at runtime.
     if (schedule.costClass === "prepaid_budgeted") {
       const approvalId = params.approvalIds?.[schedule.scheduleKey];
       if (approvalId && params.governance) {
@@ -175,14 +210,17 @@ export async function executeWorkflow(params: {
 }): Promise<{ jobId: string; workflowId: string; status: "enqueued" }> {
   const definition = NATIVE_WORKFLOW_CATALOG.find((w) => w.workflowId === params.workflowId);
   const schedule = CANONICAL_AUTONOMOUS_SCHEDULES.find((s) => s.scheduleKey === params.workflowId);
-  if (!definition && !schedule && !EXECUTABLE_JOB_TYPES.has(params.workflowId)) {
+  const handlerClass = handlerClassFor(params.workflowId);
+  if (!definition && !schedule && handlerClass === "unregistered") {
     throw new ValidationError(`Unknown workflow: ${params.workflowId}`);
   }
-  if (!EXECUTABLE_JOB_TYPES.has(params.workflowId)) {
+  if (handlerClass === "separate_path" || handlerClass === "unregistered") {
     throw new PolicyBlockedError(
-      `Workflow ${params.workflowId} blocked: ${BLOCKED_REASONS[params.workflowId] ?? "no registered handler"}`,
+      `Workflow ${params.workflowId} not enqueueable as a worker job: ${gateReason(params.workflowId) ?? "no registered handler"}`,
       "TRANSPORT_UNCONFIGURED", 503);
   }
+  // Capability-gated workflows enqueue; the handler enforces approval /
+  // transport / budget gates fail-closed and names the exact missing gate.
   // P0-10 halt gate before any approval is consumed or job is enqueued.
   await params.nexus.assertExecutionNotHalted(params.workspaceId);
   if (definition?.requiresOwnerApproval) {
@@ -201,7 +239,11 @@ export async function executeWorkflow(params: {
   }
   const job = await params.nexus.submitJob({
     workspaceId: params.workspaceId, jobType: params.workflowId,
-    idempotencyKey: params.idempotencyKey, payload: params.payload ?? {},
+    idempotencyKey: params.idempotencyKey,
+    payload: {
+      ...(params.payload ?? {}),
+      ...(params.approvalId ? { approvalId: params.approvalId } : {}),
+    },
     estimatedCostCents: 0,
   });
   return { jobId: job.id, workflowId: params.workflowId, status: "enqueued" };

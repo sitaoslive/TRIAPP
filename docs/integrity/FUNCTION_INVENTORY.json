@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-22T22:29:28.605Z",
-  "headSha": "54cb8b8",
+  "generatedAt": "2026-12-22T22:51:21.772Z",
+  "headSha": "8822e20",
   "totals": {
-    "exportedSymbols": 959,
-    "httpRoutes": 397,
+    "exportedSymbols": 965,
+    "httpRoutes": 406,
     "duplicateRoutes": 0,
-    "databaseTables": 124,
+    "databaseTables": 127,
     "registeredUiActions": 128
   },
   "routes": [
@@ -583,6 +583,14 @@
     },
     {
       "method": "POST",
+      "path": "/v1/missions/agent-plan"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/missions/agent-plan"
+    },
+    {
+      "method": "POST",
       "path": "/v1/sentinel/inspect"
     },
     {
@@ -608,6 +616,34 @@
     {
       "method": "POST",
       "path": "/v1/commerce/orders/verify-payment"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/catalogue/business"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/catalogue/product"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/catalogue/marketplace"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/catalogue"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/journey/verify-crm"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/journey/checkout"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/journey"
     },
     {
       "method": "POST",
@@ -1611,6 +1647,8 @@
     "emergency_controls",
     "projects",
     "missions",
+    "mission_agent_steps",
+    "mission_agent_dependencies",
     "memory_records",
     "quality_inspections",
     "products",
@@ -1673,6 +1711,7 @@
     "portfolio_items",
     "customer_profiles",
     "customer_conversations",
+    "commercial_checkout_bindings",
     "commercial_funnels",
     "content_attributions",
     "idea_inbox",
@@ -1944,6 +1983,13 @@
       "file": "apps/api/src/db/pagination.ts",
       "kind": "function",
       "symbol": "clampPagination",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/db/postgres.ts",
+      "kind": "function",
+      "symbol": "normalizePostgresRows",
       "classification": "verified"
     },
     {
@@ -2305,6 +2351,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "kind": "class",
+      "symbol": "DurableAgentFabric",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/agent-manager/agent-manager.ts",
       "kind": "class",
       "symbol": "UniversalAgentManager",
@@ -2560,6 +2613,13 @@
       "file": "apps/api/src/modules/autonomous-os/registries.ts",
       "kind": "function",
       "symbol": "validateExecutionContext",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capabilities/brain-registry.ts",
+      "kind": "function",
+      "symbol": "buildBrainRegistry",
       "classification": "verified"
     },
     {
@@ -5987,6 +6047,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "kind": "class",
+      "symbol": "DurableCustomerJourney",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/revenue/profit-engine.ts",
       "kind": "class",
       "symbol": "ProfitEngine",
@@ -6186,6 +6253,13 @@
       "file": "apps/api/src/modules/revenue-engine/digital-products.ts",
       "kind": "function",
       "symbol": "compareSemver",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "kind": "class",
+      "symbol": "DurableRevenueCatalogue",
       "classification": "verified"
     },
     {
@@ -7908,6 +7982,13 @@
       "file": "apps/api/src/modules/webhooks/webhook-gateway.ts",
       "kind": "class",
       "symbol": "WebhookGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "kind": "function",
+      "symbol": "handlerClassFor",
       "classification": "verified"
     },
     {

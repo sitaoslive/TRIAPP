@@ -61,6 +61,7 @@ export async function runCentralScheduleDispatcher(deps: {
   skillFactory: SkillFactoryEngine;
   financial?: FinancialGovernor;
   nexus?: NexusOrchestrator;
+  nexusWorker?: NexusWorkerRuntime;
   emergency?: EmergencyControlsService;
   wealthExpansion?: WealthAndExpansionService;
   platformOps?: UniversalPlatformOpsService;
@@ -113,9 +114,9 @@ export async function runCentralScheduleDispatcher(deps: {
   let schedulesBlocked = 0;
   const outboxTotals = { processed: 0, published: 0, failed: 0, deadLettered: 0 };
   let outboxBlocked: string | null = deps.outbox && deps.outboxSink ? null : "outbox sink not configured; drain fail-closed";
-  const nexusRuntime = deps.nexus
+  const nexusRuntime = deps.nexusWorker ?? (deps.nexus
     ? new NexusWorkerRuntime({ nexus: deps.nexus, handlers: buildNexusHandlers(deps.db), logger: deps.logger })
-    : null;
+    : null);
 
   const tickStartedMs = Date.now();
   const maxDurationMs = Math.max(1_000, Math.min(280_000, deps.maxDurationMs ?? 240_000));
@@ -401,6 +402,7 @@ async function runCli(): Promise<void> {
       skillFactory: app.services.skillFactory,
       financial: app.services.financial,
       nexus: app.services.nexus,
+      nexusWorker: app.services.nexusWorker,
       emergency: app.services.emergency,
       wealthExpansion: app.services.wealthExpansion,
       platformOps: app.services.platformOps,

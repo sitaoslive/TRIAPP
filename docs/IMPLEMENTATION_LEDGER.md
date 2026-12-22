@@ -1315,3 +1315,11 @@ license:scan, deploy:preflight, commission:verify (CI=true) all exit 0;
 full Vitest 125 files, 1349 passed / 2 skipped; deploy:readiness
 verdict NO-GO. No deploy/publish/spend/outbound/live calls/paid
 inference. Revenue USD 0; production NO-GO; live-verified 0%.
+
+## Entry — NEXUS reconciliation (2026-12-22)
+
+PR #52 durable agent fabric + PR #54 durable GHL checkout + capability-gated
+unblock layer reconciled onto main 8487472; 0 static-blocked handlers,
+403 routes, 127 tables, 32 migrations. Detail:
+docs/operations/NEXUS_RECONCILIATION_20261222.md. Sandbox-verified only;
+live-verified 0%, revenue USD 0, production NO-GO.

@@ -1,8 +1,10 @@
 import { createFullAgentRegistry } from "../agents/agent-registry.js";
+import { buildBrainRegistry, type BrainRegistryEntry } from "./brain-registry.js";
 import { GOVERNED_TOOL_IDS } from "../agents/governed-tools.js";
 import {
-  BLOCKED_JOB_TYPES,
   EXECUTABLE_JOB_TYPES,
+  GATED_JOB_TYPES,
+  SEPARATE_PATH_JOB_TYPES,
 } from "../nexus/worker-runtime.js";
 import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../workflows/autonomous-scheduler.js";
 import { NATIVE_WORKFLOW_CATALOG } from "../workflows/native-workflow-catalog.js";
@@ -14,13 +16,18 @@ import { NATIVE_WORKFLOW_CATALOG } from "../workflows/native-workflow-catalog.js
  * (`executable: false` with a machine-readable violation) — never silently
  * treated as runnable. This reuses the existing registries
  * (NATIVE_WORKFLOW_CATALOG, CANONICAL_AUTONOMOUS_SCHEDULES, agent manifests,
- * GOVERNED_TOOL_IDS, NEXUS EXECUTABLE/BLOCKED job types); it adds no second
+ * GOVERNED_TOOL_IDS, NEXUS executable/gated/separate-path job types); it adds no second
  * registry and approves nothing by itself.
  */
 
 export type RegistryEntryKind = "workflow" | "schedule" | "agent_tool" | "skill";
 
-export type HandlerStatus = "executable" | "blocked_explicit" | "unregistered";
+export type HandlerStatus =
+  | "executable"
+  | "capability_gated"
+  | "separate_path"
+  | "blocked_explicit"
+  | "unregistered";
 
 export interface RegistryAuditEntry {
   kind: RegistryEntryKind;
@@ -41,11 +48,16 @@ export interface RegistryAuditReport {
     total: number;
     executable: number;
     blockedExplicit: number;
+    capabilityGated: number;
+    separatePath: number;
     unregistered: number;
     withViolations: number;
   };
   /** Entries that must stay fail-closed until a handler/capability lands. */
   failClosed: RegistryAuditEntry[];
+  /** Governed 25-brain map (derived states; liveVerified always false). */
+  brains: BrainRegistryEntry[];
+  brainSummary: ReturnType<typeof buildBrainRegistry>["summary"];
 }
 
 export interface SkillManifestRecord {
@@ -108,8 +120,12 @@ function handlerStatusFor(
   id: string,
   executableHandlers: ReadonlySet<string>,
   blockedHandlers: Readonly<Record<string, string>>,
+  gatedHandlers: ReadonlySet<string> = new Set(),
+  separatePathHandlers: ReadonlySet<string> = new Set(),
 ): HandlerStatus {
   if (executableHandlers.has(id)) return "executable";
+  if (gatedHandlers.has(id)) return "capability_gated";
+  if (separatePathHandlers.has(id)) return "separate_path";
   if (id in blockedHandlers) return "blocked_explicit";
   return "unregistered";
 }
@@ -121,6 +137,10 @@ export interface RegistryAuditInput {
   skills: ReadonlyArray<SkillManifestRecord>;
   executableHandlers: ReadonlySet<string>;
   blockedHandlers: Readonly<Record<string, string>>;
+  /** Capability-gated handlers (real handler; gates decide at runtime). */
+  gatedHandlers?: ReadonlySet<string>;
+  /** Separate-path entries (scheduler/HTTP executed, never worker jobs). */
+  separatePathHandlers?: ReadonlySet<string>;
   /** Approved capability/tool IDs (canonical: GOVERNED_TOOL_IDS). */
   approvedCapabilities: ReadonlySet<string>;
   /**
@@ -138,7 +158,9 @@ export function auditRegistryIntegrity(input: RegistryAuditInput): RegistryAudit
   const approvedSkillCapabilities = input.approvedSkillCapabilities ?? new Set<string>();
 
   const pushCatalogEntry = (kind: "workflow" | "schedule", id: string): void => {
-    const handlerStatus = handlerStatusFor(id, input.executableHandlers, input.blockedHandlers);
+    const handlerStatus = handlerStatusFor(
+      id, input.executableHandlers, input.blockedHandlers,
+      input.gatedHandlers, input.separatePathHandlers);
     const violations: string[] = [];
     if (handlerStatus === "unregistered") {
       violations.push(`unregistered_handler:${id}`);
@@ -177,7 +199,8 @@ export function auditRegistryIntegrity(input: RegistryAuditInput): RegistryAudit
 
   for (const skill of input.skills) {
     const handlerStatus = skill.id
-      ? handlerStatusFor(skill.id, input.executableHandlers, input.blockedHandlers)
+      ? handlerStatusFor(skill.id, input.executableHandlers, input.blockedHandlers,
+          input.gatedHandlers, input.separatePathHandlers)
       : "unregistered";
     const unapprovedCapabilities = skill.requiredCapabilities.filter(
       (capability) => !approvedSkillCapabilities.has(capability),
@@ -202,12 +225,17 @@ export function auditRegistryIntegrity(input: RegistryAuditInput): RegistryAudit
   }
 
   const failClosed = entries.filter((entry) => !entry.executable);
+  const brainRegistry = buildBrainRegistry();
   return {
+    brains: brainRegistry.brains,
+    brainSummary: brainRegistry.summary,
     entries,
     summary: {
       total: entries.length,
       executable: entries.filter((entry) => entry.executable).length,
       blockedExplicit: entries.filter((entry) => entry.handlerStatus === "blocked_explicit").length,
+      capabilityGated: entries.filter((entry) => entry.handlerStatus === "capability_gated").length,
+      separatePath: entries.filter((entry) => entry.handlerStatus === "separate_path").length,
       unregistered: entries.filter((entry) => entry.handlerStatus === "unregistered").length,
       withViolations: entries.filter((entry) => entry.violations.length > 0).length,
     },
@@ -229,7 +257,9 @@ export function buildDefaultRegistryAudit(
     agents: createFullAgentRegistry().list(),
     skills: skillManifestTexts.map(parseSkillManifestYaml),
     executableHandlers: EXECUTABLE_JOB_TYPES,
-    blockedHandlers: BLOCKED_JOB_TYPES,
+    blockedHandlers: {},
+    gatedHandlers: GATED_JOB_TYPES,
+    separatePathHandlers: new Set(SEPARATE_PATH_JOB_TYPES.map((entry) => entry.jobType)),
     approvedCapabilities: new Set(GOVERNED_TOOL_IDS),
   });
 }

@@ -355,6 +355,25 @@ CREATE TABLE IF NOT EXISTS missions (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS mission_agent_steps (
+  job_id text PRIMARY KEY REFERENCES nexus_jobs(id) ON DELETE CASCADE,
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  mission_id text NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+  step_key text NOT NULL,
+  actor_user_id text NOT NULL,
+  plan_sha256 text NOT NULL,
+  spec_json text NOT NULL,
+  created_at text NOT NULL,
+  UNIQUE (workspace_id, mission_id, step_key)
+);
+CREATE TABLE IF NOT EXISTS mission_agent_dependencies (
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  job_id text NOT NULL REFERENCES mission_agent_steps(job_id) ON DELETE CASCADE,
+  prerequisite_job_id text NOT NULL REFERENCES mission_agent_steps(job_id) ON DELETE CASCADE,
+  PRIMARY KEY (job_id, prerequisite_job_id),
+  CHECK (job_id <> prerequisite_job_id)
+);
+
 CREATE TABLE IF NOT EXISTS memory_records (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -1322,6 +1341,21 @@ CREATE TABLE IF NOT EXISTS customer_conversations (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS commercial_checkout_bindings (
+  order_id text PRIMARY KEY REFERENCES orders(id) ON DELETE RESTRICT,
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id text NOT NULL REFERENCES customer_profiles(id) ON DELETE RESTRICT,
+  approval_id text NOT NULL UNIQUE REFERENCES approval_requests(id) ON DELETE RESTRICT,
+  request_sha256 text NOT NULL,
+  ghl_contact_id text NOT NULL,
+  ghl_opportunity_id text NOT NULL,
+  stripe_session_id text UNIQUE,
+  checkout_url text,
+  status text NOT NULL CHECK (status IN ('claimed','session_created','reconciliation_required')),
+  created_at text NOT NULL,
+  updated_at text NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS commercial_funnels (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -2130,5 +2164,8 @@ CREATE INDEX IF NOT EXISTS idx_apex_threads_ws_updated ON apex_threads (workspac
 CREATE INDEX IF NOT EXISTS idx_apex_thread_messages_thread ON apex_thread_messages (thread_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_phone_idempotency_ws_route ON phone_idempotency_keys (workspace_id, route);
 CREATE INDEX IF NOT EXISTS idx_phone_upload_intents_ws_owner ON phone_upload_intents (workspace_id, owner_user_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_mission_agent_steps_mission ON mission_agent_steps (workspace_id, mission_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_mission_agent_dependencies_workspace ON mission_agent_dependencies (workspace_id, job_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_commercial_checkout_bindings_workspace ON commercial_checkout_bindings (workspace_id);
 -- END GENERATED INDEXES
 """

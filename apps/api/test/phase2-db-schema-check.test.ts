@@ -23,7 +23,7 @@ describe("PHASE2-DB schema single-source check (A-010/A-017/A-020)", () => {
 
   it("triapp is canonical with exactly the 18 known legacy public mirrors", () => {
     expect(report.inventory.canonicalSchema).toBe("triapp");
-    expect(report.inventory.triappTables).toBe(124);
+    expect(report.inventory.triappTables).toBe(127);
     expect(report.inventory.legacyPublicMirrors).toEqual([
       "budget_policies",
       "budget_reservations",
