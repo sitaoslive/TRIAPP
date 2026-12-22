@@ -1,0 +1,22 @@
+# Optional ephemeral Postgres for Tier-1 sandbox on machines with Docker.
+# The default `npm run sandbox` needs no Docker (in-memory SQLite, full core
+# schema). Use this only to exercise Postgres/RLS parity locally:
+#   docker compose -f docker-compose.sandbox.yml up -d   # sandbox:pg:up
+#   docker compose -f docker-compose.sandbox.yml down -v # sandbox:pg:down
+# Synthetic credentials for a throwaway local container only — never reuse.
+services:
+  sandbox-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: triapp_sandbox
+      POSTGRES_USER: sandbox
+      POSTGRES_PASSWORD: sandbox-only-throwaway
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sandbox -d triapp_sandbox"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
