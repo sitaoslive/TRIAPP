@@ -1241,3 +1241,20 @@ integrity/counts/certification/SBOM regenerated with repo scripts
 (integrity:audit, docs-truth --write, sbom:generate), not hand-merged.
 No deploy/publish/spend/outbound/live trading/paid inference/credentials.
 Revenue USD 0; production NO-GO; live-verified 0%.
+
+## Deployment-readiness layer (2026-12-22)
+Owner authorization: "Launch deployment-readiness layer, checkout as-is,
+push + PR + merge only if CI green"; Android out of scope. Built
+sandbox/fail-closed: deployment gate engine (GO impossible with missing/
+expired/wrong-SHA/agent-attested owner evidence), credential presence by
+name only, env manifest completeness, DB schema/RLS parity + wrong-tenant
+check, provider roundtrip harnesses for GHL/Stripe/Telegram/YouTube/
+Apify/LTX/OmniRoute-Qwen4/ACA/DataForSEO/GSC (mock transports, live gated
+off, ambiguous POST = reconciliation_required, zero retries), backup hash
+verify, rollback + soak drills, branch-protection fixture check,
+`npm run deploy:readiness` local report (never GO from local state), and
+owner release sequence in docs/operations/DEPLOYMENT_READINESS_20261222.md.
+Reused agent-fabric/infra-prep/commission/preflight/backup/integrity.
+Gate report today: NO-GO with named owner/live blockers. No deploy/
+publish/spend/outbound/live trading/paid inference/credentials.
+Revenue USD 0; production NO-GO; live-verified 0%.

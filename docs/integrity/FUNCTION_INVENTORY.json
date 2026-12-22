@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T17:55:20.222Z",
-  "headSha": "66612f4",
+  "generatedAt": "2026-12-22T18:26:10.555Z",
+  "headSha": "e93ba93",
   "totals": {
-    "exportedSymbols": 816,
+    "exportedSymbols": 826,
     "httpRoutes": 326,
     "duplicateRoutes": 0,
     "databaseTables": 119,
@@ -3503,6 +3503,76 @@
       "file": "apps/api/src/modules/nexus/worker-runtime.ts",
       "kind": "function",
       "symbol": "buildNexusHandlers",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "evaluateDeploymentReadiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "credentialPresenceReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "envManifestCompleteness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "dbParityCheck",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "rlsIsolationCheck",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "runProviderRoundtrip",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "backupManifestVerify",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "rollbackDrill",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "soakProfileCheck",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/platform/deployment-readiness.ts",
+      "kind": "function",
+      "symbol": "branchProtectionCheck",
       "classification": "verified"
     },
     {
