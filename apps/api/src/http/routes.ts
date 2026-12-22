@@ -87,6 +87,14 @@ import {
   selectRecipe, SEED_MODEL_RECIPES,
   type CriticEvaluation,
 } from "../modules/excellence/index.js";
+import {
+  BUSINESS_REGISTRY, FEATURE_REGISTRY, INTELLIGENCE_REGISTRY, MONEY_LOOP,
+  OPERATING_CADENCE, QUANT_ISOLATION_NOTE, WORKFORCE, autonomousOsStatus,
+  evaluateCertification, evaluateMoneyLoop, evaluateProductCompleteness,
+  featureSummary, moneyLoopGateCoverage, scoreCreative, scoreOpportunity,
+  validateCadenceJob, validateExecutionContext, validateMissionContract,
+  CanonicalIdentityRegistry,
+} from "../modules/autonomous-os/index.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
@@ -1714,6 +1722,141 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           provisioning: body.businessId
             ? provisioningPlan({ businessId: body.businessId, existing: body.existingProvisioning }) : null,
         });
+      },
+    },
+  ];
+
+  // ---- Autonomous OS spec delta (49 features / 18 businesses / money loop /
+  // 7-level certification): deterministic sandbox classification + evaluators.
+  // No publishing, spending, outbound or live execution in these routes.
+  const identityRegistry = new CanonicalIdentityRegistry();
+  const autonomousOsRoutes: RouteDefinition[] = [
+    {
+      method: "GET",
+      path: "/v1/autonomous-os/features",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { summary: featureSummary(), features: FEATURE_REGISTRY });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/autonomous-os/businesses",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { businesses: BUSINESS_REGISTRY, quantIsolation: QUANT_ISOLATION_NOTE,
+          honesty: "Intended divisions, not all launched; verified revenue USD 0." });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/autonomous-os/status",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { status: autonomousOsStatus(), moneyLoop: MONEY_LOOP,
+          gateCoverage: moneyLoopGateCoverage(), workforce: WORKFORCE,
+          intelligenceRegistry: INTELLIGENCE_REGISTRY, cadence: OPERATING_CADENCE });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/autonomous-os/money-loop/evaluate",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          evidence: z.array(z.object({
+            step: z.string().min(1), evidenceRef: z.string(),
+            evidenceKind: z.enum(["real","sandbox","simulated","test_mode"]),
+            qualityScore: z.number().min(0).max(100).optional(),
+            criticalDefects: z.number().int().min(0).optional(),
+            approvalGranted: z.boolean().optional(),
+          }).strict()),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { evaluation: evaluateMoneyLoop(body.evidence as never) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/autonomous-os/certify",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), feature: z.string().min(1),
+          evidence: z.array(z.object({
+            level: z.number().int().min(1).max(7), evidenceRef: z.string(),
+            kind: z.enum(["document","source","sandbox_test","live_provider","real_payment","unattended_run"]),
+          }).strict()),
+          coverage: z.array(z.string()).default([]),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { certification: evaluateCertification(body.feature, body.evidence, body.coverage) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/autonomous-os/factories/evaluate",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          opportunityScores: z.record(z.string(), z.number()).optional(),
+          demandEvidenceRef: z.string().optional(),
+          product: z.object({ type: z.string().min(1), present: z.array(z.string()),
+            identity: z.string().optional(), version: z.string().optional(),
+            costRecorded: z.boolean().optional(), qualityScore: z.number().optional(),
+            customerProfile: z.string().optional(), license: z.string().optional() }).strict().optional(),
+          creativeScores: z.record(z.string(), z.number()).optional(),
+          creativeDefects: z.array(z.string()).default([]),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          opportunity: body.opportunityScores ? scoreOpportunity(body.opportunityScores as never, body.demandEvidenceRef) : null,
+          product: body.product ? evaluateProductCompleteness(body.product.type, body.product.present, body.product as never) : null,
+          creative: body.creativeScores ? scoreCreative(body.creativeScores as never, body.creativeDefects) : null,
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/autonomous-os/mission/validate",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          mission: z.record(z.string(), z.unknown()),
+          executionContext: z.record(z.string(), z.unknown()).optional(),
+          cadenceJob: z.record(z.string(), z.unknown()).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          mission: validateMissionContract(body.mission as never),
+          executionContext: body.executionContext ? validateExecutionContext(body.executionContext as never) : null,
+          cadenceJob: body.cadenceJob ? validateCadenceJob(body.cadenceJob as never) : null,
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/autonomous-os/identity/register",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          kind: z.enum(["customer","product","subscription","license","consent"]),
+          canonicalId: z.string().min(1),
+          external: z.record(z.string(), z.string()),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { identity: identityRegistry.register(body.kind, body.canonicalId, body.external),
+          honesty: "In-memory sandbox registry; persistence + consent ledger land with staging DB. GHL alone never grants entitlement." });
       },
     },
   ];
@@ -9533,5 +9676,6 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     ...revenueQuantRoutes,
     ...excellenceRoutes,
+    ...autonomousOsRoutes,
   ];
 }
