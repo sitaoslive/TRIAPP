@@ -225,7 +225,7 @@ describe("PHASE2 §36 integrated sandbox E2E (synthetic_sandbox, real revenue US
       sourceOfTruth: "ghl", verifiedReadAfterWrite: true,
     });
     expect(sync.status).toBe(200);
-    expect(((await sync.json()) as { record: { syncStatus: string } }).record.syncStatus).toBe("synced");
+    expect(((await sync.json()) as { record: { syncStatus: string } }).record.syncStatus).toBe("pending_verification");
   });
 
   it("S10 stripe webhook with bad signature is rejected, no order paid", async () => {

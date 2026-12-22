@@ -132,6 +132,17 @@ describe("B-010 GHL adapter (fail-closed, recorded shapes)", () => {
     expect(err.message).not.toContain("secret-value");
   });
 
+  it("never automatically retries ambiguous writes or resubmits the same local claim", async () => {
+    let calls = 0;
+    const baseUrl = await fixtureServer((_req,res) => { calls += 1; res.json(503, {}); });
+    const ghl = new GhlAdapter({ baseUrl, apiKey: "fixture", locationId: "loc_1", maxAttempts: 4 });
+    const input = { name:"Deal", pipelineId:"p1", pipelineStageId:"s1", contactId:"c1" };
+    await expect(ghl.createOpportunity(input)).rejects.toThrow();
+    expect(calls).toBe(1);
+    await expect(ghl.createOpportunity(input)).rejects.toMatchObject({code:"IDEMPOTENCY_CONFLICT"});
+    expect(calls).toBe(1);
+  });
+
   it("verifies webhook RSA signature and dedupes replays; bad signature fails closed", () => {
     const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const ghl = new GhlAdapter({

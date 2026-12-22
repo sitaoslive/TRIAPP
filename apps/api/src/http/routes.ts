@@ -72,7 +72,6 @@ import {
 } from "../modules/intelligence/state-transition-guard.js";
 import {
   SOURCE_OF_TRUTH_REGISTRY,
-  verifyGhlEd25519WebhookSignature,
 } from "../modules/intelligence/source-of-truth-registry.js";
 import type { YouTubeBusinessEngine } from "../modules/youtube/youtube-business-engine.js";
 import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-scheduler.js";
@@ -6400,12 +6399,14 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const configuredLocation = services.integrations.ghl.getConfiguredLocationId();
+        if ((!configuredLocation && process.env.NODE_ENV !== "test") || (configuredLocation && body.locationId !== configuredLocation)) throw new AuthorizationError("GHL location must match a configured location");
         await requireApprovalOrOwnerDirect({
           workspaceId: body.workspaceId, actorUserId: principal.userId,
           ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
           actionType: "ghl.sync.register", targetId: body.internalEntityId,
-          payload: { entityType: body.entityType, externalEntityId: body.externalEntityId,
-            verifiedReadAfterWrite: body.verifiedReadAfterWrite },
+          payload: { entityType: body.entityType, externalEntityId: body.externalEntityId, locationId: body.locationId,
+            sourceOfTruth: body.sourceOfTruth, incomingVersion: body.incomingVersion ?? null, verifiedReadAfterWrite: false },
         });
         const record = await services.ghlSync.recordSyncMapping({
           workspaceId: body.workspaceId,
@@ -6414,10 +6415,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           internalEntityId: body.internalEntityId,
           externalEntityId: body.externalEntityId,
           sourceOfTruth: body.sourceOfTruth,
-          verifiedReadAfterWrite: body.verifiedReadAfterWrite,
+          verifiedReadAfterWrite: false,
           ...(body.incomingVersion !== undefined ? { incomingVersion: body.incomingVersion } : {}),
         });
-        sendJson(ctx.res, 200, { record });
+        sendJson(ctx.res, 200, { record, providerVerified: false });
       },
     },
     {
@@ -7114,57 +7115,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/webhooks/ghl",
       handler: async (ctx) => {
-        const publicKeyPem = process.env.GHL_WEBHOOK_PUBLIC_KEY?.trim() ?? "";
-        if (!publicKeyPem) {
-          throw new AuthorizationError(
-            "GHL_WEBHOOK_PUBLIC_KEY is not configured; inbound GHL webhooks fail closed",
-            "AUTHORIZATION_DENIED",
-          );
-        }
         const rawBody = await readRawBody(ctx.req);
         const sigHeader = ctx.req.headers["x-wh-signature"];
-        const signatureBase64 = Array.isArray(sigHeader) ? (sigHeader[0] ?? "") : (sigHeader ?? "");
-        const verified = verifyGhlEd25519WebhookSignature({
-          rawBody,
-          signatureBase64,
-          publicKeyPem,
+        const signatureBase64 = typeof sigHeader === "string" ? sigHeader : "";
+        const expectedLocationId = services.integrations.ghl.getConfiguredLocationId();
+        const result = await services.webhooks.ingestGhl({
+          rawBody, signatureBase64,
+          publicKeyPem: process.env.GHL_WEBHOOK_PUBLIC_KEY?.trim() ?? "",
+          ...(expectedLocationId ? { expectedLocationId } : {}),
         });
-        if (!verified) {
-          throw new AuthorizationError(
-            "Invalid GHL Ed25519 webhook signature; payload rejected",
-            "AUTHORIZATION_DENIED",
-          );
-        }
-        let parsed: {
-          type?: string;
-          locationId?: string;
-          id?: string;
-          workspaceId?: string;
-          origin?: string;
-        };
-        try {
-          parsed = JSON.parse(rawBody) as typeof parsed;
-        } catch {
-          throw new ValidationError("Malformed JSON in signed GHL webhook body");
-        }
-        const workspaceId = parsed.workspaceId?.trim() || "ws-trinity-ad";
-        const loopCheck = await services.ghlSync.isLoopbackWebhookEvent({
-          ...(parsed.origin !== undefined ? { origin: parsed.origin } : {}),
-          workspaceId,
-          entityType: "contact",
-          ...(parsed.id !== undefined ? { internalEntityId: parsed.id } : {}),
-        });
-        if (loopCheck.isLoop) {
-          sendJson(ctx.res, 200, { accepted: true, ignoredLoop: true, reason: loopCheck.reason });
-          return;
-        }
-        sendJson(ctx.res, 200, {
-          accepted: true,
-          ignoredLoop: false,
-          verifiedEd25519: true,
-          eventType: parsed.type ?? "unknown",
-          locationId: parsed.locationId ?? null,
-        });
+        sendJson(ctx.res, 200, result);
       },
     },
     {
