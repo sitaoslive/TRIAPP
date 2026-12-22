@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 333,
+  "routeCount": 336,
   "routes": [
     {
       "method": "GET",
@@ -1160,6 +1160,20 @@
       "haltGateReferenced": false
     },
     {
+      "method": "GET",
+      "path": "/v1/controls/emergency",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
       "method": "POST",
       "path": "/v1/controls/emergency",
       "auth": "authenticated",
@@ -2046,6 +2060,18 @@
       "haltGateReferenced": false
     },
     {
+      "method": "GET",
+      "path": "/v1/missions",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body_or_query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
       "method": "POST",
       "path": "/v1/missions",
       "auth": "authenticated",
@@ -2066,6 +2092,18 @@
       "workspaceSource": "body",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/missions/detail",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body_or_query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },

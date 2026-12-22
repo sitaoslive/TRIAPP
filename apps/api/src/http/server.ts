@@ -78,7 +78,14 @@ export function corsAllowedOrigins(
     // C-023: localhost defaults are dev/test only; staging/production must
     // configure exact origins or CORS stays closed (fail-closed).
     if (env.NODE_ENV === "production" || env.NODE_ENV === "staging") return new Set();
-    return new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
+    return new Set([
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      // Expo web preview (apps/mobile-expo) dev origins; staging/production
+      // still require exact TRINITY_CORS_ALLOWED_ORIGINS (fail-closed above).
+      "http://localhost:8081",
+      "http://127.0.0.1:8081",
+    ]);
   }
   return new Set(
     raw
@@ -105,7 +112,7 @@ export function setSecurityHeaders(
     res.setHeader("Access-Control-Allow-Origin", requestOrigin);
     // C-021: allow the HttpOnly session cookie on exact allowlisted origins.
     res.setHeader("Access-Control-Allow-Credentials", "true");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id, Idempotency-Key");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     res.setHeader("Access-Control-Max-Age", "600");
   }

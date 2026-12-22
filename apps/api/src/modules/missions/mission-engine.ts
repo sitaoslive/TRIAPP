@@ -395,4 +395,66 @@ export class MissionAndSentinelEngine {
       createdAt: row.created_at,
     });
   }
+
+  /** Expo frontend wiring (BT-02): read-only mission list for the phone. */
+  public async listMissions(params: {
+    workspaceId: string;
+    actorUserId: string;
+    limit?: number;
+  }): Promise<MissionContract[]> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const limit = Math.min(Math.max(params.limit ?? 50, 1), 200);
+    const res = await this.db.query<MissionRow>(
+      `SELECT id, workspace_id, project_id, objective, priority, autonomy_level, budget_cap_cents, status, stop_conditions_json, created_at
+       FROM missions WHERE workspace_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
+      [params.workspaceId, limit],
+    );
+    return res.rows.map((row) => missionFromRow(row));
+  }
+
+  /** Expo frontend wiring (BT-02): read-only mission detail for the phone. */
+  public async getMission(params: {
+    workspaceId: string;
+    missionId: string;
+    actorUserId: string;
+  }): Promise<MissionContract> {
+    await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "viewer");
+    const res = await this.db.query<MissionRow>(
+      `SELECT id, workspace_id, project_id, objective, priority, autonomy_level, budget_cap_cents, status, stop_conditions_json, created_at
+       FROM missions WHERE id = $1 AND workspace_id = $2`,
+      [params.missionId, params.workspaceId],
+    );
+    const row = res.rows[0];
+    if (!row) throw new NotFoundError("Mission not found in workspace");
+    return missionFromRow(row);
+  }
+}
+
+type MissionRow = Record<string, unknown> & {
+  id: string;
+  workspace_id: string;
+  project_id: string;
+  objective: string;
+  priority: string;
+  autonomy_level: number;
+  budget_cap_cents: number | string;
+  status: string;
+  stop_conditions_json: string;
+  created_at: string;
+};
+
+function missionFromRow(row: MissionRow): MissionContract {
+  return MissionContractSchema.parse({
+    schemaVersion: 1,
+    id: row.id,
+    workspaceId: row.workspace_id,
+    projectId: row.project_id,
+    objective: row.objective,
+    priority: row.priority,
+    autonomyLevel: row.autonomy_level,
+    budgetCapCents: Number(row.budget_cap_cents),
+    status: row.status,
+    stopConditions: JSON.parse(row.stop_conditions_json) as string[],
+    createdAt: row.created_at,
+  });
 }

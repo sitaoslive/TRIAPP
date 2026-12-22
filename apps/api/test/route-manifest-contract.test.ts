@@ -49,9 +49,8 @@ describe("Section 18 — canonical route manifest contract", () => {
       .sort();
     expect(manifestKeys).toEqual(runtimeKeys);
     expect(manifest.routeCount).toBe(runtimeRoutes.length);
-    // Exact pin: 333 after seven commercial journey/catalogue routes; update only
-    // with a regenerated manifest and a named route change.
-    expect(manifest.routeCount).toBe(333);
+    // 329 Expo routes plus seven commercial journey/catalogue routes.
+    expect(manifest.routeCount).toBe(336);
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });

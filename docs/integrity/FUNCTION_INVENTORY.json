@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T19:29:14.561Z",
-  "headSha": "10e3a09",
+  "generatedAt": "2026-12-22T19:31:20.746Z",
+  "headSha": "8b91a80",
   "totals": {
     "exportedSymbols": 828,
-    "httpRoutes": 333,
+    "httpRoutes": 336,
     "duplicateRoutes": 0,
     "databaseTables": 120,
     "registeredUiActions": 128
@@ -368,6 +368,18 @@
     {
       "method": "POST",
       "path": "/v1/controls/emergency"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/controls/emergency"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/missions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/missions/detail"
     },
     {
       "method": "POST",
