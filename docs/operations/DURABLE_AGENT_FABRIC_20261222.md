@@ -24,3 +24,6 @@ APEX/owner authorizes a bounded mission plan; the existing Mission and Goal engi
   PHASE2_DB_EPHEMERAL=1 PHASE2_DB_ADMIN_URL=postgres://postgres@127.0.0.1:54329/triapp_fabric_ephemeral node --import tsx scripts/verify-durable-fabric-pg.ts
   ```
 - Static integrity: 328 routes, 121 tables, 0 circular dependencies, 0 fitness violations. No live providers, publication, deployment or payment execution; owner gates remain.
+
+## Reconciled main (GHL consolidation #51)
+Combined revision includes the newer GHL safeguards and unique-binding index. Verification supersedes the base-only counts: 1,223 TypeScript passed, 2 existing skips (118 files); 31 migrations and 58/58 disposable PostgreSQL checks. The three-step PostgreSQL runtime acceptance passed again with zero paid reservations. Counts remain 328 routes and 121 tables.

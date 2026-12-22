@@ -4122,7 +4122,7 @@
       "auth": "webhook_signature",
       "requiredRole": null,
       "rolesDetected": [],
-      "workspaceSource": "handler_referenced",
+      "workspaceSource": "none_detected",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "webhook_ingress",
       "approvalGateReferenced": false,

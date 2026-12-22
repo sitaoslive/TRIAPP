@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T19:13:30.132Z",
-  "headSha": "616c7cb",
+  "generatedAt": "2026-12-22T19:16:37.890Z",
+  "headSha": "159dafa",
   "nodeCount": 192,
-  "edgeCount": 698,
+  "edgeCount": 699,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -3478,6 +3478,11 @@
     {
       "from": "apps/api/src/modules/webhooks/webhook-gateway.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/webhooks/webhook-gateway.ts",
+      "to": "apps/api/src/modules/intelligence/source-of-truth-registry.ts",
       "relation": "imports"
     },
     {

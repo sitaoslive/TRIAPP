@@ -35,10 +35,11 @@
     "20261220140000_triapp_device_push_tokens.sql",
     "20261221120000_triapp_rate_limit_buckets.sql",
     "20261222000000_triapp_revenue_quant.sql",
+    "20261222010000_triapp_ghl_unique_bindings.sql",
     "20261222190000_triapp_durable_agent_mission_steps.sql"
   ],
   "tableCount": 121,
-  "indexCount": 103,
+  "indexCount": 104,
   "legacyPublicMirrors": [
     "budget_policies",
     "budget_reservations",
