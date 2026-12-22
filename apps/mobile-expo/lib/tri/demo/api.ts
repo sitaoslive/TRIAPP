@@ -28,6 +28,7 @@ export function createDemoApi(language: () => Language): Api {
     const lang = language();
     return {
       intent: "DEMO_MODE", language: lang, workspaceId, executedDeterministically: false,
+      missionId: null, threadId: null,
       summary: lang === "es"
         ? "Esto es una demostración: no hay ningún servidor TRI conectado, así que APEX no puede responder ni ejecutar nada. Lo que ves en la app son datos sintéticos."
         : "This is a demonstration: no TRI server is connected, so APEX cannot answer or carry anything out. What you see in the app is synthetic data.",
@@ -154,5 +155,33 @@ export function createDemoApi(language: () => Language): Api {
     recoverableSessions: read(F.recoverableSessions),
     integrityJourneys: read(F.integrityJourneys),
     releaseGate: read(F.releaseGate),
+    // Phone routes: reads answered from labelled synthetic data, every write refused.
+    pauseState: read(F.pauseState),
+    studioProjects: read(F.studioProjects),
+    studioAssets: read(F.studioAssets),
+    studioEvaluations: read(F.studioEvaluations),
+    studioAssetSignedDownload: blocked,
+    kdpPackageSignedDownload: blocked,
+    updateKdpChecklist: blocked,
+    ghlSyncRecords: read(F.ghlSyncRecords),
+    commerceOrders: read(F.commerceOrders),
+    marketingCampaigns: read(F.marketingCampaigns),
+    marketingBrands: read(F.marketingBrands),
+    youtubeShorts: read(F.youtubeShorts),
+    youtubeStatus: read(F.youtubeStatus),
+    commerceCustomers: read(F.commerceCustomers),
+    commerceFunnels: read(F.commerceFunnels),
+    storefront: read(F.storefront),
+    calendarEvents: read(F.calendarEvents),
+    createCalendarEvent: blocked,
+    apexThreads: read(F.apexThreads),
+    createApexThread: blocked,
+    apexThreadDetail: read(F.apexThreadDetail),
+    appendApexThreadMessage: blocked,
+    deleteApexThread: blocked,
+    createSignedUpload: blocked,
+    completeUpload: blocked,
+    personalConnectors: read(F.personalConnectors),
+    pushStatus: read(F.pushStatus),
   };
 }

@@ -55,3 +55,6 @@ Phone-side only. Nothing below was run against a live server or on a phone.
 - **Seen in Quick view (demo mode):** the APEX watch panel on Home and Alerts and a tap from it to Approvals; quiet-hours steppers; print packages; the GoHighLevel list; last recorded pause state; Home at 390x844, 820x1180 and 844x390.
 - **Not seen anywhere yet:** the phone's permission prompt, an alert actually appearing, an alert or link opening a screen after unlock, text at the largest system size, a screen reader reading the screens. These need a phone (NC-02).
 - **Blocked, unchanged:** T-04 (BT-02, BT-06), T-08 (BT-03, BT-04), T-10 (BT-12), T-11 (BT-09, BT-11), T-15 (NC-02), and every end-to-end column. T-09 moves to "shown, not downloadable" (BT-10). T-12: opt-in, quiet hours and opaque text are built; delivery with the app closed stays blocked (BT-08).
+
+## Update 2026-12-22 frontend-completion layer
+Sandbox-verified only: server phone slice tests, mobile schema/demo parity, idempotency replay/no-double-send logic, signed upload/download tokens. T-01..T-18 end-to-end remain Blocked on staging URL + test owner account; T-15/NC-02 Samsung physical still Blocked; push delivery, YouTube OAuth, personal connectors, object-storage byte delivery still Blocked. Blocked is never Pass.

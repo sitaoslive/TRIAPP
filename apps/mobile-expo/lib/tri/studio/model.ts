@@ -1,7 +1,7 @@
 /**
- * Studio and mission records as the screens need them. These shapes are a PROPOSAL for tickets BT-02, BT-03 and
- * BT-04: no TRIAPP route is known to return them yet, so nothing here is in api.ts or the action map. When the
- * contract arrives, map the real replies onto these types (or change them) in one place: useStudio.ts.
+ * Studio and mission records for the demonstration samples. Connected builds read the real server routes
+ * through api.ts (missions, studio projects/assets/evaluations); these richer shapes (concept boards, asset
+ * versions, per-criterion scores) have no server route yet, so they stay demo-only.
  */
 export type Kind = "image" | "video" | "cover" | "other";
 

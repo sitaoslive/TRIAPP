@@ -19,7 +19,7 @@ export default function StudioProjectScreen() {
   if (!available) {
     return (
       <Screen>
-        <Unavailable ticket="BT-03" title="Creative project" reason="This app has no confirmed server route to open a creative project, so there is nothing to show here." />
+        <Unavailable ticket="BT-03" title="Creative project" reason="Creative projects are listed in Studio from the server, but there is no project detail or concept-board route yet, so this page has nothing more to show." />
       </Screen>
     );
   }

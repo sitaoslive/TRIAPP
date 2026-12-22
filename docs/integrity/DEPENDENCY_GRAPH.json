@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T19:58:21.797Z",
-  "headSha": "7147b4a",
-  "nodeCount": 210,
-  "edgeCount": 746,
+  "generatedAt": "2026-12-22T20:17:05.617Z",
+  "headSha": "f4c59d1",
+  "nodeCount": 212,
+  "edgeCount": 753,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -95,6 +95,7 @@
     "apps/api/src/modules/missions/mission-engine.ts",
     "apps/api/src/modules/nexus/nexus-orchestrator.ts",
     "apps/api/src/modules/nexus/worker-runtime.ts",
+    "apps/api/src/modules/phone/phone-read-service.ts",
     "apps/api/src/modules/platform/deployment-readiness.ts",
     "apps/api/src/modules/platform/universal-platform-ops.ts",
     "apps/api/src/modules/proactive/proactive-evaluator.ts",
@@ -203,6 +204,7 @@
     "apps/web/src/lib/tri-intelligence.ts",
     "packages/contracts/src/domain.ts",
     "packages/contracts/src/index.ts",
+    "packages/contracts/src/phone-responses.ts",
     "packages/contracts/src/route-manifest.ts",
     "services/python-worker/src/triapp_worker/__init__.py",
     "services/python-worker/src/triapp_worker/app.py",
@@ -226,6 +228,16 @@
     {
       "from": "packages/contracts/src/index.ts",
       "to": "packages/contracts/src/route-manifest.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "packages/contracts/src/index.ts",
+      "to": "packages/contracts/src/phone-responses.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "packages/contracts/src/phone-responses.ts",
+      "to": "packages/contracts/src/domain.ts",
       "relation": "imports"
     },
     {
@@ -316,6 +328,11 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/push/push-token-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/phone/phone-read-service.ts",
       "relation": "imports"
     },
     {
@@ -656,6 +673,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/push/push-token-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/phone/phone-read-service.ts",
       "relation": "imports"
     },
     {
@@ -2196,6 +2218,21 @@
     {
       "from": "apps/api/src/modules/nexus/worker-runtime.ts",
       "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/phone/phone-read-service.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/phone/phone-read-service.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/phone/phone-read-service.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
       "relation": "imports"
     },
     {

@@ -18,7 +18,7 @@ import {
 import { asTriError, describeError } from "@/lib/tri/errors";
 import { dateTime, humanize } from "@/lib/tri/format";
 import { newRequestId } from "@/lib/tri/http";
-import { type HeldMessage, holdAfterFailure, holdBeforeSending } from "@/lib/tri/outbox";
+import { canAutoRetry, type HeldMessage, holdAfterFailure, holdBeforeSending, newIdempotencyKey } from "@/lib/tri/outbox";
 import { invalidate } from "@/lib/tri/resourceCache";
 import type { TVoiceSession } from "@/lib/tri/schemas";
 import { prefs } from "@/lib/tri/storage";
@@ -98,7 +98,7 @@ function Message({ message }: { message: ChatMessage }) {
   );
 }
 
-/** A message that did not get through, kept on this phone until the owner sends or deletes it. Never sent on its own. */
+/** A message that did not get through, kept on this phone until the owner sends or deletes it. */
 function Held({ message, busy, onSend, onDelete }: { message: HeldMessage; busy: boolean; onSend: () => void; onDelete: () => void }) {
   const uncertain = message.state === "uncertain";
   return (
@@ -107,12 +107,14 @@ function Held({ message, busy, onSend, onDelete }: { message: HeldMessage; busy:
       <T variant="body" className="mt-stack">{message.text}</T>
       <T variant="caption" className="mt-inline">
         {uncertain
-          ? "The answer was lost, so APEX may already have received this. Check before sending it again."
+          ? canAutoRetry(message)
+            ? "The answer was lost, so APEX may already have received this. Sending again uses the same repeat-safe key, so it cannot run twice."
+            : "The answer was lost, so APEX may already have received this. Check before sending it again."
           : "Written without a connection and kept on this phone. It goes only when you send it."}
       </T>
       <T variant="caption" className="mt-inline">{dateTime(message.createdAt)}</T>
       <View className="mt-item flex-row gap-item">
-        <ActionButton label={uncertain ? "Send again anyway" : "Send now"} kind="quiet" disabled={busy} onPress={onSend} className="flex-1" />
+        <ActionButton label={uncertain && !canAutoRetry(message) ? "Send again anyway" : "Send now"} kind="quiet" disabled={busy} onPress={onSend} className="flex-1" />
         <ActionButton label="Delete" kind="quiet" disabled={busy} onPress={onDelete} className="min-w-[96px]" />
       </View>
     </View>
@@ -150,7 +152,8 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
   const phaseRef = useRef<Phase>("idle");
   phaseRef.current = phase;
 
-  // History kept on this phone only, per account and workspace. The server does not store conversations yet.
+  // History kept on this phone only, per account and workspace. The server now stores
+  // threads (BT-05), but this screen does not use those routes yet.
   useEffect(() => {
     let alive = true;
     setLoaded(false);
@@ -167,13 +170,16 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
   }, []);
 
   const send = useCallback(
-    async (textToSend: string, viaVoice: boolean, evenOffline = false) => {
+    async (textToSend: string, viaVoice: boolean, evenOffline = false, heldKey?: string) => {
       const clean = textToSend.trim();
       if (!clean || phaseRef.current === "thinking") return;
       stopSpeaking();
+      // A typed command carries a repeat-safe key from its first attempt (BT-14); the
+      // voice route accepts none, so spoken messages hold no key and never auto-retry.
+      const idempotencyKey = viaVoice ? undefined : heldKey ?? newIdempotencyKey();
       // No connection: keep the words on this phone instead of sending into the dark. Nothing has left the phone.
       if (!evenOffline && holdBeforeSending(reachable)) {
-        outbox.hold({ id: newRequestId(), workspaceId, text: clean, viaVoice, createdAt: Date.now(), state: "held" });
+        outbox.hold({ id: newRequestId(), workspaceId, text: clean, viaVoice, createdAt: Date.now(), state: "held", idempotencyKey });
         setDraft("");
         setSpokenDraft(false);
         setVoiceNote("No connection, so this was not sent. It is kept below; send it when the connection is back.");
@@ -198,7 +204,7 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
           setVoiceSession(outcome.session);
           result = outcome.commandResult;
         } else {
-          result = (await api.command(workspaceId, clean, { signal: abort.signal })).result;
+          result = (await api.command(workspaceId, clean, { signal: abort.signal, idempotencyKey })).result;
         }
         push({
           role: "apex", text: result.summary,
@@ -215,9 +221,10 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
         const error = asTriError(failure);
         const words = describeError(error);
         push({ role: "apex", text: words.title, failure: { ...words, uncertain: failureFor(error.kind).uncertain } });
-        // The answer was lost: keep the words so they can be sent again on purpose, never automatically.
+        // The answer was lost: keep the words with the key the attempt used, so a
+        // resend presents the same key and the server dedups instead of running twice.
         const keep = holdAfterFailure(error.kind);
-        if (keep) outbox.hold({ id: newRequestId(), workspaceId, text: clean, viaVoice, createdAt: Date.now(), state: keep, triedAt: Date.now() });
+        if (keep) outbox.hold({ id: newRequestId(), workspaceId, text: clean, viaVoice, createdAt: Date.now(), state: keep, triedAt: Date.now(), idempotencyKey });
         setPhase(error.kind === "cancelled" ? "interrupted" : "error");
       } finally {
         controller.current = null;
@@ -369,7 +376,7 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
           {held.map((m) => (
             <Held
               key={m.id} message={m} busy={busy}
-              onSend={() => { outbox.remove(m.id); void send(m.text, m.viaVoice, true); }}
+              onSend={() => { outbox.remove(m.id); void send(m.text, m.viaVoice, true, m.idempotencyKey); }}
               onDelete={() => { outbox.remove(m.id); toast.show({ message: tr("Message deleted"), action: { label: tr("Undo"), onPress: () => outbox.hold(m) } }); }}
             />
           ))}

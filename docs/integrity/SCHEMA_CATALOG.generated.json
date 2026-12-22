@@ -34,10 +34,12 @@
     "20261220130000_triapp_public_duplicate_isolation_rls_recursion_fix.sql",
     "20261220140000_triapp_device_push_tokens.sql",
     "20261221120000_triapp_rate_limit_buckets.sql",
-    "20261222000000_triapp_revenue_quant.sql"
+    "20261222000000_triapp_revenue_quant.sql",
+    "20261222010000_triapp_ghl_unique_bindings.sql",
+    "20261222150000_triapp_phone_frontend_completion.sql"
   ],
-  "tableCount": 119,
-  "indexCount": 101,
+  "tableCount": 124,
+  "indexCount": 107,
   "legacyPublicMirrors": [
     "budget_policies",
     "budget_reservations",
@@ -59,8 +61,27 @@
     "workspaces"
   ],
   "tables": {
+    "apex_thread_messages": [
+      "content",
+      "created_at",
+      "id",
+      "mission_id",
+      "role",
+      "thread_id",
+      "workspace_id"
+    ],
+    "apex_threads": [
+      "created_at",
+      "created_by",
+      "deleted_at",
+      "id",
+      "title",
+      "updated_at",
+      "workspace_id"
+    ],
     "approval_requests": [
       "action_type",
+      "business_id",
       "consumed_at",
       "consumed_by",
       "created_at",
@@ -232,6 +253,22 @@
       "restrictions_json",
       "source_type",
       "title",
+      "workspace_id"
+    ],
+    "calendar_events": [
+      "created_at",
+      "created_by",
+      "deleted_at",
+      "ends_at",
+      "external_ref",
+      "id",
+      "last_synced_at",
+      "reminder_minutes_before",
+      "source",
+      "starts_at",
+      "timezone",
+      "title",
+      "updated_at",
       "workspace_id"
     ],
     "carousel_compositions": [
@@ -939,6 +976,30 @@
       "supporting_evidence_json",
       "target_outcome",
       "updated_at",
+      "workspace_id"
+    ],
+    "phone_idempotency_keys": [
+      "created_at",
+      "id",
+      "idempotency_key",
+      "request_hash",
+      "response_json",
+      "response_status",
+      "route",
+      "workspace_id"
+    ],
+    "phone_upload_intents": [
+      "asset_id",
+      "byte_size",
+      "completed_at",
+      "created_at",
+      "filename",
+      "id",
+      "mime_type",
+      "owner_user_id",
+      "purpose",
+      "sha256",
+      "status",
       "workspace_id"
     ],
     "portfolio_items": [

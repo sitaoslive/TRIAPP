@@ -56,7 +56,7 @@ function Missions({ workspaceId }: { workspaceId: string }) {
         </>
       ) : null}
 
-      <Section title="Mission list" note="From the server (GET /v1/missions). Steps, agent and inspection evidence are not in this reply yet (ticket BT-02 remainder).">
+      <Section title="Mission list" note="From the server (GET /v1/missions). Open one for its steps, agents, cost and inspection evidence.">
         <Loadable resource={serverMissions} rows={2}>
           {({ missions: list }) => list.length === 0 ? <EmptyLine text="The server has no mission in this workspace yet." /> : (
             <Group>

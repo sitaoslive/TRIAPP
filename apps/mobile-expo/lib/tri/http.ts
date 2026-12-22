@@ -27,6 +27,9 @@ export interface RequestOptions<T> {
   auth?: boolean;
   /** Body is plain text (the event stream snapshot). */
   text?: boolean;
+  /** Repeat-safe key (BT-14): sent as the Idempotency-Key header; routes that accept
+   * it replay the first result for the same key and body instead of running twice. */
+  idempotencyKey?: string;
 }
 
 export const DEFAULT_TIMEOUT_MS = 20_000;
@@ -48,7 +51,9 @@ export function buildUrl(base: string, path: string, query?: RequestOptions<unkn
 
 /**
  * The single HTTP path to the TRIAPP API. Reads retry once on a transport failure; anything that changes state is
- * sent exactly once, because the server does not promise idempotency for every route.
+ * sent exactly once per call, because the server does not promise idempotency for every route. The routes that do
+ * (command, approval decision, emergency control, calendar create) dedup on the Idempotency-Key header, so a
+ * caller holding the key from a lost attempt can safely send that same key again (BT-14).
  */
 export function createHttp(deps: HttpDeps) {
   const doFetch = deps.fetchImpl ?? fetch;
@@ -59,6 +64,7 @@ export function createHttp(deps: HttpDeps) {
     if (!base) throw new TriError({ kind: "not_configured", message: "Server address not set" });
     const method = options.method ?? "GET";
     const headers: Record<string, string> = { "X-Request-Id": requestId };
+    if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
     if (options.auth !== false) {
       const token = deps.token();
       if (!token) {

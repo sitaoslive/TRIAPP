@@ -23,13 +23,13 @@ describe("departments", () => {
     expect(departmentOf("/v1/revenue/marketing/campaigns/prepare")).toBe("marketing");
     expect(departmentOf("/v1/revenue/overview")).toBe("sales");
   });
-  test("branding has one readable route (brand taste), shown; brands and campaigns themselves cannot be read", () => {
-    expect(by("branding")).toMatchObject({ readable: 1, shown: 1 });
+  test("branding reads brand taste, studio projects/assets/evaluations and brands, all shown", () => {
+    expect(by("branding")).toMatchObject({ readable: 5, shown: 5 });
     expect(by("branding").total).toBeGreaterThan(10);
     expect(serverRoutes.some(([path, method]) => path.startsWith("/v1/cinema") && method === "GET")).toBe(false);
   });
-  test("YouTube plans are shown; the server has nothing else to read for the channel", () => {
-    expect(by("youtube")).toMatchObject({ readable: 1, shown: 1, state: "complete" });
+  test("YouTube plans, Shorts and channel status are shown; uploads/metrics stay null without OAuth", () => {
+    expect(by("youtube")).toMatchObject({ readable: 3, shown: 3, state: "complete" });
   });
   test("department ids are unique", () => {
     expect(new Set(departments.map((d) => d.id)).size).toBe(departments.length);

@@ -20,6 +20,7 @@ import { CommerceAndFinancialLedger } from "./modules/commerce/commerce-ledger.j
 import { DesignShowroomService } from "./modules/commerce/design-showroom.js";
 import { OmniRouteVisionAdapter } from "./modules/commerce/vision-adapter.js";
 import { PushTokenService } from "./modules/push/push-token-service.js";
+import { PhoneReadService } from "./modules/phone/phone-read-service.js";
 import { UnifiedCommercialOsService } from "./modules/commerce/unified-commercial-os.js";
 import { EmergencyControlsService } from "./modules/control/emergency-controls.js";
 import { EventOutboxService } from "./modules/events/outbox-service.js";
@@ -129,6 +130,7 @@ export interface BuiltApiApplication {
     unifiedCommercial: UnifiedCommercialOsService;
     designShowroom: DesignShowroomService;
     pushTokens: PushTokenService;
+    phone: PhoneReadService;
     wealthExpansion: WealthAndExpansionService;
     platformOps: UniversalPlatformOpsService;
     integrations: {
@@ -475,6 +477,11 @@ export function buildApiApplication(deps: {
     ...(visionAdapter ? { visionProvider: visionAdapter } : {}),
   });
   const pushTokens = new PushTokenService(deps.db);
+  const phone = new PhoneReadService(deps.db, workspaces, {
+    signingSecret: deps.config.TRINITY_AUTH_TOKEN_SECRET,
+    youtubeConfigured: Boolean(deps.config.YOUTUBE_CLIENT_ID && deps.config.YOUTUBE_CLIENT_SECRET && deps.config.YOUTUBE_REFRESH_TOKEN),
+    firebaseConfigured: Boolean(extraConfig.FIREBASE_PROJECT_ID && extraConfig.FIREBASE_SERVICE_ACCOUNT_JSON),
+  });
   const platformOps = new UniversalPlatformOpsService({
     db: deps.db,
     workspaces,
@@ -581,6 +588,7 @@ export function buildApiApplication(deps: {
     unifiedCommercial,
     designShowroom,
     pushTokens,
+    phone,
     wealthExpansion,
     platformOps,
     integrations,
@@ -648,6 +656,7 @@ export function buildApiApplication(deps: {
       unifiedCommercial,
       designShowroom,
       pushTokens,
+      phone,
       wealthExpansion,
       platformOps,
       integrations,

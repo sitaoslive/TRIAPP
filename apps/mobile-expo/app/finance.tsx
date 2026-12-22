@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { View } from "react-native";
 
-import { Evidence, Group, Loadable, Row, Scoped, Screen, Section, T } from "@/components/tri";
+import { Evidence, Group, Loadable, Records, Row, Scoped, Screen, Section, T } from "@/components/tri";
 import { money } from "@/lib/tri/format";
 import { useTri } from "@/lib/tri/TriProvider";
 import { useResource } from "@/lib/tri/useResource";
@@ -10,9 +10,10 @@ function Finance({ workspaceId, workspaceName }: { workspaceId: string; workspac
   const { api } = useTri();
   const pnl = useResource(`pnl:${workspaceId}`, (signal) => api.pnl(workspaceId, { signal }));
   const routing = useResource(`routing:${workspaceId}`, (signal) => api.routingDashboard(workspaceId, { signal }));
+  const orders = useResource(`orders:${workspaceId}`, (signal) => api.commerceOrders(workspaceId, { signal }));
 
   return (
-    <Screen refreshing={pnl.refreshing} onRefresh={() => { pnl.refresh(); routing.refresh(); }}>
+    <Screen refreshing={pnl.refreshing} onRefresh={() => { pnl.refresh(); routing.refresh(); orders.refresh(); }}>
       <Loadable resource={pnl} rows={5}>
         {({ summary: s }) => (
           <View>
@@ -43,6 +44,12 @@ function Finance({ workspaceId, workspaceName }: { workspaceId: string; workspac
       <Section title="AI spend" note="Estimated from routing decisions, not from provider invoices." action={{ label: "Optimizer", onPress: () => router.push("/optimizer") }}>
         <Loadable resource={routing} rows={1}>
           {({ dashboard }) => <Group><Row title="Estimated model cost" value={money(dashboard.totalEstimatedCostCents)} last /></Group>}
+        </Loadable>
+      </Section>
+
+      <Section title="Orders" note="Payment, entitlement and delivery state from the server (GET /v1/commerce/orders).">
+        <Loadable resource={orders} rows={2}>
+          {({ orders: list }) => <Records records={list} limit={20} empty="No order has been recorded yet." />}
         </Loadable>
       </Section>
 

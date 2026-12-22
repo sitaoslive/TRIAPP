@@ -23,7 +23,15 @@ export const missions: z.infer<typeof S.MissionList> = {
     stopConditions: ["demo_mode"], createdAt: iso(60),
   }],
 };
-export const missionDetail: z.infer<typeof S.MissionDetail> = { mission: missions.missions[0]! };
+export const missionDetail: z.infer<typeof S.MissionDetail> = {
+  mission: missions.missions[0]!,
+  steps: [], traces: [], agents: [],
+  cost: {
+    modelCostCents: 0, inputTokens: 0, outputTokens: 0, modelCalls: 0,
+    basis: "Synthetic data: no model call has been recorded for this demo mission.",
+  },
+  inspections: [],
+};
 export const emergencyState: z.infer<typeof S.EmergencyState> = {
   halted: false,
   controls: [
@@ -76,7 +84,7 @@ export const briefing: Record<Language, z.infer<typeof S.BriefingResponse>> = {
   },
 };
 
-const approvalBase = { workspaceId: WS, decidedBy: null, decisionReason: null, decidedAt: null, consumedAt: null };
+const approvalBase = { workspaceId: WS, decidedBy: null, decisionReason: null, decidedAt: null, consumedAt: null, businessId: null };
 export const approvalsAll: z.infer<typeof S.Approval>[] = [
   {
     ...approvalBase, id: "apr-demo-001", requestedBy: "agent-apex-omni", actionType: "cinema.media_job", targetId: "campaign-action-lab-launch-v3",
@@ -90,7 +98,7 @@ export const approvalsAll: z.infer<typeof S.Approval>[] = [
   },
   {
     ...approvalBase, id: "apr-demo-005", requestedBy: "agent-press", actionType: "revenue.budget.raise", targetId: "biz-press",
-    summary: "Raise Trinity Press's daily spend cap to $5.00 (synthetic example)", estimatedCostCents: 500, status: "pending",
+    summary: "Raise Trinity Press's daily spend cap to $5.00 (synthetic example)", estimatedCostCents: 500, status: "pending", businessId: "biz-press",
     createdAt: iso(40), expiresAt: inHours(20), payloadHash: "sha256:5d0e7a1b93c2484fb6e19a3077c5d2e8",
   },
   {
@@ -131,7 +139,11 @@ export const auditLogs: z.infer<typeof S.AuditLogs> = {
 
 export const heartbeats: z.infer<typeof S.Heartbeats> = { heartbeats: [] };
 export const hermesSessions: z.infer<typeof S.HermesSessions> = {
-  sessions: [{ sessionId: "hermes-demo-1", title: "Weekly planning", status: "idle", description: "Synthetic session; no model was called." }],
+  sessions: [{
+    id: "hermes-demo-1", workspaceId: WS, projectId: null, missionId: null, ownerUserId: "demo-owner",
+    agentRole: "APEX", hermesSessionRef: "hermes:demo:1", modelConfig: { synthetic: true },
+    status: "paused", createdAt: iso(180), updatedAt: iso(60),
+  }],
 };
 export const eventSnapshot = [
   "id: approval.requested:1", "event: approval.requested",
@@ -152,13 +164,34 @@ export const agents: z.infer<typeof S.AgentList> = {
     { agentId: "agent-finance", name: "FINANCE", mission: "Budget, settlement and profit", toolAllowlist: ["ledger.read"], maxAutonomyLevel: 1, maxCostCentsPerRun: 0 },
   ],
 };
+const demoTools = ["briefing.read", "approval.request", "memory.read", "skill.run", "mission.dispatch", "evidence.write", "ledger.read"];
 export const agentReadiness: z.infer<typeof S.AgentReadiness> = {
   readiness: {
-    status: "blocked_not_configured", registeredTools: ["briefing.read", "approval.request", "memory.read", "skill.run", "mission.dispatch", "evidence.write", "ledger.read"],
+    status: "blocked_not_configured", registeredTools: demoTools,
+    modelGateway: {
+      configuredProviders: [], verifiedModelCount: 0, freeModelCount: 0, status: "blocked_not_configured",
+      catalogVerification: [], models: [],
+    },
     agents: agents.agents.map((a) => ({ agentId: a.agentId, allowedTools: a.toolAllowlist ?? [], blockedTools: a.agentId === "agent-nexus" ? ["provider.paid_call"] : [] })),
   },
+  tools: demoTools.map((toolId) => ({
+    toolId, description: "Synthetic example tool.", estimatedMaxCostCents: 0,
+    requiresApproval: toolId === "approval.request", riskLevel: "read_only",
+  })),
+  hermesTransports: (["email", "sms", "push", "webhook"] as const).map((channel) => ({
+    channel, configured: false, verified: false, verification: "unconfigured" as const,
+  })),
 };
-export const teams: z.infer<typeof S.Teams> = { teams: { executive: ["agent-apex-omni", "agent-finance"], operations: ["agent-nexus", "agent-hermes", "agent-sentinel"], personal: ["agent-trinity"] } };
+export const teams: z.infer<typeof S.Teams> = {
+  teams: {
+    research: ["market_researcher", "opportunity_hunter"],
+    commercial: ["sales_strategist", "funnel_specialist"],
+    creative: ["creative_director", "scriptwriter", "editor"],
+    engineering: ["software_architect", "qa_engineer"],
+    art: ["art_director"],
+    product: ["product_strategist", "launch_strategist"],
+  },
+};
 
 export const modelReadiness: z.infer<typeof S.ModelReadiness> = {
   readiness: { configuredProviders: [], verifiedModelCount: 0, freeModelCount: 0, status: "blocked_not_configured", models: [] },
@@ -168,9 +201,8 @@ export const routingDashboard: z.infer<typeof S.RoutingDashboard> = {
 };
 export const providersHealth: z.infer<typeof S.ProvidersHealth> = {
   providers: {
-    omniroute: { configured: false, reason: "No credentials in demo mode" },
-    neokens: { configured: false, reason: "No credentials in demo mode" },
-    ltx: { configured: false, reason: "No credentials in demo mode" },
+    omniroute: { configured: false, healthy: false, reason: "Synthetic: not configured in demo mode" },
+    neokens: { configured: false, healthy: false, reason: "Synthetic: not configured in demo mode" },
   },
 };
 
@@ -231,26 +263,47 @@ export const memoryConflicts: z.infer<typeof S.MemoryConflicts> = { conflicts: [
 export const memoryExplain = (query: string): z.infer<typeof S.MemoryExplain> => ({
   explanation: {
     query, explanationSummary: "Synthetic answer: in demo mode TRI matches only the three example memories.",
-    matchedRecords: memory.records.slice(0, 1).map((r) => ({ id: r.id, content: r.content, provenance: r.provenance, confidence: r.confidence })),
+    matchedRecords: memory.records.slice(0, 1).map((r) => ({
+      id: r.id, content: r.content, category: r.category, epistemicType: r.epistemicType,
+      provenance: r.provenance, confidence: r.confidence, verifiedAt: r.createdAt, relevanceScore: 0,
+    })),
     activeConflicts: [],
   },
 });
 export const goals: z.infer<typeof S.Goals> = {
-  goals: [{ id: "goal-1", title: "First verified sale of an existing product", status: "active", description: "Launch what already exists before starting anything new." }],
+  goals: [{
+    id: "goal-1", workspaceId: WS, businessObjective: "First verified sale of an existing product (synthetic example)",
+    targetOutcome: "One verified paid order", currentBaseline: "No verified sale yet", successMetric: "verified paid orders",
+    priority: "high", autonomyLevel: "L1_PREPARE", dependencies: [], status: "active", progressPct: 0,
+    supportingEvidence: [], nextAction: "Synthetic example: finish the existing offer page.",
+    createdAt: iso(60 * 24), updatedAt: iso(120),
+  }],
 };
+const demoIdea = (id: string, title: string, description: string, businessArea: string): z.infer<typeof S.Ideas>["ideas"][number] => ({
+  id, workspaceId: WS, title, normalizedTitle: title.toLowerCase(), description, businessArea,
+  sourceChannel: "tri_text", priority: "normal", triageStatus: "captured",
+  attachedProjectId: null, duplicateOfId: null, createdBy: "demo-owner", createdAt: iso(300), updatedAt: iso(300),
+});
 export const ideas: z.infer<typeof S.Ideas> = {
   ideas: [
-    { id: "idea-1", title: "Workbook series for habit tracking", description: "Colour workbooks for KDP, original artwork only.", status: "captured", businessArea: "press" },
-    { id: "idea-2", title: "Clinic follow-up automation", description: "Appointment reminders through the existing CRM.", status: "captured", businessArea: "automate" },
+    demoIdea("idea-1", "Workbook series for habit tracking", "Synthetic example: colour workbooks for KDP, original artwork only.", "press"),
+    demoIdea("idea-2", "Clinic follow-up automation", "Synthetic example: appointment reminders through the existing CRM.", "automate"),
   ],
 };
+export const ideaCreated: z.infer<typeof S.IdeaCreated> = { idea: ideas.ideas[0]!, duplicateDetected: false };
 export const decisions: z.infer<typeof S.Decisions> = {
-  decisions: [{ id: "dec-1", title: "Launch existing offers before new businesses", status: "active", description: "Decided by the owner; revisit after the first verified sale." }],
+  decisions: [{
+    id: "dec-1", kind: "authorized", title: "Launch existing offers before new businesses (synthetic example)",
+    jobType: null, score: null, reason: "Synthetic example: decided by the owner; revisit after the first verified sale.",
+    jobId: null, assigneeAgentId: null, dueAt: null, createdAt: iso(60 * 48),
+  }],
   followUpsDue: [],
 };
 
 export const inbox: z.infer<typeof S.Inbox> = { conversations: [] };
-export const search: z.infer<typeof S.SearchResults> = { results: {} };
+export const search: z.infer<typeof S.SearchResults> = {
+  results: { workspaceId: WS, query: "synthetic", customers: [], prospects: [], funnels: [], goals: [], totalMatches: 0 },
+};
 
 export const revenueOverview: z.infer<typeof S.RevenueOverview> = {
   verifiedRevenueCents: 0, verifiedProfitLoss: emptyPnl,
@@ -284,7 +337,33 @@ export const financeReport = (basis: "actual" | "forecast"): z.infer<typeof S.Fi
 export const venturesStatus: z.infer<typeof S.VenturesStatus> = {
   capability: "TRINITY VENTURES", outboundEnabled: false, externalPublicationEnabled: false, dailySpendBudgetUsd: 0, verifiedRevenueUsd: 0,
   authoritativeCrm: "ghl", productionStatus: "NO-GO",
-  registryCounts: { licenseDecisions: { upstreams: 4, awaitingReview: 1, signedDecisions: 0, permissiveRecorded: 3 }, commissioning: { providers: 3, outboundEnabledProviders: 0, defaultSpendCapUsd: 0 } },
+  registryCounts: {
+    discovery: {
+      version: "synthetic", upstreams: 0, mitUpstreams: 0, awaitingLicenseReview: 0, acaSkills: 0,
+      dissectionSections: 0, criteria: 0, totalWeight: 0, gates: 0, lifecycleStates: 0,
+      humanApprovalStates: 0, collectionMaxPages: 0, ipMinConsecutiveWords: 0,
+    },
+    seo: {
+      cmsAdapters: 0, cmsDisabledExperimental: 0, cmsExportFallbacks: 0, cmsLivePublishingEnabled: 0,
+      readinessChecks: 0, searchDataProviders: 0, searchIntents: 0, publishingStates: 0,
+      altoRankAdapterEnabled: 0, aiVisibilityActivated: 0,
+    },
+    acquisition: {
+      acaSkills: 0,
+      acaTracks: { strategy: 0, audience: 0, outreach: 0, deliverability: 0, content: 0, operations: 0 },
+      acaSiteCommandsListed: 0, acaAbsentCommands: 0, providers: 0, authoritativeCrm: "ghl",
+      funnelStages: 0, replyClasses: 0, outboundEnabled: false, acaAdapterStatus: "disabled",
+      sellbirdLicenseReview: "awaiting_license_review", sellbirdOutboundEnabled: false,
+      regimeExample: "STRICTEST_DEFAULT",
+    },
+    financeOps: {
+      services: 0, brands: 0, categories: 0, upstreamPoweredServices: 0, attributionChannels: 0,
+      nonActualLedgerKinds: 0, roleDescriptors: 0, sentinelChecklistItems: 0, sentinelMandatoryItems: 0,
+      scheduledIntelligence: 0, envVars: 0, emergencyScopes: 0,
+    },
+    licenseDecisions: { upstreams: 0, awaitingReview: 0, signedDecisions: 0, permissiveRecorded: 0 },
+    commissioning: { providers: 0, outboundEnabledProviders: 0, defaultSpendCapUsd: 0 },
+  },
   honesty: "Synthetic data. Nothing is published, sent or spent.",
 };
 export const venturesPilots: z.infer<typeof S.VenturesPilots> = {
@@ -304,15 +383,33 @@ export const venturesPilots: z.infer<typeof S.VenturesPilots> = {
 export const offers: z.infer<typeof S.Offers> = {
   offers: [
     { id: "offer-1", workspaceId: WS, offerCode: "SAMPLE-START", name: "TRINITY TO START", category: "digital_product", activePriceCents: 0, estimatedMarginBps: 0, turnaroundDays: 0, deliverables: ["Synthetic example: the course itself", "Synthetic example: a workbook"], active: false },
-    { id: "offer-2", workspaceId: WS, offerCode: "SAMPLE-LAB", name: "ACTION LAB", category: "service", activePriceCents: 0, estimatedMarginBps: 0, turnaroundDays: 7, deliverables: ["Synthetic example: a working session", "Synthetic example: a written plan"], active: false },
+    { id: "offer-2", workspaceId: WS, offerCode: "SAMPLE-LAB", name: "ACTION LAB", category: "high_ticket_service", activePriceCents: 0, estimatedMarginBps: 0, turnaroundDays: 7, deliverables: ["Synthetic example: a working session", "Synthetic example: a written plan"], active: false },
   ],
 };
 export const opportunities: z.infer<typeof S.Opportunities> = {
-  opportunities: [{ id: "opp-1", title: "Automation package for clinics", status: "candidate", description: "Candidate only: no dated evidence attached yet." }],
+  opportunities: [{
+    id: "opp-1", workspaceId: WS, title: "Automation package for clinics (synthetic example)", category: "custom_automation",
+    estimatedRevenueCents: 0, expectedMarginBps: 0, startupCostCents: 0, timeToFirstSaleDays: 0, riskScore: 0,
+    complianceVerified: false, expectedValueScore: 0,
+    evidenceSummary: "Synthetic example: candidate only, no dated evidence attached yet.", status: "evaluated",
+  }],
 };
 export const kdpProjects: z.infer<typeof S.KdpProjects> = {
-  projects: [{ id: "kdp-1", title: "Habits workbook", stage: "interior_draft", description: "No print package has been built." }],
-  stages: ["brief", "interior_draft", "cover", "preflight", "manual_upload", "listing_confirmed"],
+  projects: [{
+    id: "kdp-1", workspaceId: WS, businessId: "biz-press", category: "workbook",
+    workingTitle: "Habits workbook (synthetic example)", subtitle: "", authorName: "Demo Author", language: "es",
+    specs: { trimWidthIn: 8.5, trimHeightIn: 11, ink: "black_white", paper: "white", illustrationCount: 0, singleSided: false, bleed: false, pageCount: 120 },
+    stage: "brief",
+    stageHistory: [{ stage: "brief", enteredAt: iso(60 * 24), completedAt: null, evidenceRef: null, actor: "demo-owner" }],
+    aiDeclaration: null, rightsScreen: null, preflight: null, royaltyQuote: null,
+    listPriceMinor: null, currency: "USD", keywords: [], bisacCategories: [],
+    description: "Synthetic example. No print package has been built.", asin: null, publishedAt: null,
+    isSample: true, createdAt: iso(60 * 24), updatedAt: iso(120),
+  }],
+  stages: [
+    "opportunity", "research", "brief", "rights", "outline", "assets", "editorial", "layout",
+    "preflight", "financial", "approval", "package", "confirmation", "monitoring",
+  ],
 };
 // One package whose files failed the byte check, so the screen shows a blocked package rather than a clean one.
 export const kdpPackages: z.infer<typeof S.KdpPackages> = {
@@ -342,11 +439,26 @@ export const kdpPackages: z.infer<typeof S.KdpPackages> = {
     ],
   }],
 };
+const demoProduct = (
+  id: string, businessId: string, name: string, status: "draft" | "publish_ready",
+  variants: z.infer<typeof S.Products>["products"][number]["variants"],
+  files: z.infer<typeof S.Products>["products"][number]["files"],
+): z.infer<typeof S.Products>["products"][number] => ({
+  id, workspaceId: WS, businessId, name, description: "Synthetic example of a digital product.", status,
+  basePriceMinor: 0, currency: "USD", licenseTiers: [], variants, files, versions: [], ipAssetIds: [],
+  claims: {}, verifiedActuals: {}, isSample: true, createdAt: iso(30), updatedAt: iso(2),
+});
+const demoFile = (id: string, filename: string, role: "preview" | "deliverable"): z.infer<typeof S.Products>["products"][number]["files"][number] => ({
+  id, filename, format: "pdf", sha256: "0".repeat(64), byteSize: 0, role,
+  isPreview: role === "preview", watermarked: role === "preview",
+});
 export const products: z.infer<typeof S.Products> = {
   products: [
-    { id: "prod-1", workspaceId: WS, businessId: "biz-press", name: "TRINITY TO START", description: "Synthetic example of a digital product.", status: "draft", basePriceMinor: 0, currency: "USD", isSample: true, createdAt: iso(30), updatedAt: iso(2), variants: [{ id: "var-1", name: "Standard", priceMinor: 0, currency: "USD" }], files: [{ id: "file-1", filename: "sample-preview.pdf", role: "preview", isPreview: true }, { id: "file-2", filename: "sample.pdf", role: "deliverable", isPreview: false }] },
-    { id: "prod-2", workspaceId: WS, businessId: "biz-press", name: "ACTION LAB", description: "Synthetic example of a digital product.", status: "publish_ready", basePriceMinor: 0, currency: "USD", isSample: true, createdAt: iso(30), updatedAt: iso(2), variants: [], files: [{ id: "file-3", filename: "sample.pdf", role: "deliverable", isPreview: false }] },
-    { id: "prod-3", workspaceId: WS, businessId: "biz-digital", name: "PETWISE", description: "Synthetic example. An independent product line.", status: "draft", basePriceMinor: 0, currency: "USD", isSample: true, createdAt: iso(30), updatedAt: iso(2), variants: [], files: [] },
+    demoProduct("prod-1", "biz-press", "TRINITY TO START", "draft",
+      [{ id: "var-1", name: "Standard", priceMinor: 0, currency: "USD", fileIds: ["file-2"], licenseTierId: "personal" }],
+      [demoFile("file-1", "sample-preview.pdf", "preview"), demoFile("file-2", "sample.pdf", "deliverable")]),
+    demoProduct("prod-2", "biz-press", "ACTION LAB", "publish_ready", [], [demoFile("file-3", "sample.pdf", "deliverable")]),
+    demoProduct("prod-3", "biz-digital", "PETWISE", "draft", [], []),
   ],
   bundles: [],
 };
@@ -395,7 +507,12 @@ export const creativeTaste: z.infer<typeof S.CreativeTaste> = {
   profile: { workspaceId: WS, brandProfile: "all", approvedCount: 0, rejectedCount: 0, avgApprovedScore: null, avgRejectedScore: null, hillClimbingReady: false },
 };
 export const youtubePlans: z.infer<typeof S.YoutubePlans> = {
-  plans: [{ id: "yt-1", title: "How a small studio plans a product launch", status: "draft", description: "Plan only: no script, no upload, channel not connected." }],
+  plans: [{
+    id: "yt-1", workspaceId: WS, channelHandle: "@demo-channel", format: "educational_faceless",
+    topic: "How a small studio plans a product launch (synthetic example)", stage: "topic_qualification",
+    rightsValidated: false, licenseType: "original_trinity", rankingItems: [],
+    revenueStatus: "forecast_only_unverified", verifiedAdRevenueCents: 0, createdAt: iso(60 * 24),
+  }],
 };
 
 export const skillDashboard: z.infer<typeof S.SkillDashboard> = {
@@ -589,6 +706,189 @@ export const showroomCatalog: z.infer<typeof S.ShowroomCatalog> = {
   catalog: [{ id: "sample-sofa", sku: "SMP-SOF-01", name: "Sample sofa (synthetic example)", category: "Sofa", finish: "Synthetic example", price: 0, currency: "USD", brandPreset: "atome_design" }],
 };
 
+// BT-16 write replies: demo mode refuses these actions, so these fixtures exist only to pin the shapes.
+export const emergencyControl: z.infer<typeof S.EmergencyControl> = {
+  control: {
+    scopeType: "workspace", scopeId: WS, halted: false,
+    reason: "Synthetic example: nothing was halted or resumed.", updatedBy: "demo-owner", updatedAt: iso(60),
+  },
+};
+export const memoryCorrection: z.infer<typeof S.MemoryCorrection> = {
+  correction: {
+    supersededMemoryId: "mem-1",
+    correctedRecord: {
+      schemaVersion: 1, id: "mem-1-corrected", workspaceId: WS, category: "personal",
+      epistemicType: "verified_fact", provenance: "owner_correction:reusable_preference:mem-1",
+      confidence: 1, sensitivity: "internal",
+      content: "Synthetic example: briefings short, before 8:00.", createdAt: iso(30),
+    },
+    correctionScope: "reusable_preference",
+  },
+};
+export const memoryForgotten: z.infer<typeof S.MemoryForgotten> = {
+  forgotten: { forgottenMemoryId: "mem-3", archived: true },
+};
+export const skillAutoBuild: z.infer<typeof S.SkillAutoBuild> = {
+  built: {
+    reusedExistingSkillId: null, procedureId: "proc-demo-1", skillId: "demo.synthetic-skill",
+    version: "1.0.0", lifecycleState: "CERTIFIED", requiresOwnerActivation: true,
+    generatedSkillMarkdown: "# Synthetic example skill\n\nNothing was built in demo mode.",
+  },
+};
+export const skillsEmergencyPaused: z.infer<typeof S.SkillsEmergencyPaused> = {
+  paused: { pausedCount: 0, scope: "workspace", workspaceId: WS },
+};
+export const quantEmergency: z.infer<typeof S.QuantEmergency> = { resumed: false, halts: [] };
+
+
+// ---- Phone frontend-completion routes: synthetic, mirroring the server's fail-closed
+// honesty (nothing connected, uploaded, delivered or sold). Write replies below exist
+// only to pin their shapes; demo mode refuses those calls. ----
+export const pauseState: z.infer<typeof S.PauseState> = {
+  controls: emergencyState.controls, halted: false,
+  trading: { mode: "paper", liveEnabled: false, halts: [] },
+  skills: { paused: [], pausedCount: 0 },
+};
+export const studioProjects: z.infer<typeof S.StudioProjects> = {
+  projects: [{
+    id: "campaign-demo-1", projectId: "demo-project-1",
+    title: "ACTION LAB launch images (synthetic example)",
+    commercialObjective: "Synthetic example: launch creative, nothing generated.",
+    status: "draft", budgetCapCents: 0, createdAt: iso(300), updatedAt: iso(120),
+  }],
+};
+export const studioAssets: z.infer<typeof S.StudioAssets> = {
+  assets: [{
+    id: "asset-demo-1", assetType: "image", filename: "synthetic-example.png", mimeType: "image/png",
+    byteSize: 0, sha256: "0".repeat(64), version: 1, createdAt: iso(120), updatedAt: iso(120),
+  }],
+  mediaJobs: [],
+};
+export const studioEvaluations: z.infer<typeof S.StudioEvaluations> = {
+  evaluations: [{
+    id: "eval-demo-1", targetType: "creative_asset", targetId: "asset-demo-1", inspector: "SENTINEL",
+    passed: false, criticalDefects: ["Synthetic example: no real file was inspected."],
+    evidenceSummary: "Synthetic example only.", inspectedAt: iso(60),
+    scoresByCriterion: null,
+    scoresNote: "per-criterion scores are not stored; only pass/defects/evidence are recorded",
+  }],
+};
+export const studioAssetSignedDownload: z.infer<typeof S.StudioAssetSignedDownload> = {
+  download: {
+    kind: "asset", assetId: "asset-demo-1", filename: "synthetic-example.png", sha256: "0".repeat(64),
+    token: "demo-token-not-a-real-link", expiresAt: inHours(1),
+    delivery: "token_only_object_storage_uncommissioned",
+    note: "Synthetic example: demo mode mints no token and serves no file.",
+  },
+};
+export const kdpPackageSignedDownload: z.infer<typeof S.KdpPackageSignedDownload> = {
+  download: {
+    kind: "kdp_package_file", projectId: "kdp-1", packageId: "kdp-package-demo-1", fileRole: "interior_pdf",
+    filename: "synthetic-interior.pdf", sha256: "0".repeat(64), manifestSha256: "0".repeat(64),
+    status: "manual_required", token: "demo-token-not-a-real-link", expiresAt: inHours(1),
+    delivery: "token_only_object_storage_uncommissioned",
+    note: "Synthetic example: demo mode mints no token and serves no file.",
+  },
+};
+export const kdpChecklist: z.infer<typeof S.KdpChecklist> = {
+  projectId: "kdp-1", packageId: "kdp-package-demo-1",
+  checklist: [{ step: "Upload interior", detail: "Done by hand in KDP. TRI never uploads.", done: false }],
+};
+export const ghlSyncRecords: z.infer<typeof S.GhlSyncRecords> = {
+  records: [],
+  honesty: "Synthetic data. No GoHighLevel sub-account is connected, so nothing has been synced.",
+};
+export const commerceOrders: z.infer<typeof S.CommerceOrders> = { orders: [] };
+export const marketingCampaigns: z.infer<typeof S.MarketingCampaigns> = {
+  revenueCampaigns: [],
+  creativeCampaigns: [{
+    id: "campaign-demo-1", title: "ACTION LAB launch images (synthetic example)",
+    commercialObjective: "Synthetic example: nothing is running.", status: "draft",
+    budgetCapCents: 0, createdAt: iso(300), updatedAt: iso(120),
+  }],
+};
+export const marketingBrands: z.infer<typeof S.MarketingBrands> = {
+  brands: [{
+    id: "brand-demo-1", brandName: "TRINITY PRESS (synthetic example)",
+    positioning: "Synthetic example brand profile.", voiceTone: "plain",
+    palette: {}, typography: {}, prohibitedElements: [], approvedClaims: [],
+    createdAt: iso(300), updatedAt: iso(120),
+  }],
+};
+export const youtubeShorts: z.infer<typeof S.YoutubeShorts> = {
+  shorts: [],
+  honesty: "Synthetic data. No Short is scheduled, uploaded or measured.",
+};
+export const youtubeStatus: z.infer<typeof S.YoutubeStatus> = {
+  connected: false, oauthConfigured: false, state: "uncommissioned_no_youtube_oauth",
+  channel: null, uploads: null, metrics: null, plansCount: 1,
+  rightsLedger: "plans carry rightsValidated/licenseType; no platform rights read-back exists",
+  note: "Synthetic data. No channel is connected and no upload or metric is claimed.",
+};
+export const commerceCustomers: z.infer<typeof S.CommerceCustomers> = { customers: [] };
+export const commerceFunnels: z.infer<typeof S.CommerceFunnels> = { funnels: [] };
+export const storefront: z.infer<typeof S.Storefront> = {
+  products: [], listings: [], funnels: [], previewAssets: [],
+};
+export const calendarEvents: z.infer<typeof S.CalendarEvents> = {
+  events: [{
+    id: "event-demo-1", title: "Review the week (synthetic example)", startsAt: inHours(24),
+    endsAt: null, timezone: "America/Bogota", source: "manual_tri", externalRef: null,
+    lastSyncedAt: null, reminderMinutesBefore: null, createdBy: "demo-owner",
+    createdAt: iso(120), updatedAt: iso(120),
+  }],
+  sync: {
+    state: "not_connected", provider: null, lastSyncedAt: null,
+    note: "Manual TRI events only. No Google/Apple calendar is connected; nothing here is synced.",
+  },
+};
+export const calendarEventCreated: z.infer<typeof S.CalendarEventCreated> = {
+  event: {
+    id: "event-demo-1", title: "Review the week (synthetic example)", startsAt: inHours(24),
+    source: "manual_tri", lastSyncedAt: null,
+  },
+};
+export const apexThreads: z.infer<typeof S.ApexThreads> = {
+  threads: [{
+    id: "thread-demo-1", title: "Synthetic example thread", createdBy: "demo-owner",
+    messageCount: 0, createdAt: iso(120), updatedAt: iso(120),
+  }],
+};
+export const apexThreadCreated: z.infer<typeof S.ApexThreadCreated> = {
+  thread: { id: "thread-demo-1", title: "Synthetic example thread", createdAt: iso(120), updatedAt: iso(120) },
+};
+export const apexThreadDetail: z.infer<typeof S.ApexThreadDetail> = {
+  thread: { id: "thread-demo-1", title: "Synthetic example thread", createdBy: "demo-owner", createdAt: iso(120), updatedAt: iso(120) },
+  messages: [],
+};
+export const apexThreadMessageCreated: z.infer<typeof S.ApexThreadMessageCreated> = {
+  message: { id: "message-demo-1", threadId: "thread-demo-1", role: "owner", missionId: null, createdAt: iso(60) },
+};
+export const apexThreadDeleted: z.infer<typeof S.ApexThreadDeleted> = { id: "thread-demo-1", deleted: true };
+export const uploadSigned: z.infer<typeof S.UploadSigned> = {
+  intentId: "upload-demo-1", token: "demo-token-not-a-real-link", expiresAt: inHours(1),
+  status: "awaiting_bytes", storage: "object_storage_uncommissioned_metadata_only",
+  note: "Synthetic example: demo mode accepts no file.",
+};
+export const uploadComplete: z.infer<typeof S.UploadComplete> = {
+  intentId: "upload-demo-1", status: "completed", assetId: "asset-demo-1", deduplicated: false,
+  storage: "metadata_only_object_storage_uncommissioned",
+};
+export const personalConnectors: z.infer<typeof S.PersonalConnectors> = {
+  connectors: [
+    { id: "personal_calendar", label: "Personal calendar", state: "not_connected", consentScope: "owner_personal_only", lastSyncedAt: null, businessDataMixed: false },
+    { id: "personal_inbox", label: "Personal inbox", state: "not_connected", consentScope: "owner_personal_only", lastSyncedAt: null, businessDataMixed: false },
+    { id: "personal_schedule", label: "Personal schedule", state: "not_connected", consentScope: "owner_personal_only", lastSyncedAt: null, businessDataMixed: false },
+  ],
+  quietHours: { start: "20:00", end: "06:00", source: "server_default_proactive_evaluator" },
+  honesty: "Synthetic data. No personal connector is commissioned; no personal data is read or synced.",
+};
+export const pushStatus: z.infer<typeof S.PushStatus> = {
+  registeredTokens: 0, sending: "uncommissioned_no_firebase_config",
+  closedAppAlerts: false, callLikeRinging: false,
+  note: "Synthetic data. Alerts while TRI is closed are not sent.",
+};
+
 /** Every fixture with the contract it must satisfy; the demo test parses each one. */
 export const fixtureChecks: [string, z.ZodType, unknown][] = [
   ["workspaces", S.WorkspaceList, workspaces], ["briefing.es", S.BriefingResponse, briefing.es], ["briefing.en", S.BriefingResponse, briefing.en],
@@ -639,4 +939,24 @@ export const fixtureChecks: [string, z.ZodType, unknown][] = [
   ["integrityJourneys", S.IntegrityJourneys, integrityJourneys],
   ["releaseGate", S.ReleaseGate, releaseGate],
   ["prospectDetail", S.ProspectDetail, prospectDetail("prospect-sample-2")], ["acquisitionRoles", S.AcquisitionRoles, acquisitionRoles], ["learningRecords", S.LearningRecords, learningRecords], ["showroomCatalog", S.ShowroomCatalog, showroomCatalog],
+  ["ideaCreated", S.IdeaCreated, ideaCreated], ["emergencyControl", S.EmergencyControl, emergencyControl],
+  ["memoryCorrection", S.MemoryCorrection, memoryCorrection], ["memoryForgotten", S.MemoryForgotten, memoryForgotten],
+  ["skillAutoBuild", S.SkillAutoBuild, skillAutoBuild], ["skillsEmergencyPaused", S.SkillsEmergencyPaused, skillsEmergencyPaused],
+  ["quantEmergency", S.QuantEmergency, quantEmergency],
+  ["pauseState", S.PauseState, pauseState], ["studioProjects", S.StudioProjects, studioProjects],
+  ["studioAssets", S.StudioAssets, studioAssets], ["studioEvaluations", S.StudioEvaluations, studioEvaluations],
+  ["studioAssetSignedDownload", S.StudioAssetSignedDownload, studioAssetSignedDownload],
+  ["kdpPackageSignedDownload", S.KdpPackageSignedDownload, kdpPackageSignedDownload],
+  ["kdpChecklist", S.KdpChecklist, kdpChecklist], ["ghlSyncRecords", S.GhlSyncRecords, ghlSyncRecords],
+  ["commerceOrders", S.CommerceOrders, commerceOrders], ["marketingCampaigns", S.MarketingCampaigns, marketingCampaigns],
+  ["marketingBrands", S.MarketingBrands, marketingBrands], ["youtubeShorts", S.YoutubeShorts, youtubeShorts],
+  ["youtubeStatus", S.YoutubeStatus, youtubeStatus], ["commerceCustomers", S.CommerceCustomers, commerceCustomers],
+  ["commerceFunnels", S.CommerceFunnels, commerceFunnels], ["storefront", S.Storefront, storefront],
+  ["calendarEvents", S.CalendarEvents, calendarEvents], ["calendarEventCreated", S.CalendarEventCreated, calendarEventCreated],
+  ["apexThreads", S.ApexThreads, apexThreads], ["apexThreadCreated", S.ApexThreadCreated, apexThreadCreated],
+  ["apexThreadDetail", S.ApexThreadDetail, apexThreadDetail],
+  ["apexThreadMessageCreated", S.ApexThreadMessageCreated, apexThreadMessageCreated],
+  ["apexThreadDeleted", S.ApexThreadDeleted, apexThreadDeleted], ["uploadSigned", S.UploadSigned, uploadSigned],
+  ["uploadComplete", S.UploadComplete, uploadComplete], ["personalConnectors", S.PersonalConnectors, personalConnectors],
+  ["pushStatus", S.PushStatus, pushStatus],
 ];

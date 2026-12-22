@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { ActionButton, EmptyLine, Group, Loadable, MISSION_LABEL, Pill, Row, Screen, Section, STEP_LABEL, T, Unavailable } from "@/components/tri";
+import { ActionButton, EmptyLine, Group, Loadable, MISSION_LABEL, Pill, Row, Screen, Section, STEP_LABEL, T } from "@/components/tri";
 import { useResource } from "@/lib/tri/useResource";
 import { shortHash } from "@/lib/tri/approvals";
 import { dateTime, money } from "@/lib/tri/format";
@@ -37,20 +37,62 @@ export default function MissionScreen() {
     (signal) => api.missionDetail(workspace!.workspace.id, id, { signal }),
   );
   if (!available) {
-    // BT-02 bound 2026-12-22: the server now lists and opens missions. Steps,
-    // agent, cost and inspection evidence are not in the reply yet.
+    // BT-02 bound 2026-12-22: detail carries steps, traces, agents, model cost and
+    // inspections. Steps are only jobs whose payload names this mission, and cost is
+    // model usage for this mission only; there is still no artifact hash (BT-02).
     return (
-      <Screen>
+      <Screen refreshing={serverMission.refreshing} onRefresh={serverMission.refresh}>
         <Section title="Mission detail" note="From the server (GET /v1/missions/detail).">
           <Loadable resource={serverMission} rows={2}>
-            {({ mission: m }) => (
-              <Group>
-                <Row title={m.objective} detail={tr("{priority} priority · created {when}", { priority: m.priority, when: dateTime(m.createdAt) })} status={m.status} last />
-              </Group>
+            {(detail) => (
+              <>
+                <Group>
+                  <Row title={detail.mission.objective} detail={tr("{priority} priority · created {when}", { priority: detail.mission.priority, when: dateTime(detail.mission.createdAt) })} status={detail.mission.status} last />
+                </Group>
+                <Section title="Steps">
+                  {detail.steps.length === 0 ? <EmptyLine text="No step is recorded for this mission yet." /> : (
+                    <Group>
+                      {detail.steps.map((step, index) => (
+                        <Row
+                          key={step.id} title={step.kind}
+                          detail={[step.agentId, step.lastError].filter(Boolean).join(" · ") || undefined}
+                          status={step.status} last={index === detail.steps.length - 1}
+                        />
+                      ))}
+                    </Group>
+                  )}
+                </Section>
+                <Section title="Agents">
+                  {detail.agents.length === 0 ? <EmptyLine text="No agent session is recorded for this mission yet." /> : (
+                    <Group>
+                      {detail.agents.map((agent, index) => (
+                        <Row key={agent.sessionId} title={agent.agentRole} status={agent.status} last={index === detail.agents.length - 1} />
+                      ))}
+                    </Group>
+                  )}
+                </Section>
+                <Section title="Result and proof">
+                  <Group>
+                    <Row title="Cost so far" value={detail.cost ? money(detail.cost.modelCostCents) : tr("Not reported")} detail={detail.cost?.basis} />
+                    <Row
+                      title="Independent inspection"
+                      value={detail.inspections.length === 0 ? tr("Not done") : tr(detail.inspections[0]!.passed ? "Passed" : "Did not pass")}
+                      detail={detail.inspections[0]?.evidenceSummary}
+                      last={detail.traces.length === 0}
+                    />
+                    {detail.traces.map((trace, index) => (
+                      <Row
+                        key={trace.id} title={trace.capabilityId}
+                        detail={tr("{agent} · {when}", { agent: trace.agentId, when: dateTime(trace.recordedAt) })}
+                        status={trace.status} last={index === detail.traces.length - 1}
+                      />
+                    ))}
+                  </Group>
+                </Section>
+              </>
             )}
           </Loadable>
         </Section>
-        <Unavailable ticket="BT-02" title="Steps and result" reason="The server reply does not include steps, agent, cost or inspection evidence yet, so they cannot be shown." />
       </Screen>
     );
   }

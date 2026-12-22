@@ -61,8 +61,8 @@ export default function AssetReviewScreen() {
     return (
       <Screen>
         <View className="gap-item">
-          <Unavailable ticket="BT-03" title="File review" reason="Finished files must come from the server as private links. No such link is available to this app yet." />
-          <Unavailable ticket="BT-04" title="Independent quality evidence" reason="A quality score is shown only when SENTINEL has inspected the actual file. No evaluation record is available, so no score is displayed." />
+          <Unavailable ticket="BT-03" title="File review" reason="Assets are listed in Studio and a signed token can be minted per asset, but the token is not the file: byte delivery needs commissioned object storage." />
+          <Unavailable ticket="BT-04" title="Independent quality evidence" reason="Evaluations are listed in Studio with pass, defects and evidence, but per-criterion scores are not stored, so no score is displayed." />
         </View>
       </Screen>
     );

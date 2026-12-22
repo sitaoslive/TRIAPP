@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { View } from "react-native";
 
-import { EmptyLine, Fact, Group, Loadable, Meter, Row, Scoped, Screen, Section, T, type Tone, Unavailable } from "@/components/tri";
+import { EmptyLine, Fact, Group, Loadable, Meter, Records, Row, Scoped, Screen, Section, T, type Tone } from "@/components/tri";
 import { departmentCoverage, type DepartmentState } from "@/lib/tri/departments";
 import { humanize, UNKNOWN } from "@/lib/tri/format";
 import { tr } from "@/lib/tri/i18n";
@@ -21,9 +21,12 @@ function Departments({ workspaceId }: { workspaceId: string }) {
   const { api } = useTri();
   const taste = useResource(`creative-taste:${workspaceId}`, (signal) => api.creativeTaste(workspaceId, { signal }));
   const teams = useResource("teams", (signal) => api.teams({ signal }));
+  const campaigns = useResource(`marketing-campaigns:${workspaceId}`, (signal) => api.marketingCampaigns(workspaceId, { signal }));
+  const brands = useResource(`marketing-brands:${workspaceId}`, (signal) => api.marketingBrands(workspaceId, { signal }));
+  const shorts = useResource(`youtube-shorts:${workspaceId}`, (signal) => api.youtubeShorts(workspaceId, { signal }));
 
   return (
-    <Screen refreshing={taste.refreshing} onRefresh={() => { taste.refresh(); teams.refresh(); }}>
+    <Screen refreshing={taste.refreshing} onRefresh={() => { taste.refresh(); teams.refresh(); campaigns.refresh(); brands.refresh(); shorts.refresh(); }}>
       <T variant="display" accessibilityRole="header">Departments</T>
       <T variant="caption" className="mt-inline">
         Each department against the TRIAPP server's own route list: what the server can show, and how much of it this app shows. Counted from the server contract, not estimated.
@@ -81,13 +84,32 @@ function Departments({ workspaceId }: { workspaceId: string }) {
         </Loadable>
       </Section>
 
-      <Section title="What the server still needs">
-        <Unavailable
-          ticket="BT-17"
-          title="Campaigns, brands and Shorts"
-          reason="Marketing campaigns and creative brands can be sent to the server but not read back, and YouTube has no Shorts format or channel results. The app cannot show what the server does not return."
-          next="Add read routes for campaigns, brands and YouTube results to the server."
-        />
+      <Section title="Campaigns" note="Marketing and creative campaigns read back from the server.">
+        <Loadable resource={campaigns} rows={2}>
+          {({ revenueCampaigns, creativeCampaigns }) => (
+            <>
+              <Records records={revenueCampaigns} empty="No marketing campaign is recorded yet." />
+              {creativeCampaigns.length > 0 ? <Records records={creativeCampaigns} empty="" /> : null}
+            </>
+          )}
+        </Loadable>
+      </Section>
+
+      <Section title="Brands">
+        <Loadable resource={brands} rows={2}>
+          {({ brands: list }) => <Records records={list} empty="No brand profile is recorded yet." />}
+        </Loadable>
+      </Section>
+
+      <Section title="Shorts" note="Scheduled Shorts. Channel results stay blocked until YouTube OAuth is commissioned (BT-09).">
+        <Loadable resource={shorts} rows={2}>
+          {({ shorts: list, honesty }) => (
+            <>
+              <Records records={list} empty="No Short is scheduled yet." />
+              <T variant="caption" className="mt-stack">{honesty}</T>
+            </>
+          )}
+        </Loadable>
       </Section>
     </Screen>
   );

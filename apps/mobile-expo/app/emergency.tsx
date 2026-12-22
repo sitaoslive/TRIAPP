@@ -51,6 +51,7 @@ function Emergency({ workspaceId, workspaceName }: { workspaceId: string; worksp
   const toast = useToast();
   const audit = useResource(`audit:${workspaceId}`, (signal) => api.auditLogs(workspaceId, { signal }));
   const state = useResource(`emergency-state:${workspaceId}`, (signal) => api.emergencyState(workspaceId, { signal }));
+  const pause = useResource(`pause-state:${workspaceId}`, (signal) => api.pauseState(workspaceId, { signal }));
   const [control, setControl] = useState<Control | null>(null);
   /**
    * The server's own answer is the first read-back. When it does not state the result, the audit log is read again:
@@ -73,7 +74,13 @@ function Emergency({ workspaceId, workspaceName }: { workspaceId: string; worksp
     else if (which === "quant_kill") await api.quantEmergency(workspaceId, "kill", reason);
     else if (which === "quant_resume") await api.quantEmergency(workspaceId, "resume", reason);
     else await api.skillsEmergencyPause(workspaceId, reason);
-    return "unknown";
+    // Trading and skills pauses read back now (BT-07): confirm from the server's own state.
+    try {
+      const now = await api.pauseState(workspaceId);
+      if (which === "quant_resume") return now.trading.halts.length === 0 ? "confirmed" : "mismatch";
+      if (which === "skills_pause") return now.skills.pausedCount > 0 ? "confirmed" : "mismatch";
+      return now.trading.halts.length > 0 ? "confirmed" : "mismatch";
+    } catch { return "unknown"; }
   });
 
   const ask = async (which: Control) => {
@@ -104,6 +111,7 @@ function Emergency({ workspaceId, workspaceName }: { workspaceId: string; worksp
     setControl(null);
     invalidate(`audit:${workspaceId}`);
     invalidate(`emergency-state:${workspaceId}`);
+    invalidate(`pause-state:${workspaceId}`);
     invalidate(`quant:${workspaceId}`);
   };
   const row = (which: Control, last?: boolean) => (
@@ -130,6 +138,23 @@ function Emergency({ workspaceId, workspaceName }: { workspaceId: string; worksp
                     last={index === controls.length - 1}
                   />
                 ))}
+              </Group>
+            )}
+          </Loadable>
+        </Section>
+
+        <Section title="Trading and skills" note="Live read-back from the server (GET /v1/controls/pause-state). Paper trading only.">
+          <Loadable resource={pause} rows={2}>
+            {({ trading, skills }) => (
+              <Group>
+                <Row
+                  title="Trading" detail={tr("Mode {mode}", { mode: humanize(trading.mode) })}
+                  status={trading.halts.length > 0 ? "paused" : "running"} tone={trading.halts.length > 0 ? "bad" : "good"}
+                />
+                <Row
+                  title="Skills" detail={skills.paused.map((skill) => skill.name).join(", ") || undefined}
+                  status={skills.pausedCount > 0 ? "paused" : "running"} tone={skills.pausedCount > 0 ? "bad" : "good"} last
+                />
               </Group>
             )}
           </Loadable>

@@ -8,7 +8,7 @@ import {
   MissionContractSchema,
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
-import { AuthorizationError, NotFoundError, PolicyBlockedError, ValidationError } from "../errors/app-error.js";
+import { AuthorizationError, NotFoundError, PolicyBlockedError, ServiceUnavailableError, ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
 import {
@@ -31,6 +31,7 @@ import {
   buildClearSessionCookie, buildSessionCookie, type AuthTokenService,
 } from "../modules/auth/token-service.js";
 import type { PushTokenService } from "../modules/push/push-token-service.js";
+import type { PhoneReadService } from "../modules/phone/phone-read-service.js";
 import { assertPlatformAdmin, verifyOwnerLogin } from "../modules/auth/platform.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
@@ -189,6 +190,7 @@ const EmergencyControlBodySchema = z
     scopeId: z.string().min(1),
     halted: z.boolean(),
     reason: z.string().min(1),
+    idempotencyKey: z.string().min(8).max(200).optional(),
   })
   .strict();
 
@@ -279,6 +281,7 @@ const CreateApprovalBodySchema = z
     estimatedCostCents: z.number().int().nonnegative().max(500).default(0),
     payload: z.unknown().optional(),
     ttlSeconds: z.number().int().min(300).max(604800).optional(),
+    businessId: z.string().min(1).optional(),
   })
   .strict();
 
@@ -288,6 +291,7 @@ const DecideApprovalBodySchema = z
     approvalId: z.string().min(1),
     decision: z.enum(["approved", "rejected"]),
     reason: z.string().min(1),
+    idempotencyKey: z.string().min(8).max(200).optional(),
   })
   .strict();
 
@@ -398,6 +402,8 @@ const JarvisCommandBodySchema = z
   .object({
     workspaceId: z.string().min(1),
     command: z.string().trim().min(1).max(2000),
+    idempotencyKey: z.string().min(8).max(200).optional(),
+    threadId: z.string().min(1).optional(),
     conversation: z.object({
       externalConsent: z.literal(true),
       language: z.enum(["en", "es"]),
@@ -1201,6 +1207,7 @@ export interface CoreRouteServices {
   unifiedCommercial: UnifiedCommercialOsService;
   designShowroom: DesignShowroomService;
   pushTokens: PushTokenService;
+  phone?: PhoneReadService;
   wealthExpansion: WealthAndExpansionService;
   /** Partition D (optional injection; in-memory fail-closed defaults otherwise). */
   revenueEngine?: DigitalRevenueEngine;
@@ -1259,6 +1266,27 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     throw new PolicyBlockedError(
       `Action "${params.actionType}" requires a consumable owner approval (approvalId)`,
       "APPROVAL_REQUIRED", 403);
+  };
+
+  const phoneService = (): PhoneReadService => {
+    if (!services.phone) {
+      throw new ServiceUnavailableError("Phone read service is not commissioned in this deployment");
+    }
+    return services.phone;
+  };
+  const withPhoneIdempotency = async <T,>(
+    ctx: { req: { headers: Record<string, string | string[] | undefined> } },
+    workspaceId: string, route: string,
+    body: { idempotencyKey?: string | undefined },
+    run: () => Promise<{ status: number; body: T }>,
+  ): Promise<{ status: number; body: T; replayed: boolean }> => {
+    const header = ctx.req.headers["idempotency-key"];
+    const key = body.idempotencyKey ?? (typeof header === "string" ? header : undefined);
+    if (!services.phone || !key) {
+      const out = await run();
+      return { ...out, replayed: false };
+    }
+    return services.phone.idempotent({ workspaceId, route, key, requestBody: body, run });
   };
   // ---------------------------------------------------------------------
   // Partition D: Digital Revenue Engine + TRINITY QUANT integration.
@@ -3295,6 +3323,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(EmergencyControlBodySchema, await readJsonBody(ctx.req));
+        const out = await withPhoneIdempotency(ctx, body.workspaceId, "POST /v1/controls/emergency", body, async () => {
         // C-001: global/provider/agent/project scopes are platform-admin
         // only. A workspace owner may halt only their own workspace scope.
         if (body.scopeType === "workspace") {
@@ -3324,7 +3353,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           outcome: "allowed",
           metadata: { reason: body.reason },
         });
-        sendJson(ctx.res, 200, { control });
+        return { status: 200, body: { control } };
+        });
+        sendJson(ctx.res, out.status, out.body);
       },
     },
     {
@@ -3380,7 +3411,334 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           missionId,
           actorUserId: principal.userId,
         });
-        sendJson(ctx.res, 200, { mission });
+        const extras = services.phone
+          ? await services.phone.missionExtras({ workspaceId, missionId, actorUserId: principal.userId })
+          : { steps: [], traces: [], agents: [], cost: null, inspections: [] };
+        sendJson(ctx.res, 200, { mission, ...extras });
+      },
+    },
+    // ---- Frontend completion phone slice (BT-01..BT-21) ----
+    {
+      method: "GET",
+      path: "/v1/controls/pause-state",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const scopes = [
+          { scopeType: "workspace" as const, scopeId: workspaceId },
+          { scopeType: "global_autonomous_missions" as const, scopeId: "global" },
+          { scopeType: "global_paid_execution" as const, scopeId: "global" },
+          { scopeType: "global_external_comms" as const, scopeId: "global" },
+        ];
+        const controls = [];
+        for (const scope of scopes) {
+          controls.push(await services.emergency.getControlState(scope.scopeType, scope.scopeId));
+        }
+        const pausedSkills = services.phone
+          ? await services.phone.pausedSkills({ workspaceId, actorUserId: principal.userId })
+          : [];
+        sendJson(ctx.res, 200, {
+          controls,
+          halted: controls.some((c) => c.halted),
+          trading: { mode: quant.mode(), liveEnabled: quant.liveEnabled(), halts: quant.emergency.list() },
+          skills: { paused: pausedSkills, pausedCount: pausedSkills.length },
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/studio/projects",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, { projects: await phoneService().studioProjects({ workspaceId, actorUserId: principal.userId }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/studio/assets",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().studioAssets({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/studio/evaluations",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, { evaluations: await phoneService().studioEvaluations({ workspaceId, actorUserId: principal.userId }) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/studio/assets/signed-download",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), assetId: z.string().min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 200, await phoneService().signedDownload({
+          workspaceId: body.workspaceId, actorUserId: principal.userId, assetId: body.assetId,
+        }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/packages/signed-download",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), projectId: z.string().min(1),
+          fileRole: z.string().min(1).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 200, await phoneService().signedDownload({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          kdpProjectId: body.projectId, ...(body.fileRole ? { fileRole: body.fileRole } : {}),
+        }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/kdp/checklist",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), projectId: z.string().min(1),
+          step: z.string().min(1), done: z.boolean(),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 200, await phoneService().updateKdpChecklist({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          projectId: body.projectId, step: body.step, done: body.done,
+        }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ghl/sync-records",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().ghlSyncRecords({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/commerce/orders",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, { orders: await phoneService().orders({ workspaceId, actorUserId: principal.userId }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/marketing/campaigns",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().marketingCampaigns({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/marketing/brands",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, { brands: await phoneService().marketingBrands({ workspaceId, actorUserId: principal.userId }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/youtube/shorts",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().youtubeShorts({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/youtube/status",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().youtubeStatus({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/commerce/customers",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, { customers: await phoneService().customers({ workspaceId, actorUserId: principal.userId }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/commerce/funnels",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, { funnels: await phoneService().funnels({ workspaceId, actorUserId: principal.userId }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/products/storefront",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().storefront({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/calendar/events",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().listCalendar({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/calendar/events",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), title: z.string().min(1).max(300),
+          startsAt: z.string().min(1), endsAt: z.string().min(1).optional(),
+          timezone: z.string().min(1).optional(),
+          reminderMinutesBefore: z.number().int().min(0).max(10080).optional(),
+          idempotencyKey: z.string().min(8).max(200).optional(),
+        }).strict(), await readJsonBody(ctx.req));
+        const out = await withPhoneIdempotency(ctx, body.workspaceId, "POST /v1/calendar/events", body, async () => ({
+          status: 201,
+          body: { event: await phoneService().createCalendarEvent({
+            workspaceId: body.workspaceId, actorUserId: principal.userId, title: body.title,
+            startsAt: body.startsAt,
+            ...(body.endsAt ? { endsAt: body.endsAt } : {}),
+            ...(body.timezone ? { timezone: body.timezone } : {}),
+            ...(body.reminderMinutesBefore !== undefined ? { reminderMinutesBefore: body.reminderMinutesBefore } : {}),
+          }) },
+        }));
+        sendJson(ctx.res, out.status, out.body);
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/apex/threads",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, { threads: await phoneService().listThreads({ workspaceId, actorUserId: principal.userId }) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/apex/threads",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), title: z.string().max(300).default("APEX"),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 201, { thread: await phoneService().createThread({
+          workspaceId: body.workspaceId, actorUserId: principal.userId, title: body.title,
+        }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/apex/threads/detail",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const threadId = requireQueryParam(ctx.url, "threadId");
+        sendJson(ctx.res, 200, await phoneService().threadDetail({
+          workspaceId, actorUserId: principal.userId, threadId,
+        }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/apex/threads/messages",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), threadId: z.string().min(1),
+          content: z.string().min(1).max(8000),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 201, { message: await phoneService().appendThreadMessage({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          threadId: body.threadId, role: "owner", content: body.content,
+        }) });
+      },
+    },
+    {
+      method: "DELETE",
+      path: "/v1/apex/threads",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), threadId: z.string().min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 200, await phoneService().deleteThread({
+          workspaceId: body.workspaceId, actorUserId: principal.userId, threadId: body.threadId,
+        }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/uploads/signed",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), filename: z.string().min(1).max(300),
+          mimeType: z.string().min(1).max(200), byteSize: z.number().int().min(0),
+          sha256: z.string().min(64).max(64), purpose: z.string().min(1).max(200),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 201, await phoneService().createUploadIntent({
+          workspaceId: body.workspaceId, actorUserId: principal.userId, filename: body.filename,
+          mimeType: body.mimeType, byteSize: body.byteSize, sha256: body.sha256, purpose: body.purpose,
+        }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/uploads/complete",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1), intentId: z.string().min(1),
+          token: z.string().min(1), sha256: z.string().min(64).max(64),
+        }).strict(), await readJsonBody(ctx.req));
+        sendJson(ctx.res, 200, await phoneService().completeUpload({
+          workspaceId: body.workspaceId, actorUserId: principal.userId,
+          intentId: body.intentId, token: body.token, sha256: body.sha256,
+        }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/personal/connectors",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        sendJson(ctx.res, 200, await phoneService().personalConnectors({ workspaceId, actorUserId: principal.userId }));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/devices/push-status",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res, 200, await phoneService().pushStatus({ actorUserId: principal.userId }));
       },
     },
     {
@@ -3626,6 +3984,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           estimatedCostCents: body.estimatedCostCents,
           ...(body.payload !== undefined ? { payload: body.payload } : {}),
           ...(body.ttlSeconds !== undefined ? { ttlSeconds: body.ttlSeconds } : {}),
+          ...(body.businessId !== undefined ? { businessId: body.businessId } : {}),
         });
         sendJson(ctx.res, 201, { approval });
       },
@@ -3636,6 +3995,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(DecideApprovalBodySchema, await readJsonBody(ctx.req));
+        const out = await withPhoneIdempotency(ctx, body.workspaceId, "POST /v1/approvals/decide", body, async () => {
         const approval = await services.governance.decideApproval({
           workspaceId: body.workspaceId,
           approvalId: body.approvalId,
@@ -3643,7 +4003,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           decision: body.decision,
           reason: body.reason,
         });
-        sendJson(ctx.res, 200, { approval });
+        return { status: 200, body: { approval } };
+        });
+        sendJson(ctx.res, out.status, out.body);
       },
     },
     {
@@ -4110,6 +4472,25 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const body = parseBody(JarvisCommandBodySchema, await readJsonBody(ctx.req));
+        const out = await withPhoneIdempotency(ctx, body.workspaceId, "POST /v1/jarvis/command", body, async () => {
+        const finish = async (result: Record<string, unknown>) => {
+          const data = (result.data ?? {}) as Record<string, unknown>;
+          const missionId = typeof data.missionId === "string" ? data.missionId : null;
+          if (body.threadId && services.phone) {
+            await services.phone.appendThreadMessage({
+              workspaceId: body.workspaceId, actorUserId: principal.userId, threadId: body.threadId,
+              role: "owner", content: body.command, missionId,
+            });
+            await services.phone.appendThreadMessage({
+              workspaceId: body.workspaceId, actorUserId: principal.userId, threadId: body.threadId,
+              role: "apex", content: String(result.summary ?? ""), missionId,
+            });
+          }
+          return { status: 200, body: { result: {
+            ...result, missionId, threadId: body.threadId ?? null,
+            stream: { path: "/v1/events/stream", workspaceId: body.workspaceId, spokenReply: "not_streamed_turn_based_voice" },
+          } } };
+        };
         // Explicit advisory mode: never dispatch model output to tools or mutate state.
         // Only the owner can authorize sending the supplied text to a verified-free model.
         if (body.conversation) {
@@ -4128,7 +4509,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               "Suggest next steps and distinguish assumptions from verified facts. " +
               JSON.stringify({ history: body.conversation.history, request: body.command }),
           });
-          sendJson(ctx.res, 200, { result: {
+          return finish({
             intent: "ADVISORY_CONVERSATION",
             language: body.conversation.language,
             workspaceId: body.workspaceId,
@@ -4136,8 +4517,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             summary: answer.text,
             data: { provider: answer.provider, modelId: answer.modelId,
               actualCostCents: answer.actualCostCents, correlationId: answer.correlationId },
-          } });
-          return;
+          });
         }
         // Partition D: revenue/quant intents resolve deterministically to
         // the revenue engine / quant service before general JARVIS routing.
@@ -4147,15 +4527,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           command: body.command,
         });
         if (rqResult) {
-          sendJson(ctx.res, 200, { result: rqResult });
-          return;
+          return finish(rqResult as unknown as Record<string, unknown>);
         }
         const result = await services.jarvis.execute({
           workspaceId: body.workspaceId,
           actorUserId: principal.userId,
           command: body.command,
         });
-        sendJson(ctx.res, 200, { result });
+        return finish(result as unknown as Record<string, unknown>);
+        });
+        sendJson(ctx.res, out.status, out.body);
       },
     },
     {

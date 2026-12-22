@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-22T19:58:21.797Z",
-  "headSha": "7147b4a",
+  "generatedAt": "2026-12-22T20:17:05.617Z",
+  "headSha": "f4c59d1",
   "totals": {
-    "exportedSymbols": 893,
-    "httpRoutes": 346,
+    "exportedSymbols": 898,
+    "httpRoutes": 373,
     "duplicateRoutes": 0,
-    "databaseTables": 119,
+    "databaseTables": 124,
     "registeredUiActions": 128
   },
   "routes": [
@@ -380,6 +380,114 @@
     {
       "method": "GET",
       "path": "/v1/missions/detail"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/controls/pause-state"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/studio/projects"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/studio/assets"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/studio/evaluations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/studio/assets/signed-download"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/packages/signed-download"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/kdp/checklist"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ghl/sync-records"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/orders"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/marketing/campaigns"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/marketing/brands"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/youtube/shorts"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/youtube/status"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/customers"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/funnels"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/products/storefront"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/calendar/events"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/calendar/events"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apex/threads"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apex/threads"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/apex/threads/detail"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/apex/threads/messages"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/apex/threads"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/uploads/signed"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/uploads/complete"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/personal/connectors"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/devices/push-status"
     },
     {
       "method": "POST",
@@ -1513,7 +1621,12 @@
     "quant_orders",
     "quant_positions",
     "quant_risk_events",
-    "quant_market_snapshots"
+    "quant_market_snapshots",
+    "calendar_events",
+    "apex_threads",
+    "apex_thread_messages",
+    "phone_idempotency_keys",
+    "phone_upload_intents"
   ],
   "uiActions": [
     "TRI_LEARNING",
@@ -3660,6 +3773,13 @@
       "file": "apps/api/src/modules/nexus/worker-runtime.ts",
       "kind": "function",
       "symbol": "buildNexusHandlers",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/phone/phone-read-service.ts",
+      "kind": "class",
+      "symbol": "PhoneReadService",
       "classification": "verified"
     },
     {
@@ -6054,6 +6174,34 @@
       "file": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
       "kind": "class",
       "symbol": "PortfolioAutonomyEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "kind": "function",
+      "symbol": "scoreVenture",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "kind": "function",
+      "symbol": "creativeRubric",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "kind": "function",
+      "symbol": "validateMetric",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "kind": "function",
+      "symbol": "milestoneStatus",
       "classification": "verified"
     },
     {
