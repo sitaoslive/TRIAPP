@@ -1,6 +1,6 @@
 # Certification Summary (GENERATED — do not hand-edit)
 
-Generated: 2026-12-22T18:23:35.078Z · gitSha: e93ba93fce47021400d721d6af799d5134870c79 · version: 0.1.0
+Generated: 2026-12-22T18:34:32.939Z · gitSha: ee4f914e1887fa0e0741b28f03c90d47a38f5c93 · version: 0.1.0
 Regenerate: `node scripts/docs-truth.mjs --write`
 
 | Metric | Count (from code) |
@@ -12,7 +12,7 @@ Regenerate: `node scripts/docs-truth.mjs --write`
 | API vitest files | 109 |
 | Web vitest files | 6 |
 | Contracts vitest files | 2 |
-| Android JVM unit-test files | 3 |
+| Android JVM unit-test files | 4 |
 | Env manifest variables | 172 |
 
 ## Honest gates (not certified here)

@@ -67,3 +67,19 @@ Implements Directive Sections 57–60:
   the existing Kotlin/Compose patterns and is type-consistent by inspection;
   compilation remains gated by CI job `android-integrity` and physical
   Samsung acceptance remains BLOCKED (not emulator, not static checks).
+
+## Android acceptance (2026-12-22)
+
+The independent Android workflow runs debug APK compilation, JVM tests, lint and
+API 35 emulator instrumentation. Install the debug APK artifact only after
+build success; this is not production signed. The emulator checks locked launch
+and stable navigation; it does not certify live credentials, voice recognition,
+biometrics, Firebase, payments or a physical Samsung.
+
+Build with Gradle 8.9, JDK 17, API 35. The API origin is build-time
+`-PTRI_API_BASE_URL=https://your-authorized-api.example.com` (default
+`https://trinityai.studio`); do not supply credentials in the URL. Owner
+workspaces are discovered from the authenticated backend. Voice recognition
+uses the Android speech activity and requires a separate send action.
+Automatic offline mutation replay is disabled until server-side idempotency is
+durable. No live writes or financial actions are part of CI.
