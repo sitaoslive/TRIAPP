@@ -17,6 +17,7 @@ import {
   spineWidthPerPageIn,
   trimClass,
 } from "../src/modules/revenue-engine/index.js";
+import { buildKdpCoverPdf, buildKdpInteriorPdf } from "./kdp-pdf-fixtures.js";
 
 const WS = "ws-1";
 const clock = fixedClock("2026-12-20T12:00:00Z");
@@ -235,12 +236,24 @@ describe("book pipeline state machine", () => {
     advance("financial-1"); // -> approval
     advance("owner-approval-1"); // -> package
     expect(() => advance("package-1")).toThrow(/publishing package/);
+    // P0-08: package requires actual verified bytes matching the book spec
+    // (default 8.5x11 trim, 40 illustrations single-sided => 84 pages).
+    const specs = resolveBookSpecs();
+    const preflight = runPrintPreflight(specs);
+    const interiorBytes = buildKdpInteriorPdf(specs, preflight);
+    const coverBytes = buildKdpCoverPdf(preflight);
     const manifest = kdp.generatePublishingPackage({
       workspaceId: WS,
       projectId: book.id,
       files: [
-        { role: "interior_pdf", sha256: sha256Hex("interior"), filename: "interior.pdf" },
-        { role: "cover_pdf", sha256: sha256Hex("cover"), filename: "cover.pdf" },
+        {
+          role: "interior_pdf", filename: "interior.pdf",
+          bytes: interiorBytes, sha256: sha256Hex(interiorBytes),
+        },
+        {
+          role: "cover_pdf", filename: "cover.pdf",
+          bytes: coverBytes, sha256: sha256Hex(coverBytes),
+        },
       ],
     });
     expect(manifest.mode).toBe("manual_required");

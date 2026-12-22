@@ -26,6 +26,38 @@ import {
  */
 export type StripeMode = "test" | "live" | "unconfigured";
 
+/**
+ * P0-05 ambiguous outcome: the checkout-session POST may or may not have
+ * been processed by Stripe (network failure / 5xx / idempotency-in-progress
+ * after retries). Callers must NOT blind-retry with a new idempotency key;
+ * reconcile first (same key replay is Stripe-idempotent, or read back the
+ * session / await the signed webhook) before any new charge attempt.
+ */
+export class StripeAmbiguousOutcomeError extends AppError {
+  public readonly ambiguous = true;
+  public readonly reconciliationRequired = true;
+  public readonly idempotencyKey: string;
+  public readonly clientReferenceId: string;
+  public constructor(input: { idempotencyKey: string; clientReferenceId: string; cause: unknown }) {
+    super({
+      code: "SERVICE_UNAVAILABLE",
+      statusCode: 502,
+      message:
+        "Stripe checkout outcome unknown (ambiguous): do not blind-retry; reconcile via readback/signed webhook or replay with the SAME idempotency key",
+      details: {
+        ambiguous: true,
+        reconciliationRequired: true,
+        retryPolicy: "never_blind_retry_new_key_readback_first",
+        idempotencyKey: input.idempotencyKey,
+        clientReferenceId: input.clientReferenceId,
+      },
+      cause: input.cause,
+    });
+    this.idempotencyKey = input.idempotencyKey;
+    this.clientReferenceId = input.clientReferenceId;
+  }
+}
+
 export interface StripeCheckoutConfig {
   baseUrl?: string;
   secretKey?: string;
@@ -183,7 +215,9 @@ export class StripeCheckoutAdapter {
       input.idempotencyKey ??
       deriveIdempotencyKey(["stripe.checkout", mode, clientReferenceId, form.toString()]);
 
-    const res = await resilientFetch(
+    let res: Response;
+    try {
+      res = await resilientFetch(
       `${this.baseUrl}/checkout/sessions`,
       {
         method: "POST",
@@ -206,7 +240,21 @@ export class StripeCheckoutAdapter {
         ...(this.cfg.sleepImpl ? { sleepImpl: this.cfg.sleepImpl } : {}),
         ...(this.cfg.onCostAttribution ? { onCostAttribution: this.cfg.onCostAttribution } : {}),
       },
-    );
+      );
+    } catch (err) {
+      // Definite rejections (4xx validation/auth, except 409
+      // idempotency-in-progress and 429) mean Stripe did not create a
+      // session. Everything else is ambiguous: the session may exist.
+      const httpStatus =
+        err instanceof AppError && typeof err.details?.httpStatus === "number"
+          ? err.details.httpStatus
+          : undefined;
+      const definite =
+        httpStatus !== undefined && httpStatus >= 400 && httpStatus < 500 &&
+        httpStatus !== 409 && httpStatus !== 429;
+      if (definite) throw err;
+      throw new StripeAmbiguousOutcomeError({ idempotencyKey, clientReferenceId, cause: err });
+    }
     const payload = (await res.json()) as { id?: string; url?: string; expires_at?: number; livemode?: boolean };
     if (!payload.id || !payload.url) {
       throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "Stripe returned malformed checkout session payload" });
@@ -242,6 +290,48 @@ export class StripeCheckoutAdapter {
     return {
       sessionId: p.id, status: p.status, paymentStatus: p.payment_status,
       clientReferenceId: p.client_reference_id, amountTotalCents: p.amount_total, currency: p.currency,
+    };
+  }
+
+  /**
+   * P0-05 readback reconciliation for an ambiguous/unknown checkout
+   * outcome. Entitlement-eligible ONLY when Stripe confirms a complete,
+   * paid session for the exact expected reference, amount and currency.
+   * Any other state grants nothing and is classified, never retried blind.
+   */
+  public async reconcileCheckoutSession(
+    sessionId: string,
+    expected: { clientReferenceId: string; amountTotalCents: number; currency: string },
+  ): Promise<{
+    state: "captured" | "pending" | "expired" | "mismatch";
+    entitlementEligible: boolean;
+    reasons: string[];
+    session: Awaited<ReturnType<StripeCheckoutAdapter["retrieveCheckoutSession"]>>;
+  }> {
+    const session = await this.retrieveCheckoutSession(sessionId);
+    const reasons: string[] = [];
+    if (session.clientReferenceId !== expected.clientReferenceId) {
+      reasons.push("client_reference_id mismatch");
+    }
+    if (session.amountTotalCents !== expected.amountTotalCents) {
+      reasons.push("amount_total mismatch");
+    }
+    if ((session.currency ?? "").toLowerCase() !== expected.currency.trim().toLowerCase()) {
+      reasons.push("currency mismatch");
+    }
+    if (reasons.length > 0) {
+      return { state: "mismatch", entitlementEligible: false, reasons, session };
+    }
+    if (session.status === "expired") {
+      return { state: "expired", entitlementEligible: false, reasons: ["session expired unpaid"], session };
+    }
+    if (session.status === "complete" && session.paymentStatus === "paid") {
+      return { state: "captured", entitlementEligible: true, reasons: [], session };
+    }
+    return {
+      state: "pending", entitlementEligible: false,
+      reasons: [`status=${session.status ?? "unknown"} payment_status=${session.paymentStatus ?? "unknown"} not captured`],
+      session,
     };
   }
 }

@@ -944,6 +944,30 @@ and outbound remain disabled. Route /v1/ventures/license-decisions
 exposes signed records. Credential storage + e2e3b2b rotation still
 pending owner-side. Revenue USD 0; production NO-GO.
 
+## 2026-12-22 — OMNI Master Audit blueprint closure (sandbox verified)
+Branch trinity-omni/blueprint-closure-20261222 from main 9d577e9.
+Owner: "fix all of this on triapp github repo" + checkout-as-is
+authorization, merge only if CI green. Code-fixable remainder of
+TRIAPP_OMNI_Master_Audit_and_Autonomous_Revenue_Blueprint:
+P0-05 payments exact-amount/status/currency, cumulative refund/dispute,
+ambiguous reconciliation, webhook payload-mismatch rejection, Stripe
+signature hardening; P0-06 aggregate prepaid drawdown +
+executeWithBudgetReservation (reserve-before-call, ambiguous holds);
+P0-07 durable creative store (fail-closed default), video byte
+checksum, §10.2 independent rubric 92/97 + critical defects,
+evaluator!=producer; P0-08 KDP actual-bytes PDF preflight
+(kdp-byte-preflight-v1), metadata-only packages rejected, route
+accepts contentBase64; P0-10 registry audit (9 skills fail-closed,
+no capability approval registry yet), halt on submit/scheduler/
+workflow/worker, external-mutation retry requires reconciliation;
+P1-14 brand tokens; P1-15 unit-economics; §18 generated route
+manifest/OpenAPI (325 routes) + typed client fail-closed;
+§22 traceability 49 rows + P0-01..P1-15, §23 release record,
+old-PR semantic review (close nothing), stale counts reconciled
+(325 routes/119 tables/29 migrations/172 env vars).
+NOT claimed: P0-01 secret rotation, P0-03 (#33) / P0-02+P0-09 (#35)
+in flight elsewhere, staging/live credentials, S24 Samsung,
+S25 live roundtrip. Revenue USD 0; production NO-GO; autoDeploy false.
 ## 2026-12-22 — Contabo staging restricted SSH verification
 
 - Status: `SANDBOX_VERIFIED_CODE_ONLY`; remote verification pending.

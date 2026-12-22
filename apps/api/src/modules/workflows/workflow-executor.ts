@@ -101,6 +101,25 @@ export async function enqueueDueSchedules(params: {
 }): Promise<{ enqueued: string[]; blocked: Array<{ scheduleKey: string; reason: string }>; due: string[] }> {
   const now = params.now ?? new Date();
   const due = dueSchedules(now);
+  // P0-10: scheduler path honours the same halt controls as direct API
+  // submission and background worker execution (via NexusOrchestrator's
+  // reused EmergencyControlsService). Halted due schedules are reported
+  // blocked, never enqueued and never fake-executed.
+  try {
+    await params.nexus.assertExecutionNotHalted(params.workspaceId);
+  } catch (error) {
+    if ((error as { code?: string }).code === "EMERGENCY_HALT_ACTIVE") {
+      return {
+        enqueued: [],
+        blocked: due.map((schedule) => ({
+          scheduleKey: schedule.scheduleKey,
+          reason: error instanceof Error ? error.message : "emergency halt active",
+        })),
+        due: due.map((schedule) => schedule.scheduleKey),
+      };
+    }
+    throw error;
+  }
   const occurrence = now.toISOString().slice(0, 16);
   const enqueued: string[] = [];
   const blocked: Array<{ scheduleKey: string; reason: string }> = [];
@@ -164,6 +183,8 @@ export async function executeWorkflow(params: {
       `Workflow ${params.workflowId} blocked: ${BLOCKED_REASONS[params.workflowId] ?? "no registered handler"}`,
       "TRANSPORT_UNCONFIGURED", 503);
   }
+  // P0-10 halt gate before any approval is consumed or job is enqueued.
+  await params.nexus.assertExecutionNotHalted(params.workspaceId);
   if (definition?.requiresOwnerApproval) {
     if (params.approvalId && params.governance) {
       await params.governance.consumeApprovalForExecution({

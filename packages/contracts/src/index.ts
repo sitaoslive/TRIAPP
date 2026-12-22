@@ -245,3 +245,4 @@ export const HermesDispatchRecordSchema = z.object({
 export type HermesDispatchRecord = z.infer<typeof HermesDispatchRecordSchema>;
 
 export * from "./domain.js";
+export * from "./route-manifest.js";

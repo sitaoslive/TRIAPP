@@ -5,6 +5,10 @@ import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
+import {
+  resolveBookSpecs, runPrintPreflight, sha256Hex,
+} from "../src/modules/revenue-engine/index.js";
+import { buildKdpCoverPdf, buildKdpInteriorPdf } from "./kdp-pdf-fixtures.js";
 
 /**
  * Partition D integration: /v1/revenue/* + /v1/quant/* routes, approval
@@ -204,10 +208,31 @@ describe("Partition D: revenue + quant routes", () => {
       declaration: { text: "none", images: "ai_generated", translations: "none", tools: ["test-image-tool"] },
     });
     expect((disclosure.json.disclosure as { disclosureRequired: boolean }).disclosureRequired).toBe(true);
+    // P0-08: package endpoint requires actual bytes (contentBase64)
+    // matching the project spec (40 illustrations => 84 pages, 8.5x11).
+    const kdpSpecs = resolveBookSpecs({ illustrationCount: 40 });
+    const kdpPreflight = runPrintPreflight(kdpSpecs);
+    const interiorBytes = buildKdpInteriorPdf(kdpSpecs, kdpPreflight);
+    const coverBytes = buildKdpCoverPdf(kdpPreflight);
     const files = [
-      { role: "interior_pdf", sha256: "a".repeat(64), filename: "interior.pdf" },
-      { role: "cover_pdf", sha256: "b".repeat(64), filename: "cover.pdf" },
+      {
+        role: "interior_pdf", filename: "interior.pdf",
+        sha256: sha256Hex(interiorBytes),
+        contentBase64: interiorBytes.toString("base64"),
+      },
+      {
+        role: "cover_pdf", filename: "cover.pdf",
+        sha256: sha256Hex(coverBytes),
+        contentBase64: coverBytes.toString("base64"),
+      },
     ];
+    // Metadata-only (hash without bytes) fails closed with a clear error.
+    const metadataOnly = await req("POST", "/v1/revenue/kdp/projects/package", owner, {
+      workspaceId, projectId,
+      files: files.map(({ contentBase64: _bytes, ...rest }) => rest),
+    });
+    expect(metadataOnly.status).toBe(400);
+    expect(JSON.stringify(metadataOnly.json)).toMatch(/metadata-only/);
     expect((await req("POST", "/v1/revenue/kdp/projects/package", admin, {
       workspaceId, projectId, files,
     })).status).toBe(403);

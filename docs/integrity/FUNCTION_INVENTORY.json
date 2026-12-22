@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T15:30:36.094Z",
-  "headSha": "dd2a9d1",
+  "generatedAt": "2026-12-22T16:33:13.607Z",
+  "headSha": "1593369",
   "totals": {
-    "exportedSymbols": 744,
+    "exportedSymbols": 770,
     "httpRoutes": 325,
     "duplicateRoutes": 0,
     "databaseTables": 119,
@@ -1516,6 +1516,20 @@
   "symbols": [
     {
       "language": "typescript",
+      "file": "packages/contracts/src/route-manifest.ts",
+      "kind": "class",
+      "symbol": "UnknownRouteError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "packages/contracts/src/route-manifest.ts",
+      "kind": "function",
+      "symbol": "createRouteClient",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/app.ts",
       "kind": "function",
       "symbol": "buildApiApplication",
@@ -1985,9 +1999,79 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "kind": "function",
+      "symbol": "parseSkillManifestYaml",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "kind": "function",
+      "symbol": "auditRegistryIntegrity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "kind": "function",
+      "symbol": "buildDefaultRegistryAudit",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "kind": "function",
+      "symbol": "normalizeHexColor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "kind": "function",
+      "symbol": "validateBrandUsage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/cinema/cinema-service.ts",
       "kind": "class",
       "symbol": "CinemaService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-qa.ts",
+      "kind": "function",
+      "symbol": "evaluateCreativeQa",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-store.ts",
+      "kind": "class",
+      "symbol": "FileCreativeProjectStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-store.ts",
+      "kind": "class",
+      "symbol": "InMemoryCreativeProjectStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-store.ts",
+      "kind": "function",
+      "symbol": "mapAsTestDoubleStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-store.ts",
+      "kind": "class",
+      "symbol": "UnconfiguredCreativeProjectStore",
       "classification": "verified"
     },
     {
@@ -2086,6 +2170,13 @@
       "file": "apps/api/src/modules/events/outbox-service.ts",
       "kind": "class",
       "symbol": "EventOutboxService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/financial/financial-governor.ts",
+      "kind": "function",
+      "symbol": "isAmbiguousProviderOutcome",
       "classification": "verified"
     },
     {
@@ -2931,6 +3022,13 @@
     {
       "language": "typescript",
       "file": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "kind": "class",
+      "symbol": "StripeAmbiguousOutcomeError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/integrations/stripe-checkout.ts",
       "kind": "function",
       "symbol": "stripeModeFromKey",
       "classification": "verified"
@@ -3143,6 +3241,27 @@
       "file": "apps/api/src/modules/nexus/worker-runtime.ts",
       "kind": "class",
       "symbol": "BlockedJobError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "kind": "function",
+      "symbol": "isExternalMutationPayload",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "kind": "function",
+      "symbol": "externalMutationReconciliationState",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "kind": "function",
+      "symbol": "requiresReconciliationBeforeRetry",
       "classification": "verified"
     },
     {
@@ -4974,6 +5093,20 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
+      "kind": "function",
+      "symbol": "verifyKdpPdf",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
+      "kind": "function",
+      "symbol": "verifyKdpEpub",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
       "kind": "function",
       "symbol": "parseCsv",
@@ -5236,6 +5369,55 @@
       "file": "apps/api/src/modules/revenue-engine/types.ts",
       "kind": "function",
       "symbol": "cloneRecord",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "kind": "function",
+      "symbol": "contributionPerUnit",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "kind": "function",
+      "symbol": "breakEvenUnits",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "kind": "function",
+      "symbol": "requiredUnitsForTargetNet",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "kind": "function",
+      "symbol": "monthlyEconomics",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "kind": "function",
+      "symbol": "paybackMonths",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "kind": "function",
+      "symbol": "funnelAlgebra",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "kind": "function",
+      "symbol": "evaluateStopLoss",
       "classification": "verified"
     },
     {

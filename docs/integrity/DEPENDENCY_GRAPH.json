@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T15:30:36.094Z",
-  "headSha": "dd2a9d1",
-  "nodeCount": 174,
-  "edgeCount": 634,
+  "generatedAt": "2026-12-22T16:33:13.607Z",
+  "headSha": "1593369",
+  "nodeCount": 181,
+  "edgeCount": 655,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -33,7 +33,11 @@
     "apps/api/src/modules/auth/platform.ts",
     "apps/api/src/modules/auth/token-service.ts",
     "apps/api/src/modules/capabilities/capability-store.ts",
+    "apps/api/src/modules/capabilities/registry-audit.ts",
+    "apps/api/src/modules/cinema/brand-tokens.ts",
     "apps/api/src/modules/cinema/cinema-service.ts",
+    "apps/api/src/modules/cinema/creative-qa.ts",
+    "apps/api/src/modules/cinema/creative-store.ts",
     "apps/api/src/modules/cinema/creative-studio.ts",
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
@@ -122,6 +126,7 @@
     "apps/api/src/modules/revenue-engine/digital-products.ts",
     "apps/api/src/modules/revenue-engine/index.ts",
     "apps/api/src/modules/revenue-engine/ip-assets.ts",
+    "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
     "apps/api/src/modules/revenue-engine/kdp-reports.ts",
     "apps/api/src/modules/revenue-engine/kdp.ts",
     "apps/api/src/modules/revenue-engine/marketplaces.ts",
@@ -129,6 +134,7 @@
     "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
     "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
     "apps/api/src/modules/revenue-engine/types.ts",
+    "apps/api/src/modules/revenue-engine/unit-economics.ts",
     "apps/api/src/modules/revenue/acquisition-factory.ts",
     "apps/api/src/modules/revenue/customer-journey.ts",
     "apps/api/src/modules/revenue/profit-engine.ts",
@@ -168,6 +174,7 @@
     "apps/web/src/lib/api-client.ts",
     "packages/contracts/src/domain.ts",
     "packages/contracts/src/index.ts",
+    "packages/contracts/src/route-manifest.ts",
     "services/python-worker/src/triapp_worker/__init__.py",
     "services/python-worker/src/triapp_worker/app.py",
     "services/python-worker/src/triapp_worker/audit.py",
@@ -185,6 +192,11 @@
     {
       "from": "packages/contracts/src/index.ts",
       "to": "packages/contracts/src/domain.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "packages/contracts/src/index.ts",
+      "to": "packages/contracts/src/route-manifest.ts",
       "relation": "imports"
     },
     {
@@ -1238,6 +1250,31 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "to": "apps/api/src/modules/agents/governed-tools.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "to": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "to": "apps/api/src/modules/workflows/autonomous-scheduler.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/capabilities/registry-audit.ts",
+      "to": "apps/api/src/modules/workflows/native-workflow-catalog.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/cinema/cinema-service.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1268,6 +1305,21 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/cinema/creative-qa.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-qa.ts",
+      "to": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-store.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/cinema/creative-studio.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -1279,7 +1331,37 @@
     },
     {
       "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/cinema/creative-qa.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/cinema/creative-store.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
       "to": "apps/api/src/modules/cinema/providers.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/cinema/creative-qa.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-studio.ts",
+      "to": "apps/api/src/modules/cinema/creative-store.ts",
       "relation": "imports"
     },
     {
@@ -1935,6 +2017,11 @@
     {
       "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
       "relation": "imports"
     },
     {
@@ -2728,6 +2815,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue-engine/ip-assets.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2760,6 +2852,16 @@
     {
       "from": "apps/api/src/modules/revenue-engine/kdp.ts",
       "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
       "relation": "imports"
     },
     {
@@ -2825,6 +2927,16 @@
     {
       "from": "apps/api/src/modules/revenue-engine/types.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
       "relation": "imports"
     },
     {

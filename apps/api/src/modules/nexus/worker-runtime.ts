@@ -34,6 +34,49 @@ export type NexusTickOutcome = {
   nextAttemptAt?: string | null;
 };
 
+
+/**
+ * P0-10 external-mutation retry policy. A job declares an external side
+ * effect via payload.externalMutation / externalSideEffect /
+ * sideEffectPolicy="external_mutation". After an ambiguous failure (or on
+ * any retry attempt) the mutation may already have been applied provider-
+ * side, so blind retry is forbidden: execution may only proceed when
+ * payload.reconciliation.state === "verified_not_applied" (provider readback
+ * proved nothing was applied). "verified_applied" also blocks re-execution;
+ * that job needs completion reconciliation, not a second mutation.
+ */
+export type ExternalMutationReconciliationState =
+  | "verified_not_applied"
+  | "verified_applied"
+  | "unknown";
+
+export function isExternalMutationPayload(payload: Record<string, unknown>): boolean {
+  return payload.externalMutation === true
+    || payload.externalSideEffect === true
+    || payload.sideEffectPolicy === "external_mutation";
+}
+
+export function externalMutationReconciliationState(
+  payload: Record<string, unknown>,
+): ExternalMutationReconciliationState {
+  const rec = payload.reconciliation;
+  if (rec !== null && typeof rec === "object" && !Array.isArray(rec)) {
+    const state = (rec as Record<string, unknown>).state;
+    if (state === "verified_not_applied" || state === "verified_applied") return state;
+  }
+  return "unknown";
+}
+
+/** True when a retry must wait for reconciliation evidence (fail closed). */
+export function requiresReconciliationBeforeRetry(
+  payload: Record<string, unknown>,
+  attempt: number,
+): boolean {
+  return attempt > 1
+    && isExternalMutationPayload(payload)
+    && externalMutationReconciliationState(payload) !== "verified_not_applied";
+}
+
 /** Bounded NEXUS worker tick (D-001): heartbeat, lease, handler, retry/DLQ. */
 export class NexusWorkerRuntime {
   private readonly nexus: NexusOrchestrator;
@@ -69,6 +112,19 @@ export class NexusWorkerRuntime {
     await this.nexus.recordHeartbeat({
       workerId: params.workerId, workspaceId: params.workspaceId, status: "healthy", now,
     });
+    // P0-10: background execution honours the same halt controls as direct
+    // API submission and scheduler enqueue. Checked before leasing so a
+    // halted job stays pending (not failed/dead-lettered) for resume.
+    try {
+      await this.nexus.assertExecutionNotHalted(params.workspaceId);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "EMERGENCY_HALT_ACTIVE") {
+        this.alertHook?.("nexus_emergency_halt", { workspaceId: params.workspaceId });
+        return { outcome: "blocked", jobId: null, reason: "EMERGENCY_HALT_ACTIVE" };
+      }
+      throw error;
+    }
     const job = await this.nexus.leaseNextJob(
       params.workspaceId, params.workerId, params.leaseSeconds ?? 60, now);
     if (!job) return { outcome: "idle", jobId: null };
@@ -84,8 +140,32 @@ export class NexusWorkerRuntime {
       this.alertHook?.("nexus_unsupported_job_type", { jobId: job.id, jobType: job.jobType });
       return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: "UNSUPPORTED_JOB_TYPE", attempt };
     }
-    let payload: Record<string, unknown> = {};
-    try { payload = JSON.parse(job.payloadJson) as Record<string, unknown>; } catch { payload = {}; }
+    let payload: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(job.payloadJson) as unknown;
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("payload is not an object");
+      }
+      payload = parsed as Record<string, unknown>;
+    } catch {
+      // Corrupt payload must never reach a handler as a silent {} (P0-10).
+      await this.nexus.failJob({
+        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        errorMessage: "INVALID_PAYLOAD: job payloadJson is not a JSON object",
+        attempt, now,
+      });
+      return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: "INVALID_PAYLOAD", attempt };
+    }
+    if (requiresReconciliationBeforeRetry(payload, attempt)) {
+      const state = externalMutationReconciliationState(payload);
+      await this.nexus.failJob({
+        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        errorMessage: `RECONCILIATION_REQUIRED: external mutation retry blocked; reconciliation state=${state}; provider readback must prove verified_not_applied before retry`,
+        attempt, now,
+      });
+      this.alertHook?.("nexus_reconciliation_required", { jobId: job.id, jobType: job.jobType, attempt, state });
+      return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: "RECONCILIATION_REQUIRED", attempt };
+    }
     try {
       await this.nexus.extendLease({
         workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
@@ -117,6 +197,18 @@ export class NexusWorkerRuntime {
         });
         return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: error.code, attempt };
       }
+      if (isExternalMutationPayload(payload)
+        && externalMutationReconciliationState(payload) !== "verified_not_applied") {
+        // Ambiguous external mutation: the provider may have applied it.
+        // No automatic retry is scheduled; reconciliation state is required.
+        await this.nexus.failJob({
+          workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+          errorMessage: `RECONCILIATION_REQUIRED: external mutation failed ambiguously (${error instanceof Error ? error.message : String(error)}); retry requires reconciliation.state=verified_not_applied from provider readback`,
+          attempt, now,
+        });
+        this.alertHook?.("nexus_reconciliation_required", { jobId: job.id, jobType: job.jobType, attempt });
+        return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: "RECONCILIATION_REQUIRED", attempt };
+      }
       const failure = await this.nexus.failJob({
         workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
         errorMessage: error instanceof Error ? error.message : String(error),
@@ -144,7 +236,7 @@ export class NexusWorkerRuntime {
     for (let i = 0; i < maxJobs; i += 1) {
       const outcome = await this.processNextJob(params);
       outcomes.push(outcome);
-      if (outcome.outcome === "idle") break;
+      if (outcome.outcome === "idle" || outcome.reason === "EMERGENCY_HALT_ACTIVE") break;
     }
     return outcomes;
   }

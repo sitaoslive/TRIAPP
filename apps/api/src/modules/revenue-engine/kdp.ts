@@ -14,6 +14,19 @@ import {
   type EngineClock,
   type IdGenerator,
 } from "./types.js";
+import {
+  KDP_PREFLIGHT_RULES_VERSION,
+  verifyKdpEpub,
+  verifyKdpPdf,
+  type KdpFileVerification,
+} from "./kdp-pdf.js";
+
+export {
+  KDP_PREFLIGHT_RULES_VERSION,
+  verifyKdpEpub,
+  verifyKdpPdf,
+  type KdpFileVerification,
+} from "./kdp-pdf.js";
 
 /**
  * KDP engine: book project pipeline, print preflight math, versioned
@@ -622,9 +635,35 @@ export interface PublishingPackageManifest {
   preflight: PreflightResult;
   royaltyQuote: RoyaltyQuote;
   aiDisclosure: AiDisclosure;
-  files: Array<{ role: "interior_pdf" | "cover_pdf" | "ebook_epub"; sha256: string; filename: string }>;
+  /**
+   * Files verified from actual bytes (P0-08): sha256/sizeBytes are computed
+   * from the supplied bytes, never taken from caller metadata.
+   */
+  files: Array<{
+    role: "interior_pdf" | "cover_pdf" | "ebook_epub";
+    sha256: string;
+    filename: string;
+    sizeBytes: number;
+    verification: KdpFileVerification;
+  }>;
+  /** Versioned byte-preflight rules the files were verified against. */
+  preflightRulesVersion: string;
   checklist: Array<{ step: string; detail: string; done: boolean }>;
   manifestSha256: string;
+}
+
+/**
+ * A package file claim. `bytes` (actual file content) is REQUIRED at
+ * runtime: metadata-only claims (role/name/hash with no bytes) are
+ * rejected, and a supplied `sha256` must match the hash computed from
+ * the bytes. The optional fields keep legacy callers type-checking while
+ * failing closed until they supply real bytes.
+ */
+export interface PublishingPackageFileInput {
+  role: "interior_pdf" | "cover_pdf" | "ebook_epub";
+  filename: string;
+  bytes?: Buffer | Uint8Array;
+  sha256?: string;
 }
 
 export interface KdpEngineSnapshot {
@@ -916,14 +955,19 @@ export class KdpEngine {
   /**
    * Generate the guided publishing package (manifest + checklist).
    * Requires: rights pass, preflight pass, royalty quote, AI declaration,
-   * complete metadata, and interior/cover file hashes. Mode is always
-   * manual_required — KDP publishing is done by the owner in the KDP
-   * dashboard; this package makes that step mechanical and checked.
+   * complete metadata, and interior/cover ACTUAL BYTES that pass byte-level
+   * PDF verification (P0-08: hash from bytes, page size/trim/bleed,
+   * margins/gutter, embedded fonts, image DPI, blank/duplicate pages,
+   * interior-vs-cover role distinction). Metadata-only file claims are
+   * rejected. Mode is always manual_required — KDP publishing is done by
+   * the owner in the KDP dashboard; this package makes that step
+   * mechanical and checked. A package is never claimed production-ready
+   * solely from an input hash.
    */
   public generatePublishingPackage(input: {
     workspaceId: string;
     projectId: string;
-    files: Array<{ role: "interior_pdf" | "cover_pdf" | "ebook_epub"; sha256: string; filename: string }>;
+    files: PublishingPackageFileInput[];
     now?: Date;
   }): PublishingPackageManifest {
     const project = this.getProject(input.workspaceId, input.projectId);
@@ -942,6 +986,55 @@ export class KdpEngine {
     const roles = new Set(input.files.map((f) => f.role));
     if (!roles.has("interior_pdf")) problems.push("interior_pdf file missing");
     if (!roles.has("cover_pdf")) problems.push("cover_pdf file missing");
+    if (roles.size !== input.files.length) problems.push("duplicate file roles in package");
+
+    // P0-08: verify actual bytes for every claimed file.
+    const preflight = project.preflight;
+    const verifications: KdpFileVerification[] = [];
+    for (const file of input.files) {
+      const filename = file.filename?.trim() ?? "";
+      if (!filename) {
+        problems.push(`${file.role} filename missing`);
+        continue;
+      }
+      if (!file.bytes || file.bytes.byteLength === 0) {
+        problems.push(
+          `${file.role} "${filename}": metadata-only package claim rejected — actual file bytes are required for verification`,
+        );
+        continue;
+      }
+      const bytes = Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(file.bytes);
+      const claimed = file.sha256 ? { claimedSha256: file.sha256 } : {};
+      const verification = file.role === "ebook_epub"
+        ? verifyKdpEpub({ filename, bytes, ...claimed })
+        : verifyKdpPdf({
+            role: file.role,
+            filename,
+            bytes,
+            ...claimed,
+            ...(file.role === "interior_pdf" ? { expectedPageCount: project.specs.pageCount } : {}),
+            expectedWidthIn: file.role === "interior_pdf"
+              ? (preflight?.interiorPageWidthIn ?? project.specs.trimWidthIn)
+              : (preflight?.coverWidthIn ?? project.specs.trimWidthIn),
+            expectedHeightIn: file.role === "interior_pdf"
+              ? (preflight?.interiorPageHeightIn ?? project.specs.trimHeightIn)
+              : (preflight?.coverHeightIn ?? project.specs.trimHeightIn),
+            trimWidthIn: project.specs.trimWidthIn,
+            trimHeightIn: project.specs.trimHeightIn,
+            bleedIn: preflight?.bleedIn ?? 0,
+            gutterMarginIn: preflight?.gutterMarginIn ?? gutterMarginIn(project.specs.pageCount),
+            outsideMarginMinIn: preflight?.outsideMarginMinIn ?? 0.25,
+            topBottomMarginMinIn: preflight?.topBottomMarginMinIn ?? 0.25,
+            singleSided: project.specs.singleSided,
+          });
+      verifications.push(verification);
+      for (const error of verification.errors) problems.push(`${file.role}: ${error}`);
+    }
+    const interiorHash = verifications.find((v) => v.role === "interior_pdf")?.sha256;
+    const coverHash = verifications.find((v) => v.role === "cover_pdf")?.sha256;
+    if (interiorHash && coverHash && interiorHash === coverHash) {
+      problems.push("interior_pdf and cover_pdf are byte-identical; interior and cover must be distinct files");
+    }
     if (problems.length > 0) {
       throw new PolicyBlockedError(
         `Publishing package blocked: ${problems.join("; ")}`,
@@ -971,11 +1064,14 @@ export class KdpEngine {
       preflight: project.preflight as PreflightResult,
       royaltyQuote: project.royaltyQuote as RoyaltyQuote,
       aiDisclosure,
-      files: input.files.map((f) => ({
-        role: f.role,
-        sha256: f.sha256.trim().toLowerCase(),
-        filename: assertNonEmpty(f.filename, "filename"),
+      files: verifications.map((verification) => ({
+        role: verification.role,
+        sha256: verification.sha256,
+        filename: verification.filename,
+        sizeBytes: verification.sizeBytes,
+        verification,
       })),
+      preflightRulesVersion: KDP_PREFLIGHT_RULES_VERSION,
       checklist: [
         { step: "Verify file hashes", detail: "Confirm interior/cover sha256 match the manifest before upload", done: false },
         { step: "Create KDP paperback", detail: `Trim ${project.specs.trimWidthIn}x${project.specs.trimHeightIn}in, ${project.specs.ink}, ${project.specs.paper} paper, bleed ${project.specs.bleed ? "on" : "off"}`, done: false },

@@ -246,6 +246,9 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
       data: {
         object: {
           id: "cs_partial_1",
+          status: "complete",
+          payment_status: "paid",
+          currency: "usd",
           amount_total: 500,
           payment_fee_cents: 30,
           metadata: { workspaceId, orderId: order.id },
@@ -276,6 +279,9 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
       data: {
         object: {
           id: "cs_full_1",
+          status: "complete",
+          payment_status: "paid",
+          currency: "usd",
           amount_total: 1300,
           payment_fee_cents: 68,
           metadata: { workspaceId, orderId: order.id },
@@ -299,6 +305,7 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
         object: {
           id: "dp_1",
           amount: 1300,
+          currency: "usd",
           metadata: { workspaceId, orderId: order.id },
         },
       },

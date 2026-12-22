@@ -84,6 +84,23 @@ export interface ImageProviderClient {
 
 export interface VideoProviderClient {
   submitVideoJob(req: VideoGenerationRequest): Promise<VideoSubmissionResult>;
+  /**
+   * P0-07: poll a submitted job to completion. A `succeeded` result MUST
+   * carry the actual output bytes so the caller can checksum real bytes;
+   * a provider that can only report a URL/status must not claim success.
+   */
+  pollVideoJob?(providerJobRef: string): Promise<VideoCompletionResult>;
+}
+
+export interface VideoCompletionResult {
+  provider: string;
+  providerJobRef: string;
+  status: "queued" | "running" | "succeeded" | "failed";
+  /** Actual output bytes; required when status is "succeeded". */
+  bytes?: Buffer;
+  contentType?: string;
+  actualCostCents: number | null;
+  failureReason?: string;
 }
 
 /**
@@ -206,9 +223,21 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
   private readonly apiKey: string | undefined;
   private readonly baseUrl: string;
   private readonly transport: CinemaProviderTransport;
+  /**
+   * Owner-verified LTX job-status URL template containing `{id}`.
+   * Deliberately NOT defaulted: the poll endpoint/response shape has not
+   * been verified against the live LTX API in this repo, and inventing one
+   * would fabricate a completion path. Without it, polling fails closed.
+   */
+  private readonly pollUrlTemplate: string | undefined;
 
-  public constructor(opts: { apiKey?: string | undefined; baseUrl?: string } & CinemaProviderTransport = {}) {
+  public constructor(opts: {
+    apiKey?: string | undefined;
+    baseUrl?: string;
+    pollUrlTemplate?: string;
+  } & CinemaProviderTransport = {}) {
     this.transport = opts;
+    this.pollUrlTemplate = opts.pollUrlTemplate?.trim() || undefined;
     this.apiKey = opts.apiKey?.trim() || undefined;
     const base = (opts.baseUrl ?? "https://api.ltx.video/v1").replace(/\/$/, "");
     if (base.toLowerCase().includes("fal.ai") || base.toLowerCase().includes("fal.run")) {
@@ -271,6 +300,98 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
       model: req.model,
       providerJobRef: json.id,
       status: json.status === "succeeded" ? "succeeded" : "queued",
+    };
+  }
+
+  /**
+   * Poll for completion and download the actual output bytes into private
+   * custody. Fails closed until the owner commissions a verified
+   * `pollUrlTemplate`; a succeeded job without downloadable bytes is an
+   * error, never a metadata-only success.
+   */
+  public async pollVideoJob(providerJobRef: string): Promise<VideoCompletionResult> {
+    if (!this.apiKey) {
+      throw new PolicyBlockedError(
+        "LTX_API_KEY is not configured; direct LTX video polling fails closed.",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    if (!this.pollUrlTemplate) {
+      throw new PolicyBlockedError(
+        "LTX completion polling is not commissioned: set a verified pollUrlTemplate " +
+          "(job-status URL containing {id}) after confirming it against the live LTX API. " +
+          "Refusing to invent a completion endpoint.",
+        "TRANSPORT_UNCONFIGURED",
+        503,
+      );
+    }
+    if (!providerJobRef.trim()) throw new ValidationError("providerJobRef is required to poll a video job");
+    const statusUrl = this.pollUrlTemplate.replace("{id}", encodeURIComponent(providerJobRef));
+    const res = await resilientFetch(statusUrl, {
+      method: "GET",
+      headers: { authorization: `Bearer ${this.apiKey}` },
+    }, transportOpts(this.transport, "ltx_direct", "video.poll", 0));
+    if (!res.ok) {
+      throw new AppError({
+        code: "SERVICE_UNAVAILABLE",
+        statusCode: 502,
+        message: `Direct LTX poll returned HTTP ${res.status}`,
+      });
+    }
+    const json = (await res.json()) as {
+      status?: string;
+      video_url?: string;
+      result_url?: string;
+      output_url?: string;
+      error?: string;
+    };
+    const status = (json.status ?? "").toLowerCase();
+    if (status === "failed" || status === "error") {
+      return {
+        provider: "ltx_direct", providerJobRef, status: "failed",
+        actualCostCents: null, failureReason: json.error ?? "provider reported failure",
+      };
+    }
+    if (status !== "succeeded" && status !== "completed" && status !== "complete") {
+      return {
+        provider: "ltx_direct", providerJobRef,
+        status: status === "running" || status === "processing" ? "running" : "queued",
+        actualCostCents: null,
+      };
+    }
+    const downloadUrl = json.video_url ?? json.result_url ?? json.output_url;
+    if (!downloadUrl) {
+      throw new AppError({
+        code: "SERVICE_UNAVAILABLE",
+        statusCode: 502,
+        message: "Direct LTX job succeeded but returned no downloadable output URL; refusing metadata-only completion",
+      });
+    }
+    const download = await resilientFetch(downloadUrl, { method: "GET" },
+      transportOpts(this.transport, "ltx_direct", "video.download", 0));
+    if (!download.ok) {
+      throw new AppError({
+        code: "SERVICE_UNAVAILABLE",
+        statusCode: 502,
+        message: `Direct LTX output download returned HTTP ${download.status}`,
+      });
+    }
+    const bytes = Buffer.from(await download.arrayBuffer());
+    if (bytes.byteLength === 0) {
+      throw new AppError({
+        code: "SERVICE_UNAVAILABLE",
+        statusCode: 502,
+        message: "Direct LTX output download returned zero bytes",
+      });
+    }
+    return {
+      provider: "ltx_direct",
+      providerJobRef,
+      status: "succeeded",
+      bytes,
+      contentType: download.headers.get("content-type") ?? "video/mp4",
+      actualCostCents: null,
     };
   }
 }
