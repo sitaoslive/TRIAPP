@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T22:51:21.772Z",
-  "headSha": "8822e20",
+  "generatedAt": "2026-12-22T23:22:14.006Z",
+  "headSha": "26a8102",
   "totals": {
-    "exportedSymbols": 965,
-    "httpRoutes": 406,
+    "exportedSymbols": 976,
+    "httpRoutes": 411,
     "duplicateRoutes": 0,
     "databaseTables": 127,
     "registeredUiActions": 128
@@ -60,6 +60,26 @@
     {
       "method": "POST",
       "path": "/v1/commerce/checkout/test-order"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/growth/distribution/status"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/growth/distribution/affiliate/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/growth/distribution/creator/score"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/growth/distribution/dm-lane/advance"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/growth/distribution/apify-import/plan"
     },
     {
       "method": "GET",
@@ -3271,6 +3291,83 @@
       "file": "apps/api/src/modules/growth/compliance.ts",
       "kind": "function",
       "symbol": "processEmailEvent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "evaluateAffiliateRevenue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "creatorTier",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "scoreCreator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "creatorCommissionMinor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "evaluateGroupDistribution",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "evaluateYouTubeChannel",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "routeKeyword",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "advanceDmLane",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "scoreProspect",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "planApifyImport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/growth/distribution.ts",
+      "kind": "function",
+      "symbol": "distributionStatus",
       "classification": "verified"
     },
     {
