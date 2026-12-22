@@ -929,3 +929,17 @@ Routes +2 (/v1/ventures/{license-decisions,commissioning} = 325),
 env manifest 171 (+6: DataForSEO caps, GSC). No credentials exist yet;
 owner sign-off + credential storage + e2e3b2b rotation pending.
 Revenue USD 0; production NO-GO.
+
+## 2026-12-22 — Owner license sign-off recorded (sandbox verified)
+Branch trinity-omni/license-signoff-20261222 from main d32d9e0.
+Owner verbatim 2026-12-22 10:55 America/Bogota: "I sign: AltoRank
+and Sellbird approved_independent, ACA subscriber/FSL-internal".
+Recorded as SIGNED_LICENSE_DECISIONS in
+modules/ventures/license-decisions.ts (approver owner, decidedAt
+2026-12-22, reviewBy 2027-06-22, counselReviewed false — sign-off is
+not counsel review; ACA maps to approved_commercial subscriber/
+FSL-internal, competing resale prohibited). SENTINEL catalogue gate
+reflects signed independent-mode state; upstream AGPL adapter modes
+and outbound remain disabled. Route /v1/ventures/license-decisions
+exposes signed records. Credential storage + e2e3b2b rotation still
+pending owner-side. Revenue USD 0; production NO-GO.

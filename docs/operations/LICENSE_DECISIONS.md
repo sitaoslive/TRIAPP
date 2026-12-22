@@ -8,7 +8,7 @@ independently developed (zero copied upstream code — enforced by
 `verifyZeroCopiedUpstreamCode` and SENTINEL catalogue gates in
 `apps/api/src/modules/ventures/license-decisions.ts`).
 
-## Recommendations (awaiting human sign-off)
+## Decisions (owner-signed 2026-12-22)
 
 | Upstream | License | Pinned | Recommended decision | Why |
 |---|---|---|---|---|
@@ -43,19 +43,34 @@ current posture without provenance legal review.
 - Adapter enablement requires a recorded decision matching the mode.
 - `GET /v1/ventures/license-decisions` exposes registry + effective state.
 
-## Owner sign-off record (fill per upstream, persist via audit tables)
+## Owner sign-off record (signed 2026-12-22 10:55 America/Bogota)
+
+Verbatim: "I sign: AltoRank and Sellbird approved_independent, ACA
+subscriber/FSL-internal". Recorded in code as
+`SIGNED_LICENSE_DECISIONS` (`license-decisions.ts`), approver `owner`:
 
 ```json
-{
-  "upstreamId": "altorank | sellbird | aca-platform",
-  "decision": "approved_independent | approved_agpl_service | approved_commercial | rejected",
-  "approver": "<human owner identity>",
-  "decidedAt": "YYYY-MM-DD",
-  "rationale": "<why>",
-  "counselReviewed": false,
-  "reviewBy": "YYYY-MM-DD"
-}
+[
+  { "upstreamId": "altorank", "decision": "approved_independent",
+    "approver": "owner", "decidedAt": "2026-12-22",
+    "rationale": "Recommended option; no dual/commercial AGPL license published; independent implementation only, upstream AGPL adapters remain disabled; counsel review required before commercial launch.",
+    "counselReviewed": false, "reviewBy": "2027-06-22" },
+  { "upstreamId": "sellbird", "decision": "approved_independent",
+    "approver": "owner", "decidedAt": "2026-12-22",
+    "rationale": "Recommended option; no dual/commercial AGPL license published; independent implementation only, upstream AGPL adapters remain disabled; counsel review required before commercial launch.",
+    "counselReviewed": false, "reviewBy": "2027-06-22" },
+  { "upstreamId": "aca-platform", "decision": "approved_commercial",
+    "approver": "owner", "decidedAt": "2026-12-22",
+    "rationale": "Subscriber/FSL-internal: hosted subscriber and/or FSL-internal own/client campaigns; competing hosted resale prohibited; counsel review required before commercial launch.",
+    "counselReviewed": false, "reviewBy": "2027-06-22" }
+]
 ```
 
-Status today: AltoRank, Sellbird, ACA platform **awaiting sign-off**;
-permissive upstreams recorded. Production NO-GO, revenue USD 0.
+ACA "subscriber/FSL-internal" maps to registry state
+`approved_commercial` (subscriber). Sign-off is not counsel review
+(`counselReviewed: false`). SENTINEL catalogue gate now allows
+independent-mode services for AltoRank/Sellbird; upstream AGPL adapter
+modes (`agpl_service`, `commercial_api`) remain disabled, as do
+outbound/publication/spend. Status: AltoRank, Sellbird, ACA platform
+**signed**; permissive upstreams recorded. Credentials still not
+stored. Production NO-GO, revenue USD 0.

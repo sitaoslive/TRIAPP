@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   LICENSE_UPSTREAMS,
+  OWNER_LICENSE_SIGN_OFF,
+  SIGNED_LICENSE_DECISIONS,
   adapterEnablementAllowed,
   assertDataForSeoSpendAllowed,
   assertNoSecretValues,
@@ -26,12 +28,25 @@ const human = {
 };
 
 describe("license decisions", () => {
-  it("registry: AGPL upstreams await review, permissive recorded", () => {
+  it("registry: owner sign-off recorded 2026-12-22, permissive recorded", () => {
     expect(LICENSE_UPSTREAMS).toHaveLength(6);
-    expect(effectiveLicenseState("altorank")).toBe("awaiting_license_review");
-    expect(effectiveLicenseState("sellbird")).toBe("awaiting_license_review");
-    expect(effectiveLicenseState("aca-platform")).toBe("awaiting_license_review");
+    expect(OWNER_LICENSE_SIGN_OFF).toBe(
+      "I sign: AltoRank and Sellbird approved_independent, ACA subscriber/FSL-internal",
+    );
+    expect(effectiveLicenseState("altorank")).toBe("approved_independent");
+    expect(effectiveLicenseState("sellbird")).toBe("approved_independent");
+    expect(effectiveLicenseState("aca-platform")).toBe("approved_commercial");
     expect(effectiveLicenseState("reversebusiness")).toBe("approved_independent");
+    for (const id of ["altorank", "sellbird", "aca-platform"] as const) {
+      const rec = SIGNED_LICENSE_DECISIONS[id]!;
+      expect(rec.approver).toBe("owner");
+      expect(rec.actorKind).toBe("human");
+      expect(rec.decidedAt).toBe("2026-12-22");
+      expect(rec.counselReviewed).toBe(false);
+      expect(rec.reviewBy).toBe("2027-06-22");
+      expect(rec.rationale).toContain(OWNER_LICENSE_SIGN_OFF);
+    }
+    expect(SIGNED_LICENSE_DECISIONS["aca-platform"]!.rationale).toMatch(/FSL-internal/);
   });
 
   it("human can record approved_independent for AltoRank/Sellbird", () => {
@@ -77,26 +92,30 @@ describe("license decisions", () => {
     ).toThrow(/AGPL/);
   });
 
-  it("SENTINEL blocks catalogue services tied to unapproved upstreams", () => {
-    const blocked = evaluateCatalogueLicenseGate("growth-seo-audit", "altorank");
+  it("SENTINEL gate reflects signed state; explicit unapproved record still blocks", () => {
+    // Signed approved_independent: independent-mode service allowed by default.
+    expect(evaluateCatalogueLicenseGate("growth-seo-audit", "altorank").allowed).toBe(true);
+    const awaiting: LicenseDecisionRecord = {
+      upstreamId: "altorank", state: "awaiting_license_review", approver: "owner",
+      actorKind: "human", decidedAt: "2026-12-22", rationale: "pending review",
+      counselReviewed: false, reviewBy: "2027-06-22",
+    };
+    const blocked = evaluateCatalogueLicenseGate("growth-seo-audit", "altorank", { altorank: awaiting });
     expect(blocked.allowed).toBe(false);
     expect(blocked.reasons.join(" ")).toMatch(/SENTINEL block/);
-    const rec: LicenseDecisionRecord = recordLicenseDecision("awaiting_license_review", {
-      ...human, upstreamId: "altorank", nextState: "approved_independent",
-    });
-    expect(evaluateCatalogueLicenseGate("growth-seo-audit", "altorank", { altorank: rec }).allowed).toBe(true);
     // Non-upstream-powered service needs no gate.
     expect(evaluateCatalogueLicenseGate("growth-business-diagnostic", "altorank").allowed).toBe(true);
   });
 
-  it("adapter enablement requires matching recorded decision", () => {
-    expect(adapterEnablementAllowed("altorank", "independent").allowed).toBe(false);
-    const rec = recordLicenseDecision("awaiting_license_review", {
-      ...human, upstreamId: "altorank", nextState: "approved_independent",
-    });
-    expect(adapterEnablementAllowed("altorank", "independent", { altorank: rec }).allowed).toBe(true);
-    expect(adapterEnablementAllowed("altorank", "agpl_service", { altorank: rec }).allowed).toBe(false);
-    expect(adapterEnablementAllowed("altorank", "commercial_api", { altorank: rec }).allowed).toBe(false);
+  it("adapter enablement: signed independent only; upstream AGPL modes stay disabled", () => {
+    expect(adapterEnablementAllowed("altorank", "independent").allowed).toBe(true);
+    expect(adapterEnablementAllowed("sellbird", "independent").allowed).toBe(true);
+    for (const id of ["altorank", "sellbird"] as const) {
+      expect(adapterEnablementAllowed(id, "agpl_service").allowed).toBe(false);
+      expect(adapterEnablementAllowed(id, "commercial_api").allowed).toBe(false);
+    }
+    expect(adapterEnablementAllowed("aca-platform", "commercial_api").allowed).toBe(true);
+    expect(adapterEnablementAllowed("aca-platform", "independent").allowed).toBe(false);
   });
 
   it("zero-copied-code scan flags markers, passes clean sources", () => {
