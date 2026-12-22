@@ -1,6 +1,6 @@
 # Certification Summary (GENERATED — do not hand-edit)
 
-Generated: 2026-12-22T17:33:20.334Z · gitSha: 4f0c7e6e27acc9154e190c0f7f635df0490915e2 · version: 0.1.0
+Generated: 2026-12-22T18:34:32.939Z · gitSha: ee4f914e1887fa0e0741b28f03c90d47a38f5c93 · version: 0.1.0
 Regenerate: `node scripts/docs-truth.mjs --write`
 
 | Metric | Count (from code) |
@@ -9,8 +9,8 @@ Regenerate: `node scripts/docs-truth.mjs --write`
 | Schema tables (TS/migrations/Python parity) | 119 |
 | Migrations | 29 |
 | Migration indexes | 114 |
-| API vitest files | 101 |
-| Web vitest files | 5 |
+| API vitest files | 109 |
+| Web vitest files | 6 |
 | Contracts vitest files | 2 |
 | Android JVM unit-test files | 4 |
 | Env manifest variables | 172 |
