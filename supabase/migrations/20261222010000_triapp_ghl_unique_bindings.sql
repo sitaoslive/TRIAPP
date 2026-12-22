@@ -1,3 +1,6 @@
+-- expand-contract: expand
+-- rollback: keep the unique index when rolling back application code; removing it requires a later reviewed migration.
+-- Historical verification assertions cannot safely be restored; reconcile from provider evidence instead.
 -- Refuse ambiguous bindings instead of selecting/deleting an arbitrary owner's data.
 -- Existing duplicates must be resolved by an authorized operator before retrying.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ghl_external_binding_unique ON triapp.integration_sync_mappings (external_account_id, external_entity_type, external_entity_id) WHERE external_provider = 'ghl';
