@@ -1258,3 +1258,27 @@ Reused agent-fabric/infra-prep/commission/preflight/backup/integrity.
 Gate report today: NO-GO with named owner/live blockers. No deploy/
 publish/spend/outbound/live trading/paid inference/credentials.
 Revenue USD 0; production NO-GO; live-verified 0%.
+
+## Layer 12 Revenue Engine completion (2026-12-22)
+Owner authorizations: 2026-12-22 12:51 queue Layer 12 checkout as-is
+push+PR+merge only if CI green; 13:19 Android out of scope; 13:32 continue.
+Enhance-only on existing revenue-engine core, creative/KDP, payments/budget,
+Layer 11 agent-fabric, deployment-readiness gates, commercial pilot sandbox.
+Built sandbox/fail-closed: workspace-scoped SQL/in-memory revenue repository
+with snapshot restart recovery; synthetic-labeled market evidence that cannot
+approve opportunities, live sources gated not_configured; brand clearance
+fixtures (never cleared, public use blocked pending live check+counsel);
+deterministic procedural creative generation, visual QA, real pilot interior
++ full-wrap cover PDF bytes verified by verifyKdpPdf, manual_required KDP
+package with AI disclosure; Etsy/Gumroad/Shopify sandbox adapters, KDP/
+Payhip/Framer guided manual; Stripe test-mode-shaped storefront E2E (signed
+webhook, replay/idempotency, entitlement, expiring download, refund revoke);
+provider-agnostic attribution with consent/suppression, outbound off, GHL
+wiring deferred blocked_pending_pr45; orchestration on Layer 11 MissionQueue
+(no second fabric), SENTINEL spend/publish blocks, DLQ, cost ledger 0;
+optimization recommendations only (evidence thresholds, no auto-spend);
+P1/P2 governed workflows courses/asset-licensing/POD/memberships/affiliate/
+micro-SaaS. Deferred: GHL attribution wiring (PR #45), Android/TRI mobile
+studios (PR #46, owner excluded), live everything. No deploy/publish/spend/
+outbound/live trading/paid inference. Revenue USD 0; production NO-GO;
+live-verified 0%.
