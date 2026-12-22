@@ -296,3 +296,7 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | AF-5 | Background/voice outbox, outbound off | FabricOutbox, VoiceNotificationPolicy | agent-fabric.test.ts | sandbox verified; delivery blocked-owner |
 | AF-6 | Engineer sandbox profile, draft-PR-only; deploy pipeline + rollback | planEngineerTask, StagingDeployPipeline | agent-fabric.test.ts | sandbox verified; staging/prod blocked-owner |
 | AF-7 | PR janitor report-only; provider matrix; Samsung evidence | prJanitorReport, ProviderVerificationMatrix, validateSamsungEvidence | agent-fabric.test.ts | sandbox verified; closure/live/device blocked-owner |
+| DR-1 | Deployment gate engine, fake-GO impossible | evaluateDeploymentReadiness | deployment-readiness.test.ts | sandbox verified; live gates blocked-owner |
+| DR-2 | Provider roundtrip harnesses, ambiguous POST no-retry | runProviderRoundtrip | deployment-readiness.test.ts | sandbox verified; live roundtrips blocked-owner |
+| DR-3 | Env/credential-name, DB/RLS parity, backup/rollback/soak drills | deployment-readiness.ts | deployment-readiness.test.ts | sandbox verified; staging blocked-owner |
+| DR-4 | Owner release sequence to GO | DEPLOYMENT_READINESS_20261222.md | docs review | specified; owner/live gates blocked |

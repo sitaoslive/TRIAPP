@@ -41,7 +41,8 @@
     "sbom:check": "node scripts/sbom-generate.mjs --check",
     "license:scan": "node scripts/license-scan.mjs",
     "secret:scan": "node scripts/secret-scan.mjs",
-    "staging:preflight": "node scripts/staging-preflight.mjs"
+    "staging:preflight": "node scripts/staging-preflight.mjs",
+    "deploy:readiness": "node scripts/deployment-readiness.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
