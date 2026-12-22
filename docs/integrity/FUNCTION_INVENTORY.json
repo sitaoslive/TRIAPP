@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T18:26:10.555Z",
-  "headSha": "e93ba93",
+  "generatedAt": "2026-12-22T18:40:03.535Z",
+  "headSha": "1529755",
   "totals": {
-    "exportedSymbols": 826,
+    "exportedSymbols": 877,
     "httpRoutes": 326,
     "duplicateRoutes": 0,
     "databaseTables": 119,
@@ -5334,6 +5334,69 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/attribution-core.ts",
+      "kind": "function",
+      "symbol": "ghlAttributionState",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/attribution-core.ts",
+      "kind": "class",
+      "symbol": "AttributionCore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "kind": "function",
+      "symbol": "similarityBps",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "kind": "function",
+      "symbol": "brandSlug",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "kind": "function",
+      "symbol": "domainCandidates",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "kind": "function",
+      "symbol": "checkBrandClearance",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "kind": "function",
+      "symbol": "checkAllTrinityBrands",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "kind": "function",
+      "symbol": "assertPublicUseAllowed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "kind": "function",
+      "symbol": "liveBrandLookup",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/revenue-engine/business-registry.ts",
       "kind": "function",
       "symbol": "getBusinessType",
@@ -5372,6 +5435,69 @@
       "file": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
       "kind": "function",
       "symbol": "pilotEconomicsScenario",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "seededPrng",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "generateProceduralPage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "generateColoringBook",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "regenerateBookPage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "perceptualHash",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "hammingDistanceHex",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "runVisualQa",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "buildPilotPackage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "kind": "function",
+      "symbol": "generatePilotBookPackage",
       "classification": "verified"
     },
     {
@@ -5572,6 +5698,97 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "ingestEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "syntheticFixtureEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "evidenceExpiresAt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "evidenceFreshness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "isLiveEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "evidenceGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "capOpportunityStage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "function",
+      "symbol": "ingestLiveEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "kind": "class",
+      "symbol": "MarketEvidenceStore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "kind": "function",
+      "symbol": "validateListingPrep",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "kind": "class",
+      "symbol": "MockMarketplaceTransport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "kind": "function",
+      "symbol": "reconcilePayout",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "kind": "class",
+      "symbol": "MarketplaceSandboxAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/revenue-engine/marketplaces.ts",
       "kind": "function",
       "symbol": "getMarketplaceDefinition",
@@ -5600,6 +5817,48 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "kind": "function",
+      "symbol": "wilsonInterval",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "kind": "function",
+      "symbol": "reviewProduct",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "kind": "function",
+      "symbol": "reviewPortfolio",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "kind": "function",
+      "symbol": "scoreExperiment",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "kind": "function",
+      "symbol": "approveRecommendation",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "kind": "function",
+      "symbol": "executeOptimizationRecommendation",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
       "kind": "function",
       "symbol": "buildPilotCatalogue",
@@ -5610,6 +5869,104 @@
       "file": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
       "kind": "class",
       "symbol": "PortfolioFinance",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/product-workflows.ts",
+      "kind": "function",
+      "symbol": "getProductWorkflow",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/product-workflows.ts",
+      "kind": "function",
+      "symbol": "validateProductWorkflowDefinition",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/product-workflows.ts",
+      "kind": "class",
+      "symbol": "ProductWorkflowRunner",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/revenue-orchestration.ts",
+      "kind": "class",
+      "symbol": "RevenueOrchestrator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "kind": "function",
+      "symbol": "persistenceState",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "kind": "function",
+      "symbol": "assertWorkspaceId",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "kind": "function",
+      "symbol": "validateRevenueRecord",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "kind": "class",
+      "symbol": "SqlRevenueRepository",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "kind": "function",
+      "symbol": "canonicalRevenueJson",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "kind": "class",
+      "symbol": "InMemoryRevenueRepository",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
+      "kind": "class",
+      "symbol": "AmbiguousTransportError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
+      "kind": "class",
+      "symbol": "MockStorefrontTransport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
+      "kind": "function",
+      "symbol": "signSandboxWebhook",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
+      "kind": "class",
+      "symbol": "StorefrontSandbox",
       "classification": "verified"
     },
     {

@@ -29,6 +29,17 @@ export * from "./portfolio-finance.js";
 export * from "./pilot-catalogue.js";
 export * from "./unit-economics.js";
 export * from "./commercial-pilot-harness.js";
+// Layer 12 Revenue Engine completion (sandbox, fail-closed, production NO-GO).
+export * from "./revenue-persistence.js";
+export * from "./market-evidence.js";
+export * from "./brand-clearance.js";
+export * from "./creative-production.js";
+export * from "./marketplace-sandbox.js";
+export * from "./storefront-sandbox.js";
+export * from "./attribution-core.js";
+export * from "./revenue-orchestration.js";
+export * from "./optimization-loop.js";
+export * from "./product-workflows.js";
 
 export interface DigitalRevenueEngineSnapshot {
   version: 1;

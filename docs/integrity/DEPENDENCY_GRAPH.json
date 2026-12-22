@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T18:26:10.555Z",
-  "headSha": "e93ba93",
-  "nodeCount": 191,
-  "edgeCount": 678,
+  "generatedAt": "2026-12-22T18:40:03.535Z",
+  "headSha": "1529755",
+  "nodeCount": 201,
+  "edgeCount": 718,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -126,8 +126,11 @@
     "apps/api/src/modules/quant/strategy-spec.ts",
     "apps/api/src/modules/quant/types.ts",
     "apps/api/src/modules/quant/upstream.ts",
+    "apps/api/src/modules/revenue-engine/attribution-core.ts",
+    "apps/api/src/modules/revenue-engine/brand-clearance.ts",
     "apps/api/src/modules/revenue-engine/business-registry.ts",
     "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+    "apps/api/src/modules/revenue-engine/creative-production.ts",
     "apps/api/src/modules/revenue-engine/digital-products.ts",
     "apps/api/src/modules/revenue-engine/index.ts",
     "apps/api/src/modules/revenue-engine/ip-assets.ts",
@@ -135,10 +138,17 @@
     "apps/api/src/modules/revenue-engine/kdp-reports.ts",
     "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
     "apps/api/src/modules/revenue-engine/kdp.ts",
+    "apps/api/src/modules/revenue-engine/market-evidence.ts",
+    "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
     "apps/api/src/modules/revenue-engine/marketplaces.ts",
     "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+    "apps/api/src/modules/revenue-engine/optimization-loop.ts",
     "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
     "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+    "apps/api/src/modules/revenue-engine/product-workflows.ts",
+    "apps/api/src/modules/revenue-engine/revenue-orchestration.ts",
+    "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+    "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
     "apps/api/src/modules/revenue-engine/types.ts",
     "apps/api/src/modules/revenue-engine/unit-economics.ts",
     "apps/api/src/modules/revenue/acquisition-factory.ts",
@@ -2735,6 +2745,31 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue-engine/attribution-core.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/attribution-core.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue-engine/business-registry.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2772,6 +2807,26 @@
     {
       "from": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
       "to": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
       "relation": "imports"
     },
     {
@@ -2885,6 +2940,56 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/brand-clearance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/creative-production.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/attribution-core.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/revenue-orchestration.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/product-workflows.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue-engine/ip-assets.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2955,6 +3060,36 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/market-evidence.ts",
+      "to": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "to": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue-engine/marketplaces.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2971,6 +3106,21 @@
     },
     {
       "from": "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/optimization-loop.ts",
       "to": "apps/api/src/modules/revenue-engine/types.ts",
       "relation": "imports"
     },
@@ -3011,6 +3161,66 @@
     },
     {
       "from": "apps/api/src/modules/revenue-engine/portfolio-finance.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/product-workflows.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/product-workflows.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/product-workflows.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/revenue-orchestration.ts",
+      "to": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/revenue-orchestration.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/revenue-orchestration.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/revenue-orchestration.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/revenue-persistence.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
+      "to": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/storefront-sandbox.ts",
       "to": "apps/api/src/modules/revenue-engine/types.ts",
       "relation": "imports"
     },

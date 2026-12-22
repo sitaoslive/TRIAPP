@@ -300,3 +300,12 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | DR-2 | Provider roundtrip harnesses, ambiguous POST no-retry | runProviderRoundtrip | deployment-readiness.test.ts | sandbox verified; live roundtrips blocked-owner |
 | DR-3 | Env/credential-name, DB/RLS parity, backup/rollback/soak drills | deployment-readiness.ts | deployment-readiness.test.ts | sandbox verified; staging blocked-owner |
 | DR-4 | Owner release sequence to GO | DEPLOYMENT_READINESS_20261222.md | docs review | specified; owner/live gates blocked |
+| L12-1 | Revenue persistence workspace-scoped + restart recovery | revenue-persistence.ts | layer12-persistence-evidence.test.ts | sandbox verified; live DB blocked-owner |
+| L12-2 | Market evidence honesty + brand clearance fixtures | market-evidence.ts, brand-clearance.ts | layer12-persistence-evidence.test.ts | sandbox verified; live sources/counsel blocked-owner |
+| L12-3 | Creative generation, visual QA, pilot book PDF preflight | creative-production.ts | layer12-creative.test.ts | sandbox verified; KDP manual upload owner gate |
+| L12-4 | Marketplace sandbox adapters + payout reconciliation | marketplace-sandbox.ts | layer12-commerce.test.ts | sandbox verified; live blocked-owner |
+| L12-5 | Stripe test-mode storefront E2E sandbox | storefront-sandbox.ts | layer12-commerce.test.ts | sandbox verified; live blocked-owner |
+| L12-6 | Attribution core consent/suppression; GHL deferred | attribution-core.ts | layer12-commerce.test.ts | sandbox verified; GHL blocked_pending_pr45 |
+| L12-7 | Orchestration on Layer 11 fabric, SENTINEL/DLQ/cost | revenue-orchestration.ts | layer12-orchestration.test.ts | sandbox verified |
+| L12-8 | Optimization loop evidence thresholds, no auto-spend | optimization-loop.ts | layer12-orchestration.test.ts | sandbox verified; real data absent |
+| L12-9 | P1/P2 governed product workflows | product-workflows.ts | layer12-orchestration.test.ts | sandbox verified; live billing/provisioning blocked-owner |
