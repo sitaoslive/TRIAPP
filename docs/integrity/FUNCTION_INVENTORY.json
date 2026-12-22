@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T23:22:14.006Z",
-  "headSha": "26a8102",
+  "generatedAt": "2026-12-22T23:43:17.048Z",
+  "headSha": "4dc5a94",
   "totals": {
-    "exportedSymbols": 976,
-    "httpRoutes": 411,
+    "exportedSymbols": 982,
+    "httpRoutes": 416,
     "duplicateRoutes": 0,
     "databaseTables": 127,
     "registeredUiActions": 128
@@ -1652,6 +1652,26 @@
     {
       "method": "POST",
       "path": "/v1/showroom/convert-to-order"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/petwise/catalog"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/petwise/companion/guardrail"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/petwise/entitlement/verify"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/petwise/curriculum"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/petwise/completeness"
     }
   ],
   "databaseTables": [
@@ -4320,6 +4340,41 @@
       "file": "apps/api/src/modules/nexus/worker-runtime.ts",
       "kind": "function",
       "symbol": "buildNexusHandlers",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/petwise/petwise-completeness.ts",
+      "kind": "function",
+      "symbol": "validateDeliveryManifest",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/petwise/petwise-completeness.ts",
+      "kind": "function",
+      "symbol": "completenessScore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/petwise/petwise-completeness.ts",
+      "kind": "function",
+      "symbol": "sellableGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/petwise/petwise.ts",
+      "kind": "function",
+      "symbol": "grantEntitlement",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/petwise/petwise.ts",
+      "kind": "function",
+      "symbol": "companionGuardrail",
       "classification": "verified"
     },
     {
@@ -8205,6 +8260,13 @@
       "file": "apps/web/src/components/OwnerConsole.tsx",
       "kind": "function",
       "symbol": "OwnerConsole",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/components/PetwiseExperience.tsx",
+      "kind": "function",
+      "symbol": "PetwiseExperience",
       "classification": "verified"
     },
     {

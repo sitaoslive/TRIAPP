@@ -68,6 +68,8 @@ import type {
   StripeHttpAdapter,
 } from "../modules/integrations/external-adapters.js";
 import type { GhlSyncRegistryService } from "../modules/integrations/ghl-sync-registry.js";
+import { PETWISE_OFFERS, PETWISE_COURSES, sellableCourses, companionGuardrail, grantEntitlement, JOURNEY_STEPS, PERSONALIZATION_DIMENSIONS } from "../modules/petwise/petwise.js";
+import { FLAGSHIP_CURRICULUM, CURRICULUM_MODULES, VIDEO_PACKS, PETWISE_DESIGN, COMPLETENESS, completenessScore, PETWISE_CURRENT_GATE, PETWISE_OFFERS_TEST, flagshipDeliveryManifest, validateDeliveryManifest } from "../modules/petwise/petwise-completeness.js";
 import { runBusinessDigitalTwinSimulation } from "../modules/intelligence/business-digital-twin.js";
 import type { KnowledgeContextCompiler } from "../modules/intelligence/context-compiler.js";
 import type { GoalAndAutonomyEngine } from "../modules/intelligence/goal-and-autonomy-engine.js";
@@ -9935,6 +9937,81 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             : {}),
         });
         sendJson(ctx.res, 201, { conversion });
+      },
+    },
+
+    // PETWISE (independent business; offers inactive, courses draft/review-required,
+    // entitlement only on verified payment; sandbox-verified, production NO-GO)
+    {
+      method: "GET",
+      path: "/v1/petwise/catalog",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { business: "petwise", isolation: "independent",
+          offers: PETWISE_OFFERS, courses: PETWISE_COURSES,
+          sellableCourseCount: sellableCourses(PETWISE_COURSES).length,
+          journey: JOURNEY_STEPS, personalizationDimensions: PERSONALIZATION_DIMENSIONS,
+          verifiedRevenueUsd: 0 });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/petwise/companion/guardrail",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1),
+          message: z.string().min(1).max(4000), locale: z.enum(["en","es"]).default("en") }).strict(),
+          await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { reply: companionGuardrail(body.message, body.locale) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/petwise/entitlement/verify",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1),
+          idempotencyKey: z.string().min(1), provider: z.string().min(1), eventId: z.string().min(1),
+          signatureVerified: z.boolean(), amountCents: z.number().int().nonnegative(),
+          currency: z.string().min(3).max(3), offerId: z.string().min(1),
+          customerId: z.string().min(1), mode: z.enum(["test","live"]) }).strict(),
+          await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        const { workspaceId: _w, idempotencyKey: _k, ...evidence } = body;
+        sendJson(ctx.res, 200, { entitlement: grantEntitlement(evidence) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/petwise/curriculum",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { modules: CURRICULUM_MODULES, lessons: FLAGSHIP_CURRICULUM,
+          videoPacks: VIDEO_PACKS, design: PETWISE_DESIGN, offersTest: PETWISE_OFFERS_TEST });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/petwise/completeness",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const manifest = flagshipDeliveryManifest();
+        sendJson(ctx.res, 200, { dimensions: COMPLETENESS,
+          completenessBefore: completenessScore("before"),
+          completenessAfter: completenessScore("after"),
+          sellableGate: PETWISE_CURRENT_GATE, sellable: false,
+          deliveryManifest: { items: manifest.length, validation: validateDeliveryManifest(manifest) },
+          verifiedRevenueUsd: 0, productionGo: false });
       },
     },
     ...revenueQuantRoutes,

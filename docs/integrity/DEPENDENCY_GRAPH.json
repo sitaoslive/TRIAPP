@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T23:22:14.006Z",
-  "headSha": "26a8102",
-  "nodeCount": 235,
-  "edgeCount": 834,
+  "generatedAt": "2026-12-22T23:43:17.048Z",
+  "headSha": "4dc5a94",
+  "nodeCount": 239,
+  "edgeCount": 837,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -110,6 +110,8 @@
     "apps/api/src/modules/nexus/job-gates.ts",
     "apps/api/src/modules/nexus/nexus-orchestrator.ts",
     "apps/api/src/modules/nexus/worker-runtime.ts",
+    "apps/api/src/modules/petwise/petwise-completeness.ts",
+    "apps/api/src/modules/petwise/petwise.ts",
     "apps/api/src/modules/phone/phone-read-service.ts",
     "apps/api/src/modules/platform/deployment-readiness.ts",
     "apps/api/src/modules/platform/universal-platform-ops.ts",
@@ -214,10 +216,12 @@
     "apps/web/src/app/checkout/page.tsx",
     "apps/web/src/app/layout.tsx",
     "apps/web/src/app/page.tsx",
+    "apps/web/src/app/petwise/page.tsx",
     "apps/web/src/app/showroom/page.tsx",
     "apps/web/src/components/CustomCheckout.tsx",
     "apps/web/src/components/DesignShowroomStudio.tsx",
     "apps/web/src/components/OwnerConsole.tsx",
+    "apps/web/src/components/PetwiseExperience.tsx",
     "apps/web/src/components/RevenueQuantWorkspace.tsx",
     "apps/web/src/components/TriIntelligence.tsx",
     "apps/web/src/lib/action-registry.ts",
@@ -811,6 +815,16 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/petwise/petwise.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/petwise/petwise-completeness.ts",
       "relation": "imports"
     },
     {
@@ -4351,6 +4365,11 @@
     {
       "from": "apps/web/src/app/page.tsx",
       "to": "apps/web/src/components/OwnerConsole.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/app/petwise/page.tsx",
+      "to": "apps/web/src/components/PetwiseExperience.tsx",
       "relation": "imports"
     },
     {
