@@ -1,5 +1,8 @@
 package studio.trinityai.tri.security
 
+import org.json.JSONObject
+import org.json.JSONTokener
+
 /**
  * C-015/C-021 pure session logic (JVM-testable, no Android deps):
  * login-response parsing, expiry math, refresh decision. Parsing is
@@ -10,9 +13,16 @@ data class TriLoginResult(val token: String, val userId: String, val expiresInSe
 object TriSessionLogic {
     /** Parse {"token":"...","userId":"...","expiresInSeconds":900} or null. */
     fun parseLoginResponse(body: String): TriLoginResult? {
-        val token = extractString(body, "token") ?: return null
-        val userId = extractString(body, "userId") ?: return null
-        val expires = extractLong(body, "expiresInSeconds") ?: return null
+        val json = try {
+            val tokener = JSONTokener(body)
+            val value = tokener.nextValue() as? JSONObject ?: return null
+            if (tokener.nextClean() != 0.toChar()) return null
+            value
+        } catch (_: Exception) { return null }
+        val token = json.opt("token") as? String ?: return null
+        val userId = json.opt("userId") as? String ?: return null
+        val number = json.opt("expiresInSeconds")
+        val expires = when (number) { is Int -> number.toLong(); is Long -> number; else -> return null }
         if (token.isBlank() || userId.isBlank() || expires !in 1..86_400) return null
         return TriLoginResult(token, userId, expires)
     }
@@ -30,13 +40,4 @@ object TriSessionLogic {
     fun minutesRemaining(expiresAtEpochMs: Long, nowEpochMs: Long): Long =
         if (expiresAtEpochMs <= nowEpochMs) 0 else (expiresAtEpochMs - nowEpochMs) / 60_000
 
-    private fun extractString(body: String, key: String): String? {
-        val match = Regex("\"$key\"\\s*:\\s*\"([^\"]*)\"").find(body) ?: return null
-        return match.groupValues[1]
-    }
-
-    private fun extractLong(body: String, key: String): Long? {
-        val match = Regex("\"$key\"\\s*:\\s*(\\d+)").find(body) ?: return null
-        return match.groupValues[1].toLongOrNull()
-    }
 }
