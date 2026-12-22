@@ -499,7 +499,7 @@ def test_worker_metrics_and_tracing_headers() -> None:
         db.close()
 
 
-def test_worker_integrity_endpoint_reports_124_tables_and_halt_state() -> None:
+def test_worker_integrity_endpoint_reports_127_tables_and_halt_state() -> None:
     unconf = _client(create_app(config=_cfg(database_url=None)))
     r503 = unconf.get("/v1/worker/integrity")
     assert r503.status_code == 503
@@ -512,7 +512,7 @@ def test_worker_integrity_endpoint_reports_124_tables_and_halt_state() -> None:
         assert r200.status_code == 200
         body = r200.json()
         assert body["health_state"] == "verified_operational"
-        assert body["table_count"] == 124  # 119 + 5 phone frontend-completion
+        assert body["table_count"] == 127  # 124 + 3 nexus durable fabric/checkout
         assert body["global_paid_halted"] is False
     finally:
         db.close()
