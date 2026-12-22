@@ -342,6 +342,15 @@ export class MissionAndSentinelEngine {
   }): Promise<MissionContract> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
 
+    const graph = await this.db.query<{ status: string }>(
+      `SELECT m.status FROM missions m JOIN mission_agent_steps s ON s.mission_id=m.id AND s.workspace_id=m.workspace_id
+       WHERE m.id=$1 AND m.workspace_id=$2 LIMIT 1`, [params.missionId, params.workspaceId]);
+    if (graph.rows[0]) {
+      if (graph.rows[0].status !== "completed") {
+        throw new ConflictError("Agent graph missions complete only through independently verified NEXUS steps");
+      }
+      throw new ConflictError("Agent graph mission already completed by NEXUS; inspect the plan evidence");
+    }
     const sentinelCheck = await this.db.query<{ id: string }>(
       `SELECT id FROM quality_inspections
        WHERE workspace_id = $1 AND target_type = 'mission_output' AND target_id = $2 AND passed = $3

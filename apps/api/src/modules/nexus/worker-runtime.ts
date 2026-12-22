@@ -1,6 +1,12 @@
 import type { DatabaseClient } from "../../db/types.js";
+import {
+  GATED_JOB_TYPES,
+  JOB_GATE_REGISTRY,
+  SEPARATE_PATH_JOB_TYPES,
+  type JobGateDefinition,
+} from "./job-gates.js";
 import type { Logger } from "../../logging/logger.js";
-import type { NexusOrchestrator } from "./nexus-orchestrator.js";
+import { AGENT_MISSION_JOB_TYPE, type NexusOrchestrator } from "./nexus-orchestrator.js";
 
 export class BlockedJobError extends Error {
   public readonly code: string;
@@ -18,6 +24,7 @@ export interface NexusHandlerJob {
   payload: Record<string, unknown>;
   attempt: number;
   estimatedCostCents: number;
+  workerId?: string;
 }
 
 export type NexusJobHandler = (job: NexusHandlerJob) => Promise<{
@@ -82,17 +89,20 @@ export class NexusWorkerRuntime {
   private readonly nexus: NexusOrchestrator;
   private readonly handlers: Map<string, NexusJobHandler>;
   private readonly logger: Logger | undefined;
+  private readonly allowAgentMissionSteps: boolean;
   private readonly alertHook: ((kind: string, detail: Record<string, unknown>) => void) | undefined;
 
   public constructor(deps: {
     nexus: NexusOrchestrator;
     handlers: Record<string, NexusJobHandler>;
     logger?: Logger;
+    allowAgentMissionSteps?: boolean;
     alertHook?: (kind: string, detail: Record<string, unknown>) => void;
   }) {
     this.nexus = deps.nexus;
     this.handlers = new Map(Object.entries(deps.handlers));
     this.logger = deps.logger;
+    this.allowAgentMissionSteps = deps.allowAgentMissionSteps === true && this.handlers.has(AGENT_MISSION_JOB_TYPE);
     this.alertHook = deps.alertHook;
   }
 
@@ -126,14 +136,15 @@ export class NexusWorkerRuntime {
       throw error;
     }
     const job = await this.nexus.leaseNextJob(
-      params.workspaceId, params.workerId, params.leaseSeconds ?? 60, now);
+      params.workspaceId, params.workerId, params.leaseSeconds ?? 60, now, this.allowAgentMissionSteps);
     if (!job) return { outcome: "idle", jobId: null };
+    const leaseOwner = job.leasedBy ?? params.workerId;
     const match = /^(?:dead_letter:)?attempt:(\d+)\//.exec(job.lastError ?? "");
     const attempt = match ? Number(match[1]) + 1 : 1;
     const handler = this.handlers.get(job.jobType);
     if (!handler) {
       await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: `UNSUPPORTED_JOB_TYPE: no registered handler for ${job.jobType}`,
         attempt, now,
       });
@@ -150,7 +161,7 @@ export class NexusWorkerRuntime {
     } catch {
       // Corrupt payload must never reach a handler as a silent {} (P0-10).
       await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: "INVALID_PAYLOAD: job payloadJson is not a JSON object",
         attempt, now,
       });
@@ -159,7 +170,7 @@ export class NexusWorkerRuntime {
     if (requiresReconciliationBeforeRetry(payload, attempt)) {
       const state = externalMutationReconciliationState(payload);
       await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: `RECONCILIATION_REQUIRED: external mutation retry blocked; reconciliation state=${state}; provider readback must prove verified_not_applied before retry`,
         attempt, now,
       });
@@ -168,12 +179,12 @@ export class NexusWorkerRuntime {
     }
     try {
       await this.nexus.extendLease({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
-        leaseSeconds: params.leaseSeconds ?? 60, now,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
+        leaseSeconds: job.jobType === AGENT_MISSION_JOB_TYPE ? 180 : params.leaseSeconds ?? 60, now,
       });
       const { result, actualCostCents } = await handler({
         id: job.id, workspaceId: job.workspaceId, jobType: job.jobType,
-        payload, attempt, estimatedCostCents: job.estimatedCostCents,
+        payload, attempt, estimatedCostCents: job.estimatedCostCents, workerId: leaseOwner,
       });
       if (job.estimatedCostCents > 0 && actualCostCents === undefined) {
         throw new BlockedJobError("UNKNOWN_COST_BLOCKED", "Paid handler must report actualCostCents");
@@ -183,8 +194,8 @@ export class NexusWorkerRuntime {
         throw new BlockedJobError("COST_SETTLEMENT_BLOCKED", "actualCostCents outside 0..estimated");
       }
       await this.nexus.completeJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId, result,
-        ...(actualCostCents !== undefined ? { actualCostCents } : {}), now,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner, result,
+        ...(actualCostCents !== undefined ? { actualCostCents } : {}), now: job.jobType === AGENT_MISSION_JOB_TYPE ? new Date() : now,
       });
       this.logger?.info("nexus_job_completed", { correlationId: params.correlationId,
         jobId: job.id, jobType: job.jobType, attempt });
@@ -192,7 +203,7 @@ export class NexusWorkerRuntime {
     } catch (error) {
       if (error instanceof BlockedJobError) {
         await this.nexus.failJob({
-          workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+          workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
           errorMessage: `${error.code}: ${error.message}`, attempt, now,
         });
         return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: error.code, attempt };
@@ -202,7 +213,7 @@ export class NexusWorkerRuntime {
         // Ambiguous external mutation: the provider may have applied it.
         // No automatic retry is scheduled; reconciliation state is required.
         await this.nexus.failJob({
-          workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+          workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
           errorMessage: `RECONCILIATION_REQUIRED: external mutation failed ambiguously (${error instanceof Error ? error.message : String(error)}); retry requires reconciliation.state=verified_not_applied from provider readback`,
           attempt, now,
         });
@@ -210,7 +221,7 @@ export class NexusWorkerRuntime {
         return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: "RECONCILIATION_REQUIRED", attempt };
       }
       const failure = await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: error instanceof Error ? error.message : String(error),
         retryable: true, attempt,
         ...(params.maxAttempts !== undefined ? { maxAttempts: params.maxAttempts } : {}), now,
@@ -243,49 +254,24 @@ export class NexusWorkerRuntime {
 }
 
 /**
- * Handler coverage registry (B-015/B-016). Every catalog workflow/schedule
- * job type maps to either a real deterministic handler or an explicitly
- * blocked handler with a machine-readable reason. Nothing is fake-executed:
- * blocked handlers throw BlockedJobError and the job ends `blocked`.
+ * Handler coverage registry (B-015/B-016, unblocked 2026-12-22). Every
+ * catalog workflow/schedule job type resolves to exactly one class:
+ * directly executable (REAL_HANDLER_TYPES), capability-gated
+ * (JOB_GATE_REGISTRY in job-gates.ts: real handler, executes once approval /
+ * transport / budget gates pass, otherwise ends blocked naming the exact
+ * missing gate), or separate-path (SEPARATE_PATH_JOB_TYPES: executed by a
+ * named scheduler/HTTP path, never as a worker job). There are zero
+ * static-blocked entries; nothing is fake-executed.
  */
-export const BLOCKED_JOB_TYPES: Readonly<Record<string, string>> = {
-  "ghl.sync": "GHL transport not configured in NEXUS worker",
-  "commercial.crm-upsert": "GHL transport not configured in NEXUS worker",
-  "content.planning": "model gateway catalog not configured for content planning",
-  "marketing.content-strategy": "model gateway catalog not configured for content strategy",
-  "social.publishing": "social publishing requires owner approval + verified transport",
-  "youtube.analytics": "YouTube analytics transport not configured",
-  "youtube.channel-intelligence": "YouTube analytics transport not configured",
-  "market.intelligence": "market data/model transport not configured",
-  "commercial.prospect-discovery": "prospect discovery requires an authorized external source transport",
-  "revenue.market-opportunity-discovery": "market data/model transport not configured",
-  "revenue.business-discovery": "business discovery requires an authorized external source transport",
-  "backup.verification": "backup bundle path not configured in worker",
-  "system.backup-verification": "backup bundle path not configured in worker",
-  "skills.regression": "skill regression runner not configured in worker",
-  "webhooks.reconciliation": "provider webhook reconciliation transport not configured",
-  "payment.webhook-intake": "webhook intake is an HTTP ingress, not a worker job",
-  "outbox.dispatch": "outbox drain runs via scheduler sink, not as a job",
-  "nexus.due_missions": "mission dispatch is owned by the TS scheduler submit path",
-  "creative.image-generation": "image generation requires owner approval + verified model catalog",
-  "creative.video-generation": "video generation requires owner approval + verified model catalog",
-  "youtube.postproduction": "postproduction requires owner approval + media pipeline transport",
-  "revenue.authorized-delivery": "external delivery requires owner approval + verified Hermes transport",
-  "revenue.customer-delivery": "external delivery requires owner approval + verified Hermes transport",
-  "revenue.private-presentation": "external presentation delivery requires owner approval + verified transport",
-  "commercial.proposal-generation": "proposal generation requires owner approval + model catalog",
-  "revenue.proposal-generation": "proposal generation requires owner approval + model catalog",
-  "revenue.creative-preview": "creative preview requires owner approval + model catalog",
-  "operations.skill-creation": "skill creation requires owner approval",
-  "engineering.release-certification": "release certification requires owner approval + independent SENTINEL",
-  "revenue.strategy-improvement": "strategy changes require owner approval",
-  "revenue.follow-up-review": "external follow-up requires owner approval + verified transport",
-  "revenue.subscription-opportunity": "subscription offers require owner approval",
-  "revenue.portfolio-authorization": "portfolio use requires explicit customer consent + owner approval",
-  "executive.approval-escalation": "approval escalation delivery requires owner approval + verified transport",
-  "payment.refund-review": "refunds require owner approval + payment processor transport",
-  "payment.dispute-review": "dispute handling requires owner approval + payment processor transport",
-};
+export {
+  GATED_JOB_TYPES,
+  JOB_GATE_REGISTRY,
+  SEPARATE_PATH_JOB_TYPES,
+} from "./job-gates.js";
+export type { JobGateDefinition } from "./job-gates.js";
+
+/** @deprecated Static blocked map retired 2026-12-22; always empty. */
+export const BLOCKED_JOB_TYPES: Readonly<Record<string, string>> = {};
 
 const REAL_HANDLER_TYPES = [
   "system.diagnostic.ping", "wealth.weekly_review", "apex.weekly_review",
@@ -322,11 +308,36 @@ const REAL_HANDLER_TYPES = [
 
 export const EXECUTABLE_JOB_TYPES: ReadonlySet<string> = new Set(REAL_HANDLER_TYPES);
 export const REGISTERED_JOB_TYPES: ReadonlySet<string> = new Set([
-  ...REAL_HANDLER_TYPES, ...Object.keys(BLOCKED_JOB_TYPES),
+  ...REAL_HANDLER_TYPES,
+  ...GATED_JOB_TYPES,
+  ...SEPARATE_PATH_JOB_TYPES.map((entry) => entry.jobType),
 ]);
 
+/** Injected live/test transport executor for a gated job type. */
+export type GatedTransportExecutor = (
+  job: NexusHandlerJob,
+  gate: JobGateDefinition,
+) => Promise<{ result: Record<string, unknown>; actualCostCents?: number }>;
+
+export interface NexusHandlerOptions {
+  /**
+   * Commissioned transport executors by job type. Absent by default: live
+   * gated execution stays fail-closed (TRANSPORT_NOT_WIRED) until a
+   * transport is commissioned and wired here with readback evidence.
+   */
+  transports?: Readonly<Record<string, GatedTransportExecutor>>;
+  /** Credential presence source (names only are reported, never values). */
+  env?: Readonly<Record<string, string | undefined>>;
+  now?: () => Date;
+}
+
 /** Real deterministic TS handlers backed by DB state; external work blocked. */
-export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobHandler> {
+export function buildNexusHandlers(
+  db: DatabaseClient,
+  options: NexusHandlerOptions = {},
+): Record<string, NexusJobHandler> {
+  const env = options.env ?? process.env;
+  const nowOf = options.now ?? (() => new Date());
   const count = async (sql: string, params: unknown[]): Promise<number> => {
     const res = await db.query<{ c: number | string }>(sql, params as never[]);
     return Number(res.rows[0]?.c ?? 0);
@@ -346,6 +357,20 @@ export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobH
        now]);
     return eventId;
   };
+  /** Durable evidence record for a completed internal action/review. */
+  const recordEvidence = async (
+    job: NexusHandlerJob,
+    action: string,
+    metadata: Record<string, unknown>,
+  ): Promise<string> => {
+    const evidenceId = `evidence:${job.id}:${action}`;
+    await db.query(
+      `INSERT INTO audit_logs (id, workspace_id, actor_id, action, resource_type, resource_id, outcome, metadata_json, created_at)
+       VALUES ($1,$2,'nexus-worker',$3,'nexus_job',$4,'allowed',$5,$6) ON CONFLICT (id) DO NOTHING`,
+      [evidenceId, job.workspaceId, action, job.id,
+       JSON.stringify({ jobType: job.jobType, ...metadata }), nowOf().toISOString()]);
+    return evidenceId;
+  };
   const snapshot = async (workspaceId: string) => ({
     verifiedCollectedRevenueCents: await count(
       "SELECT COALESCE(SUM(amount_cents),0) AS c FROM financial_transactions WHERE workspace_id=$1 AND category='collected_revenue' AND verified=1",
@@ -361,17 +386,24 @@ export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobH
     deadLetterEvents: await count(
       "SELECT COUNT(*) AS c FROM event_outbox WHERE workspace_id=$1 AND status='dead_letter'", [workspaceId]),
   });
-  const snapHandler = (status: string): NexusJobHandler => async (job) => ({
-    result: { ok: true, status, workspaceId: job.workspaceId, ...(await snapshot(job.workspaceId)) },
-    actualCostCents: 0,
-  });
-  const reviewHandler = (status: string, extra?: (job: NexusHandlerJob) => Promise<Record<string, unknown>>): NexusJobHandler =>
-    async (job) => ({
-      result: { ok: true, status, workspaceId: job.workspaceId,
-        reviewOnly: true, externalActionTaken: false, ...(await snapshot(job.workspaceId)),
-        ...(extra ? await extra(job) : {}) },
+  const snapHandler = (status: string): NexusJobHandler => async (job) => {
+    const snap = await snapshot(job.workspaceId);
+    const evidenceId = await recordEvidence(job, "nexus.snapshot.completed", { status, ...snap });
+    return {
+      result: { ok: true, status, workspaceId: job.workspaceId, evidenceId, ...snap },
       actualCostCents: 0,
-    });
+    };
+  };
+  const reviewHandler = (status: string, extra?: (job: NexusHandlerJob) => Promise<Record<string, unknown>>): NexusJobHandler =>
+    async (job) => {
+      const detail = { ...(await snapshot(job.workspaceId)), ...(extra ? await extra(job) : {}) };
+      const evidenceId = await recordEvidence(job, "nexus.review.completed", { status, ...detail });
+      return {
+        result: { ok: true, status, workspaceId: job.workspaceId,
+          reviewOnly: true, externalActionTaken: false, evidenceId, ...detail },
+        actualCostCents: 0,
+      };
+    };
 
   const fulfillment: NexusJobHandler = async (job) => {
     const orderId = String(job.payload.orderId ?? "").trim();
@@ -491,10 +523,18 @@ export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobH
       [job.workspaceId]);
     const documents = await count(
       "SELECT COUNT(*) AS c FROM knowledge_documents WHERE workspace_id=$1", [job.workspaceId]);
-    // Audit only: freshness sweep never silently deletes/archives knowledge.
+    // Audit only: freshness sweep never silently deletes/archives knowledge,
+    // but a stale result now completes a durable owner-review escalation.
+    const requiresOwnerReview = staleMemories > 0 || lowConfidence > 0;
+    const evidenceId = await recordEvidence(job, "nexus.knowledge_freshness.audited",
+      { staleMemories, lowConfidenceMemories: lowConfidence, knowledgeDocuments: documents });
+    const outboxEventId = requiresOwnerReview
+      ? await enqueue(job, "knowledge.owner_review_required",
+          { staleMemories, lowConfidenceMemories: lowConfidence })
+      : null;
     return { result: { ok: true, status: "knowledge_freshness_audited", staleMemories,
       lowConfidenceMemories: lowConfidence, knowledgeDocuments: documents,
-      archivedCount: 0, requiresOwnerReview: staleMemories > 0 || lowConfidence > 0 },
+      archivedCount: 0, requiresOwnerReview, evidenceId, outboxEventId },
       actualCostCents: 0 };
   };
 
@@ -502,8 +542,8 @@ export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobH
     const now = new Date();
     const rows = await db.query<{ id: string }>(
       `SELECT id FROM nexus_jobs WHERE workspace_id=$1 AND status='leased'
-       AND lease_expires_at IS NOT NULL AND lease_expires_at <= $2 AND id <> $3 LIMIT 50`,
-      [job.workspaceId, now.toISOString(), job.id]);
+       AND lease_expires_at IS NOT NULL AND lease_expires_at <= $2 AND id <> $3 AND job_type <> $4 LIMIT 50`,
+      [job.workspaceId, now.toISOString(), job.id, AGENT_MISSION_JOB_TYPE]);
     for (const row of rows.rows) {
       await db.query(
         "UPDATE nexus_jobs SET status='pending', leased_by=NULL, lease_expires_at=NULL, updated_at=$1 WHERE id=$2 AND workspace_id=$3 AND status='leased'",
@@ -571,7 +611,31 @@ export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobH
     "finance.daily-reconciliation": financeRecon,
     "finance.budget-monitoring": financeRecon,
     "finance.profitability_analysis": unitEconomics,
-    "finance.unknown-cost-recovery": financeRecon,
+    "finance.unknown-cost-recovery": async (job) => {
+      const maxAgeSeconds = Number(job.payload.maxAgeSeconds ?? 86400);
+      if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds < 900) {
+        throw new BlockedJobError("VALIDATION_ERROR", "maxAgeSeconds >= 900 required");
+      }
+      const cutoff = new Date(nowOf().getTime() - maxAgeSeconds * 1000).toISOString();
+      const stale = await db.query<{ id: string; reserved_cents: number | string }>(
+        `SELECT id, reserved_cents FROM budget_reservations
+         WHERE workspace_id=$1 AND status='held' AND created_at <= $2
+         ORDER BY created_at ASC LIMIT 500`,
+        [job.workspaceId, cutoff]);
+      let releasedCents = 0;
+      for (const row of stale.rows) {
+        releasedCents += Number(row.reserved_cents);
+        await db.query(
+          `UPDATE budget_reservations SET status='released', settled_cents=0, updated_at=$1
+           WHERE id=$2 AND workspace_id=$3 AND status='held'`,
+          [nowOf().toISOString(), row.id, job.workspaceId]);
+      }
+      const evidenceId = await recordEvidence(job, "nexus.unknown_cost.recovered",
+        { recoveredCount: stale.rows.length, releasedCents, maxAgeSeconds });
+      return { result: { ok: true, status: "stale_reservations_released",
+        recoveredCount: stale.rows.length, releasedCents, evidenceId,
+        dailyCeilingCents: 500, prepaidOnlyEnforced: true }, actualCostCents: 0 };
+    },
     "revenue.unit-economics": unitEconomics,
     "revenue.payment-reconciliation": financeRecon,
     "payment.verification": reviewHandler("payment_verification_review_from_db", async (job) => ({
@@ -714,11 +778,147 @@ export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobH
     })),
     "operations.automation-roi-review": unitEconomics,
   };
-  for (const [jobType, reason] of Object.entries(BLOCKED_JOB_TYPES)) {
-    handlers[jobType] = async () => {
-      throw new BlockedJobError(
-        reason.includes("owner approval") || reason.includes("consent") ? "APPROVAL_REQUIRED" : "NOT_CONFIGURED",
-        reason);
+  // --- Capability-gated handlers (formerly static-blocked) ---
+  const verifyApproval = async (job: NexusHandlerJob, gate: JobGateDefinition): Promise<string> => {
+    const approvalId = String(job.payload.approvalId ?? "").trim();
+    if (!approvalId) {
+      throw new BlockedJobError("APPROVAL_REQUIRED",
+        `${gate.jobType} requires a recorded owner approval (payload.approvalId) bound to job type + workspace + scope + expiry; commissioning: ${gate.commissioningAction}`);
+    }
+    const row = await one<{ id: string; action_type: string; target_id: string;
+      status: string; expires_at: string | null }>(
+      "SELECT id, action_type, target_id, status, expires_at FROM approval_requests WHERE id=$1 AND workspace_id=$2",
+      [approvalId, job.workspaceId]);
+    if (!row) throw new BlockedJobError("APPROVAL_NOT_FOUND",
+      `approval ${approvalId} not found in workspace for ${gate.jobType}`);
+    if (row.status !== "approved") throw new BlockedJobError("APPROVAL_NOT_APPROVED",
+      `approval ${approvalId} status is ${row.status}; ${gate.jobType} requires status=approved`);
+    if (!row.expires_at || Date.parse(row.expires_at) <= nowOf().getTime()) {
+      throw new BlockedJobError("APPROVAL_EXPIRED",
+        `approval ${approvalId} has no future expires_at; ${gate.jobType} requires an unexpired approval`);
+    }
+    const allowedActions = new Set([
+      `job:${gate.jobType}`, `workflow:${gate.jobType}`, `schedule:${gate.jobType}`,
+    ]);
+    const scopeTarget = String(
+      job.payload.approvalTargetId ?? job.payload.targetId ?? job.payload.orderId
+      ?? job.payload.postId ?? job.payload.planId ?? job.id);
+    const targetMatches = row.target_id === scopeTarget
+      || row.target_id === job.id
+      || row.target_id.startsWith(`${gate.jobType}:`);
+    if (!allowedActions.has(row.action_type) || !targetMatches) {
+      throw new BlockedJobError("APPROVAL_SCOPE_MISMATCH",
+        `approval ${approvalId} action_type=${row.action_type} target_id=${row.target_id} does not bind ${gate.jobType} scope ${scopeTarget}`);
+    }
+    return approvalId;
+  };
+
+  const gatedHandler = (gate: JobGateDefinition): NexusJobHandler => async (job) => {
+    const sandbox = job.payload.sandbox === true;
+    // Gate 1: recorded owner approval (+ consent / SENTINEL evidence).
+    const approvalId = gate.requiresApproval ? await verifyApproval(job, gate) : null;
+    if (gate.requiresConsentRef && !String(job.payload.customerConsentRef ?? "").trim()) {
+      throw new BlockedJobError("CONSENT_REQUIRED",
+        `${gate.jobType} requires payload.customerConsentRef (explicit customer consent); commissioning: ${gate.commissioningAction}`);
+    }
+    if (gate.requiresSentinelEvidence && !String(job.payload.sentinelEvidenceRef ?? "").trim()) {
+      throw new BlockedJobError("SENTINEL_EVIDENCE_REQUIRED",
+        `${gate.jobType} requires payload.sentinelEvidenceRef from independent SENTINEL; commissioning: ${gate.commissioningAction}`);
+    }
+    // Gate 2: budget reservation where cost can occur (live path).
+    if (gate.costClass === "prepaid_budgeted" && !sandbox && job.estimatedCostCents <= 0) {
+      throw new BlockedJobError("BUDGET_RESERVATION_REQUIRED",
+        `${gate.jobType} can incur cost; submit with estimatedCostCents>0 so a prepaid reservation (USD 5/day ceiling) is held before execution`);
+    }
+    if (job.estimatedCostCents > 0) {
+      const jobRow = await one<{ reservation_id: string | null }>(
+        "SELECT reservation_id FROM nexus_jobs WHERE id=$1 AND workspace_id=$2",
+        [job.id, job.workspaceId]);
+      if (jobRow && !jobRow.reservation_id) {
+        throw new BlockedJobError("BUDGET_RESERVATION_REQUIRED",
+          `${gate.jobType} estimatedCostCents=${job.estimatedCostCents} but no budget reservation is held for this job`);
+      }
+    }
+    // Real internal preconditions shared by sandbox and live paths.
+    const orderId = String(job.payload.orderId ?? "").trim();
+    if (orderId && gate.transportId === "hermes") {
+      const order = await one<{ id: string; status: string }>(
+        "SELECT id, status FROM orders WHERE id=$1 AND workspace_id=$2", [orderId, job.workspaceId]);
+      if (!order) throw new BlockedJobError("ORDER_NOT_FOUND", `order ${orderId} not found in workspace`);
+      if (!["payment_verified", "fulfilled"].includes(order.status)) {
+        throw new BlockedJobError("PAYMENT_NOT_VERIFIED",
+          `order status is ${order.status}; ${gate.jobType} blocked until payment is verified`);
+      }
+    }
+    const postId = String(job.payload.postId ?? "").trim();
+    if (postId && gate.jobType === "social.publishing") {
+      const post = await one<{ id: string; status: string }>(
+        "SELECT id, status FROM publication_schedules WHERE id=$1 AND workspace_id=$2",
+        [postId, job.workspaceId]);
+      if (!post) throw new BlockedJobError("PUBLICATION_NOT_FOUND",
+        `publication ${postId} not found in workspace`);
+    }
+    // Gate 3: commissioned transport (live) or labeled sandbox execution.
+    if (sandbox) {
+      const evidenceId = await recordEvidence(job, "nexus.gated_job.sandbox_executed", {
+        gateClass: gate.gateClass, transportId: gate.transportId, approvalId,
+        sandboxAction: gate.sandboxAction, externalActionTaken: false,
+      });
+      const outboxEventId = await enqueue(job, "nexus.gated_job.sandbox_executed", {
+        jobType: gate.jobType, transportId: gate.transportId, approvalId, evidenceId,
+      });
+      return {
+        result: { ok: true, status: "sandbox_executed_external_action_not_taken",
+          mode: "sandbox", jobType: gate.jobType, gateClass: gate.gateClass,
+          transportId: gate.transportId, approvalId, sandboxAction: gate.sandboxAction,
+          externalActionTaken: false, liveVerified: false, evidenceId, outboxEventId },
+        actualCostCents: 0,
+      };
+    }
+    if (gate.transportId !== null) {
+      const missing = gate.credentialEnvNames.filter((name) => !String(env[name] ?? "").trim());
+      if (missing.length > 0) {
+        throw new BlockedJobError("TRANSPORT_NOT_COMMISSIONED",
+          `${gate.jobType} transport ${gate.transportId} not commissioned; missing credential names: ${missing.join(", ")}; commissioning: ${gate.commissioningAction}`);
+      }
+      const executor = options.transports?.[gate.jobType];
+      if (!executor) {
+        throw new BlockedJobError("TRANSPORT_NOT_WIRED",
+          `${gate.jobType} transport ${gate.transportId} credentials present by name but no commissioned executor with readback is wired into the worker; commissioning: ${gate.commissioningAction}`);
+      }
+      const executed = await executor(job, gate);
+      const evidenceId = await recordEvidence(job, "nexus.gated_job.transport_executed", {
+        gateClass: gate.gateClass, transportId: gate.transportId, approvalId,
+      });
+      return {
+        result: { ok: true, status: "transport_executed", mode: "transport",
+          jobType: gate.jobType, transportId: gate.transportId, approvalId,
+          evidenceId, ...executed.result },
+        actualCostCents: executed.actualCostCents ?? 0,
+      };
+    }
+    // Approval-only internal action: completes once approval gates pass.
+    const evidenceId = await recordEvidence(job, "nexus.gated_job.approved_internal_action", {
+      gateClass: gate.gateClass, approvalId, sandboxAction: gate.sandboxAction,
+    });
+    const outboxEventId = await enqueue(job, "nexus.gated_job.approved_internal_action", {
+      jobType: gate.jobType, approvalId, evidenceId,
+    });
+    return {
+      result: { ok: true, status: "approved_internal_action_recorded",
+        mode: "internal", jobType: gate.jobType, gateClass: gate.gateClass,
+        approvalId, action: gate.sandboxAction, externalActionTaken: false,
+        liveVerified: false, evidenceId, outboxEventId },
+      actualCostCents: 0,
+    };
+  };
+  for (const gate of JOB_GATE_REGISTRY) {
+    handlers[gate.jobType] = gatedHandler(gate);
+  }
+  for (const separate of SEPARATE_PATH_JOB_TYPES) {
+    handlers[separate.jobType] = async () => {
+      throw new BlockedJobError("SEPARATE_PATH",
+        `${separate.jobType} is executed by ${separate.executedBy}: ${separate.reason}`);
     };
   }
   return handlers;

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 394,
+  "routeCount": 403,
   "routes": [
     {
       "method": "GET",
@@ -1232,6 +1232,42 @@
       "workspaceSource": "body_or_query",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/journey",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/journey/checkout",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/journey/verify-crm",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },
@@ -2540,6 +2576,30 @@
       "haltGateReferenced": true
     },
     {
+      "method": "GET",
+      "path": "/v1/missions/agent-plan",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/agent-plan",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "none_detected",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
       "method": "POST",
       "path": "/v1/missions/complete",
       "auth": "authenticated",
@@ -3324,6 +3384,54 @@
       "rolesDetected": [
         "owner"
       ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/catalogue",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/catalogue/business",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/catalogue/marketplace",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/catalogue/product",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
       "workspaceSource": "body",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "authenticated_mutation",

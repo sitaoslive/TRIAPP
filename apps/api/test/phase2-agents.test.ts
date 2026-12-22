@@ -26,7 +26,8 @@ import {
 } from "../src/modules/memory/memory-service.js";
 import { NexusOrchestrator } from "../src/modules/nexus/nexus-orchestrator.js";
 import {
-  BLOCKED_JOB_TYPES, EXECUTABLE_JOB_TYPES, NexusWorkerRuntime, buildNexusHandlers,
+  BLOCKED_JOB_TYPES, EXECUTABLE_JOB_TYPES, GATED_JOB_TYPES, NexusWorkerRuntime,
+  SEPARATE_PATH_JOB_TYPES, buildNexusHandlers,
 } from "../src/modules/nexus/worker-runtime.js";
 import {
   CanonicalModelGateway, parseVerifiedModelCatalog, type ModelProviderAdapter,
@@ -80,7 +81,12 @@ describe("phase2 agents/model/hermes/workflows/memory", () => {
     const handlers = buildNexusHandlers(db);
     for (const w of NATIVE_WORKFLOW_CATALOG) {
       expect(handlers[w.workflowId], w.workflowId).toBeDefined();
-      expect(EXECUTABLE_JOB_TYPES.has(w.workflowId) || w.workflowId in BLOCKED_JOB_TYPES).toBe(true);
+      expect(
+        EXECUTABLE_JOB_TYPES.has(w.workflowId)
+        || GATED_JOB_TYPES.has(w.workflowId)
+        || SEPARATE_PATH_JOB_TYPES.some((entry) => entry.jobType === w.workflowId),
+      ).toBe(true);
+      expect(Object.keys(BLOCKED_JOB_TYPES)).toHaveLength(0);
     }
     for (const s of CANONICAL_AUTONOMOUS_SCHEDULES) {
       expect(handlers[s.scheduleKey], s.scheduleKey).toBeDefined();
@@ -91,13 +97,18 @@ describe("phase2 agents/model/hermes/workflows/memory", () => {
     const schedules = scheduleCatalogStatus();
     expect(schedules.filter((s) => s.executable).length).toBeGreaterThanOrEqual(10);
 
-    // Blocked workflow refuses enqueue with reason; executable enqueues + runs.
-    await expect(executeWorkflow({ nexus, workspaceId: workspace.id,
-      workflowId: "ghl.sync", idempotencyKey: "wf-blocked" })).rejects.toThrow(PolicyBlockedError);
+    // Capability-gated workflow enqueues; its handler blocks fail-closed
+    // naming the exact missing gate (no static-blocked registry remains).
+    const gatedEnq = await executeWorkflow({ nexus, workspaceId: workspace.id,
+      workflowId: "ghl.sync", idempotencyKey: "wf-gated" });
+    expect(gatedEnq.status).toBe("enqueued");
+    const runtime = new NexusWorkerRuntime({ nexus, handlers });
+    const gatedOutcome = await runtime.processNextJob({ workspaceId: workspace.id, workerId: "w1" });
+    expect(gatedOutcome.outcome).toBe("blocked");
+    expect(gatedOutcome.reason).toBe("TRANSPORT_NOT_COMMISSIONED");
     const enq = await executeWorkflow({ nexus, workspaceId: workspace.id,
       workflowId: "finance.daily-reconciliation", idempotencyKey: "wf-fin" });
     expect(enq.status).toBe("enqueued");
-    const runtime = new NexusWorkerRuntime({ nexus, handlers });
     const outcome = await runtime.processNextJob({ workspaceId: workspace.id, workerId: "w1" });
     expect(outcome.outcome).toBe("completed");
 

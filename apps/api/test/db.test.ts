@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { UnconfiguredDatabaseClient } from "../src/db/postgres.js";
+import { normalizePostgresRows, UnconfiguredDatabaseClient } from "../src/db/postgres.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { DatabaseError } from "../src/errors/app-error.js";
 
 describe("database connectivity", () => {
+  it("normalizes PostgreSQL timestamps to common ISO contracts without changing JSON", () => {
+    const at = new Date("2026-12-22T12:30:00Z");
+    expect(normalizePostgresRows([{ at, payload: { value: "unchanged" }, nullable: null }]))
+      .toEqual([{ at: at.toISOString(), payload: { value: "unchanged" }, nullable: null }]);
+  });
   const openClients: SqliteDatabaseClient[] = [];
 
   afterEach(async () => {

@@ -187,6 +187,23 @@ try {
     record("authenticated u1 sees only own workspace row", false, err.message);
   }
 
+  // Sales checkout evidence is server-owned and isolated, even for workspace owners.
+  await client.query(`
+    INSERT INTO triapp.customer_profiles (id,workspace_id,normalized_email,full_name) VALUES ('cc_a','ws_a','a@example.invalid','Fixture');
+    INSERT INTO triapp.products (id,workspace_id,code,name,price_cents) VALUES ('cp_a','ws_a','fixture','Fixture',1300);
+    INSERT INTO triapp.orders (id,workspace_id,product_id,customer_ref,amount_cents,status) VALUES ('co_a','ws_a','cp_a','cc_a',1300,'pending_payment');
+    INSERT INTO triapp.approval_requests (id,workspace_id,requested_by,action_type,target_id,summary,status)
+      VALUES ('ca_a','ws_a','fixture','commerce.checkout.create','co_a','fixture','approved');
+    INSERT INTO triapp.commercial_checkout_bindings (order_id,workspace_id,customer_id,approval_id,request_sha256,ghl_contact_id,ghl_opportunity_id,status,created_at,updated_at)
+      VALUES ('co_a','ws_a','cc_a','ca_a','fixture','ct','opp','claimed','fixture','fixture');
+  `);
+  const ownCheckout = await asRole("authenticated",u1,()=>client.query("SELECT order_id FROM triapp.commercial_checkout_bindings"));
+  record("own checkout binding readback",ownCheckout.rows.length===1&&ownCheckout.rows[0].order_id==="co_a");
+  await expectDenied("cross-workspace checkout binding denied","authenticated",u2,"SELECT order_id FROM triapp.commercial_checkout_bindings");
+  await expectDenied("owner cannot forge checkout binding","authenticated",u1,"UPDATE triapp.commercial_checkout_bindings SET status='session_created' WHERE order_id='co_a'");
+  await expectDenied("owner cannot forge bound order payment","authenticated",u1,"UPDATE triapp.orders SET status='payment_verified' WHERE id='co_a'");
+  await expectDenied("owner cannot forge bound entitlement","authenticated",u1,"INSERT INTO triapp.entitlements (id,workspace_id,order_id,product_id,customer_ref,status) VALUES ('ce_a','ws_a','co_a','cp_a','cc_a','active')");
+
   // A-010 inventory view: owner/service view of the 18 isolated mirrors.
   const inv = await client.query(
     "SELECT count(*)::int AS n, count(*) FILTER (WHERE legacy_rls_enabled)::int AS rls, " +

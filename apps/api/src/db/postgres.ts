@@ -16,6 +16,13 @@ export interface PostgresClientOptions {
   healthTimeoutMs?: number;
 }
 
+/** pg returns timestamptz as Date; the shared DB contracts expect ISO strings,
+ * matching SQLite. Normalize only top-level Date values, not JSON payloads. */
+export function normalizePostgresRows<TRow extends Record<string, unknown>>(rows: TRow[]): TRow[] {
+  return rows.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) =>
+    [key, value instanceof Date ? value.toISOString() : value])) as TRow);
+}
+
 export class PostgresDatabaseClient implements DatabaseClient {
   public readonly engine = "postgres" as const;
   private readonly pool: Pool;
@@ -42,7 +49,7 @@ export class PostgresDatabaseClient implements DatabaseClient {
     try {
       const result = await this.pool.query<TRow>(sql, [...params]);
       return {
-        rows: result.rows,
+        rows: normalizePostgresRows(result.rows),
         rowCount: result.rowCount ?? result.rows.length,
       };
     } catch (error) {
@@ -73,7 +80,7 @@ export class PostgresDatabaseClient implements DatabaseClient {
       ): Promise<QueryResult<TRow>> => {
         const result = await client.query<TRow>(sql, [...params]);
         return {
-          rows: result.rows,
+          rows: normalizePostgresRows(result.rows),
           rowCount: result.rowCount ?? result.rows.length,
         };
       },

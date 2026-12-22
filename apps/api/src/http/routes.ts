@@ -1,3 +1,7 @@
+import type { DurableRevenueCatalogue } from "../modules/revenue-engine/durable-catalogue.js";
+import { BUSINESS_TYPES } from "../modules/revenue-engine/business-registry.js";
+import { MARKETPLACE_DEFINITIONS } from "../modules/revenue-engine/marketplaces.js";
+import type { DurableCustomerJourney } from "../modules/revenue/durable-customer-journey.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -97,6 +101,7 @@ import {
 } from "../modules/autonomous-os/index.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
+import { AgentMissionPlanSchema, type DurableAgentFabric } from "../modules/agent-fabric/durable-agent-fabric.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { UniversalPlatformOpsService } from "../modules/platform/universal-platform-ops.js";
@@ -1206,6 +1211,7 @@ export interface CoreRouteServices {
   omnirouteAdapter: OmniRouteHttpAdapter;
   neokensAdapter: NeokensHttpAdapter;
   agentRuntime: GovernedAgentRuntime;
+  agentMissionFabric: DurableAgentFabric;
   modelGateway: CanonicalModelGateway;
   toolGateway: ToolGateway;
   integrity: SystemIntegrityEngine;
@@ -1230,6 +1236,8 @@ export interface CoreRouteServices {
   quantRiskLimits?: RiskLimits;
   platformOps: UniversalPlatformOpsService;
   integrations: {
+    customerJourney: DurableCustomerJourney;
+    revenueCatalogue: DurableRevenueCatalogue;
     ghl: GhlRestV2Adapter;
     stripe: StripeHttpAdapter;
     elevenlabs: ElevenLabsHttpAdapter;
@@ -4145,6 +4153,26 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     {
       method: "POST",
+      path: "/v1/missions/agent-plan",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(AgentMissionPlanSchema, await readJsonBody(ctx.req));
+        const plan = await services.agentMissionFabric.submit(body, principal.userId);
+        sendJson(ctx.res, plan.replayed ? 200 : 201, { plan });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/missions/agent-plan",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId") ?? "";
+        const missionId = ctx.url.searchParams.get("missionId") ?? "";
+        sendJson(ctx.res, 200, await services.agentMissionFabric.status(workspaceId, missionId, principal.userId));
+      },
+    },
+    {
+      method: "POST",
       path: "/v1/sentinel/inspect",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
@@ -4266,6 +4294,72 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           paymentSignatureVerified: body.paymentSignatureVerified,
         });
         sendJson(ctx.res, 200, result);
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/catalogue/business",
+      handler: async (ctx) => {
+        const principal=services.auth.authenticateRequest(ctx.req);
+        const body=parseBody(z.object({workspaceId:z.string().min(1),typeId:z.string().min(1),name:z.string().min(1).max(120)}).strict(),await readJsonBody(ctx.req));
+        const type=BUSINESS_TYPES.find(b=>b.id===body.typeId);
+        if(!type)throw new ValidationError("Unknown business type");
+        sendJson(ctx.res,201,await services.integrations.revenueCatalogue.registerBusiness({...body,typeId:type.id,actorUserId:principal.userId}));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/catalogue/product",
+      handler: async (ctx) => {
+        const principal=services.auth.authenticateRequest(ctx.req);
+        const body=parseBody(z.object({workspaceId:z.string().min(1),productId:z.string().min(1),businessId:z.string().min(1),format:z.string().min(1)}).strict(),await readJsonBody(ctx.req));
+        sendJson(ctx.res,201,await services.integrations.revenueCatalogue.linkExistingProduct({...body,actorUserId:principal.userId}));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/catalogue/marketplace",
+      handler: async (ctx) => {
+        const principal=services.auth.authenticateRequest(ctx.req);
+        const body=parseBody(z.object({workspaceId:z.string().min(1),businessId:z.string().min(1),marketplaceId:z.string().min(1)}).strict(),await readJsonBody(ctx.req));
+        const marketplace=MARKETPLACE_DEFINITIONS.find(m=>m.id===body.marketplaceId);
+        if(!marketplace)throw new ValidationError("Unknown marketplace");
+        sendJson(ctx.res,201,await services.integrations.revenueCatalogue.assessMarketplace({...body,marketplaceId:marketplace.id,actorUserId:principal.userId}));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/revenue/catalogue",
+      handler: async (ctx) => {
+        const principal=services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res,200,await services.integrations.revenueCatalogue.list(ctx.url.searchParams.get("workspaceId")??"",principal.userId));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/journey/verify-crm",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({workspaceId:z.string().min(1),orderId:z.string().min(1)}).strict(),await readJsonBody(ctx.req));
+        sendJson(ctx.res,200,await services.integrations.customerJourney.verifyCrm(body.workspaceId,body.orderId,principal.userId));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/journey/checkout",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({workspaceId:z.string().min(1),orderId:z.string().min(1),approvalId:z.string().min(1)}).strict(),await readJsonBody(ctx.req));
+        sendJson(ctx.res,201,await services.integrations.customerJourney.createCheckout({...body,actorUserId:principal.userId}));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/commerce/journey",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        sendJson(ctx.res,200,await services.integrations.customerJourney.status(ctx.url.searchParams.get("workspaceId")??"",
+          ctx.url.searchParams.get("orderId")??"",principal.userId));
       },
     },
     {
