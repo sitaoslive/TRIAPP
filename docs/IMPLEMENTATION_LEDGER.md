@@ -893,3 +893,21 @@ experimentation/finance, sales/compliance/CRM/GHL descriptors, SENTINEL
 QA + defensive security, pilots A-F sandbox, NL command mapping.
 Routes +4, env manifest 145. No outbound/publication/spend/offensive
 capability; revenue USD 0; production NO-GO; Android compile BLOCKED.
+
+## 2026-12-22 — TRINITY VENTURES §§1-55 (sandbox verified)
+Branch trinity-omni/ventures-20261222 from b4bd0ac (owner approved
+processing checkout as-is; push/PR/merge only if CI passes). Upstreams
+audited read-only, never executed/vendored: ReverseBusiness dfd7d81 MIT
+(own adapter), AltoRank 6cf37f1 AGPL-3.0-only (independent capability,
+adapter disabled, awaiting_license_review), ACA skills e505001 MIT
+27 verified, ACA platform c14cbc1 FSL-1.1-ALv2 (no competing resale).
+Implemented modules/ventures/{discovery,seo,acquisition,finance-ops,
+pilots}: dissection+SSRF/IP guards, 100pt scoring+gates, validation,
+lifecycle, SEO/content/human publishing approval, ACA/Sellbird/GHL
+unification (GHL authoritative, outbound disabled), catalogue
+proposed_not_verified, scenario/attribution, ledger guard
+(hypothetical never enters actual ledger), SENTINEL checklist,
+emergency controls, pilots A-F. Routes +6 (/v1/ventures/*), env
+manifest 165, tables 119 (no migration; §47 reuse). Web/Android wired.
+Revenue USD 0; production NO-GO; Android compile BLOCKED (no JDK/SDK);
+secret rotation e2e3b2b still pending owner-side.

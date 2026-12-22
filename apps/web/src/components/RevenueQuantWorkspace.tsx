@@ -20,6 +20,8 @@ import {
   fetchQwen4Status,
   fetchGrowthStatus,
   fetchGrowthPilots,
+  fetchVenturesStatus,
+  fetchVenturesPilots,
   fetchRevenueBusinessTypes,
   fetchRevenueFinanceReport,
   fetchRevenueMarketplaces,
@@ -111,7 +113,7 @@ export function RevenueQuantWorkspace(props: {
   }, [apiBaseUrl, workspaceId, bearerToken, bookBusinessId, selectedProjectId]);
 
   const loadQuant = useCallback(async () => {
-    const [status, strat, risk, botRes, exp, upstream, brokers, desk, division, qwen4, growth, pilots] = await Promise.all([
+    const [status, strat, risk, botRes, exp, upstream, brokers, desk, division, qwen4, growth, pilots, ventures, venturePilots] = await Promise.all([
       fetchQuantStatus(apiBaseUrl, workspaceId, bearerToken),
       fetchQuantStrategies(apiBaseUrl, workspaceId, bearerToken),
       fetchQuantRiskPolicy(apiBaseUrl, workspaceId, bearerToken),
@@ -124,6 +126,8 @@ export function RevenueQuantWorkspace(props: {
       fetchQwen4Status(apiBaseUrl, workspaceId, bearerToken),
       fetchGrowthStatus(apiBaseUrl, workspaceId, bearerToken),
       fetchGrowthPilots(apiBaseUrl, workspaceId, bearerToken),
+      fetchVenturesStatus(apiBaseUrl, workspaceId, bearerToken),
+      fetchVenturesPilots(apiBaseUrl, workspaceId, bearerToken),
     ]);
     setFullSpecSummary(
       `Carm1ne6 upstream pinned ${upstream.pinnedSha.slice(0, 7)}: ${upstream.strategies.length} strategies / ` +
@@ -133,7 +137,7 @@ export function RevenueQuantWorkspace(props: {
       `division baseline USD 0 (deposits != revenue) · ` +
       `Qwen4 ${qwen4.controlCenter.qwen4.modelId}: ${qwen4.config.status}, connected=${qwen4.controlCenter.qwen4.connected}, ` +
       `free-only=${qwen4.config.freeOnly}, paid fallback=${qwen4.config.aiPaidFallbackEnabled}, budget USD ${qwen4.config.aiDailyBudgetUsd}/day. ` +
-      `${qwen4.honesty} Growth: ${growth.automationMode}, outbound=${growth.outboundEnabled}, publication=${growth.externalPublicationEnabled}, Sellbird ${growth.sellbirdLicenseReview}, pilots ${pilots.pilots.length} sandbox.`,
+      `${qwen4.honesty} Growth: ${growth.automationMode}, outbound=${growth.outboundEnabled}, publication=${growth.externalPublicationEnabled}, Sellbird ${growth.sellbirdLicenseReview}, pilots ${pilots.pilots.length} sandbox. Ventures: outbound=${ventures.outboundEnabled}, publication=${ventures.externalPublicationEnabled}, CRM=${ventures.authoritativeCrm}, production=${ventures.productionStatus}, pilots ${venturePilots.pilots.filter((p) => p.passed).length}/${venturePilots.pilots.length} sandbox passed, verified revenue USD ${ventures.verifiedRevenueUsd}.`,
     );
     setQuantStatus(status); setStrategies(strat.strategies); setBots(botRes.bots);
     setExperiments(exp.experiments);

@@ -114,6 +114,10 @@ import {
   DEFAULT_AUTOMATION_MODE, GROWTH_UPSTREAMS, SELLBIRD_LICENSE_REVIEW_STATUS,
   SELLBIRD_OUTBOUND_ENABLED, growthRegistryCounts, mapGrowthCommand, runAllPilots,
 } from "../modules/growth/index.js";
+import {
+  VENTURE_UPSTREAMS, listScheduledIntelligence, listVentureServices,
+  mapVenturesCommand, runVenturesPilots, venturesRegistryCounts,
+} from "../modules/ventures/index.js";
 import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
 
 const CreateWorkspaceBodySchema = z
@@ -2756,6 +2760,80 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, {
           mapped: mapGrowthCommand(body.command), executed: false,
           honesty: "Mapping only; ambiguous or spend/publish/send language requires owner approval and never authorizes external action.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/status",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          capability: "TRINITY VENTURES",
+          outboundEnabled: false, externalPublicationEnabled: false,
+          dailySpendBudgetUsd: 0, verifiedRevenueUsd: 0,
+          authoritativeCrm: "ghl", productionStatus: "NO-GO",
+          registryCounts: venturesRegistryCounts(),
+          honesty: "Sandbox-verified capability; AltoRank AGPL adapter disabled awaiting license review; ACA outbound disabled; hypothetical revenue never enters the actual ledger; live-verified 0%.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/upstreams",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          upstreams: VENTURE_UPSTREAMS,
+          honesty: "Audited read-only at pinned SHAs, never executed or vendored; ReverseBusiness MIT own adapter, AltoRank AGPL-3.0-only, ACA skills MIT 27 verified, ACA platform FSL-1.1-ALv2.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/services",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          services: listVentureServices(),
+          honesty: "Prices are configurable proposals labeled proposed_not_verified, not verified market rates or earnings.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/schedules",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          schedules: listScheduledIntelligence(),
+          honesty: "Definitions only; no automatic external campaigns or business creation without owner approval.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/pilots",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          pilots: runVenturesPilots(),
+          honesty: "Sandbox pilots A-F only; zero publication/outbound/spend/network side effects.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/ventures/command/map",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({
+          workspaceId: RQ_WS, command: z.string().min(1).max(2000),
+        }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          mapped: mapVenturesCommand(body.command), executed: false,
+          honesty: "Mapping only; never authorizes spend, publication, or outbound communication.",
         });
       },
     },

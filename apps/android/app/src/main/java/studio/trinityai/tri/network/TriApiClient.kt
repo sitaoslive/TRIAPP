@@ -470,6 +470,25 @@ class TriApiClient(private val baseUrl: String) {
         request("POST", "/v1/growth/command/map", bearerToken,
             json("workspaceId" to workspaceId, "command" to command))
 
+    // TRINITY VENTURES workspace: Opportunity Radar/Business Analyzer/
+    // Venture Factory/SEO/Acquisition/Revenue centers (real backend only;
+    // outbound/publication/spend disabled, production NO-GO).
+    fun fetchVenturesStatus(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/ventures/status?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchVenturesUpstreams(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/ventures/upstreams?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchVenturesServices(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/ventures/services?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun fetchVenturesPilots(workspaceId: String, bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/ventures/pilots?workspaceId=${enc(workspaceId)}", bearerToken, null)
+
+    fun mapVenturesCommand(workspaceId: String, command: String, bearerToken: String): Pair<Int, String> =
+        request("POST", "/v1/ventures/command/map", bearerToken,
+            json("workspaceId" to workspaceId, "command" to command))
+
     fun quantEmergencyPause(workspaceId: String, reason: String, bearerToken: String): Pair<Int, String> =
         request("POST", "/v1/quant/emergency/pause", bearerToken,
             json("workspaceId" to workspaceId, "reason" to reason))
