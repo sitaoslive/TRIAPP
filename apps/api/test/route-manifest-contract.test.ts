@@ -49,11 +49,12 @@ describe("Section 18 — canonical route manifest contract", () => {
       .sort();
     expect(manifestKeys).toEqual(runtimeKeys);
     expect(manifest.routeCount).toBe(runtimeRoutes.length);
-    // Exact pin: 329 after the Expo frontend wiring layer added
-    // GET /v1/missions, GET /v1/missions/detail and GET /v1/controls/emergency
-    // (BT-02/BT-07 read-back); update only with a regenerated manifest and a
-    // named route change.
-    expect(manifest.routeCount).toBe(329);
+    // Exact pin: 343 after revenue-lifecycle/GHL/learning/self-healing/
+    // commissioning layer added 14 routes (/v1/revenue/lifecycle/*,
+    // /v1/ghl/lifecycle/*, /v1/learning/lifecycle/*,
+    // /v1/platform/self-healing/*, /v1/platform/commissioning/*);
+    // update only with a regenerated manifest and a named route change.
+    expect(manifest.routeCount).toBe(343);
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });

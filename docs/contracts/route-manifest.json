@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 329,
+  "routeCount": 343,
   "routes": [
     {
       "method": "GET",
@@ -1355,6 +1355,36 @@
     },
     {
       "method": "POST",
+      "path": "/v1/ghl/lifecycle/contacts",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "member",
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "approval_or_owner_direct",
+      "approvalGateReferenced": true,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ghl/lifecycle/funnels/sync",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "member",
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "approval_or_owner_direct",
+      "approvalGateReferenced": true,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
       "path": "/v1/ghl/sync",
       "auth": "authenticated",
       "requiredRole": "admin",
@@ -1890,6 +1920,34 @@
       "haltGateReferenced": false
     },
     {
+      "method": "POST",
+      "path": "/v1/learning/lifecycle/decisions",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/learning/lifecycle/scorecard",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
       "method": "GET",
       "path": "/v1/learning/records",
       "auth": "authenticated",
@@ -2230,6 +2288,20 @@
     },
     {
       "method": "GET",
+      "path": "/v1/platform/commissioning/providers",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
       "path": "/v1/platform/compute-benchmarks",
       "auth": "authenticated",
       "requiredRole": null,
@@ -2270,6 +2342,20 @@
       "auth": "authenticated",
       "requiredRole": null,
       "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/platform/self-healing/incidents",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
       "workspaceSource": "body",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "authenticated_mutation",
@@ -3059,6 +3145,118 @@
       "workspaceSource": "none_detected",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/discovery/schedule",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/evaluate",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/experiments",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/experiments/outcome",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/journeys",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/prospects",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/lifecycle/reconcile",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/lifecycle/status",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },

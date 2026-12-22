@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T19:26:19.381Z",
-  "headSha": "663e467",
+  "generatedAt": "2026-12-22T19:40:30.153Z",
+  "headSha": "16c3af9",
   "totals": {
-    "exportedSymbols": 877,
-    "httpRoutes": 329,
+    "exportedSymbols": 881,
+    "httpRoutes": 343,
     "duplicateRoutes": 0,
     "databaseTables": 119,
     "registeredUiActions": 128
@@ -1000,6 +1000,62 @@
     {
       "method": "POST",
       "path": "/v1/ghl/workflows/analyze"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/lifecycle/status"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/experiments"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/experiments/outcome"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/discovery/schedule"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/prospects"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/lifecycle/journeys"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/lifecycle/reconcile"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ghl/lifecycle/contacts"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ghl/lifecycle/funnels/sync"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/learning/lifecycle/decisions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/learning/lifecycle/scorecard"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/platform/self-healing/incidents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/platform/commissioning/providers"
     },
     {
       "method": "POST",
@@ -5706,6 +5762,34 @@
       "file": "apps/api/src/modules/revenue-engine/kdp.ts",
       "kind": "class",
       "symbol": "KdpEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/lifecycle.ts",
+      "kind": "function",
+      "symbol": "lifecycleIdempotencyKey",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/lifecycle.ts",
+      "kind": "class",
+      "symbol": "SandboxGhlPort",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/lifecycle.ts",
+      "kind": "function",
+      "symbol": "validateDeploymentDesign",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/lifecycle.ts",
+      "kind": "class",
+      "symbol": "RevenueLifecycleEngine",
       "classification": "verified"
     },
     {
