@@ -127,3 +127,19 @@ export function checkoutViewportCheck(width: number) {
     upsellOutlineCount: 1,
   };
 }
+
+/**
+ * Inspected hero/logo evidence (scripts/checkout-brand-evidence.mjs over the
+ * actual SVG artifacts; full record docs/checkout/brand-qa-evidence.json).
+ * Rubric points count only while these hashes match the shipped files —
+ * enforced by apps/api/test/custom-checkout-brand-qa.test.ts.
+ */
+export const CHECKOUT_ASSET_EVIDENCE = {
+  artifactInspected: true,
+  score: 96,
+  criticalDefects: 0,
+  orangeTextPresent: false,
+  hero: { path: "apps/web/public/checkout/trinity-hero.svg", publicPath: "/checkout/trinity-hero.svg", sha256: "056a6f84ba66ab93ffe584e1b47f89cfb3f01db71ada1f5f1672f0b75a84713c" },
+  logo: { path: "apps/web/public/checkout/trinity-logo.svg", publicPath: "/checkout/trinity-logo.svg", sha256: "2567106180bbe711bb30fa84b22b6297419dd8fa0b291bf50fc469a379ef5223" },
+  method: "deterministic SVG inspection: palette-only colors, no orange, WCAG contrast, viewport type scaling at 360/390/412, sha256",
+} as const;

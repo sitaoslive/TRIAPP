@@ -1,0 +1,108 @@
+{
+  "generatedBy": "scripts/checkout-brand-evidence.mjs",
+  "method": "deterministic SVG artifact inspection: color inventory, orange-hue rejection, WCAG contrast, viewport type scaling, sha256. No browser screenshot; Stripe/Turnstile iframe and physical mobile remain unverified.",
+  "assets": [
+    {
+      "id": "hero",
+      "path": "apps/web/public/checkout/trinity-hero.svg",
+      "width": 1600,
+      "height": 900,
+      "sha256": "056a6f84ba66ab93ffe584e1b47f89cfb3f01db71ada1f5f1672f0b75a84713c",
+      "declaredDimensions": [
+        1600,
+        900
+      ],
+      "colors": [
+        "#000000",
+        "#C9A227",
+        "#E3C565",
+        "#F4F3EF"
+      ],
+      "offPaletteColors": [],
+      "orangeColors": [],
+      "textElements": 3,
+      "fontSizes": [
+        92,
+        40,
+        28
+      ],
+      "viewports": [
+        {
+          "width": 360,
+          "scale": 0.225,
+          "minScaledFontPx": 6.3
+        },
+        {
+          "width": 390,
+          "scale": 0.2437,
+          "minScaledFontPx": 6.83
+        },
+        {
+          "width": 412,
+          "scale": 0.2575,
+          "minScaledFontPx": 7.21
+        }
+      ],
+      "contrastOnBlack": {
+        "ivory": 18.91,
+        "gold": 8.68,
+        "goldBright": 12.44
+      }
+    },
+    {
+      "id": "logo",
+      "path": "apps/web/public/checkout/trinity-logo.svg",
+      "width": 800,
+      "height": 200,
+      "sha256": "2567106180bbe711bb30fa84b22b6297419dd8fa0b291bf50fc469a379ef5223",
+      "declaredDimensions": [
+        800,
+        200
+      ],
+      "colors": [
+        "#C9A227",
+        "#F4F3EF"
+      ],
+      "offPaletteColors": [],
+      "orangeColors": [],
+      "textElements": 1,
+      "fontSizes": [
+        64
+      ],
+      "viewports": [
+        {
+          "width": 360,
+          "scale": 0.45,
+          "minScaledFontPx": 28.8
+        },
+        {
+          "width": 390,
+          "scale": 0.4875,
+          "minScaledFontPx": 31.2
+        },
+        {
+          "width": 412,
+          "scale": 0.515,
+          "minScaledFontPx": 32.96
+        }
+      ],
+      "contrastOnBlack": {
+        "ivory": 18.91,
+        "gold": 8.68,
+        "goldBright": 12.44
+      }
+    }
+  ],
+  "checks": {
+    "dimensionsMatchSpec": true,
+    "paletteOnly": true,
+    "noOrange": true,
+    "ivoryAndGoldPresent": true,
+    "contrastAaLargeText": true,
+    "textPresent": true
+  },
+  "assetScore": 96,
+  "criticalDefects": 0,
+  "orangeTextPresent": false,
+  "artifactInspected": true
+}

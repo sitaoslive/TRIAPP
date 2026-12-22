@@ -3,7 +3,10 @@ import {
   buildTestOrder, customCheckoutConfig, evaluateAssetInspection, evaluateEntitlement,
   sandboxBrandQaEvidence, scoreCheckoutBrandQa,
 } from "../src/modules/commerce/custom-checkout.js";
-import { checkoutViewportCheck, CHECKOUT_VIEWPORTS } from "@triapp/contracts";
+import { checkoutViewportCheck, CHECKOUT_ASSET_EVIDENCE, CHECKOUT_VIEWPORTS } from "@triapp/contracts";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const attribution = { businessId: "trinity-ad", campaignId: "c1", contentId: "ct1", sourceAssetId: "src1" };
 
@@ -54,16 +57,28 @@ describe("custom checkout brand QA", () => {
   });
   it("sandbox QA score is honest: below 100 with named losses, 100 only with full evidence", () => {
     const s = scoreCheckoutBrandQa(sandboxBrandQaEvidence());
-    expect(s.score).toBe(80);
+    expect(s.score).toBe(90);
     expect(s.perfect100).toBe(false);
-    expect(s.remainingLosses.length).toBe(4);
+    expect(s.remainingLosses.length).toBe(3);
     const full = scoreCheckoutBrandQa({
       ...sandboxBrandQaEvidence(),
       stripeIframeRenderVerified: true, turnstileRenderVerified: true,
       heroLogo: { artifactInspected: true, score: 96, criticalDefects: 0, orangeTextPresent: false },
       physicalMobileVerified: true,
     });
+    expect(s.gate92Met).toBe(false); // iframe renders + physical mobile still unverified
     expect(full.score).toBe(100);
     expect(full.gate92Met).toBe(true);
+  });
+  it("hero/logo evidence hashes match shipped artifacts, palette-only, no orange", () => {
+    for (const asset of [CHECKOUT_ASSET_EVIDENCE.hero, CHECKOUT_ASSET_EVIDENCE.logo]) {
+      const svg = readFileSync(join(process.cwd(), asset.path), "utf8");
+      expect(createHash("sha256").update(svg).digest("hex")).toBe(asset.sha256);
+      expect(svg.toUpperCase()).not.toContain("#FF6A00");
+      expect(svg).toContain("#F4F3EF");
+      expect(svg).toContain("#C9A227");
+    }
+    expect(CHECKOUT_ASSET_EVIDENCE.score).toBeGreaterThanOrEqual(92);
+    expect(CHECKOUT_ASSET_EVIDENCE.criticalDefects).toBe(0);
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import {
+  CHECKOUT_ASSET_EVIDENCE,
   CHECKOUT_BRAND,
   checkoutPaymentMethodConfig,
   stripeAppearanceConfig,
@@ -31,9 +32,9 @@ export function CustomCheckout() {
   return (
     <main className="checkout-shell" data-testid="custom-checkout">
       <header className="checkout-hero">
-        <p className="checkout-logo" style={{ color: CHECKOUT_BRAND.ivory }}>
-          TRINITY <span style={{ color: CHECKOUT_BRAND.gold }}>AI</span>
-        </p>
+        {/* Inspected gold/ivory artifacts; hashes pinned in CHECKOUT_ASSET_EVIDENCE. */}
+        <img src={CHECKOUT_ASSET_EVIDENCE.logo.publicPath} alt="TRINITY AI" width={320} height={80} />
+        <img src={CHECKOUT_ASSET_EVIDENCE.hero.publicPath} alt="TRINITY AI — Start with clarity" width={640} height={360} />
         <h1 style={{ color: CHECKOUT_BRAND.ivory }}>Start with clarity.</h1>
         <p className="checkout-sub">Test mode checkout — no live charge.</p>
       </header>
