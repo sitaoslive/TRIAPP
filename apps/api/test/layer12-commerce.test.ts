@@ -598,9 +598,9 @@ describe("attribution core (consent, suppression, models)", () => {
     expect(attempt.reason).toBe("no_outbound_transport_wired");
   });
 
-  it("GHL wiring explicitly deferred: blocked_pending_pr45", () => {
-    expect(ghlAttributionState().state).toBe("blocked_pending_pr45");
+  it("GHL wiring sandbox-wired in Layer 13, live blocked", () => {
+    expect(ghlAttributionState().state).toBe("sandbox_wired_live_blocked");
     expect(ghlAttributionState().outboundEnabled).toBe(false);
-    expect(new AttributionCore().ghlAttributionState().state).toBe("blocked_pending_pr45");
+    expect(new AttributionCore().ghlAttributionState().state).toBe("sandbox_wired_live_blocked");
   });
 });

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T19:26:19.381Z",
-  "headSha": "663e467",
+  "generatedAt": "2026-12-22T19:44:19.804Z",
+  "headSha": "8aa1b37",
   "totals": {
-    "exportedSymbols": 877,
+    "exportedSymbols": 888,
     "httpRoutes": 329,
     "duplicateRoutes": 0,
     "databaseTables": 119,
@@ -2192,6 +2192,83 @@
       "file": "apps/api/src/modules/capabilities/registry-audit.ts",
       "kind": "function",
       "symbol": "buildDefaultRegistryAudit",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/cards.ts",
+      "kind": "class",
+      "symbol": "CapabilityCardRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/cards.ts",
+      "kind": "function",
+      "symbol": "validateCard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/commissioning.ts",
+      "kind": "class",
+      "symbol": "CommissioningRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/commissioning.ts",
+      "kind": "class",
+      "symbol": "MockRoundtripTransport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/eval-harness.ts",
+      "kind": "function",
+      "symbol": "runGoldenTaskEval",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/ghl-sandbox.ts",
+      "kind": "class",
+      "symbol": "GhlSandbox",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/mission-mode.ts",
+      "kind": "class",
+      "symbol": "MissionMode",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/mission-mode.ts",
+      "kind": "function",
+      "symbol": "scenario500k",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/planner.ts",
+      "kind": "class",
+      "symbol": "PlanRefusedError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/planner.ts",
+      "kind": "class",
+      "symbol": "CapabilityPlanner",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/capability-brain/planner.ts",
+      "kind": "function",
+      "symbol": "executePlanSandbox",
       "classification": "verified"
     },
     {
