@@ -1,0 +1,11 @@
+{
+  "name": "triapp-marketplace",
+  "owner": { "name": "Trinity" },
+  "plugins": [
+    {
+      "name": "trinity-omni",
+      "source": "./plugins/trinity-omni",
+      "description": "Evidence-driven TRIAPP engineering, audit, integration, optimization and release skills."
+    }
+  ]
+}
