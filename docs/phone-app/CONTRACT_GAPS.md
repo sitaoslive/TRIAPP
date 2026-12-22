@@ -75,3 +75,6 @@ Confirmed still missing on the server (no route in the manifest, checked in `app
 - `GET /v1/missions` -> `MissionList`, `GET /v1/missions/detail` -> `MissionDetail`: pinned verbatim from `MissionContractSchema` in packages/contracts (BT-02 list/detail bound; steps/agent/cost/inspection still absent).
 - `GET /v1/controls/emergency` -> `EmergencyState { controls, halted }`: pinned from the handler (BT-07 workspace/global read-back bound; absent row = halted:false, null fields).
 - Contract list regenerated from the 329-route manifest by scripts/gen-mobile-contract.py; the 28 loose shapes above remain BT-16.
+
+## Update 2026-12-22 frontend-completion (BT-16 closed in sandbox)
+All 28 loose shapes above are now pinned from handlers/module types in `apps/mobile-expo/lib/tri/schemas.ts` and mirrored server-side in `packages/contracts/src/phone-responses.ts`; demo fixtures rewritten to exact shapes. Three genuinely open nested values remain typed records: Hermes `modelConfig`, Ventures pilot `evidence` keys, Quant experiment `params` keys. Manifest regenerated to 373 routes after reconcile onto main ab311e9; mobile contract list regenerated.

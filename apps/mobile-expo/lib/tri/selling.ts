@@ -1,8 +1,8 @@
 /**
  * What is being sold and how, in the owner's words, worked out only from what the server lists: its offers, its
  * digital products and bundles, its print packages, its businesses and its marketplaces. Nothing here says a thing
- * is on sale to buyers: the server has no reading for a live store page or an open checkout (ticket BT-20), so the
- * strongest state is what the server itself records.
+ * is on sale to buyers: the storefront reading stores no live store page URL and checkout is at most
+ * configured, never live-verified (ticket BT-20), so the strongest state is what the server itself records.
  */
 export type SaleState = "active" | "ready" | "draft" | "blocked" | "off";
 

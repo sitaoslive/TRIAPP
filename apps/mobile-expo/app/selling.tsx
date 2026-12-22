@@ -99,8 +99,8 @@ function Selling({ workspaceId }: { workspaceId: string }) {
           : (
             <Unavailable
               ticket="BT-20" title="Pictures and store pages"
-              reason="TRIAPP lists what is for sale, but gives this app no picture, cover or store address for it, and no reading of whether its checkout is open. So this screen shows the facts of each item, not the page a buyer sees."
-              next="Add preview links, the store address and the checkout state to the TRIAPP server."
+              reason="The storefront reading now lists preview assets and checkout state, but no live store page address is stored and preview files are token-only until object storage is commissioned. So this screen shows the facts of each item, not the page a buyer sees."
+              next="Commission object storage and record the live store address, then verify checkout."
             />
           ),
       }}

@@ -160,7 +160,9 @@ describe("T-06 pause and emergency", () => {
   });
 
   test("a pause counts as in force only when the server's answer says so", async () => {
-    const s = standIn(() => json(200, { control: { halted: true } }));
+    const s = standIn(() => json(200, { control: {
+      scopeType: "workspace", scopeId: "ws-1", halted: true, reason: "r", updatedBy: "owner", updatedAt: "2026-12-22T12:00:00Z",
+    } }));
     expect(readBackControl((await s.api.emergencyWorkspace("ws-1", true, "r")).control, true)).toBe("confirmed");
     expect(readBackControl({ halted: false }, true)).toBe("mismatch");
     expect(readBackControl({ id: "c1" }, true)).toBe("unknown");
@@ -194,6 +196,27 @@ describe("T-07 offline and retry", () => {
       expect(s.calls).toHaveLength(1);
       expect(failureFor(error.kind).uncertain).toBe(true);
     }
+  });
+
+  test("keyed actions send an Idempotency-Key header; a held key resends unchanged so the server dedups (BT-14)", async () => {
+    const s = standIn(() => refuse(503, "UNAVAILABLE"));
+    await failure(() => s.api.command("w", "pausa todo", { idempotencyKey: "tri-idem-held-12345678" }));
+    await failure(() => s.api.command("w", "pausa todo", { idempotencyKey: "tri-idem-held-12345678" }));
+    await failure(() => s.api.command("w", "otra cosa"));
+    await failure(() => s.api.decideApproval({ workspaceId: "w", approvalId: "a", decision: "approved", reason: "r" }));
+    await failure(() => s.api.emergencyWorkspace("w", true, "r"));
+    await failure(() => s.api.createCalendarEvent({ workspaceId: "w", title: "t", startsAt: "2026-12-23T15:00:00Z" }));
+    const keys = s.calls.map((c) => c.headers["Idempotency-Key"]);
+    expect(keys[0]).toBe("tri-idem-held-12345678");
+    expect(keys[1]).toBe(keys[0]); // same held key: the server replays, never runs twice
+    for (const key of keys.slice(2)) {
+      expect(typeof key).toBe("string");
+      expect(key!.length).toBeGreaterThanOrEqual(8);
+    }
+    expect(new Set(keys.slice(2)).size).toBe(4); // fresh attempts mint fresh keys
+    // The key travels in the header only; bodies stay exactly what the routes define.
+    expect(s.calls[3]!.body).toEqual({ workspaceId: "w", approvalId: "a", decision: "approved", reason: "r" });
+    expect(s.calls[5]!.body).toEqual({ workspaceId: "w", title: "t", startsAt: "2026-12-23T15:00:00Z" });
   });
 
   test("a saved copy stays (marked out of date) only for connection and server faults", () => {

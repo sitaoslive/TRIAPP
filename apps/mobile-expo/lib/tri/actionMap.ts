@@ -3,7 +3,7 @@
  * screens; the action-map test fails if a call is added to the client without an entry here.
  */
 export interface ActionEntry {
-  call: string; method: "GET" | "POST"; path: string;
+  call: string; method: "GET" | "POST" | "DELETE"; path: string;
   /** Screens that use it. Empty means the call exists in the client but no screen uses it yet. */
   screens: string[];
   /** True when the call changes something on the server. */
@@ -25,7 +25,7 @@ export const actionMap: ActionEntry[] = [
   { call: "createWorkspace", method: "POST", path: "/v1/workspaces", screens: ["/workspaces"], changesState: true, guard: "Sent once; the server answer is shown" },
   { call: "briefing", method: "GET", path: "/v1/apex/briefing", screens: ["/home"], changesState: false, guard: null },
   { call: "decisions", method: "GET", path: "/v1/apex/decisions", screens: ["/personal", "/review"], changesState: false, guard: null },
-  { call: "command", method: "POST", path: "/v1/jarvis/command", screens: ["/apex"], changesState: true, guard: "Sent once; if the answer is lost the outcome is marked unknown" },
+  { call: "command", method: "POST", path: "/v1/jarvis/command", screens: ["/apex"], changesState: true, guard: "Sent once per attempt with an idempotency key; a held message resends its held key so the server dedups (BT-14)" },
   { call: "advise", method: "POST", path: "/v1/jarvis/command", screens: ["/mission/[id]"], changesState: true, guard: "Sent only when the owner taps, after the screen says which text goes to the AI model" },
   { call: "voiceStart", method: "POST", path: "/v1/voice/sessions", screens: ["/apex"], changesState: false, guard: null },
   { call: "voiceUtterance", method: "POST", path: "/v1/voice/utterance", screens: ["/apex"], changesState: true, guard: "Sent once; if the answer is lost the outcome is marked unknown" },
@@ -33,8 +33,8 @@ export const actionMap: ActionEntry[] = [
   { call: "voiceCancel", method: "POST", path: "/v1/voice/cancel-operation", screens: ["/apex"], changesState: false, guard: null },
   { call: "voiceNegotiate", method: "POST", path: "/v1/voice/negotiate-mode", screens: [], changesState: false, guard: null },
   { call: "approvals", method: "GET", path: "/v1/approvals", screens: ["/approvals", "/control", "/home"], changesState: false, guard: null },
-  { call: "decideApproval", method: "POST", path: "/v1/approvals/decide", screens: ["/approvals"], changesState: true, guard: "Unlock, written reason, confirmation, then read back from the server" },
-  { call: "emergencyWorkspace", method: "POST", path: "/v1/controls/emergency", screens: ["/emergency"], changesState: true, guard: "Written reason and confirmation; unlock before resuming" },
+  { call: "decideApproval", method: "POST", path: "/v1/approvals/decide", screens: ["/approvals"], changesState: true, guard: "Unlock, written reason, confirmation, idempotency key, then read back from the server" },
+  { call: "emergencyWorkspace", method: "POST", path: "/v1/controls/emergency", screens: ["/emergency"], changesState: true, guard: "Written reason, confirmation and idempotency key; unlock before resuming" },
   { call: "emergencyState", method: "GET", path: "/v1/controls/emergency", screens: ["/emergency"], changesState: false, guard: null },
   { call: "missions", method: "GET", path: "/v1/missions", screens: ["/missions"], changesState: false, guard: null },
   { call: "missionDetail", method: "GET", path: "/v1/missions/detail", screens: ["/mission/[id]"], changesState: false, guard: null },
@@ -127,4 +127,31 @@ export const actionMap: ActionEntry[] = [
   { call: "prospectDetail", method: "GET", path: "/v1/acquisition/prospects/detail", screens: ["/prospect/[id]"], changesState: false, guard: null },
   { call: "acquisitionRoles", method: "GET", path: "/v1/acquisition/roles", screens: ["/markets"], changesState: false, guard: null },
   { call: "showroomCatalog", method: "GET", path: "/v1/showroom/catalog", screens: ["/catalogue"], changesState: false, guard: null },
+  { call: "pauseState", method: "GET", path: "/v1/controls/pause-state", screens: ["/emergency"], changesState: false, guard: null },
+  { call: "studioProjects", method: "GET", path: "/v1/studio/projects", screens: ["/studio"], changesState: false, guard: null },
+  { call: "studioAssets", method: "GET", path: "/v1/studio/assets", screens: ["/studio"], changesState: false, guard: null },
+  { call: "studioEvaluations", method: "GET", path: "/v1/studio/evaluations", screens: ["/studio"], changesState: false, guard: null },
+  { call: "studioAssetSignedDownload", method: "POST", path: "/v1/studio/assets/signed-download", screens: [], changesState: true, guard: "Not used by any screen yet; returns a token only, no file bytes" },
+  { call: "kdpPackageSignedDownload", method: "POST", path: "/v1/revenue/kdp/packages/signed-download", screens: [], changesState: true, guard: "Not used by any screen yet; returns a token only, no file bytes" },
+  { call: "updateKdpChecklist", method: "POST", path: "/v1/revenue/kdp/checklist", screens: [], changesState: true, guard: "Not used by any screen yet" },
+  { call: "ghlSyncRecords", method: "GET", path: "/v1/ghl/sync-records", screens: ["/ghl"], changesState: false, guard: null },
+  { call: "commerceOrders", method: "GET", path: "/v1/commerce/orders", screens: ["/finance"], changesState: false, guard: null },
+  { call: "marketingCampaigns", method: "GET", path: "/v1/marketing/campaigns", screens: ["/departments"], changesState: false, guard: null },
+  { call: "marketingBrands", method: "GET", path: "/v1/marketing/brands", screens: ["/departments"], changesState: false, guard: null },
+  { call: "youtubeShorts", method: "GET", path: "/v1/youtube/shorts", screens: ["/youtube"], changesState: false, guard: null },
+  { call: "youtubeStatus", method: "GET", path: "/v1/youtube/status", screens: ["/youtube"], changesState: false, guard: null },
+  { call: "commerceCustomers", method: "GET", path: "/v1/commerce/customers", screens: ["/markets"], changesState: false, guard: null },
+  { call: "commerceFunnels", method: "GET", path: "/v1/commerce/funnels", screens: ["/markets"], changesState: false, guard: null },
+  { call: "storefront", method: "GET", path: "/v1/revenue/products/storefront", screens: [], changesState: false, guard: null },
+  { call: "calendarEvents", method: "GET", path: "/v1/calendar/events", screens: ["/home"], changesState: false, guard: null },
+  { call: "createCalendarEvent", method: "POST", path: "/v1/calendar/events", screens: [], changesState: true, guard: "Not used by any screen yet; sent with an idempotency key" },
+  { call: "apexThreads", method: "GET", path: "/v1/apex/threads", screens: [], changesState: false, guard: null },
+  { call: "createApexThread", method: "POST", path: "/v1/apex/threads", screens: [], changesState: true, guard: "Not used by any screen yet" },
+  { call: "apexThreadDetail", method: "GET", path: "/v1/apex/threads/detail", screens: [], changesState: false, guard: null },
+  { call: "appendApexThreadMessage", method: "POST", path: "/v1/apex/threads/messages", screens: [], changesState: true, guard: "Not used by any screen yet" },
+  { call: "deleteApexThread", method: "DELETE", path: "/v1/apex/threads", screens: [], changesState: true, guard: "Not used by any screen yet" },
+  { call: "createSignedUpload", method: "POST", path: "/v1/uploads/signed", screens: [], changesState: true, guard: "Not used by any screen yet; hash-bound intent, no bytes stored" },
+  { call: "completeUpload", method: "POST", path: "/v1/uploads/complete", screens: [], changesState: true, guard: "Not used by any screen yet; token and hash must match the intent" },
+  { call: "personalConnectors", method: "GET", path: "/v1/personal/connectors", screens: ["/personal"], changesState: false, guard: null },
+  { call: "pushStatus", method: "GET", path: "/v1/devices/push-status", screens: ["/notifications"], changesState: false, guard: null },
 ];

@@ -1,17 +1,24 @@
 import type { Http } from "./http";
+import { newIdempotencyKey } from "./outbox";
 import * as S from "./schemas";
 
 type Signal = { signal?: AbortSignal };
+/** A write that may carry a repeat-safe key (BT-14); minted fresh when the caller holds none. */
+type Keyed = Signal & { idempotencyKey?: string };
 
 /**
- * Every call the app makes, one function per TRIAPP route. The paths and fields were carried over from the earlier
- * build and have not yet been checked against the current server (ticket BT-16); docs/tri/ACTION_MAP.md lists them.
+ * Every call the app makes, one function per TRIAPP route, with reply shapes pinned in schemas.ts from the
+ * handlers. Routes not yet shown on a screen stay handler-defined until pinned (ticket BT-16).
  */
 export function createApi(http: Http) {
   const get = <T>(path: string, schema: import("zod").ZodType<T>, query?: Record<string, string | number | boolean | undefined>, opt?: Signal) =>
     http.request<T>({ path, schema, query, signal: opt?.signal });
-  const post = <T>(path: string, schema: import("zod").ZodType<T>, body: unknown, opt?: Signal) =>
-    http.request<T>({ method: "POST", path, schema, body, signal: opt?.signal });
+  const post = <T>(path: string, schema: import("zod").ZodType<T>, body: unknown, opt?: Keyed) =>
+    http.request<T>({ method: "POST", path, schema, body, signal: opt?.signal, idempotencyKey: opt?.idempotencyKey });
+  const del = <T>(path: string, schema: import("zod").ZodType<T>, body: unknown, opt?: Signal) =>
+    http.request<T>({ method: "DELETE", path, schema, body, signal: opt?.signal });
+  /** The caller's held key when there is one (a resend then dedups), otherwise a fresh key for this attempt. */
+  const keyed = (opt?: Keyed): Keyed => ({ ...opt, idempotencyKey: opt?.idempotencyKey ?? newIdempotencyKey() });
   const ws = (workspaceId: string) => ({ workspaceId });
 
   return {
@@ -38,11 +45,14 @@ export function createApi(http: Http) {
     briefing: (workspaceId: string, lang: "es" | "en", opt?: Signal) =>
       get("/v1/apex/briefing", S.BriefingResponse, { workspaceId, type: "morning", lang }, opt),
     decisions: (workspaceId: string, opt?: Signal) => get("/v1/apex/decisions", S.Decisions, ws(workspaceId), opt),
-    command: (workspaceId: string, command: string, opt?: Signal) =>
-      post("/v1/jarvis/command", S.JarvisResponse, { workspaceId, command }, opt),
+    command: (workspaceId: string, command: string, opt?: Keyed & { threadId?: string }) =>
+      post("/v1/jarvis/command", S.JarvisResponse,
+        { workspaceId, command, ...(opt?.threadId ? { threadId: opt.threadId } : {}) }, keyed(opt)),
     /** Advisory mode of the same route: TRIAPP sends the text to its own model, with no tools, and executes nothing. */
-    advise: (workspaceId: string, command: string, language: "es" | "en", opt?: Signal) =>
-      post("/v1/jarvis/command", S.JarvisResponse, { workspaceId, command, conversation: { externalConsent: true, language, history: [] } }, opt),
+    advise: (workspaceId: string, command: string, language: "es" | "en", opt?: Keyed & { threadId?: string }) =>
+      post("/v1/jarvis/command", S.JarvisResponse,
+        { workspaceId, command, ...(opt?.threadId ? { threadId: opt.threadId } : {}),
+          conversation: { externalConsent: true, language, history: [] } }, keyed(opt)),
 
     // Voice (turn-based: the server takes a transcript, not audio)
     voiceStart: (workspaceId: string, language: "es" | "en") => post("/v1/voice/sessions", S.VoiceSessionResponse, { workspaceId, language }),
@@ -58,10 +68,13 @@ export function createApi(http: Http) {
     // Approvals and control
     approvals: (workspaceId: string, status: "pending" | "approved" | "rejected" | "expired" | undefined, opt?: Signal) =>
       get("/v1/approvals", S.ApprovalList, { workspaceId, status }, opt),
-    decideApproval: (input: { workspaceId: string; approvalId: string; decision: "approved" | "rejected"; reason: string }) =>
-      post("/v1/approvals/decide", S.ApprovalResponse, input),
-    emergencyWorkspace: (workspaceId: string, halted: boolean, reason: string) =>
-      post("/v1/controls/emergency", S.EmergencyControl, { workspaceId, scopeType: "workspace", scopeId: workspaceId, halted, reason }),
+    decideApproval: (input: { workspaceId: string; approvalId: string; decision: "approved" | "rejected"; reason: string; idempotencyKey?: string }) => {
+      const { idempotencyKey, ...body } = input;
+      return post("/v1/approvals/decide", S.ApprovalResponse, body, keyed({ idempotencyKey }));
+    },
+    emergencyWorkspace: (workspaceId: string, halted: boolean, reason: string, opt?: Keyed) =>
+      post("/v1/controls/emergency", S.EmergencyControl,
+        { workspaceId, scopeType: "workspace", scopeId: workspaceId, halted, reason }, keyed(opt)),
     emergencyState: (workspaceId: string, opt?: Signal) => get("/v1/controls/emergency", S.EmergencyState, ws(workspaceId), opt),
     missions: (workspaceId: string, opt?: Signal) => get("/v1/missions", S.MissionList, ws(workspaceId), opt),
     missionDetail: (workspaceId: string, missionId: string, opt?: Signal) =>
@@ -99,8 +112,8 @@ export function createApi(http: Http) {
     memoryCorrect: (input: {
       workspaceId: string; memoryId: string; correctedContent: string;
       correctionScope: "temporary_task" | "reusable_preference" | "project_rule" | "permanent_memory";
-    }) => post("/v1/memory/correct", S.AutoBuild, input),
-    memoryForget: (workspaceId: string, memoryId: string) => post("/v1/memory/forget", S.AutoBuild, { workspaceId, memoryId }),
+    }) => post("/v1/memory/correct", S.MemoryCorrection, input),
+    memoryForget: (workspaceId: string, memoryId: string) => post("/v1/memory/forget", S.MemoryForgotten, { workspaceId, memoryId }),
     goals: (workspaceId: string, opt?: Signal) => get("/v1/intelligence/goals", S.Goals, ws(workspaceId), opt),
     ideas: (workspaceId: string, opt?: Signal) => get("/v1/wealth/ideas", S.Ideas, ws(workspaceId), opt),
 
@@ -146,11 +159,11 @@ export function createApi(http: Http) {
     workflowCatalog: (opt?: Signal) => get("/v1/workflows/catalog", S.WorkflowCatalog, undefined, opt),
     scheduleCatalog: (opt?: Signal) => get("/v1/schedules/catalog", S.ScheduleCatalog, undefined, opt),
     teachSkill: (workspaceId: string, ownerRequest: string, department: string) =>
-      post("/v1/skill-factory/auto-build", S.AutoBuild, { workspaceId, ownerRequest, department }),
+      post("/v1/skill-factory/auto-build", S.SkillAutoBuild, { workspaceId, ownerRequest, department }),
     captureIdea: (input: { workspaceId: string; title: string; description: string; businessArea: string; sourceChannel: "tri_voice" | "tri_text" }) =>
       post("/v1/wealth/ideas", S.IdeaCreated, input),
     skillsEmergencyPause: (workspaceId: string, reason: string) =>
-      post("/v1/skill-factory/emergency/pause", S.AutoBuild, { workspaceId, scope: "workspace", reason }),
+      post("/v1/skill-factory/emergency/pause", S.SkillsEmergencyPaused, { workspaceId, scope: "workspace", reason }),
 
     // Department readings (read-only), pinned 2026-12-22 from the TRIAPP handlers
     apifyActors: (workspaceId: string, opt?: Signal) => get("/v1/acquisition/apify/actors", S.ApifyActors, ws(workspaceId), opt),
@@ -187,6 +200,54 @@ export function createApi(http: Http) {
     acquisitionRoles: (workspaceId: string, opt?: Signal) => get("/v1/acquisition/roles", S.AcquisitionRoles, ws(workspaceId), opt),
     showroomCatalog: (workspaceId: string, opt?: Signal) => get("/v1/showroom/catalog", S.ShowroomCatalog, ws(workspaceId), opt),
     learningRecords: (workspaceId: string, opt?: Signal) => get("/v1/learning/records", S.LearningRecords, ws(workspaceId), opt),
+
+    // Phone frontend-completion routes (BT-01..BT-21 server slice), pinned 2026-12-22.
+    // Reads answer with the server's fail-closed honesty where a provider is uncommissioned;
+    // signed-download/upload replies carry tokens only, never file bytes.
+    pauseState: (workspaceId: string, opt?: Signal) => get("/v1/controls/pause-state", S.PauseState, ws(workspaceId), opt),
+    studioProjects: (workspaceId: string, opt?: Signal) => get("/v1/studio/projects", S.StudioProjects, ws(workspaceId), opt),
+    studioAssets: (workspaceId: string, opt?: Signal) => get("/v1/studio/assets", S.StudioAssets, ws(workspaceId), opt),
+    studioEvaluations: (workspaceId: string, opt?: Signal) => get("/v1/studio/evaluations", S.StudioEvaluations, ws(workspaceId), opt),
+    studioAssetSignedDownload: (workspaceId: string, assetId: string) =>
+      post("/v1/studio/assets/signed-download", S.StudioAssetSignedDownload, { workspaceId, assetId }),
+    kdpPackageSignedDownload: (workspaceId: string, projectId: string, fileRole?: string) =>
+      post("/v1/revenue/kdp/packages/signed-download", S.KdpPackageSignedDownload,
+        { workspaceId, projectId, ...(fileRole ? { fileRole } : {}) }),
+    updateKdpChecklist: (input: { workspaceId: string; projectId: string; step: string; done: boolean }) =>
+      post("/v1/revenue/kdp/checklist", S.KdpChecklist, input),
+    ghlSyncRecords: (workspaceId: string, opt?: Signal) => get("/v1/ghl/sync-records", S.GhlSyncRecords, ws(workspaceId), opt),
+    commerceOrders: (workspaceId: string, opt?: Signal) => get("/v1/commerce/orders", S.CommerceOrders, ws(workspaceId), opt),
+    marketingCampaigns: (workspaceId: string, opt?: Signal) => get("/v1/marketing/campaigns", S.MarketingCampaigns, ws(workspaceId), opt),
+    marketingBrands: (workspaceId: string, opt?: Signal) => get("/v1/marketing/brands", S.MarketingBrands, ws(workspaceId), opt),
+    youtubeShorts: (workspaceId: string, opt?: Signal) => get("/v1/youtube/shorts", S.YoutubeShorts, ws(workspaceId), opt),
+    youtubeStatus: (workspaceId: string, opt?: Signal) => get("/v1/youtube/status", S.YoutubeStatus, ws(workspaceId), opt),
+    commerceCustomers: (workspaceId: string, opt?: Signal) => get("/v1/commerce/customers", S.CommerceCustomers, ws(workspaceId), opt),
+    commerceFunnels: (workspaceId: string, opt?: Signal) => get("/v1/commerce/funnels", S.CommerceFunnels, ws(workspaceId), opt),
+    storefront: (workspaceId: string, opt?: Signal) => get("/v1/revenue/products/storefront", S.Storefront, ws(workspaceId), opt),
+    calendarEvents: (workspaceId: string, opt?: Signal) => get("/v1/calendar/events", S.CalendarEvents, ws(workspaceId), opt),
+    createCalendarEvent: (input: {
+      workspaceId: string; title: string; startsAt: string; endsAt?: string; timezone?: string;
+      reminderMinutesBefore?: number; idempotencyKey?: string;
+    }) => {
+      const { idempotencyKey, ...body } = input;
+      return post("/v1/calendar/events", S.CalendarEventCreated, body, keyed({ idempotencyKey }));
+    },
+    apexThreads: (workspaceId: string, opt?: Signal) => get("/v1/apex/threads", S.ApexThreads, ws(workspaceId), opt),
+    createApexThread: (workspaceId: string, title: string) =>
+      post("/v1/apex/threads", S.ApexThreadCreated, { workspaceId, title }),
+    apexThreadDetail: (workspaceId: string, threadId: string, opt?: Signal) =>
+      get("/v1/apex/threads/detail", S.ApexThreadDetail, { workspaceId, threadId }, opt),
+    appendApexThreadMessage: (workspaceId: string, threadId: string, content: string) =>
+      post("/v1/apex/threads/messages", S.ApexThreadMessageCreated, { workspaceId, threadId, content }),
+    deleteApexThread: (workspaceId: string, threadId: string) =>
+      del("/v1/apex/threads", S.ApexThreadDeleted, { workspaceId, threadId }),
+    createSignedUpload: (input: {
+      workspaceId: string; filename: string; mimeType: string; byteSize: number; sha256: string; purpose: string;
+    }) => post("/v1/uploads/signed", S.UploadSigned, input),
+    completeUpload: (input: { workspaceId: string; intentId: string; token: string; sha256: string }) =>
+      post("/v1/uploads/complete", S.UploadComplete, input),
+    personalConnectors: (workspaceId: string, opt?: Signal) => get("/v1/personal/connectors", S.PersonalConnectors, ws(workspaceId), opt),
+    pushStatus: (opt?: Signal) => get("/v1/devices/push-status", S.PushStatus, undefined, opt),
   };
 }
 

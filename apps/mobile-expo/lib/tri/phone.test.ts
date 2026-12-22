@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { lastRecordedControl } from "./approvals";
 import { createLinkHold, resolveLink } from "./deepLinks";
-import { addHeld, heldCounts, holdAfterFailure, holdBeforeSending, MAX_HELD, parseOutbox } from "./outbox";
+import { addHeld, canAutoRetry, ensureIdempotencyKey, heldCounts, holdAfterFailure, holdBeforeSending, MAX_HELD, newIdempotencyKey, parseOutbox } from "./outbox";
 import { freshSignals, type Readings, watch, watchMood } from "./proactive";
 import { alertDecision, DEFAULT_ALERTS, inQuietHours, parseAlertSettings, stepHour } from "./quietHours";
 
@@ -91,6 +91,45 @@ describe("messages held on the phone", () => {
     const c = heldCounts(list, "w");
     expect(c.held + c.uncertain).toBe(MAX_HELD);
     expect(heldCounts(list, "other")).toEqual({ held: 0, uncertain: 0 });
+  });
+});
+
+describe("held messages and idempotency keys (BT-14)", () => {
+  const held = { id: "m1", workspaceId: "w", text: "pausa todo", viaVoice: false, createdAt: 1, state: "uncertain" as const };
+
+  test("a message without a key cannot be resent automatically; with one it can, because the server dedups", () => {
+    expect(canAutoRetry(held)).toBe(false);
+    const keyed = ensureIdempotencyKey(held);
+    expect(keyed.idempotencyKey).toBeDefined();
+    expect(canAutoRetry(keyed)).toBe(true);
+    // Ensuring again keeps the same key: a resend must present the first attempt's key, not a new one.
+    expect(ensureIdempotencyKey(keyed)).toBe(keyed);
+    expect(ensureIdempotencyKey(keyed).idempotencyKey).toBe(keyed.idempotencyKey);
+  });
+
+  test("minted keys fit the server's 8..200 character rule and differ per message", () => {
+    const a = newIdempotencyKey();
+    const b = newIdempotencyKey();
+    expect(a.length).toBeGreaterThanOrEqual(8);
+    expect(a.length).toBeLessThanOrEqual(200);
+    expect(a).not.toBe(b);
+  });
+
+  test("the key survives storage, so a held message resent after a restart still dedups", () => {
+    const keyed = ensureIdempotencyKey(held);
+    const restored = parseOutbox(JSON.stringify([keyed]));
+    expect(restored).toEqual([keyed]);
+    expect(canAutoRetry(restored[0]!)).toBe(true);
+  });
+
+  test("an unusable stored key is dropped, never resent as if it deduped", () => {
+    for (const bad of ["short", 42, null]) {
+      const restored = parseOutbox(JSON.stringify([{ ...held, idempotencyKey: bad }]));
+      expect(restored[0]!.idempotencyKey).toBeUndefined();
+      expect(canAutoRetry(restored[0]!)).toBe(false);
+      // A fresh key can still be minted for the next attempt.
+      expect(canAutoRetry(ensureIdempotencyKey(restored[0]!))).toBe(true);
+    }
   });
 });
 

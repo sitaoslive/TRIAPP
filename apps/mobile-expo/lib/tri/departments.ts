@@ -10,9 +10,9 @@ import { serverRoutes } from "./contract/routes";
 export interface Department { id: string; name: string; route: string; prefixes: string[]; note?: string }
 
 export const departments: Department[] = [
-  { id: "youtube", name: "YouTube and Shorts", route: "/youtube", prefixes: ["/v1/youtube"], note: "The server plans three video formats: educational, ranking editorial and product showcase. It has no Shorts format and no route for uploads or channel results." },
-  { id: "branding", name: "Branding and creative", route: "/studio", prefixes: ["/v1/cinema", "/v1/learning/creative-taste", "/v1/acquisition/prospects/brand-pack"], note: "The server accepts brands, campaigns, scenes and jobs but has no route to list them." },
-  { id: "marketing", name: "Marketing and growth", route: "/growth", prefixes: ["/v1/growth", "/v1/acquisition", "/v1/revenue/marketing", "/v1/funnels", "/v1/attribution", "/v1/customers"] },
+  { id: "youtube", name: "YouTube and Shorts", route: "/youtube", prefixes: ["/v1/youtube"], note: "Plans, scheduled Shorts and channel status are read back; uploads and channel results stay null until YouTube OAuth is commissioned." },
+  { id: "branding", name: "Branding and creative", route: "/studio", prefixes: ["/v1/cinema", "/v1/studio", "/v1/marketing/brands", "/v1/learning/creative-taste", "/v1/acquisition/prospects/brand-pack"], note: "Creative projects, assets, evaluations and brands are listed; file bytes stay token-only until object storage is commissioned." },
+  { id: "marketing", name: "Marketing and growth", route: "/growth", prefixes: ["/v1/growth", "/v1/acquisition", "/v1/marketing", "/v1/revenue/marketing", "/v1/funnels", "/v1/attribution", "/v1/customers"] },
   { id: "crm", name: "CRM (GoHighLevel)", route: "/ghl", prefixes: ["/v1/ghl", "/v1/webhooks/ghl"] },
   { id: "publishing", name: "Publishing (KDP)", route: "/products", prefixes: ["/v1/revenue/kdp"] },
   { id: "finance", name: "Finance", route: "/finance", prefixes: ["/v1/revenue/finance", "/v1/commerce/pnl", "/v1/wealth"] },
@@ -20,7 +20,7 @@ export const departments: Department[] = [
   { id: "ventures", name: "Ventures", route: "/ventures", prefixes: ["/v1/ventures"] },
   { id: "trading", name: "Trading (paper only)", route: "/quant", prefixes: ["/v1/quant"] },
   { id: "skills", name: "Skills and automation", route: "/skills", prefixes: ["/v1/skill-factory", "/v1/skills", "/v1/workflows", "/v1/schedules"] },
-  { id: "operations", name: "Operations and missions", route: "/missions", prefixes: ["/v1/missions", "/v1/nexus", "/v1/hermes", "/v1/intelligence/missions"], note: "The server can create and complete a mission but has no route to list one." },
+  { id: "operations", name: "Operations and missions", route: "/missions", prefixes: ["/v1/missions", "/v1/nexus", "/v1/hermes", "/v1/intelligence/missions"], note: "Missions are listed and opened with steps, agents, cost and inspections." },
   { id: "control", name: "Security and control", route: "/control", prefixes: ["/v1/controls", "/v1/approvals", "/v1/sentinel", "/v1/audit-logs", "/v1/integrity"] },
 ];
 

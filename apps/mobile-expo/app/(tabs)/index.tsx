@@ -4,19 +4,21 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 
 import {
-  ActionButton, Banner, Clock, EmptyLine, Evidence, Fact, GoalPanel, Group, Loadable, MovedPanel, NextStep, Orb, ORB_LABEL, type OrbState, Pill, ProposalsPanel, Readout, Row, Screen, Section, T, Unavailable, WatchPanel, WorkspaceGate,
+  ActionButton, Banner, Clock, EmptyLine, Evidence, Fact, GoalPanel, Group, Loadable, MovedPanel, NextStep, Orb, ORB_LABEL, type OrbState, Pill, ProposalsPanel, Readout, Records, Row, Screen, Section, T, WatchPanel, WorkspaceGate,
 } from "@/components/tri";
 import { useEntrance } from "@/lib/motion";
 import { dateTime, greeting, humanize, money } from "@/lib/tri/format";
 import { tr } from "@/lib/tri/i18n";
 import { useTri } from "@/lib/tri/TriProvider";
+import { useResource } from "@/lib/tri/useResource";
 import { useWatch } from "@/lib/tri/WatchProvider";
 
 const notes = (alerts: { severity: string; kind: string; message: string }[] | undefined) =>
   (alerts ?? []).filter((a) => a.severity !== "critical" && a.severity !== "warning");
 
 function Today({ workspaceId, workspaceName }: { workspaceId: string; workspaceName: string }) {
-  const { language, reachable, demo } = useTri();
+  const { api, language, reachable, demo } = useTri();
+  const calendar = useResource(`calendar:${workspaceId}`, (signal) => api.calendarEvents(workspaceId, { signal }));
   // The same readings APEX keeps watch over: one set of requests feeds both this screen and the watch.
   const { briefing, approvals, integrations, audit, heartbeats, checkNow, mood } = useWatch();
   // The technical readings stay one tap away, so the first screen holds only what the owner acts on.
@@ -195,13 +197,15 @@ function Today({ workspaceId, workspaceName }: { workspaceId: string; workspaceN
         </Loadable>
       </Section>
 
-      <Section title="Commitments and reminders">
-        <Unavailable
-          ticket="BT-01"
-          title="Calendar, deadlines and personal reminders"
-          reason="This app has no confirmed server route for a calendar or reminders, so it shows none rather than inventing them."
-          next="Add calendar and reminder routes to the server; they are listed in the backend dependency register."
-        />
+      <Section title="Commitments and reminders" note="Manual TRI events from the server (GET /v1/calendar/events).">
+        <Loadable resource={calendar} rows={2}>
+          {({ events, sync }) => (
+            <>
+              <Records records={events} empty="No commitment is recorded yet." />
+              <T variant="caption" className="mt-stack">{sync.note}</T>
+            </>
+          )}
+        </Loadable>
       </Section>
 
         </View>

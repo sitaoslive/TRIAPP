@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import {
-  ActionButton, Fact, Field, Group, Links, Loadable, Pill, Records, Row, Scoped, Screen, Section, StudioImage, T, Unavailable,
+  ActionButton, Fact, Field, Group, Links, Loadable, Pill, Records, Row, Scoped, Screen, Section, StudioImage, T,
 } from "@/components/tri";
 import { useToast } from "@/components/ui/Toast";
 import { destinationsIn } from "@/lib/tri/destinations";
@@ -26,6 +26,9 @@ function Studio({ workspaceId }: { workspaceId: string }) {
   const ideas = useResource(`ideas:${workspaceId}`, (signal) => api.ideas(workspaceId, { signal }));
   const plans = useResource(`youtube:${workspaceId}`, (signal) => api.youtubePlans(workspaceId, { signal }));
   const kdp = useResource(`kdp:${workspaceId}`, (signal) => api.kdpProjects(workspaceId, { signal }));
+  const projects = useResource(`studio-projects:${workspaceId}`, (signal) => api.studioProjects(workspaceId, { signal }));
+  const assets = useResource(`studio-assets:${workspaceId}`, (signal) => api.studioAssets(workspaceId, { signal }));
+  const evaluations = useResource(`studio-evaluations:${workspaceId}`, (signal) => api.studioEvaluations(workspaceId, { signal }));
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const capture = useAction(() =>
@@ -43,7 +46,7 @@ function Studio({ workspaceId }: { workspaceId: string }) {
     <Screen
       tab keyboard title="Studio" subtitle="What TRI is making, and what it can be taught to make."
       refreshing={skills.refreshing}
-      onRefresh={() => { skills.refresh(); ideas.refresh(); plans.refresh(); kdp.refresh(); }}
+      onRefresh={() => { skills.refresh(); ideas.refresh(); plans.refresh(); kdp.refresh(); projects.refresh(); assets.refresh(); evaluations.refresh(); }}
     >
       <Section title="Creative projects">
         {studio.available ? (
@@ -66,14 +69,28 @@ function Studio({ workspaceId }: { workspaceId: string }) {
             })}
           </View>
         ) : (
-          <Unavailable
-            ticket="BT-03"
-            title="Your creative projects"
-            reason="This app has no confirmed server route to list creative projects, their concepts or their finished files, so none are shown."
-            next="Start one with a brief. APEX receives it, and anything paid arrives in Approvals."
-          />
+          <Loadable resource={projects} rows={2}>
+            {({ projects: list }) => <Records records={list} empty="No creative project is recorded yet. Start one with a brief." />}
+          </Loadable>
         )}
         <ActionButton label="New creative project" className="mt-item" onPress={() => router.push("/studio/new")} />
+      </Section>
+
+      <Section title="Finished files" note="Assets and media jobs from the server. A signed token can be minted per asset; file bytes need commissioned storage (BT-03).">
+        <Loadable resource={assets} rows={2}>
+          {({ assets: list, mediaJobs }) => (
+            <>
+              <Records records={list} empty="No finished file is recorded yet." />
+              {mediaJobs.length > 0 ? <Records records={mediaJobs} empty="" /> : null}
+            </>
+          )}
+        </Loadable>
+      </Section>
+
+      <Section title="Quality evidence" note="Independent evaluations from the server. Per-criterion scores are not stored, so none is shown (BT-04).">
+        <Loadable resource={evaluations} rows={2}>
+          {({ evaluations: list }) => <Records records={list} empty="No independent evaluation is recorded yet." />}
+        </Loadable>
       </Section>
 
       <Section title="In production">

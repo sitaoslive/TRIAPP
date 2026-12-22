@@ -1,6 +1,6 @@
 import { View } from "react-native";
 
-import { EmptyLine, Group, Loadable, Meter, Pill, Readout, Row, Scoped, Screen, Section, T, Unavailable } from "@/components/tri";
+import { EmptyLine, Group, Loadable, Meter, Pill, Readout, Records, Row, Scoped, Screen, Section, T } from "@/components/tri";
 import { count, dateTime, humanize, money } from "@/lib/tri/format";
 import { tr } from "@/lib/tri/i18n";
 import { useTri } from "@/lib/tri/TriProvider";
@@ -15,7 +15,9 @@ function Markets({ workspaceId }: { workspaceId: string }) {
   const actors = useResource("apifyActors", (signal) => api.apifyActors(workspaceId, { signal }));
   const upstreams = useResource(`growthUpstreams:${workspaceId}`, (signal) => api.growthUpstreams(workspaceId, { signal }));
   const roles = useResource("acquisitionRoles", (signal) => api.acquisitionRoles(workspaceId, { signal }));
-  const all = [pilot, unit, markets, portfolio, actors, upstreams, roles];
+  const customers = useResource(`customers:${workspaceId}`, (signal) => api.commerceCustomers(workspaceId, { signal }));
+  const funnels = useResource(`funnels:${workspaceId}`, (signal) => api.commerceFunnels(workspaceId, { signal }));
+  const all = [pilot, unit, markets, portfolio, actors, upstreams, roles, customers, funnels];
 
   return (
     <Screen refreshing={pilot.refreshing} onRefresh={() => all.forEach((r) => r.refresh())}>
@@ -133,8 +135,16 @@ function Markets({ workspaceId }: { workspaceId: string }) {
         </Loadable>
       </Section>
 
-      <Section title="Not shown yet">
-        <Unavailable title="One customer's or one funnel's full picture" reason="The server can show a single customer or funnel when given its id, but has no way to list customers or funnels, so this app cannot offer one to open." ticket="BT-18" />
+      <Section title="Customers" note="Listed by the server with the email domain only, never the address.">
+        <Loadable resource={customers} rows={2}>
+          {({ customers: list }) => <Records records={list} empty="No customer is recorded yet." />}
+        </Loadable>
+      </Section>
+
+      <Section title="Funnels">
+        <Loadable resource={funnels} rows={2}>
+          {({ funnels: list }) => <Records records={list} empty="No funnel is recorded yet." />}
+        </Loadable>
       </Section>
     </Screen>
   );

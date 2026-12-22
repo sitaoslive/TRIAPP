@@ -40,6 +40,7 @@ function Notifications({ workspaceId }: { workspaceId: string }) {
   const settings = useAlertSettings();
   const permission = useNotificationPermission();
   const tokens = useResource("push-tokens", (signal) => api.pushTokens({ signal }));
+  const push = useResource("push-status", (signal) => api.pushStatus({ signal }));
   const stream = useResource(`events:${workspaceId}`, (signal) => api.eventSnapshot(workspaceId, { signal }));
   const alerts = useMemo(
     () => (stream.data ? parseEventStream(stream.data).filter((e) => /approval|emergency|alert|failed|blocked/i.test(e.eventType)).reverse() : []),
@@ -197,10 +198,18 @@ function Notifications({ workspaceId }: { workspaceId: string }) {
       </Section>
 
       <Section title="Alerts while TRI is closed">
+        <Loadable resource={push} rows={1}>
+          {(st) => (
+            <Group>
+              <Row title="Server sending" detail={st.note} status={humanize(st.sending)} tone="warn" />
+              <Row title="Phones registered" value={String(st.registeredTokens)} last />
+            </Group>
+          )}
+        </Loadable>
         <Unavailable
           title="Alerts sent by the server"
           ticket="BT-08"
-          reason="Alerts are raised while TRI is open or was just left. To reach this phone while TRI is closed the server has to send them, and its sending is switched off; this app also has no Google messaging configuration yet."
+          reason="The server reports closed-app alerts off: sending needs Firebase configuration and an encrypted token store, so nothing reaches this phone while TRI is closed yet."
           next="Add the Firebase configuration to the server and to the app, then verify delivery on a physical phone."
         />
       </Section>

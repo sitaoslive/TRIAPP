@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 
-import { Group, Loadable, Records, Row, Scoped, Screen, Section, T, Unavailable } from "@/components/tri";
+import { Group, Loadable, Records, Row, Scoped, Screen, Section, T } from "@/components/tri";
+import { humanize } from "@/lib/tri/format";
 import { useTri } from "@/lib/tri/TriProvider";
 import { useResource } from "@/lib/tri/useResource";
 
@@ -10,9 +11,10 @@ function Personal({ workspaceId }: { workspaceId: string }) {
   const goals = useResource(`goals:${workspaceId}`, (signal) => api.goals(workspaceId, { signal }));
   const ideas = useResource(`ideas:${workspaceId}`, (signal) => api.ideas(workspaceId, { signal }));
   const decisions = useResource(`decisions:${workspaceId}`, (signal) => api.decisions(workspaceId, { signal }));
+  const connectors = useResource(`personal-connectors:${workspaceId}`, (signal) => api.personalConnectors(workspaceId, { signal }));
 
   return (
-    <Screen refreshing={goals.refreshing} onRefresh={() => { goals.refresh(); ideas.refresh(); decisions.refresh(); }}>
+    <Screen refreshing={goals.refreshing} onRefresh={() => { goals.refresh(); ideas.refresh(); decisions.refresh(); connectors.refresh(); }}>
       <T variant="display">Personal HQ</T>
       <T variant="caption" className="mt-inline">Your goals, decisions and ideas. Kept apart from business data; nothing here is sent or bought without your approval.</T>
 
@@ -48,13 +50,20 @@ function Personal({ workspaceId }: { workspaceId: string }) {
         </Loadable>
       </Section>
 
-      <Section title="Schedule and inbox">
-        <Unavailable
-          ticket="BT-15"
-          title="Personal calendar, inbox and quiet hours"
-          reason="This app has no confirmed server route for a personal calendar or inbox, so it shows none rather than inventing appointments."
-          next="Connect them on the server with your consent; they then appear here with their last sync time."
-        />
+      <Section title="Schedule and inbox" note="Read back from the server (GET /v1/personal/connectors), kept apart from business data.">
+        <Loadable resource={connectors} rows={2}>
+          {({ connectors: list, quietHours, honesty }) => (
+            <>
+              <Group>
+                {list.map((connector) => (
+                  <Row key={connector.id} title={connector.label} status={humanize(connector.state)} tone="warn" />
+                ))}
+                <Row title="Quiet hours" value={`${quietHours.start}–${quietHours.end}`} last />
+              </Group>
+              <T variant="caption" className="mt-stack">{honesty}</T>
+            </>
+          )}
+        </Loadable>
       </Section>
     </Screen>
   );

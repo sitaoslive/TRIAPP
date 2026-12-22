@@ -39,6 +39,8 @@ export interface ApprovalRequestRecord {
   expiresAt: string | null;
   consumedAt: string | null;
   consumedBy: string | null;
+  /** BT-19: business this approval belongs to, when known. */
+  businessId: string | null;
 }
 
 /** Canonical JSON (sorted keys) so approval payload hashing is stable. */
@@ -69,12 +71,12 @@ interface ApprovalRow extends Record<string, unknown> {
   decided_by: string | null; decision_reason: string | null;
   created_at: string; decided_at: string | null;
   payload_hash?: string | null; expires_at?: string | null;
-  consumed_at?: string | null; consumed_by?: string | null;
+  consumed_at?: string | null; consumed_by?: string | null; business_id?: string | null;
 }
 
 const APPROVAL_COLUMNS = `id, workspace_id, requested_by, action_type, target_id, summary,
   estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at,
-  payload_hash, expires_at, consumed_at, consumed_by`;
+  payload_hash, expires_at, consumed_at, consumed_by, business_id`;
 
 function rowToApproval(r: ApprovalRow): ApprovalRequestRecord {
   return {
@@ -85,6 +87,7 @@ function rowToApproval(r: ApprovalRow): ApprovalRequestRecord {
     createdAt: r.created_at, decidedAt: r.decided_at,
     payloadHash: r.payload_hash ?? null, expiresAt: r.expires_at ?? null,
     consumedAt: r.consumed_at ?? null, consumedBy: r.consumed_by ?? null,
+    businessId: r.business_id ?? null,
   };
 }
 
@@ -198,6 +201,7 @@ export class GovernanceService {
     payload?: unknown;
     /** Approval lifetime; default 24h, bounded [5min, 7d]. */
     ttlSeconds?: number;
+    businessId?: string;
     now?: Date;
   }): Promise<ApprovalRequestRecord> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.requestedBy, "member");
@@ -223,11 +227,11 @@ export class GovernanceService {
     await this.db.withTransaction(async (tx) => {
       await tx.query(
         `INSERT INTO approval_requests
-          (id, workspace_id, requested_by, action_type, target_id, summary, estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at, payload_hash, expires_at, consumed_at, consumed_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', NULL, NULL, $8, NULL, $9, $10, NULL, NULL)`,
+          (id, workspace_id, requested_by, action_type, target_id, summary, estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at, payload_hash, expires_at, consumed_at, consumed_by, business_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', NULL, NULL, $8, NULL, $9, $10, NULL, NULL, $11)`,
         [id, params.workspaceId, params.requestedBy, params.actionType.trim(),
          params.targetId.trim(), params.summary.trim(), estimatedCostCents, nowIso,
-         payloadHash, expiresAt],
+         payloadHash, expiresAt, params.businessId ?? null],
       );
       await this.outbox.enqueue(
         { eventId: `approval.requested:${id}`, workspaceId: params.workspaceId,
@@ -244,6 +248,7 @@ export class GovernanceService {
       summary: params.summary.trim(), estimatedCostCents, status: "pending",
       decidedBy: null, decisionReason: null, createdAt: nowIso, decidedAt: null,
       payloadHash, expiresAt, consumedAt: null, consumedBy: null,
+      businessId: params.businessId ?? null,
     };
   }
 
