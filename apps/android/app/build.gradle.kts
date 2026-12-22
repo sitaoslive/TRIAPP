@@ -1,8 +1,16 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val triApiBaseUrl = providers.gradleProperty("TRI_API_BASE_URL").orElse("https://trinityai.studio").get()
+val triUri = URI(triApiBaseUrl)
+require(triUri.scheme == "https" && triUri.host != null && triUri.userInfo == null &&
+    triUri.query == null && triUri.fragment == null && triUri.path.orEmpty() in listOf("", "/") &&
+    triUri.port in listOf(-1, 443)) { "TRI_API_BASE_URL must be an HTTPS origin" }
 
 android {
     namespace = "studio.trinityai.tri"
@@ -12,6 +20,7 @@ android {
         applicationId = "studio.trinityai.tri"
         minSdk = 26
         targetSdk = 35
+        buildConfigField("String", "TRI_API_BASE_URL", "\""+triApiBaseUrl.trimEnd('/')+"\"")
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -46,4 +55,10 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.firebase:firebase-messaging:24.0.3")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.01.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

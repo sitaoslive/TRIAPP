@@ -10,6 +10,15 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.app.Activity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +80,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestNotificationPermissionIfNeeded()
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         handleWidgetAction(intent?.getStringExtra(TriWidgetAction.EXTRA_KEY))
         tryUnlockStoredSession()
         setContent {
@@ -80,7 +90,13 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun requestNotificationPermissionIfNeeded() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetAction(intent.getStringExtra(TriWidgetAction.EXTRA_KEY))
+    }
+
+    fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -120,8 +136,11 @@ class MainActivity : FragmentActivity() {
                     val workspaceId = meta.getString("workspace_id", null)
                     val workspaceName = meta.getString("workspace_name", null)
                     val apiBaseUrl = meta.getString("api_base_url", null)
-                    if (token.isNullOrBlank() || workspaceId.isNullOrBlank() || apiBaseUrl.isNullOrBlank()) {
+                    if (token.isNullOrBlank() || workspaceId.isNullOrBlank() || apiBaseUrl.isNullOrBlank() || apiBaseUrl != BuildConfig.TRI_API_BASE_URL) {
                         statusState.value = "Stored session incomplete (fail-closed). Login required."
+                    } else if (meta.getLong("expires_at_epoch_ms", 0L) <= System.currentTimeMillis() ||
+                        SecureSessionStore(this).load() != token) {
+                        statusState.value = "Session expired. Log in again."
                     } else {
                         sessionState.value = TriSessionState.Authenticated(
                             userId = meta.getString("user_id", "owner") ?: "owner",
@@ -132,7 +151,7 @@ class MainActivity : FragmentActivity() {
                             expiresAtEpochMs = meta.getLong("expires_at_epoch_ms", 0L),
                         )
                         statusState.value = "Owner session unlocked with biometrics."
-                        TriSyncScheduler.enqueue(this, apiBaseUrl)
+                        // Offline mutation replay remains blocked pending backend idempotency.
                     }
                 },
                 onError = { message ->
@@ -158,9 +177,20 @@ fun TriShell(
             ),
         )
     }
-    // Reflect biometric unlock / widget navigation arriving after first composition.
-    if (state.session != sessionState.value || state.activeDestination != destinationState.value) {
+    // A single navigation and session authority; widget intents update the same state.
+    LaunchedEffect(sessionState.value, destinationState.value) {
         state = state.copy(session = sessionState.value, activeDestination = destinationState.value)
+    }
+    LaunchedEffect(statusState.value) { state = state.copy(statusDetail = statusState.value) }
+    var busy by remember { mutableStateOf(false) }
+    var responseText by remember { mutableStateOf("") }
+    var command by remember { mutableStateOf("") }
+    LaunchedEffect(destinationState.value, sessionState.value) { responseText = ""; command = "" }
+    var workspaceChoices by remember { mutableStateOf<List<studio.trinityai.tri.network.TriWorkspace>>(emptyList()) }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK && sessionState.value is TriSessionState.Authenticated) {
+            command = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.take(2000).orEmpty()
+        }
     }
     val networkExecutor = remember { Executors.newSingleThreadExecutor() }
     // C-021: executor is shut down with the composition, never leaked.
@@ -175,17 +205,19 @@ fun TriShell(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(TrinityGraphite)
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 TriDestination.entries.forEach { dest ->
-                    val selected = state.activeDestination == dest
+                    val isSelected = state.activeDestination == dest
                     Button(
-                        modifier = Modifier.semantics { selected = state.activeDestination == dest },
-                        onClick = { state = state.copy(activeDestination = dest) },
+                        modifier = Modifier.testTag("nav_${dest.name}").semantics { selected = state.activeDestination == dest },
+                        onClick = { destinationState.value = dest; state = state.copy(activeDestination = dest); responseText = ""; command = "" },
+                        enabled = !busy,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selected) TrinityOrange else TrinityBlack,
-                            contentColor = if (selected) TrinityBlack else TrinitySmoke,
+                            containerColor = if (isSelected) TrinityOrange else TrinityBlack,
+                            contentColor = if (isSelected) TrinityBlack else TrinitySmoke,
                         ),
                     ) {
                         Text(text = dest.label, style = MaterialTheme.typography.labelSmall)
@@ -198,6 +230,7 @@ fun TriShell(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -213,6 +246,9 @@ fun TriShell(
             Text(text = contextLabel, color = TrinitySmoke)
             val activeSession = state.session as? TriSessionState.Authenticated
             if (activeSession != null) {
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    Button(onClick = { (appContext as? MainActivity)?.requestNotificationPermissionIfNeeded() }) { Text("Enable notifications") }
+                }
                 if (activeSession.expiresAtEpochMs > 0) {
                     Text(
                         text = "Session expires at " +
@@ -221,7 +257,8 @@ fun TriShell(
                         color = TrinitySmoke,
                     )
                 }
-                Button(onClick = {
+                Button(enabled = !busy, onClick = {
+                    busy = true
                     // C-021 refresh with rotation (old token revoked server-side).
                     val current = activeSession
                     networkExecutor.execute {
@@ -255,9 +292,10 @@ fun TriShell(
                                 "Session refreshed."
                             }
                         } catch (ex: Exception) {
-                            "Refresh unreachable: ${ex.message ?: ex.javaClass.simpleName}"
+                            "Refresh unreachable: ${ex.javaClass.simpleName}"
                         }
                         mainHandler.post {
+                            busy = false
                             if (result.startsWith("Refresh rejected") ||
                                 result.startsWith("Refresh unreachable")
                             ) {
@@ -266,7 +304,7 @@ fun TriShell(
                         }
                     }
                 }) { Text(text = "Refresh session") }
-                Button(onClick = {
+                Button(enabled = !busy, onClick = {
                     // C-021 logout: revoke server-side, wipe encrypted session.
                     val current = activeSession
                     networkExecutor.execute {
@@ -275,6 +313,8 @@ fun TriShell(
                         }
                     }
                     SecureSessionStore(appContext).clear()
+                    TriSyncScheduler.cancel(appContext)
+                    responseText = ""; command = ""; workspaceChoices = emptyList()
                     appContext.getSharedPreferences("tri_session_meta", android.content.Context.MODE_PRIVATE)
                         .edit().clear().apply()
                     sessionState.value = TriSessionState.Unauthenticated
@@ -287,7 +327,9 @@ fun TriShell(
 
             if (activeSession == null) {
                 TriLoginForm(
+                    enabled = !busy,
                     onLogin = { apiBaseUrl, workspaceId, email, password ->
+                        busy = true
                         state = state.copy(statusDetail = "Logging in (fail-closed)...")
                         networkExecutor.execute {
                             val result = try {
@@ -301,14 +343,18 @@ fun TriShell(
                                 if (parsed == null) {
                                     "Login rejected (HTTP $status). Owner session required (fail-closed)."
                                 } else {
+                                    val choices = client.fetchOwnerWorkspaces(parsed.token)
+                                    val selectedWorkspace = (if (workspaceId.isBlank()) choices.firstOrNull()
+                                        else choices.firstOrNull { it.id == workspaceId })
+                                        ?: error("No owner workspace assigned")
                                     val expiresAt = TriSessionLogic.expiresAtEpochMs(
                                         parsed, System.currentTimeMillis(),
                                     )
                                     SecureSessionStore(appContext).save(parsed.token, expiresAt)
                                     appContext.getSharedPreferences("tri_session_meta", android.content.Context.MODE_PRIVATE)
                                         .edit()
-                                        .putString("workspace_id", workspaceId)
-                                        .putString("workspace_name", workspaceId)
+                                        .putString("workspace_id", selectedWorkspace.id)
+                                        .putString("workspace_name", selectedWorkspace.name)
                                         .putString("api_base_url", apiBaseUrl)
                                         .putString("user_id", parsed.userId)
                                         .putLong("expires_at_epoch_ms", expiresAt)
@@ -318,16 +364,17 @@ fun TriShell(
                                     TriPushRegistrar.storedToken(appContext)?.let { fcm ->
                                         runCatching { client.registerPushToken(parsed.token, fcm) }
                                     }
-                                    TriSyncScheduler.enqueue(appContext, apiBaseUrl)
+                                    // Offline mutation replay remains blocked pending backend idempotency.
                                     mainHandler.post {
                                         val auth = TriSessionState.Authenticated(
                                             userId = parsed.userId,
-                                            activeWorkspaceId = workspaceId,
-                                            activeWorkspaceName = workspaceId,
+                                            activeWorkspaceId = selectedWorkspace.id,
+                                            activeWorkspaceName = selectedWorkspace.name,
                                             bearerToken = parsed.token,
                                             apiBaseUrl = apiBaseUrl,
                                             expiresAtEpochMs = expiresAt,
                                         )
+                                        workspaceChoices = choices
                                         sessionState.value = auth
                                         state = state.copy(
                                             session = auth,
@@ -337,9 +384,10 @@ fun TriShell(
                                     "Owner session active."
                                 }
                             } catch (ex: Exception) {
-                                "Login unreachable: ${ex.message ?: ex.javaClass.simpleName} (fail-closed)."
+                                "Login unreachable: ${ex.javaClass.simpleName} (fail-closed)."
                             }
                             mainHandler.post {
+                                busy = false
                                 if (state.session !is TriSessionState.Authenticated) {
                                     state = state.copy(statusDetail = result)
                                 }
@@ -348,8 +396,38 @@ fun TriShell(
                     },
                 )
             }
+            if (activeSession != null && workspaceChoices.size > 1) {
+                Text("Choose workspace", color = TrinitySmoke)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    workspaceChoices.forEach { workspace ->
+                        Button(enabled = !busy && workspace.id != activeSession.activeWorkspaceId, onClick = {
+                            val updated = activeSession.copy(activeWorkspaceId = workspace.id, activeWorkspaceName = workspace.name)
+                            appContext.getSharedPreferences("tri_session_meta", android.content.Context.MODE_PRIVATE).edit()
+                                .putString("workspace_id", workspace.id).putString("workspace_name", workspace.name).apply()
+                            sessionState.value = updated
+                            state = state.copy(session = updated, backendReachable = false)
+                            responseText = ""; command = ""
+                        }) { Text(workspace.name) }
+                    }
+                }
+            }
+            if (activeSession != null && state.activeDestination == TriDestination.APEX) {
+                OutlinedTextField(value = command, onValueChange = { command = it.take(2000) },
+                    label = { Text("Ask APEX / Habla con APEX") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+                Button(enabled = !busy, onClick = {
+                    try {
+                        voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-CO")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla con APEX")
+                        })
+                    } catch (_: Exception) { state = state.copy(statusDetail = "Voice recognition unavailable. Type your command.") }
+                }) { Text("Speak / Hablar") }
+                Text("Review your transcript before sending. Commands may request actions.", color = TrinitySmoke)
+            }
             TriDestinationContent(
                 state = state,
+                enabled = !busy && activeSession != null && (state.activeDestination != TriDestination.APEX || command.isNotBlank()),
                 onRequestAction = { actionLabel ->
                     val currentSession = state.session
                     if (currentSession !is TriSessionState.Authenticated) {
@@ -368,63 +446,75 @@ fun TriShell(
                             statusDetail = "Blocked ($actionLabel): Authenticated bearer token missing.",
                         )
                     } else {
+                        busy = true
+                        responseText = ""
                         state = state.copy(statusDetail = "Executing ($actionLabel) against backend...")
+                        val requestedDestination = state.activeDestination
+                        val requestedCommand = command.trim()
                         networkExecutor.execute {
-                            val client = TriApiClient(currentSession.apiBaseUrl)
                             val resultText = try {
-                                val (status, body) = when {
-                                    actionLabel.contains("Revenue", ignoreCase = true) ->
-                                        client.fetchRevenueOverview(currentSession.activeWorkspaceId, currentSession.bearerToken)
-                                    actionLabel.contains("Quant", ignoreCase = true) ->
-                                        client.fetchQuantStatus(currentSession.activeWorkspaceId, currentSession.bearerToken)
-                                    actionLabel.contains("Wealth", ignoreCase = true) ->
-                                        client.fetchWealthCenter(currentSession.activeWorkspaceId, currentSession.bearerToken)
-                                    actionLabel.contains("Inbox", ignoreCase = true) ->
-                                        client.fetchUniversalInbox(currentSession.activeWorkspaceId, true, currentSession.bearerToken)
-                                    actionLabel.contains("Control", ignoreCase = true) || actionLabel.contains("DR", ignoreCase = true) ->
-                                        client.fetchDisasterRecoveryStatus(currentSession.activeWorkspaceId, currentSession.bearerToken)
-                                    else ->
-                                        client.sendApexCommand(currentSession.activeWorkspaceId, actionLabel, currentSession.bearerToken)
+                                val client = TriApiClient(currentSession.apiBaseUrl)
+                                val (status, body) = when (requestedDestination) {
+                                    TriDestination.HOME -> client.fetchApexBriefing(currentSession.activeWorkspaceId, currentSession.bearerToken)
+                                    TriDestination.APEX -> client.sendApexCommand(currentSession.activeWorkspaceId, requestedCommand, currentSession.bearerToken)
+                                    TriDestination.WORKSPACES -> {
+                                        val reply = client.fetchWorkspaces(currentSession.bearerToken)
+                                        if (reply.first in 200..299) {
+                                            val found = studio.trinityai.tri.network.TriResponseSummary.ownerWorkspaces(reply.second)
+                                            mainHandler.post { if (sessionState.value == currentSession) workspaceChoices = found }
+                                        }
+                                        reply
+                                    }
+                                    TriDestination.STUDIO -> client.fetchSkillFactoryDashboard(currentSession.activeWorkspaceId, currentSession.bearerToken)
+                                    TriDestination.CONTROL -> client.fetchIntegrityDashboard(currentSession.activeWorkspaceId, currentSession.bearerToken)
+                                    TriDestination.REVENUE -> client.fetchRevenueOverview(currentSession.activeWorkspaceId, currentSession.bearerToken)
+                                    TriDestination.QUANT -> client.fetchQuantStatus(currentSession.activeWorkspaceId, currentSession.bearerToken)
                                 }
-                                // C-021: never render raw backend body (may hold sensitive data).
                                 if (status in 200..299) {
-                                    "Verified (HTTP $status) [$actionLabel]"
+                                    val summary = studio.trinityai.tri.network.TriResponseSummary.render(requestedDestination, body)
+                                    if (summary == null) "Response format not recognized; no outcome verified."
+                                    else "Received (HTTP $status)\n$summary"
                                 } else {
                                     "Rejected (HTTP $status) [$actionLabel]"
                                 }
                             } catch (ex: Exception) {
-                                "Backend unreachable [$actionLabel]: ${ex.message ?: ex.javaClass.simpleName}"
+                                "Backend unreachable [$actionLabel]: ${ex.javaClass.simpleName}"
                             }
                             mainHandler.post {
-                                state = state.copy(
-                                    backendReachable = resultText.startsWith("Verified"),
-                                    statusDetail = resultText,
-                                )
+                                busy = false
+                                if (sessionState.value == currentSession && destinationState.value == requestedDestination) {
+                                    responseText = resultText.substringAfter("\n", "")
+                                    state = state.copy(
+                                        backendReachable = resultText.startsWith("Received"),
+                                        statusDetail = resultText.substringBefore("\n"),
+                                    )
+                                }
                             }
                         }
                     }
                 },
             )
+            if (responseText.isNotBlank()) Text(responseText, color = EditorialWhite, modifier = Modifier.testTag("tri_response"))
         }
     }
 }
 
 /** C-015 login form: persists encrypted session + meta so biometric unlock works. */
 @Composable
-fun TriLoginForm(onLogin: (String, String, String, String) -> Unit) {
-    var apiBaseUrl by remember { mutableStateOf("https://trinityai.studio") }
+fun TriLoginForm(enabled: Boolean = true, onLogin: (String, String, String, String) -> Unit) {
+    val apiBaseUrl = BuildConfig.TRI_API_BASE_URL
     var workspaceId by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = apiBaseUrl, onValueChange = { apiBaseUrl = it },
+            value = apiBaseUrl, onValueChange = {}, readOnly = true,
             label = { Text("API base URL (https)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = workspaceId, onValueChange = { workspaceId = it },
-            label = { Text("Workspace ID") }, singleLine = true,
+            label = { Text("Workspace ID (optional)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -443,7 +533,7 @@ fun TriLoginForm(onLogin: (String, String, String, String) -> Unit) {
                 onLogin(apiBaseUrl.trim(), workspaceId.trim(), email.trim(), password)
                 password = ""
             },
-            enabled = workspaceId.isNotBlank() && email.isNotBlank() && password.isNotBlank(),
+            enabled = enabled && email.isNotBlank() && password.isNotBlank(),
         ) { Text(text = "Log in") }
     }
 }

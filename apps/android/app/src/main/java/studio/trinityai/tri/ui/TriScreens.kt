@@ -29,6 +29,7 @@ import studio.trinityai.tri.theme.TrinitySmoke
 @Composable
 fun TriDestinationContent(
     state: TriUiState,
+    enabled: Boolean = true,
     onRequestAction: (String) -> Unit,
 ) {
     val description = when (state.activeDestination) {
@@ -50,11 +51,11 @@ fun TriDestinationContent(
 
     val primaryActionLabel = when (state.activeDestination) {
         TriDestination.HOME -> "Load Live APEX Briefing (ES)"
-        TriDestination.APEX -> "Open Bilingual APEX Command"
-        TriDestination.WORKSPACES -> "Sync Isolated Workspaces"
+        TriDestination.APEX -> "Send APEX command"
+        TriDestination.WORKSPACES -> "Load authorized workspaces"
         TriDestination.STUDIO -> "Inspect SENTINEL Creative Queue"
-        TriDestination.CONTROL -> "Run \$0 Synthetic Integrity Probes"
-        TriDestination.REVENUE -> "Load Revenue Overview (USD 0 verified)"
+        TriDestination.CONTROL -> "Load Integrity Status"
+        TriDestination.REVENUE -> "Load Revenue Overview"
         TriDestination.QUANT -> "Load Quant Status (Paper, Live Disabled)"
     }
 
@@ -82,6 +83,7 @@ fun TriDestinationContent(
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(
+                enabled = enabled,
                 onClick = { onRequestAction(primaryActionLabel) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = TrinityOrange,
