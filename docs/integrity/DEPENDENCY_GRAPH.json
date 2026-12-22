@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T20:57:48.430Z",
-  "headSha": "aa3f286",
-  "nodeCount": 215,
-  "edgeCount": 760,
+  "generatedAt": "2026-12-22T21:14:09.935Z",
+  "headSha": "1bda61c",
+  "nodeCount": 221,
+  "edgeCount": 774,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -56,6 +56,12 @@
     "apps/api/src/modules/commerce/vision-adapter.ts",
     "apps/api/src/modules/control/emergency-controls.ts",
     "apps/api/src/modules/events/outbox-service.ts",
+    "apps/api/src/modules/excellence/certification.ts",
+    "apps/api/src/modules/excellence/creative-intelligence.ts",
+    "apps/api/src/modules/excellence/critic-council.ts",
+    "apps/api/src/modules/excellence/index.ts",
+    "apps/api/src/modules/excellence/production.ts",
+    "apps/api/src/modules/excellence/prompt-registry.ts",
     "apps/api/src/modules/financial/financial-governor.ts",
     "apps/api/src/modules/flags/feature-flags.ts",
     "apps/api/src/modules/governance/governance-service.ts",
@@ -811,6 +817,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/learning/learning-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/excellence/index.ts",
       "relation": "imports"
     },
     {
@@ -1686,6 +1697,71 @@
     {
       "from": "apps/api/src/modules/events/outbox-service.ts",
       "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/certification.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/certification.ts",
+      "to": "apps/api/src/modules/excellence/critic-council.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/creative-intelligence.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/creative-intelligence.ts",
+      "to": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/critic-council.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/critic-council.ts",
+      "to": "apps/api/src/modules/cinema/creative-qa.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/index.ts",
+      "to": "apps/api/src/modules/excellence/prompt-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/index.ts",
+      "to": "apps/api/src/modules/excellence/creative-intelligence.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/index.ts",
+      "to": "apps/api/src/modules/excellence/critic-council.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/index.ts",
+      "to": "apps/api/src/modules/excellence/production.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/index.ts",
+      "to": "apps/api/src/modules/excellence/certification.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/production.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/prompt-registry.ts",
+      "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
     {

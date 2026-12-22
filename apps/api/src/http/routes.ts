@@ -80,6 +80,13 @@ import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engin
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
 import type { ContinuousLearningEngine } from "../modules/learning/learning-engine.js";
+import {
+  CRITIC_ROLES, EXCELLENCE_RUBRIC, PROMPT_LAYERS, PROMPT_TAXONOMY, PromptRegistry,
+  aggregateCouncil, benchmarkSuite, certifyProduction, classifyQuality, compilePrompt,
+  evaluateConcepts, planCommand, planCorrection, planParallelProduction, provisioningPlan,
+  selectRecipe, SEED_MODEL_RECIPES,
+  type CriticEvaluation,
+} from "../modules/excellence/index.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
@@ -1499,6 +1506,217 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       data: { businesses, report, verifiedProfitLoss: pnl },
     };
   };
+
+  // ---- Universal Excellence Engine (§§3-25): deterministic sandbox layer.
+  // No generation, publishing, spending or outbound happens in these routes;
+  // they compile/plan/evaluate and delegate execution to canonical pipelines.
+  const excellenceRegistry = new PromptRegistry();
+  const excellenceRoutes: RouteDefinition[] = [
+    {
+      method: "GET",
+      path: "/v1/excellence/registry",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const family = ctx.url.searchParams.get("family") ?? undefined;
+        const query = ctx.url.searchParams.get("q") ?? undefined;
+        sendJson(ctx.res, 200, {
+          taxonomy: PROMPT_TAXONOMY,
+          layers: PROMPT_LAYERS,
+          prompts: excellenceRegistry.list({
+            ...(family ? { family: family as never } : {}),
+            ...(query ? { query } : {}),
+          }),
+          honesty: "Seed prompt records are draft; historical performance stays empty until measured evaluations exist.",
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/compile",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          layers: z.record(z.string(), z.string()),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { compiled: compilePrompt({ layers: body.layers }) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/concepts/evaluate",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          budgetCents: z.number().int().min(0).max(500),
+          concepts: z.array(z.object({
+            conceptId: z.string().min(1), title: z.string(), direction: z.string(),
+            scores: z.record(z.string(), z.number()),
+            estimatedProductionCostCents: z.number().int().min(0),
+            evaluatorId: z.string().min(1), producerId: z.string().min(1),
+          }).strict()).min(1),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { evaluation: evaluateConcepts({ concepts: body.concepts, budgetCents: body.budgetCents }) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/council/evaluate",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          artifactId: z.string().min(1),
+          producerId: z.string().min(1),
+          calibrated: z.boolean().default(false),
+          sentinel: z.object({ verdict: z.enum(["pass", "veto"]), reason: z.string() }).strict().nullable(),
+          evaluations: z.array(z.object({
+            role: z.enum(CRITIC_ROLES), evaluatorId: z.string().min(1),
+            artifactId: z.string().min(1), rubricVersion: z.string(),
+            criterionScores: z.record(z.string(), z.number()),
+            observations: z.array(z.string()),
+            defects: z.array(z.object({
+              defect: z.string(), location: z.string(),
+              severity: z.enum(["minor", "major", "critical"]),
+              criticalDefect: z.string().optional(),
+              correctionInstruction: z.string(),
+            }).strict()),
+            confidence: z.number().min(0).max(1),
+            recommendation: z.enum(["accept", "revise", "reject"]),
+          }).strict()),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const verdict = aggregateCouncil({
+          artifactId: body.artifactId, producerId: body.producerId,
+          evaluations: body.evaluations as CriticEvaluation[],
+          sentinel: body.sentinel, calibrated: body.calibrated,
+        });
+        sendJson(ctx.res, 200, { verdict, rubric: EXCELLENCE_RUBRIC });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/quality-gate",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          score: z.number().min(0).max(100),
+          criticalDefects: z.array(z.string()).default([]),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { gate: classifyQuality(body.score, body.criticalDefects as never[]) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/correction/plan",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          budgetCents: z.number().int().min(0).max(500),
+          currentScore: z.number().min(0).max(100),
+          preservedComponents: z.array(z.string()).default([]),
+          defects: z.array(z.object({
+            defect: z.string(), rootCause: z.string(), responsibleStage: z.string(),
+            smallestFix: z.string(), estimatedCostCents: z.number().int().min(0),
+          }).strict()),
+          priorAttempts: z.array(z.object({
+            instructionFingerprint: z.string(), costCents: z.number().int().min(0),
+            outcome: z.enum(["improved", "unchanged", "worse"]),
+          }).strict()).default([]),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { plan: planCorrection(body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/production/plan",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          capability: z.string().min(1),
+          budgetCents: z.number().int().min(0).max(500),
+          paidAuthorized: z.boolean().default(false),
+          jobs: z.array(z.object({
+            jobId: z.string().min(1), businessId: z.string().min(1),
+            priority: z.enum(["flagship_customer", "customer", "routine", "speculative"]),
+            provider: z.string().min(1), estimatedCostCents: z.number().int().min(0),
+            dependsOn: z.array(z.string()), dedupKey: z.string().min(1),
+            cancelled: z.boolean().optional(),
+          }).strict()).default([]),
+          perBusinessQuota: z.number().int().positive().default(4),
+          providerConcurrency: z.record(z.string(), z.number().int().positive()).default({}),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          recipe: selectRecipe({ capability: body.capability, budgetCents: body.budgetCents, paidAuthorized: body.paidAuthorized }),
+          recipes: SEED_MODEL_RECIPES,
+          parallel: planParallelProduction({
+            jobs: body.jobs, budgetCents: body.budgetCents,
+            perBusinessQuota: body.perBusinessQuota, providerConcurrency: body.providerConcurrency,
+          }),
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/certify",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          sourceAssetsExist: z.boolean(), brandDnaValid: z.boolean(),
+          promptVersionsApproved: z.boolean(), providerConnectivityVerified: z.boolean(),
+          budgetAuthorized: z.boolean(), artifactsInspectable: z.boolean(),
+          classification: z.enum(["rejected", "revise_internal", "premium_candidate", "flagship_candidate"]),
+          criticalDefects: z.array(z.string()), licensingValid: z.boolean(),
+          customerRequirementsSatisfied: z.boolean(), deliveryFormatCorrect: z.boolean(),
+          actualCostRecorded: z.boolean(), calibrated: z.boolean(),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const { workspaceId: _workspaceId, ...input } = body;
+        sendJson(ctx.res, 200, { certification: certifyProduction(input) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/excellence/benchmarks",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { benchmarks: benchmarkSuite() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/excellence/command/plan",
+      handler: async (ctx) => {
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          utterance: z.string().min(1),
+          businessId: z.string().optional(),
+          existingProvisioning: z.array(z.string()).default([]),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, {
+          command: planCommand({ utterance: body.utterance, ...(body.businessId ? { businessId: body.businessId } : {}) }),
+          provisioning: body.businessId
+            ? provisioningPlan({ businessId: body.businessId, existing: body.existingProvisioning }) : null,
+        });
+      },
+    },
+  ];
 
   const revenueQuantRoutes: RouteDefinition[] = [
     // ---- Revenue: catalogue + businesses ----
@@ -9314,5 +9532,6 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     ...revenueQuantRoutes,
+    ...excellenceRoutes,
   ];
 }
