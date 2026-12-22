@@ -1,4 +1,4 @@
-import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
+import { AppError, BudgetPolicyError, ValidationError } from "../../errors/app-error.js";
 
 /**
  * TRINITY VENTURES credential commissioning (2026-12-22 layer):
@@ -25,21 +25,21 @@ import { PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 export type CommissioningProviderId = "aca" | "dataforseo" | "gsc";
 
 export interface CommissioningEnv {
-  ACA_ENABLED?: boolean;
-  ACA_BASE_URL?: string;
-  ACA_API_KEY?: string;
-  ACA_MCP_URL?: string;
-  ACA_WORKSPACE_ID?: string;
-  ACA_OUTBOUND_ENABLED?: boolean;
-  DATAFORSEO_LOGIN?: string;
-  DATAFORSEO_PASSWORD?: string;
+  ACA_ENABLED?: boolean | undefined;
+  ACA_BASE_URL?: string | undefined;
+  ACA_API_KEY?: string | undefined;
+  ACA_MCP_URL?: string | undefined;
+  ACA_WORKSPACE_ID?: string | undefined;
+  ACA_OUTBOUND_ENABLED?: boolean | undefined;
+  DATAFORSEO_LOGIN?: string | undefined;
+  DATAFORSEO_PASSWORD?: string | undefined;
   /** USD caps; default 0 = all paid calls blocked. */
-  DATAFORSEO_DAILY_CAP_USD?: number;
-  DATAFORSEO_MONTHLY_CAP_USD?: number;
-  GSC_ENABLED?: boolean;
-  GSC_PROPERTY?: string;
-  GSC_SERVICE_ACCOUNT_EMAIL?: string;
-  GSC_SERVICE_ACCOUNT_PRIVATE_KEY?: string;
+  DATAFORSEO_DAILY_CAP_USD?: number | undefined;
+  DATAFORSEO_MONTHLY_CAP_USD?: number | undefined;
+  GSC_ENABLED?: boolean | undefined;
+  GSC_PROPERTY?: string | undefined;
+  GSC_SERVICE_ACCOUNT_EMAIL?: string | undefined;
+  GSC_SERVICE_ACCOUNT_PRIVATE_KEY?: string | undefined;
 }
 
 export interface ProviderCommissioningStatus {
@@ -211,7 +211,7 @@ export function assertDataForSeoSpendAllowed(
 ): void {
   const auth = authorizeDataForSeoSpend(env, estimateUsd, spentTodayUsd, spentThisMonthUsd);
   if (!auth.allowed) {
-    throw new PolicyBlockedError(`DataForSEO spend blocked: ${auth.reasons.join("; ")}`);
+    throw new BudgetPolicyError(`DataForSEO spend blocked: ${auth.reasons.join("; ")}`, "BUDGET_EXCEEDED");
   }
 }
 
@@ -244,7 +244,7 @@ export function assertNoSecretValues(serialized: string, env: CommissioningEnv):
   ].filter((s): s is string => present(s) && (s as string).length >= 4);
   for (const secret of secrets) {
     if (serialized.includes(secret)) {
-      throw new PolicyBlockedError("Secret value detected in output payload; refusing to emit");
+      throw new AppError({ code: "INTERNAL_ERROR", statusCode: 500, message: "Secret value detected in output payload; refusing to emit" });
     }
   }
 }

@@ -174,6 +174,7 @@ export function recordLicenseDecision(
   if (input.actorKind !== "human" || AGENT_ACTOR_PATTERN.test(input.approver.trim())) {
     throw new PolicyBlockedError(
       "License decisions require a human approver; agents cannot self-approve",
+      "APPROVAL_REQUIRED",
     );
   }
   if (!input.approver.trim()) throw new ValidationError("approver is required");
@@ -191,6 +192,7 @@ export function recordLicenseDecision(
   if (currentState === "rejected" && input.nextState !== "rejected") {
     throw new PolicyBlockedError(
       `Upstream ${upstream.id} is rejected; a new audit is required before any approval`,
+      "APPROVAL_REQUIRED",
     );
   }
   if (
