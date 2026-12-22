@@ -28,6 +28,8 @@ export function sendTriTurn(scope: TriScope, command: string, conversation?: { l
 export const getDecisions = (scope: TriScope, signal?: AbortSignal) => triRequest<{ decisions: Decision[]; followUpsDue: Decision[] }>(scope, `/v1/apex/decisions?${query(scope)}`, undefined, signal);
 export const getGoals = (scope: TriScope, signal?: AbortSignal) => triRequest<{ goals: Goal[] }>(scope, `/v1/intelligence/goals?${query(scope)}`, undefined, signal);
 export const getApprovals = (scope: TriScope, signal?: AbortSignal) => triRequest<{ approvals: Approval[] }>(scope, `/v1/approvals?${query(scope)}&status=pending`, undefined, signal);
+export type LearningObservation = { id: string; outcome: string; status: string; observation: string; lessonLearned: string; proposedAction: string; evidenceRef: string; createdAt: string };
+export const getLearningObservations = (scope: TriScope, signal?: AbortSignal) => triRequest<{ records: LearningObservation[] }>(scope, `/v1/learning/records?${query(scope)}`, undefined, signal);
 export const getMemories = (scope: TriScope) => triRequest<{ records: Memory[] }>(scope, `/v1/memory?${query(scope)}`);
 export async function getActivity(scope: TriScope, signal?: AbortSignal): Promise<Activity[]> {
   const result = await apiFetch(`${scope.base.replace(/\/$/, "")}/v1/events/stream?${query(scope)}&once=true`, {

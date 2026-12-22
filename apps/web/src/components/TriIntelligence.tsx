@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getActivity, getApprovals, getDecisions, getGoals, getMemories, sendTriTurn, triRequest,
-  type Activity, type Approval, type Decision, type Goal, type Memory, type TriScope, type Turn } from "../lib/tri-intelligence";
+import { getActivity, getApprovals, getDecisions, getGoals, getMemories, getLearningObservations, sendTriTurn, triRequest,
+  type Activity, type Approval, type Decision, type Goal, type Memory, type LearningObservation, type TriScope, type Turn } from "../lib/tri-intelligence";
 
 interface Recognition {
   lang: string; continuous: boolean; interimResults: boolean;
@@ -30,6 +30,7 @@ export function TriIntelligence({ scope }: { scope: TriScope }) {
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [learning, setLearning] = useState<LearningObservation[]>([]);
   const [memories, setMemories] = useState<Memory[] | null>(null);
   const [memoryText, setMemoryText] = useState("");
   const [goalForm, setGoalForm] = useState({ businessObjective: "", targetOutcome: "", currentBaseline: "", successMetric: "", nextAction: "" });
@@ -64,14 +65,15 @@ export function TriIntelligence({ scope }: { scope: TriScope }) {
     async function poll() {
       const results = await Promise.allSettled([
         getActivity(scope, controller.signal), getDecisions(scope, controller.signal),
-        getGoals(scope, controller.signal), getApprovals(scope, controller.signal),
+        getGoals(scope, controller.signal), getApprovals(scope, controller.signal), getLearningObservations(scope, controller.signal),
       ] as const);
       if (controller.signal.aborted) return;
       if (results[0].status === "fulfilled") setActivity(results[0].value); else setActivity([]);
       if (results[1].status === "fulfilled") setDecisions(results[1].value.decisions.slice(0, 8)); else setDecisions([]);
       if (results[2].status === "fulfilled") setGoals(results[2].value.goals); else setGoals([]);
       if (results[3].status === "fulfilled") setApprovals(results[3].value.approvals); else setApprovals([]);
-      const failed = ["activity", "decisions", "goals", "approvals"].filter((_, i) => results[i]?.status === "rejected");
+      if (results[4].status === "fulfilled") setLearning(results[4].value.records); else setLearning([]);
+      const failed = ["activity", "decisions", "goals", "approvals", "learning"].filter((_, i) => results[i]?.status === "rejected");
       setMonitorError(failed.length ? "Unavailable: " + failed.join(", ") : "");
       setLastRefresh(new Date().toLocaleTimeString());
       timer = setTimeout(poll, 20_000);
@@ -232,6 +234,10 @@ export function TriIntelligence({ scope }: { scope: TriScope }) {
           </details>
           <h4>APEX decisions</h4>
           {decisions.map(decision => <p key={decision.id}><strong>{decision.kind}</strong> · {decision.title}</p>)}
+          <h4>Continuous learning</h4>
+          <small>Observed execution evidence only; no automatic policy or model changes.</small>
+          {learning.length === 0 && <p className="muted">No trusted learning observations displayed.</p>}
+          {learning.slice(0, 8).map(record => <details key={record.id}><summary>{record.outcome} · {record.observation}</summary><p>{record.lessonLearned}</p><p>{record.proposedAction}</p><small>{record.status} · {record.evidenceRef}</small></details>)}
           <h4>Pending approvals</h4>
           {approvals.map(approval => <details key={approval.id}><summary>{approval.summary}</summary><p>{approval.actionType} · {approval.targetId} · ceiling {approval.estimatedCostCents}¢</p><p>Expires: {approval.expiresAt ?? "Not supplied"}</p><p>Payload fingerprint: {approval.payloadHash ?? "Not supplied"}</p>
             <button type="button" className="nav-btn" disabled={busy} onClick={() => { if (window.confirm("Reject this exact approval request?")) void mutate("/v1/approvals/decide", { approvalId: approval.id, decision: "rejected", reason: "Rejected by owner from TRI" }); }}>Reject request</button>

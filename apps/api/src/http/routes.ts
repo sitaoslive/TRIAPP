@@ -4964,6 +4964,18 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
     {
+      method: "GET",
+      path: "/v1/learning/records",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const records = await services.learning.listObservedOutcomes({
+          workspaceId, actorUserId: principal.userId,
+        });
+        sendJson(ctx.res, 200, { records });
+      },
+    },
+    {
       method: "POST",
       path: "/v1/learning/records",
       handler: async (ctx) => {
