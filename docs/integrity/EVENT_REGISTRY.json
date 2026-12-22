@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-22T16:58:40.102Z",
-  "headSha": "ae55974",
-  "eventCount": 38,
+  "generatedAt": "2026-12-22T17:19:56.290Z",
+  "headSha": "69d375b",
+  "eventCount": 39,
   "events": [
     {
       "eventType": "approval.requested",
@@ -304,6 +304,14 @@
       "schemaVersion": "1.0.0",
       "producers": [
         "apps/api/src/modules/revenue/acquisition-factory.ts"
+      ],
+      "transport": "transactional_outbox"
+    },
+    {
+      "eventType": "webhook.ghl.received",
+      "schemaVersion": "1.0.0",
+      "producers": [
+        "apps/api/src/modules/webhooks/webhook-gateway.ts"
       ],
       "transport": "transactional_outbox"
     }
