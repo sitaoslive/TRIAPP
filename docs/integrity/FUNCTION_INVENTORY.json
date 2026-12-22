@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T19:51:01.712Z",
-  "headSha": "ce5c921",
+  "generatedAt": "2026-12-22T19:58:21.797Z",
+  "headSha": "7147b4a",
   "totals": {
-    "exportedSymbols": 892,
-    "httpRoutes": 343,
+    "exportedSymbols": 893,
+    "httpRoutes": 346,
     "duplicateRoutes": 0,
     "databaseTables": 119,
     "registeredUiActions": 128
@@ -1056,6 +1056,18 @@
     {
       "method": "GET",
       "path": "/v1/platform/commissioning/providers"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/portfolio/certification"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/portfolio/businesses"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/portfolio/creative/inspect"
     },
     {
       "method": "POST",
@@ -6035,6 +6047,13 @@
       "file": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
       "kind": "function",
       "symbol": "buildPilotCatalogue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "kind": "class",
+      "symbol": "PortfolioAutonomyEngine",
       "classification": "verified"
     },
     {
