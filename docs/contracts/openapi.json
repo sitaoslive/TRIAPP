@@ -3,7 +3,7 @@
   "info": {
     "title": "TRIAPP API (generated route contract)",
     "version": "0.1.0",
-    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 386 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
+    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 394 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
   },
   "paths": {
     "/v1/acquisition/apify/actors": {
@@ -2342,6 +2342,270 @@
         "x-triapp-auth": "authenticated",
         "x-triapp-required-role": null,
         "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/businesses": {
+      "get": {
+        "operationId": "get_v1_autonomous_os_businesses",
+        "summary": "GET /v1/autonomous-os/businesses",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "query",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/certify": {
+      "post": {
+        "operationId": "post_v1_autonomous_os_certify",
+        "summary": "POST /v1/autonomous-os/certify",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "body",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/factories/evaluate": {
+      "post": {
+        "operationId": "post_v1_autonomous_os_factories_evaluate",
+        "summary": "POST /v1/autonomous-os/factories/evaluate",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "body",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/features": {
+      "get": {
+        "operationId": "get_v1_autonomous_os_features",
+        "summary": "GET /v1/autonomous-os/features",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "query",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/identity/register": {
+      "post": {
+        "operationId": "post_v1_autonomous_os_identity_register",
+        "summary": "POST /v1/autonomous-os/identity/register",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "body",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/mission/validate": {
+      "post": {
+        "operationId": "post_v1_autonomous_os_mission_validate",
+        "summary": "POST /v1/autonomous-os/mission/validate",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "body",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/money-loop/evaluate": {
+      "post": {
+        "operationId": "post_v1_autonomous_os_money_loop_evaluate",
+        "summary": "POST /v1/autonomous-os/money-loop/evaluate",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "body",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/autonomous-os/status": {
+      "get": {
+        "operationId": "get_v1_autonomous_os_status",
+        "summary": "GET /v1/autonomous-os/status",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": "viewer",
+        "x-triapp-workspace-source": "query",
         "x-triapp-idempotency-key-referenced": false,
         "x-triapp-side-effect-policy": "read_only",
         "responses": {

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T21:14:09.935Z",
-  "headSha": "1bda61c",
-  "nodeCount": 221,
-  "edgeCount": 774,
+  "generatedAt": "2026-12-22T22:22:46.105Z",
+  "headSha": "692ec3d",
+  "nodeCount": 225,
+  "edgeCount": 780,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -33,6 +33,10 @@
     "apps/api/src/modules/assets/asset-service.ts",
     "apps/api/src/modules/auth/platform.ts",
     "apps/api/src/modules/auth/token-service.ts",
+    "apps/api/src/modules/autonomous-os/certification.ts",
+    "apps/api/src/modules/autonomous-os/engines.ts",
+    "apps/api/src/modules/autonomous-os/index.ts",
+    "apps/api/src/modules/autonomous-os/registries.ts",
     "apps/api/src/modules/capabilities/capability-store.ts",
     "apps/api/src/modules/capabilities/registry-audit.ts",
     "apps/api/src/modules/capability-brain/cards.ts",
@@ -826,6 +830,11 @@
     },
     {
       "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/autonomous-os/index.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/mcp/mcp-registry.ts",
       "relation": "imports"
     },
@@ -1307,6 +1316,31 @@
     {
       "from": "apps/api/src/modules/auth/token-service.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/autonomous-os/engines.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/autonomous-os/engines.ts",
+      "to": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/autonomous-os/index.ts",
+      "to": "apps/api/src/modules/autonomous-os/registries.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/autonomous-os/index.ts",
+      "to": "apps/api/src/modules/autonomous-os/engines.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/autonomous-os/index.ts",
+      "to": "apps/api/src/modules/autonomous-os/certification.ts",
       "relation": "imports"
     },
     {

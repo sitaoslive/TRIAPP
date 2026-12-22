@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T21:14:09.935Z",
-  "headSha": "1bda61c",
+  "generatedAt": "2026-12-22T22:22:46.105Z",
+  "headSha": "692ec3d",
   "totals": {
-    "exportedSymbols": 934,
-    "httpRoutes": 386,
+    "exportedSymbols": 946,
+    "httpRoutes": 394,
     "duplicateRoutes": 0,
     "databaseTables": 124,
     "registeredUiActions": 128
@@ -48,6 +48,38 @@
     {
       "method": "POST",
       "path": "/v1/excellence/command/plan"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/autonomous-os/features"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/autonomous-os/businesses"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/autonomous-os/status"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/autonomous-os/money-loop/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/autonomous-os/certify"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/autonomous-os/factories/evaluate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/autonomous-os/mission/validate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/autonomous-os/identity/register"
     },
     {
       "method": "GET",
@@ -2397,6 +2429,90 @@
       "file": "apps/api/src/modules/auth/token-service.ts",
       "kind": "class",
       "symbol": "AuthTokenService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/certification.ts",
+      "kind": "function",
+      "symbol": "evaluateCertification",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/certification.ts",
+      "kind": "function",
+      "symbol": "autonomousOsStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "function",
+      "symbol": "evaluateMoneyLoop",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "function",
+      "symbol": "moneyLoopGateCoverage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "function",
+      "symbol": "validateMissionContract",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "function",
+      "symbol": "scoreOpportunity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "function",
+      "symbol": "evaluateProductCompleteness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "function",
+      "symbol": "scoreCreative",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "class",
+      "symbol": "CanonicalIdentityRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/engines.ts",
+      "kind": "function",
+      "symbol": "validateCadenceJob",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/registries.ts",
+      "kind": "function",
+      "symbol": "featureSummary",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/autonomous-os/registries.ts",
+      "kind": "function",
+      "symbol": "validateExecutionContext",
       "classification": "verified"
     },
     {

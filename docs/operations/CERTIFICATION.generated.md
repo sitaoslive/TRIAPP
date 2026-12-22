@@ -1,15 +1,15 @@
 # Certification Summary (GENERATED — do not hand-edit)
 
-Generated: 2026-12-22T21:12:35.536Z · gitSha: 38af606e5f44689f10d6b4b48a67ded0581cdbef · version: 0.1.0
+Generated: 2026-12-22T22:22:49.505Z · gitSha: 692ec3dad656da7b977ad925d96308e4469f8adf · version: 0.1.0
 Regenerate: `node scripts/docs-truth.mjs --write`
 
 | Metric | Count (from code) |
 |---|---|
-| API routes | 386 |
+| API routes | 394 |
 | Schema tables (TS/migrations/Python parity) | 124 |
 | Migrations | 31 |
 | Migration indexes | 120 |
-| API vitest files | 123 |
+| API vitest files | 124 |
 | Web vitest files | 6 |
 | Contracts vitest files | 2 |
 | Android JVM unit-test files | 4 |
