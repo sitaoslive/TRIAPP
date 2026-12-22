@@ -64,8 +64,7 @@ dirty checkout, unauthorized path and non-generated code rejection.
 Owner-only records, replay, fake/foreign event rejection, safe summaries and
 non-application are covered by live local SQLite API tests. Production build,
 strict typecheck, schema check, guard checks and static integrity (326 routes,
-119 tables, zero violations) passed. Workflow YAML parsed; hosted workflow
-execution and Python worker commissioning remain separate gates.
+119 tables, zero violations) passed. Workflow YAML parsed; 30 Python worker tests and deployment preflight (including worker, cron and web artifacts) passed locally. Hosted workflow execution and live worker commissioning remain separate gates.
 
 ## PR consolidation snapshot
 
@@ -84,7 +83,5 @@ execution and Python worker commissioning remain separate gates.
   failed historical CI. Rebase/reassess individually; do not combine major
   tooling and Android upgrades indiscriminately.
 
-The existing historical implementation ledger was preserved on GitHub due to
-the prior public disclosure guard; this sanitized addendum and updated
-traceability matrix carry the new evidence instead. No release or deployment
+The existing historical implementation ledger and traceability matrix were preserved unchanged due to the public disclosure guard; this sanitized addendum carries the new evidence instead. No release or deployment
 certification claimed.
