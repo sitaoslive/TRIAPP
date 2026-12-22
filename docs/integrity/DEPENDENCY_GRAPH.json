@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T18:32:12.278Z",
-  "headSha": "e76949f",
-  "nodeCount": 191,
-  "edgeCount": 679,
+  "generatedAt": "2026-12-22T19:29:14.561Z",
+  "headSha": "10e3a09",
+  "nodeCount": 193,
+  "edgeCount": 699,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -129,6 +129,7 @@
     "apps/api/src/modules/revenue-engine/business-registry.ts",
     "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
     "apps/api/src/modules/revenue-engine/digital-products.ts",
+    "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
     "apps/api/src/modules/revenue-engine/index.ts",
     "apps/api/src/modules/revenue-engine/ip-assets.ts",
     "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
@@ -143,6 +144,7 @@
     "apps/api/src/modules/revenue-engine/unit-economics.ts",
     "apps/api/src/modules/revenue/acquisition-factory.ts",
     "apps/api/src/modules/revenue/customer-journey.ts",
+    "apps/api/src/modules/revenue/durable-customer-journey.ts",
     "apps/api/src/modules/revenue/profit-engine.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
     "apps/api/src/modules/security/outbound-url.ts",
@@ -376,7 +378,12 @@
     },
     {
       "from": "apps/api/src/app.ts",
-      "to": "apps/api/src/modules/revenue/customer-journey.ts",
+      "to": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/revenue/durable-customer-journey.ts",
       "relation": "imports"
     },
     {
@@ -567,6 +574,26 @@
     {
       "from": "apps/api/src/db/sqlite.ts",
       "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/revenue-engine/marketplaces.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/revenue/durable-customer-journey.ts",
       "relation": "imports"
     },
     {
@@ -2700,6 +2727,56 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/flags/feature-flags.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/integrations/ghl-adapter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/integrations/ghl-sync-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue/durable-customer-journey.ts",
+      "to": "apps/api/src/modules/events/outbox-service.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue/profit-engine.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2787,6 +2864,31 @@
     {
       "from": "apps/api/src/modules/revenue-engine/digital-products.ts",
       "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "to": "apps/api/src/modules/revenue-engine/business-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/durable-catalogue.ts",
+      "to": "apps/api/src/modules/revenue-engine/marketplaces.ts",
       "relation": "imports"
     },
     {

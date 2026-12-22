@@ -1096,6 +1096,21 @@ CREATE TABLE IF NOT EXISTS customer_conversations (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS commercial_checkout_bindings (
+  order_id text PRIMARY KEY REFERENCES orders(id) ON DELETE RESTRICT,
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id text NOT NULL REFERENCES customer_profiles(id) ON DELETE RESTRICT,
+  approval_id text NOT NULL UNIQUE REFERENCES approval_requests(id) ON DELETE RESTRICT,
+  request_sha256 text NOT NULL,
+  ghl_contact_id text NOT NULL,
+  ghl_opportunity_id text NOT NULL,
+  stripe_session_id text UNIQUE,
+  checkout_url text,
+  status text NOT NULL CHECK (status IN ('claimed','session_created','reconciliation_required')),
+  created_at text NOT NULL,
+  updated_at text NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS commercial_funnels (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -1839,6 +1854,7 @@ CREATE INDEX IF NOT EXISTS idx_triapp_quant_positions_workspace ON quant_positio
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_risk_events_workspace ON quant_risk_events (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_market_snapshots_workspace ON quant_market_snapshots (workspace_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ghl_external_binding_unique ON integration_sync_mappings (external_account_id, external_entity_type, external_entity_id) WHERE external_provider = 'ghl';
+CREATE INDEX IF NOT EXISTS idx_triapp_commercial_checkout_bindings_workspace ON commercial_checkout_bindings (workspace_id);
 -- END GENERATED INDEXES
 `;
 

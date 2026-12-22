@@ -41,7 +41,8 @@ import { SupabaseStorageAdapter } from "./modules/integrations/storage-adapter.j
 import { YouTubeApiAdapter } from "./modules/youtube/youtube-api-adapter.js";
 import { CreativeStudioPipeline } from "./modules/cinema/creative-studio.js";
 import { ProfitEngine } from "./modules/revenue/profit-engine.js";
-import { CustomerJourneyEngine } from "./modules/revenue/customer-journey.js";
+import { DurableRevenueCatalogue } from "./modules/revenue-engine/durable-catalogue.js";
+import { DurableCustomerJourney } from "./modules/revenue/durable-customer-journey.js";
 import { GhlSyncRegistryService } from "./modules/integrations/ghl-sync-registry.js";
 import { KnowledgeContextCompiler } from "./modules/intelligence/context-compiler.js";
 import { GoalAndAutonomyEngine } from "./modules/intelligence/goal-and-autonomy-engine.js";
@@ -143,7 +144,8 @@ export interface BuiltApiApplication {
       storage: SupabaseStorageAdapter;
       creativeStudio: CreativeStudioPipeline;
       profitEngine: ProfitEngine;
-      customerJourney: CustomerJourneyEngine;
+      customerJourney: DurableCustomerJourney;
+      revenueCatalogue: DurableRevenueCatalogue;
     };
   };
 }
@@ -334,6 +336,7 @@ export function buildApiApplication(deps: {
     commerce,
     outbox,
   });
+  const ghlSync = new GhlSyncRegistryService(deps.db);
   const integrations = {
     ghl: new GhlRestV2Adapter({
       ...(deps.config.GHL_API_KEY ? { apiKey: deps.config.GHL_API_KEY } : {}),
@@ -403,7 +406,7 @@ export function buildApiApplication(deps: {
         : {}),
     }),
     profitEngine: new ProfitEngine(),
-    customerJourney: new CustomerJourneyEngine({}),
+
   };
   const slashCommands = new SlashCommandEngine({
     workspaces,
@@ -443,7 +446,10 @@ export function buildApiApplication(deps: {
     emergency,
     outbox,
   });
-  const ghlSync = new GhlSyncRegistryService(deps.db);
+  const customerJourney = new DurableCustomerJourney({ db: deps.db, workspaces, governance, emergency, flags,
+    ghl: integrations.ghlAdapter, ghlSync, ...(deps.config.GHL_LOCATION_ID ? { ghlLocationId: deps.config.GHL_LOCATION_ID } : {}),
+    stripe: integrations.stripeCheckout, outbox });
+  const commercialIntegrations = { ...integrations, customerJourney, revenueCatalogue: new DurableRevenueCatalogue(deps.db, workspaces) };
   const youtube = new YouTubeBusinessEngine(deps.db);
   const contextCompiler = new KnowledgeContextCompiler(deps.db);
   const goalAutonomy = new GoalAndAutonomyEngine(deps.db);
@@ -583,7 +589,7 @@ export function buildApiApplication(deps: {
     pushTokens,
     wealthExpansion,
     platformOps,
-    integrations,
+    integrations: commercialIntegrations,
   });
 
   const server = createApiServer({
@@ -650,7 +656,7 @@ export function buildApiApplication(deps: {
       pushTokens,
       wealthExpansion,
       platformOps,
-      integrations,
+      integrations: commercialIntegrations,
     },
   };
 }

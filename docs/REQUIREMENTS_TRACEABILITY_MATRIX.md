@@ -300,3 +300,12 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | DR-2 | Provider roundtrip harnesses, ambiguous POST no-retry | runProviderRoundtrip | deployment-readiness.test.ts | sandbox verified; live roundtrips blocked-owner |
 | DR-3 | Env/credential-name, DB/RLS parity, backup/rollback/soak drills | deployment-readiness.ts | deployment-readiness.test.ts | sandbox verified; staging blocked-owner |
 | DR-4 | Owner release sequence to GO | DEPLOYMENT_READINESS_20261222.md | docs review | specified; owner/live gates blocked |
+
+### Durable commercial journey (2026-12-22)
+| ID | Requirement | Implementation | Evidence | State |
+|---|---|---|---|---|
+| CJ-1 | Provider CRM readback matches canonical order | DurableCustomerJourney.verifyCrm | durable-commercial-journey.test.ts | mock transport tested; live blocked |
+| CJ-2 | Exact single-use checkout approval; durable claim and no blind retries | DurableCustomerJourney.createCheckout; commercial_checkout_bindings | durable-commercial-journey.test.ts; phase2-db-pg-verify.mjs | sandbox tested |
+| CJ-3 | Signed matching live payment grants canonical entitlement once | CommerceLedger; DurableCustomerJourney.status | durable-commercial-journey.test.ts | signed fixture tested; live blocked |
+| CJ-4 | Durable business, existing SKU and marketplace association | DurableRevenueCatalogue | durable-commercial-journey.test.ts | sandbox tested; full product generation outstanding |
+| CJ-5 | No synthetic external calls or paid state without verifier | CustomerJourneyEngine | durable-commercial-journey.test.ts | sandbox tested |

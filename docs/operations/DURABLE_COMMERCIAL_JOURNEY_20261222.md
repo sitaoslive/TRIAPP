@@ -1,0 +1,13 @@
+# Durable commercial journey — 2026-12-22
+Base main 10e3a09 (merged PR #51, superseding #45). This change deliberately does not make GHL a second source of truth for payments, nor create a second order ledger.
+
+## Operator sequence
+1. Register a business and associate an existing canonical product through the owner-only revenue catalogue. Marketplace assessment is recorded readiness, not an active connection or a new listing.
+2. Create a canonical pending order with an explicit same-workspace customer profile and existing product. Record existing GHL contact/opportunity mappings using the established sync registry. The journey verifies the provider contact, configured location, customer identity, open pipeline stage and price. Caller truth assertions do not count.
+3. Use POST /v1/commerce/journey/verify-crm and its approvalPayload to create an exact commerce.checkout.create approval, bound to the order and price. Requires owner consent, feature flag and no emergency halt. POST /v1/commerce/journey/checkout consumes the approval and binds a unique checkout claim in one transaction. Live-mode checkout must be explicitly configured; test routing is not treated as live.
+4. Only the original successful verified Stripe readback returns a link. Replays return status, not a stale URL. Ambiguous calls park for reconciliation; never automatically retry. A checkout session is not a charge.
+5. A signed live Stripe checkout completion matching the bound session, amount, currency and paid/complete state grants a canonical entitlement once. GET /v1/commerce/journey distinguishes entitlement, local delivery manifest, and unverified external delivery. Profit remains unknown pending provider settlement and cost reconciliation.
+6. Disable commerce_checkout and preserve evidence to roll back. Never delete ambiguous sessions/claims or reissue without manual reconciliation.
+
+## Scope and acceptance
+Includes existing CRM readback, durable catalog associations and signed payment/entitlement proof with mocked provider transports, not live commissioning. The new database table has one unique binding per order and approval, a unique remote session, and restrictive authenticated client mutation policies. The synthetic journey cannot call live-configured ports. Existing creative studio, external fulfillment, prospect acquisition, actual GHL mutations, publishing, research experiments, scheduled commercial orchestration, product generation persistence and outcome-driven learning remain separate milestones. No raw paid creative adapter was connected around budget governance. No live provider actions, spend, real customers, production deploy or revenue occurred. Historical baseline USD 0 remains unchanged.

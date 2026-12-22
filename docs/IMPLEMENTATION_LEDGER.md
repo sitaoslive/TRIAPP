@@ -1258,3 +1258,6 @@ Reused agent-fabric/infra-prep/commission/preflight/backup/integrity.
 Gate report today: NO-GO with named owner/live blockers. No deploy/
 publish/spend/outbound/live trading/paid inference/credentials.
 Revenue USD 0; production NO-GO; live-verified 0%.
+
+## Durable commercial journey (2026-12-22)
+Reused canonical orders, GHL sync registry (#51), approval governance, Stripe ledger, outbox and existing revenue catalogue tables. Owner-gated provider readback, exact single-use checkout approval, durable session claim, signed live-mode payment binding, no blind retries, no synthetic external calls. Catalogue persistence for existing business/product/marketplace associations. Migration and SQLite/Python mirrors; mock-provider regression tests, ephemeral PostgreSQL RLS proof. Live execution remains uncommissioned; see docs/operations/DURABLE_COMMERCIAL_JOURNEY_20261222.md. No production changes or expenditure.
