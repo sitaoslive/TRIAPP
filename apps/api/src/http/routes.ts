@@ -97,7 +97,7 @@ import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansi
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import {
-  DigitalRevenueEngine, KDP_PIPELINE_STAGES, PortfolioFinance, PortfolioAutonomyEngine, RevenueLifecycleEngine, SandboxGhlPort, assessOpportunity,
+  APEX_DESIGN_TOKENS, DAILY_OPERATING_SCHEDULE, DigitalRevenueEngine, FAILURE_SCENARIOS, KDP_PIPELINE_STAGES, MASTERPLAN_LEARNING_BRAINS, MASTERPLAN_HONESTY, allocatePortfolio, brainEvidenceStatus, dailySchedule, evaluateMasterplanStopLoss, failureScenarioStatus, PortfolioFinance, PortfolioAutonomyEngine, RevenueLifecycleEngine, SandboxGhlPort, assessOpportunity,
   buildPilotCatalogue, generateAiDisclosure, importKdpReportCsv, reconcileKdpReport,
 } from "../modules/revenue-engine/index.js";
 import {
@@ -7077,6 +7077,56 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       },
     },
 
+    {
+      method: "GET",
+      path: "/v1/revenue/masterplan/status",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { designTokens: APEX_DESIGN_TOKENS, dailySchedule: dailySchedule(),
+          scheduleEntries: DAILY_OPERATING_SCHEDULE, learningBrains: brainEvidenceStatus([]),
+          brainNames: MASTERPLAN_LEARNING_BRAINS, failureScenarios: failureScenarioStatus([]),
+          scenarioNames: FAILURE_SCENARIOS, honesty: MASTERPLAN_HONESTY });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/masterplan/allocate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1),
+          budgetMinor: z.number().int().nonnegative(), cashAvailableMinor: z.number().int().nonnegative(),
+          candidates: z.array(z.object({ businessId: z.string().min(1), verifiedDemand: z.number().nonnegative(),
+            conversionRate: z.number().min(0).max(1), acquisitionCostMinor: z.number().int().nonnegative(),
+            contributionMarginMinor: z.number().int(), refundRate: z.number().min(0).max(1),
+            retention: z.number().min(0).max(1), deliveryReliability: z.number().min(0).max(1),
+            capacity: z.number().min(0).max(1), providerCostMinor: z.number().int().nonnegative(),
+            risk: z.number().nonnegative(), evidenceConfidence: z.number().min(0).max(1),
+            timeToRevenueDays: z.number().positive(),
+            evidenceKind: z.enum(["real", "sandbox", "simulated"]) }).strict()).max(50) }).strict(),
+          await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 200, { allocation: allocatePortfolio(body.candidates, body.budgetMinor, body.cashAvailableMinor),
+          honesty: MASTERPLAN_HONESTY });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/masterplan/stop-loss",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1),
+          contributionMarginMinor: z.number().int(), productionCostMinor: z.number().int().nonnegative(),
+          productionBudgetMinor: z.number().int().nonnegative(), qualityFailures: z.number().int().nonnegative(),
+          refundRate: z.number().min(0).max(1), providerFailures: z.number().int().nonnegative(),
+          satisfaction: z.number().min(0).max(1), attributionVerified: z.boolean(),
+          securityIncident: z.boolean() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const { workspaceId: _ws, ...signals } = body;
+        sendJson(ctx.res, 200, { stopLoss: evaluateMasterplanStopLoss(signals), honesty: MASTERPLAN_HONESTY });
+      },
+    },
     {
       method: "GET",
       path: "/v1/revenue/portfolio/certification",

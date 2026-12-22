@@ -49,10 +49,10 @@ describe("Section 18 — canonical route manifest contract", () => {
       .sort();
     expect(manifestKeys).toEqual(runtimeKeys);
     expect(manifest.routeCount).toBe(runtimeRoutes.length);
-    // Exact pin: 373 = 346 (lifecycle/portfolio) + 27 frontend-completion
-    // phone routes (BT-01..BT-21); update only with a regenerated manifest
+    // Exact pin: 376 = 373 + 3 masterplan gap routes (§8 allocate/stop-loss,
+    // §21/22/25 status); update only with a regenerated manifest
     // and a named route change.
-    expect(manifest.routeCount).toBe(373);
+    expect(manifest.routeCount).toBe(376);
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });
