@@ -96,7 +96,7 @@ import type { WealthAndExpansionService } from "../modules/wealth/wealth-expansi
 import type { WebhookGateway } from "../modules/webhooks/webhook-gateway.js";
 import type { WorkspaceService } from "../modules/workspaces/workspace-service.js";
 import {
-  DigitalRevenueEngine, KDP_PIPELINE_STAGES, PortfolioFinance, RevenueLifecycleEngine, SandboxGhlPort, assessOpportunity,
+  DigitalRevenueEngine, KDP_PIPELINE_STAGES, PortfolioFinance, PortfolioAutonomyEngine, RevenueLifecycleEngine, SandboxGhlPort, assessOpportunity,
   buildPilotCatalogue, generateAiDisclosure, importKdpReportCsv, reconcileKdpReport,
 } from "../modules/revenue-engine/index.js";
 import {
@@ -1272,6 +1272,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
   const revenueEngine = services.revenueEngine ?? new DigitalRevenueEngine();
   const lifecycle = new RevenueLifecycleEngine();
   const sandboxGhlPort = new SandboxGhlPort();
+  const portfolio = new PortfolioAutonomyEngine();
   const quantRiskLimits: RiskLimits = services.quantRiskLimits ?? DEFAULT_RISK_LIMITS;
   const quant = services.quant ?? new QuantService({ riskLimits: quantRiskLimits });
   const RQ_WS = z.string().min(1);
@@ -6692,6 +6693,41 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
         sendJson(ctx.res, 200, { providers: lifecycle.providerStatus((name) => Boolean(process.env[name]?.trim())),
           honesty: "adapter exists != live verified; env names only, never values; free-first OmniRoute, no silent paid inference" });
+      },
+    },
+
+    {
+      method: "GET",
+      path: "/v1/revenue/portfolio/certification",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { certification: portfolio.certification(),
+          honesty: "USD 500k/month aspirational only; verified revenue USD 0, live 0%, production NO-GO" });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/portfolio/businesses",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessKey: z.string().min(1),
+          identity: z.string().min(1), budgetCapMinor: z.number().int().nonnegative() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 201, { business: portfolio.createBusinessWorkspace(body) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/revenue/portfolio/creative/inspect",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(z.object({ workspaceId: z.string().min(1), businessWorkspaceId: z.string().min(1),
+          campaignId: z.string().min(1), contentId: z.string().min(1), sourceId: z.string().min(1),
+          score: z.number().min(0).max(100), criticalDefects: z.number().int().nonnegative() }).strict(), await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
+        sendJson(ctx.res, 200, { asset: portfolio.inspectCreative(body), acceptance: ">=92/100 and zero critical defects" });
       },
     },
     {

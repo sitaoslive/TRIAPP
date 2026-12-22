@@ -139,3 +139,4 @@ export class DigitalRevenueEngine {
 }
 
 export * from "./lifecycle.js";
+export * from "./portfolio-autonomy.js";

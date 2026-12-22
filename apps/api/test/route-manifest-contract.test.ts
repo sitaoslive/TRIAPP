@@ -54,7 +54,7 @@ describe("Section 18 — canonical route manifest contract", () => {
     // /v1/ghl/lifecycle/*, /v1/learning/lifecycle/*,
     // /v1/platform/self-healing/*, /v1/platform/commissioning/*);
     // update only with a regenerated manifest and a named route change.
-    expect(manifest.routeCount).toBe(343);
+    expect(manifest.routeCount).toBe(346);
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });

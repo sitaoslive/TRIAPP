@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 343,
+  "routeCount": 346,
   "routes": [
     {
       "method": "GET",
@@ -3404,6 +3404,48 @@
       "workspaceSource": "query",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/portfolio/businesses",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/portfolio/certification",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/portfolio/creative/inspect",
+      "auth": "authenticated",
+      "requiredRole": "admin",
+      "rolesDetected": [
+        "admin"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },
