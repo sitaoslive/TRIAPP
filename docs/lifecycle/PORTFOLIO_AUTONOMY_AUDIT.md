@@ -57,3 +57,7 @@ authority: every external action carries ID/budget/scope/evidence (tool
 lease + idempotency). Phase 1: TRINITY TO START $13 (or approved product)
 10-point payment-to-delivery certification — price is a proposal, not a
 tariff. Repo-public privacy review is an owner P0 decision.
+
+Repo-privacy review RESOLVED 2026-12-22: owner decision "Keep TRIAPP
+public for now". Visibility unchanged by code. Secret rotation for exposed
+commit e2e3b2b remains urgent, especially while public.
