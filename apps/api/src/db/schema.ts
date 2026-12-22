@@ -1838,6 +1838,7 @@ CREATE INDEX IF NOT EXISTS idx_triapp_quant_orders_workspace ON quant_orders (wo
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_positions_workspace ON quant_positions (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_risk_events_workspace ON quant_risk_events (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_market_snapshots_workspace ON quant_market_snapshots (workspace_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ghl_external_binding_unique ON integration_sync_mappings (external_account_id, external_entity_type, external_entity_id) WHERE external_provider = 'ghl';
 -- END GENERATED INDEXES
 `;
 
