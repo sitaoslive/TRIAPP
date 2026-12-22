@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T20:17:05.617Z",
-  "headSha": "f4c59d1",
-  "nodeCount": 212,
-  "edgeCount": 753,
+  "generatedAt": "2026-12-22T20:29:42.499Z",
+  "headSha": "0443c5f",
+  "nodeCount": 214,
+  "edgeCount": 759,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -165,6 +165,8 @@
     "apps/api/src/modules/revenue/customer-journey.ts",
     "apps/api/src/modules/revenue/profit-engine.ts",
     "apps/api/src/modules/revenue/revenue-engine.ts",
+    "apps/api/src/modules/sandbox/fake-providers.ts",
+    "apps/api/src/modules/sandbox/sandbox-stack.ts",
     "apps/api/src/modules/security/outbound-url.ts",
     "apps/api/src/modules/security/pii-filter.ts",
     "apps/api/src/modules/security/rate-limit-store.ts",
@@ -3418,6 +3420,36 @@
     {
       "from": "apps/api/src/modules/revenue-engine/unit-economics.ts",
       "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/sandbox/sandbox-stack.ts",
+      "to": "apps/api/src/app.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/sandbox/sandbox-stack.ts",
+      "to": "apps/api/src/config/env.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/sandbox/sandbox-stack.ts",
+      "to": "apps/api/src/db/schema.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/sandbox/sandbox-stack.ts",
+      "to": "apps/api/src/db/sqlite.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/sandbox/sandbox-stack.ts",
+      "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/sandbox/sandbox-stack.ts",
+      "to": "apps/api/src/modules/sandbox/fake-providers.ts",
       "relation": "imports"
     },
     {

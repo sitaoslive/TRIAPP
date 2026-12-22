@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T20:17:05.617Z",
-  "headSha": "f4c59d1",
+  "generatedAt": "2026-12-22T20:29:42.499Z",
+  "headSha": "0443c5f",
   "totals": {
-    "exportedSymbols": 898,
+    "exportedSymbols": 902,
     "httpRoutes": 373,
     "duplicateRoutes": 0,
     "databaseTables": 124,
@@ -6482,6 +6482,34 @@
       "file": "apps/api/src/modules/revenue-engine/unit-economics.ts",
       "kind": "function",
       "symbol": "evaluateStopLoss",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/sandbox/fake-providers.ts",
+      "kind": "class",
+      "symbol": "FakeProviderServer",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/sandbox/fake-providers.ts",
+      "kind": "class",
+      "symbol": "EgressBlockedError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/sandbox/fake-providers.ts",
+      "kind": "function",
+      "symbol": "sandboxFetch",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/sandbox/sandbox-stack.ts",
+      "kind": "function",
+      "symbol": "startSandboxStack",
       "classification": "verified"
     },
     {

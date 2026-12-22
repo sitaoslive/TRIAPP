@@ -44,7 +44,12 @@
     "secret:scan": "node scripts/secret-scan.mjs",
     "staging:preflight": "node scripts/staging-preflight.mjs",
     "deploy:readiness": "node scripts/deployment-readiness.mjs",
-    "mobile:check": "npm --prefix apps/mobile-expo run check"
+    "mobile:check": "npm --prefix apps/mobile-expo run check",
+    "sandbox": "node scripts/sandbox.mjs run",
+    "sandbox:up": "node scripts/sandbox.mjs up",
+    "sandbox:test": "vitest run apps/api/test/tier1-sandbox-scenarios.test.ts",
+    "sandbox:pg:up": "docker compose -f docker-compose.sandbox.yml up -d",
+    "sandbox:pg:down": "docker compose -f docker-compose.sandbox.yml down -v"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
