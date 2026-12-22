@@ -24,16 +24,19 @@ if (render === null) check("render.yaml present", false, "missing");
 else {
   const falses = (render.match(/autoDeploy:\s*false/g) ?? []).length;
   const trues = (render.match(/autoDeploy:\s*true/g) ?? []).length;
-  check("render autoDeploy false on all services", falses >= 3 && trues === 0,
+  check("render autoDeploy false on all services", falses >= 1 && trues === 0,
     `autoDeploy:false x${falses}, autoDeploy:true x${trues}`);
-  // 2. Fail-closed constitution flags stay off / zero-budget in blueprint.
-  for (const [key, value] of [
-    ["TRINITY_PREPAID_ONLY", '"true"'], ["STRIPE_ALLOW_LIVE", '"false"'],
-    ["QUANT_LIVE_TRADING_AUTHORIZED", '"false"'], ["TRINITY_OUTBOUND_ENABLED", '"false"'],
-    ["EXTERNAL_PUBLICATION_ENABLED", '"false"'], ["AGENT_DAILY_SPEND_BUDGET_USD", '"0"'],
+  // 2. Fail-closed constitution flags: names-only sync:false in blueprint;
+  // owner-stored values in trinity-core-secrets are authoritative and
+  // blueprint sync must never overwrite them (minimal staging, 2026-12-22).
+  for (const key of [
+    "TRINITY_PREPAID_ONLY", "STRIPE_ALLOW_LIVE",
+    "QUANT_LIVE_TRADING_AUTHORIZED", "TRINITY_OUTBOUND_ENABLED",
+    "EXTERNAL_PUBLICATION_ENABLED", "AGENT_DAILY_SPEND_BUDGET_USD",
   ]) {
-    const re = new RegExp(`key:\\s*${key}\\s*\\n\\s*value:\\s*${value.replace(/"/g, '"')}`);
-    check(`render flag ${key}=${value}`, re.test(render), re.test(render) ? "pinned" : "not pinned as expected");
+    const re = new RegExp(`key:\\s*${key}\\s*\\n\\s*sync:\\s*false`);
+    check(`render flag ${key} sync:false (owner value preserved)`, re.test(render),
+      re.test(render) ? "names-only" : "not sync:false as expected");
   }
   check("render zero n8n runtime", !/n8n/i.test(render.replace(/#.*$/gm, "")) || /zero n8n/i.test(render),
     "no n8n service in blueprint");

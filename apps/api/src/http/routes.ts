@@ -5950,11 +5950,11 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           platform: "render",
           blueprintFile: "render.yaml",
           n8nRuntimeDependency: false,
+          // Minimal staging blueprint: one free API service only.
+          // Web/worker/cron return via later owner-approved layers
+          // (Contabo primary runtime, Render workflows/staging only).
           services: [
-            { name: "trinity-api", type: "web", status: "CONTRACT_TESTED" },
-            { name: "trinity-web", type: "web", status: "CONTRACT_TESTED" },
-            { name: "trinity-nexus-worker", type: "worker", status: "CONTRACT_TESTED" },
-            { name: "trinity-scheduler-dispatcher", type: "cron", status: "CONTRACT_TESTED" },
+            { name: "trinity-api-staging", type: "web", status: "CONTRACT_TESTED" },
           ],
           integrations: integrations.map((i) => ({
             id: i.id,

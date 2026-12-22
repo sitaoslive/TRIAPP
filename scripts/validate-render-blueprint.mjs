@@ -31,11 +31,12 @@ if (!blueprint || typeof blueprint !== "object" || Array.isArray(blueprint)) {
 const services = blueprint?.services;
 if (!Array.isArray(services) || services.length === 0) violations.push("services must be a non-empty list");
 
+// Minimal staging footprint (2026-12-22): ONE free staging API service.
+// Web/worker/cron were paid Starter services contradicting the
+// Contabo-primary / Render-workflows-only architecture; they return only
+// via a later owner-approved layer, never by blueprint drift.
 const expected = {
-  "trinity-api": { type: "web", healthCheckPath: "/health/ready" },
-  "trinity-web": { type: "web" },
-  "trinity-nexus-worker": { type: "worker" },
-  "trinity-scheduler-dispatcher": { type: "cron" },
+  "trinity-api-staging": { type: "web", healthCheckPath: "/health/live", plan: "free" },
 };
 const SECRET_VALUE_RE =
   /(sk_live_|sk-(?:proj-)?[A-Za-z0-9_-]{24,}|ghp_[A-Za-z0-9]{20,}|eyJhbGciOiJIUzI1NiIs|postgres(?:ql)?:\/\/[^/\s]+:[^@\s]+@)/;
@@ -95,6 +96,9 @@ for (const [name, spec] of Object.entries(expected)) {
   if (svc.autoDeploy !== false && svc.type !== "cron") {
     violations.push(`${name}: autoDeploy must be false (no unauthorized production deploy)`);
   }
+  if (spec.plan && svc.plan !== spec.plan) {
+    violations.push(`${name}: plan must be ${spec.plan} (minimal staging), got ${svc.plan}`);
+  }
   if (spec.healthCheckPath && svc.healthCheckPath !== spec.healthCheckPath) {
     violations.push(`${name}: healthCheckPath must be ${spec.healthCheckPath}`);
   }
@@ -110,6 +114,13 @@ for (const svc of services ?? []) {
   if (!expected[svc?.name]) violations.push(`unexpected service in blueprint: ${svc?.name}`);
 }
 
+for (const group of blueprint?.envVarGroups ?? []) {
+  for (const entry of group.envVars ?? []) {
+    if (entry.key && entry.key !== "APP_VERSION" && entry.value !== undefined && entry.value !== null) {
+      violations.push(`group:${group.name}: ${entry.key} must be sync: false (names only) so blueprint sync never overwrites owner-stored values`);
+    }
+  }
+}
 const coreKeys = new Set(
   (blueprint?.envVarGroups ?? []).flatMap((g) => (g.envVars ?? []).map((e) => e.key)),
 );

@@ -27,11 +27,14 @@ describe("Render Native Autonomous Cloud OS — Zero n8n, Cron Dispatcher & Sect
 
   it("verifies render.yaml Blueprint hygiene, GET /v1/workflows/catalog, GET /v1/render/readiness, and central Render Cron Dispatcher", async () => {
     const blueprint = readFileSync(join(process.cwd(), "render.yaml"), "utf8");
-    expect(blueprint).toContain("name: trinity-api");
-    expect(blueprint).toContain("name: trinity-web");
-    expect(blueprint).toContain("name: trinity-nexus-worker");
-    expect(blueprint).toContain("name: trinity-scheduler-dispatcher");
-    expect(blueprint).toContain("healthCheckPath: /health/ready");
+    // Minimal staging: exactly one free API service, no paid quartet.
+    expect(blueprint).toContain("name: trinity-api-staging");
+    expect(blueprint).toContain("plan: free");
+    expect(blueprint).not.toContain("name: trinity-web");
+    expect(blueprint).not.toContain("name: trinity-nexus-worker");
+    expect(blueprint).not.toContain("name: trinity-scheduler-dispatcher");
+    expect(blueprint).not.toContain("plan: starter");
+    expect(blueprint).toContain("healthCheckPath: /health/live");
     expect(blueprint).toContain("sync: false");
 
     const db = new SqliteDatabaseClient(":memory:");
@@ -71,7 +74,7 @@ describe("Render Native Autonomous Cloud OS — Zero n8n, Cron Dispatcher & Sect
     };
     expect(readyJson.platform).toBe("render");
     expect(readyJson.n8nRuntimeDependency).toBe(false);
-    expect(readyJson.services).toHaveLength(4);
+    expect(readyJson.services).toHaveLength(1);
 
     // 3. Central Render Cron Dispatcher executes due schedules once across workspaces
     const wsRes = await fetch(`${baseUrl}/v1/workspaces`, {

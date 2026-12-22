@@ -27,11 +27,11 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
     expect(renderYaml.toLowerCase()).not.toContain("fal_key");
     expect(renderYaml.toLowerCase()).not.toContain("fal.ai");
 
-    // All 4 canonical Render services declared
-    expect(renderYaml).toContain("name: trinity-api");
-    expect(renderYaml).toContain("name: trinity-web");
-    expect(renderYaml).toContain("name: trinity-nexus-worker");
-    expect(renderYaml).toContain("name: trinity-scheduler-dispatcher");
+    // Minimal staging blueprint: one free API service only (2026-12-22)
+    expect(renderYaml).toContain("name: trinity-api-staging");
+    expect(renderYaml).toContain("plan: free");
+    expect(renderYaml).not.toContain("name: trinity-web");
+    expect(renderYaml).not.toContain("plan: starter");
 
     // Extract keys under envVarGroups -> trinity-core-secrets
     const envGroupSection = renderYaml.split("services:")[0] ?? "";
