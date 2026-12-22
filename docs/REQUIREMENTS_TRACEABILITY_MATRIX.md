@@ -309,3 +309,9 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | L12-7 | Orchestration on Layer 11 fabric, SENTINEL/DLQ/cost | revenue-orchestration.ts | layer12-orchestration.test.ts | sandbox verified |
 | L12-8 | Optimization loop evidence thresholds, no auto-spend | optimization-loop.ts | layer12-orchestration.test.ts | sandbox verified; real data absent |
 | L12-9 | P1/P2 governed product workflows | product-workflows.ts | layer12-orchestration.test.ts | sandbox verified; live billing/provisioning blocked-owner |
+| L13-1 | Capability cards registry, unknown price blocks, known=eval+commissioning | capability-brain/cards.ts | layer13-capability-brain.test.ts | sandbox verified; live blocked-owner |
+| L13-2 | APEX plan -> NEXUS fabric -> SENTINEL readback; USD5/day; approval/consent/suppression gates | capability-brain/planner.ts | layer13-capability-brain.test.ts | sandbox verified |
+| L13-3 | Golden-task eval harness shadow/sandbox scoring | capability-brain/eval-harness.ts | layer13-capability-brain.test.ts | sandbox verified |
+| L13-4 | Provider commissioning honest states, kill switch, mock transports, ambiguous POST no-retry | capability-brain/commissioning.ts | layer13-capability-brain.test.ts | sandbox verified; live blocked-owner |
+| L13-5 | Full GHL sandbox surface, isolation, bindings, attribution wiring sandbox_wired_live_blocked | capability-brain/ghl-sandbox.ts + attribution-core.ts | layer13-ghl-sandbox.test.ts | sandbox verified; live blocked-owner |
+| L13-6 | Mission-mode: approvals, stop/pause, theatre, USD0 cockpit, briefing, 500k scenario math | capability-brain/mission-mode.ts | layer13-mission-mode.test.ts | sandbox verified; production NO-GO |

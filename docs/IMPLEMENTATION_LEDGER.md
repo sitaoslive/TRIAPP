@@ -1282,3 +1282,36 @@ micro-SaaS. Deferred: GHL attribution wiring (PR #45), Android/TRI mobile
 studios (PR #46, owner excluded), live everything. No deploy/publish/spend/
 outbound/live trading/paid inference. Revenue USD 0; production NO-GO;
 live-verified 0%.
+
+## Layer 13 Capability Brain + Full GHL sandbox (2026-12-22)
+Owner confirmations: 2026-12-22 12:55 queue Layer 13 after Layer 12,
+checkout as-is, push+PR+merge only if CI green; 14:37 proceed with
+TRIAPP-auto checkout as-is. Base origin/main 8aa1b37 (Layer 12 merged).
+Enhance-only on Layer 11 agent-fabric MissionQueue/sentinelGate, Layer 12
+revenue + attribution-core, deployment-readiness roundtrips, P0 GHL
+adapter/sync-registry/webhook-gateway, Apify allowlist, LTX cinema
+adapter, OmniRoute/Qwen4 exact, capability-store. Built sandbox
+fail-closed under apps/api/src/modules/capability-brain/: capability
+cards (Apify/LTX/GHL/Stripe/Etsy/Gumroad/Shopify/OmniRoute-Qwen4/
+YouTube/Telegram, unknown price blocks, known = eval+commissioning),
+APEX planner -> NEXUS fabric execution -> SENTINEL readback verify,
+USD 5/day cap, money/publish/outbound approval gates, consent/
+suppression refusals; golden-task eval harness shadow/sandbox;
+commissioning states honest, credential names only, kill switch, mock
+transports, live blocked untouched, fake live_verified rejected,
+ambiguous POST reconciliation_required zero retries; full GHL sandbox
+surface (contacts/opportunities/pipelines/calendars/draft-only
+conversations+social/workflow analyze+trigger-prep/invoice shapes/
+tasks/notes/unique bindings/conflict rules/readback, per-business
+isolation one subaccount) with campaign->contact->opportunity->payment
+attribution wired into Layer 12 core (sandbox_wired_live_blocked
+replaces blocked_pending_pr45, live still blocked); mission-mode data
+layer (outcome+budget+deadline, one-tap owner approvals, emergency
+stop/per-business pause, theatre feed, verified-USD-0 cockpit, honest
+daily briefing, USD 500k/mo planning-scenario math never forecast).
+No route wiring added. Verification: render:validate, lint:guards,
+integrity:audit, build, typecheck, docs:truth, secret:scan,
+license:scan, deploy:preflight, commission:verify (CI=true) all exit 0;
+full Vitest 125 files, 1349 passed / 2 skipped; deploy:readiness
+verdict NO-GO. No deploy/publish/spend/outbound/live calls/paid
+inference. Revenue USD 0; production NO-GO; live-verified 0%.

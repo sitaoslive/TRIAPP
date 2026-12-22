@@ -24,9 +24,12 @@ import {
  * Revenue attribution is integer minor units labeled sandbox; the real
  * revenue baseline remains USD 0.
  *
- * GoHighLevel wiring is explicitly DEFERRED: ghlAttributionState() reports
- * blocked_pending_pr45 until that integration lands and is verified. This
- * core neither calls GHL nor claims GHL state.
+ * GoHighLevel wiring (Layer 13): campaign -> contact -> opportunity ->
+ * payment attribution is wired in SANDBOX via capability-brain/
+ * ghl-sandbox.ts on the P0 trust layer (PR #45 superseded by #51).
+ * ghlAttributionState() reports sandbox_wired_live_blocked: live GHL
+ * attribution remains blocked until credentials + owner approval +
+ * live readback. This core itself still makes no GHL calls.
  */
 
 export const ATTRIBUTION_REVENUE_KIND = "sandbox_simulated_never_real" as const;
@@ -79,18 +82,18 @@ export interface OutreachAttemptResult {
 }
 
 export interface GhlAttributionState {
-  state: "blocked_pending_pr45";
+  state: "sandbox_wired_live_blocked";
   outboundEnabled: false;
   reason: string;
 }
 
-/** GHL attribution wiring is deferred; this never claims a GHL connection. */
+/** Sandbox-wired in Layer 13; live still blocked, never claimed connected. */
 export function ghlAttributionState(): GhlAttributionState {
   return {
-    state: "blocked_pending_pr45",
+    state: "sandbox_wired_live_blocked",
     outboundEnabled: false,
     reason:
-      "GoHighLevel attribution wiring is deferred pending PR #45; provider-agnostic sandbox attribution only, no GHL calls made or claimed",
+      "GoHighLevel attribution wired in sandbox (capability-brain/ghl-sandbox.ts); live attribution blocked until credentials, owner approval and live readback; no live GHL calls made or claimed",
   };
 }
 
