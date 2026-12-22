@@ -82,6 +82,7 @@ import type { DocumentIngestionService } from "../modules/knowledge/document-ing
 import type { ContinuousLearningEngine } from "../modules/learning/learning-engine.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
+import { AgentMissionPlanSchema, type DurableAgentFabric } from "../modules/agent-fabric/durable-agent-fabric.js";
 import type { MissionAndSentinelEngine } from "../modules/missions/mission-engine.js";
 import type { NexusOrchestrator } from "../modules/nexus/nexus-orchestrator.js";
 import type { UniversalPlatformOpsService } from "../modules/platform/universal-platform-ops.js";
@@ -1186,6 +1187,7 @@ export interface CoreRouteServices {
   omnirouteAdapter: OmniRouteHttpAdapter;
   neokensAdapter: NeokensHttpAdapter;
   agentRuntime: GovernedAgentRuntime;
+  agentMissionFabric: DurableAgentFabric;
   modelGateway: CanonicalModelGateway;
   toolGateway: ToolGateway;
   integrity: SystemIntegrityEngine;
@@ -3364,6 +3366,26 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           stopConditions: body.stopConditions,
         });
         sendJson(ctx.res, 201, { mission });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions/agent-plan",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(AgentMissionPlanSchema, await readJsonBody(ctx.req));
+        const plan = await services.agentMissionFabric.submit(body, principal.userId);
+        sendJson(ctx.res, plan.replayed ? 200 : 201, { plan });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/missions/agent-plan",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId") ?? "";
+        const missionId = ctx.url.searchParams.get("missionId") ?? "";
+        sendJson(ctx.res, 200, await services.agentMissionFabric.status(workspaceId, missionId, principal.userId));
       },
     },
     {

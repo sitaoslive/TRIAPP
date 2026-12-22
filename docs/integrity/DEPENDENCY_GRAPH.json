@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T18:26:10.555Z",
-  "headSha": "e93ba93",
-  "nodeCount": 191,
-  "edgeCount": 678,
+  "generatedAt": "2026-12-22T19:13:30.132Z",
+  "headSha": "616c7cb",
+  "nodeCount": 192,
+  "edgeCount": 698,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -20,6 +20,7 @@
     "apps/api/src/logging/logger.ts",
     "apps/api/src/logging/observability.ts",
     "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+    "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
     "apps/api/src/modules/agent-manager/agent-manager.ts",
     "apps/api/src/modules/agent-manager/cache-engine.ts",
     "apps/api/src/modules/agent-manager/circuit-breaker.ts",
@@ -436,6 +437,11 @@
     },
     {
       "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
       "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
       "relation": "imports"
     },
@@ -781,6 +787,11 @@
     },
     {
       "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/missions/mission-engine.ts",
       "relation": "imports"
     },
@@ -950,6 +961,86 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/agents/agent-runtime.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/flags/feature-flags.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/hermes/hermes-session-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/intelligence/goal-and-autonomy-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/missions/mission-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/security/untrusted-content.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/tools/tool-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1077,6 +1168,16 @@
     {
       "from": "apps/api/src/modules/agents/agent-runtime.ts",
       "to": "apps/api/src/modules/agents/agent-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/agent-runtime.ts",
+      "to": "apps/api/src/modules/security/untrusted-content.ts",
       "relation": "imports"
     },
     {

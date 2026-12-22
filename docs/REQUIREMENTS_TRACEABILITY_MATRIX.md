@@ -300,3 +300,13 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | DR-2 | Provider roundtrip harnesses, ambiguous POST no-retry | runProviderRoundtrip | deployment-readiness.test.ts | sandbox verified; live roundtrips blocked-owner |
 | DR-3 | Env/credential-name, DB/RLS parity, backup/rollback/soak drills | deployment-readiness.ts | deployment-readiness.test.ts | sandbox verified; staging blocked-owner |
 | DR-4 | Owner release sequence to GO | DEPLOYMENT_READINESS_20261222.md | docs review | specified; owner/live gates blocked |
+
+### Durable Agent Fabric (2026-12-22)
+| ID | Requirement | Implementation | Evidence | State |
+|---|---|---|---|---|
+| DAF-1 | One durable mission queue; immutable bounded DAG, idempotency | DurableAgentFabric + NexusOrchestrator + migration | durable-agent-fabric.test.ts; verify-durable-fabric-pg.ts | sandbox verified |
+| DAF-2 | Governed specialist execution; expiry, halt, zero cost, public memory, Hermes | GovernedAgentRuntime, ScopedMemoryService, HermesSessionService, GoalAndAutonomyEngine | durable-agent-fabric.test.ts | sandbox verified |
+| DAF-3 | Independent trace/checkpoint/SENTINEL completion, recovery and cancellation | NEXUS settlement + MissionAndSentinelEngine | durable-agent-fabric.test.ts; verify-durable-fabric-pg.ts | sandbox verified |
+| DAF-4 | API/cron worker ownership and Python exclusion | app.ts, render-cron-dispatcher.ts, nexus_worker.py | route manifest, Python worker suite | sandbox verified |
+| DAF-5 | PostgreSQL migration/RLS, direct-client forgery prevention | migration 20261222190000 + phase2-db-pg-verify.mjs | 57/57 disposable PostgreSQL checks | sandbox verified |
+| DAF-6 | Automatic goal-to-graph generation, external side effects, live providers, revenue attribution | Separate future commissioning through existing governed runtime | no live evidence | blocked/not implemented in this profile |

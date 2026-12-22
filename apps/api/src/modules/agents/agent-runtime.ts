@@ -5,6 +5,8 @@ import type { Logger } from "../../logging/logger.js";
 import type { CanonicalModelGateway, ModelTaskTier } from "../providers/model-gateway.js";
 import type { ToolGateway } from "../tools/tool-gateway.js";
 import type { AgentManifestRegistry } from "./agent-registry.js";
+import { redactSensitiveContent } from "../memory/memory-service.js";
+import { wrapUntrustedContent } from "../security/untrusted-content.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export interface AgentRunRequest {
@@ -28,6 +30,13 @@ export interface AgentRunRequest {
   correlationId?: string;
   /** Wall-clock ceiling for the whole run (bounded loop, AGENTS rule 9). */
   deadlineMs?: number;
+  /** Immutable mission grant; only narrows the manifest. Never exposed on direct run HTTP. */
+  allowedToolIds?: readonly string[];
+  readOnlyFreeToolsOnly?: boolean;
+  strictEvidence?: boolean;
+  suppressLearningHints?: boolean;
+  /** Re-check live mission, lease, owner access, and halt before every model/tool call. */
+  beforeAction?: () => Promise<void>;
 }
 
 export interface AgentRunEvidence {
@@ -143,10 +152,15 @@ export class GovernedAgentRuntime {
     const runId = randomUUID();
     const evidence: AgentRunEvidence[] = [];
     let totalCost = 0;
-    const hints = this.promptHints
+    const permittedTools = manifest.toolAllowlist.filter(t =>
+      request.allowedToolIds === undefined || request.allowedToolIds.includes(t));
+    if (request.allowedToolIds?.some(t => !manifest.toolAllowlist.includes(t))) {
+      throw new ValidationError("Mission grant cannot widen the agent manifest");
+    }
+    const hints = this.promptHints && !request.suppressLearningHints
       ? (await this.promptHints(request.workspaceId, request.actorUserId).catch(() => [])).slice(0, 5)
       : [];
-    let transcript = `Objective: ${request.objective.trim()}\nAllowed tools: ${manifest.toolAllowlist.join(", ") || "(none)"}`
+    let transcript = `Objective: ${request.objective.trim()}\nAllowed tools: ${permittedTools.join(", ") || "(none)"}`
       + (hints.length ? `\nApplied learning hints (owner-approved): ${hints.map((h) => h.slice(0, 300)).join(" | ")}` : "")
       + `\nRespond ONLY with JSON: {"type":"final","text":"..."} or {"type":"tool","toolId":"...","input":{...}}`;
     const deadlineAt = Date.now() + Math.max(1000, Math.min(request.deadlineMs ?? 120000, 600000));
@@ -156,7 +170,9 @@ export class GovernedAgentRuntime {
       if (request.hermesSessionId && this.checkpoint) {
         await this.checkpoint({ workspaceId: request.workspaceId, actorUserId: request.actorUserId,
           sessionId: request.hermesSessionId,
-          turn: { role: "agent", content: `${status}: ${finalText}`.slice(0, 4000) } }).catch(() => undefined);
+          turn: { role: "agent", content: (request.strictEvidence
+            ? `${status}: ${redactSensitiveContent(finalText).replace(/\bghp_[A-Za-z0-9]{20,}\b|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_SECRET]")}`
+            : `${status}: ${finalText}`).slice(0, 4000) } }).catch((error: unknown) => { if (request.strictEvidence) throw error; });
       }
       if (this.db) {
         await this.db.query(
@@ -168,7 +184,7 @@ export class GovernedAgentRuntime {
            status === "completed" ? "completed" : "blocked", totalCost,
            status === "blocked" ? "AGENT_RUN_BLOCKED" : null,
            `sha256:${hash}`, new Date().toISOString()],
-        ).catch(() => undefined);
+        ).catch((error: unknown) => { if (request.strictEvidence) throw error; });
       }
       this.logger?.info("agent_run_finished", { correlationId, runId, agentId: request.agentId,
         status, turnsUsed: turns, totalCostCents: totalCost });
@@ -188,7 +204,7 @@ export class GovernedAgentRuntime {
         [`agent-run:${request.workspaceId}:${request.idempotencyKey}`, request.workspaceId,
          request.actorUserId, runId,
          JSON.stringify({ agentId: request.agentId, correlationId }), new Date().toISOString()],
-      ).catch(() => ({ rowCount: 1 }));
+      );
       if (claim.rowCount === 0) {
         evidence.push({ turn: 0, kind: "blocked", detail: "duplicate idempotencyKey", costCents: 0 });
         return finish("blocked",
@@ -201,6 +217,7 @@ export class GovernedAgentRuntime {
         evidence.push({ turn, kind: "blocked", detail: "run deadline exceeded", costCents: 0 });
         return finish("blocked", "Bounded loop halted: run deadline exceeded", turn);
       }
+      await request.beforeAction?.();
       const remaining = maxCost - totalCost;
       let modelResult;
       try {
@@ -240,7 +257,7 @@ export class GovernedAgentRuntime {
         return finish("completed", action.text ?? "", turn);
       }
       const toolId = action.toolId ?? "";
-      if (!manifest.toolAllowlist.includes(toolId)) {
+      if (!permittedTools.includes(toolId)) {
         evidence.push({ turn, kind: "blocked", detail: `tool not in manifest allowlist: ${toolId}`, costCents: 0 });
         return finish("blocked", `Tool "${toolId}" is not allowlisted for ${request.agentId}`, turn);
       }
@@ -261,8 +278,13 @@ export class GovernedAgentRuntime {
         return finish("blocked", `Bounded loop halted: maxToolCalls=${maxToolCalls} exceeded`, turn);
       }
       const toolSpec = this.tools.listTools().find((t) => t.toolId === toolId);
+      if (request.readOnlyFreeToolsOnly && (!toolSpec || toolSpec.riskLevel !== "read_only"
+          || toolSpec.requiresApproval || toolSpec.estimatedMaxCostCents !== 0)) {
+        return finish("blocked", "Mission only authorizes zero-cost read-only tools", turn);
+      }
       const nextApprovalId = toolSpec?.requiresApproval ? approvalQueue.shift() : undefined;
       try {
+        await request.beforeAction?.();
         const toolResult = await this.tools.invoke({
           toolId, workspaceId: request.workspaceId, actorUserId: request.actorUserId,
           agentId: request.agentId,
@@ -271,13 +293,14 @@ export class GovernedAgentRuntime {
           ...(nextApprovalId !== undefined ? { approvalId: nextApprovalId } : {}),
           approvedByOwner: request.approvedByOwner ?? false,
           prepaidWalletVerified: request.prepaidWalletVerified ?? false,
-          input: action.input ?? {},
+          input: request.readOnlyFreeToolsOnly && toolId === "memory.query"
+            ? { ...(typeof action.input === "object" && action.input !== null ? action.input : {}), publicOnly: true } : action.input ?? {},
         });
         totalCost += toolResult.actualCostCents;
         evidence.push({ turn, kind: "tool", detail: toolId,
           costCents: toolResult.actualCostCents, evidenceId: toolResult.evidenceId });
         if (totalCost > maxCost) return finish("blocked", "Budget ceiling exceeded after tool; run halted", turn);
-        transcript += `\nTool ${toolId} result: ${JSON.stringify(toolResult.output).slice(0, 4000)}`;
+        transcript += "\n" + (request.readOnlyFreeToolsOnly ? wrapUntrustedContent(toolId, JSON.stringify(toolResult.output).slice(0, 4000)) : `Tool ${toolId} result: ${JSON.stringify(toolResult.output).slice(0, 4000)}`);
       } catch (error) {
         evidence.push({ turn, kind: "blocked",
           detail: error instanceof Error ? error.message : String(error), costCents: 0 });

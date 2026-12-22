@@ -53,7 +53,8 @@ import { ContinuousLearningEngine } from "./modules/learning/learning-engine.js"
 import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
 import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
-import { NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
+import { DurableAgentFabric } from "./modules/agent-fabric/durable-agent-fabric.js";
+import { AGENT_MISSION_JOB_TYPE, NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { UniversalPlatformOpsService } from "./modules/platform/universal-platform-ops.js";
 import { ProactiveTriggerEvaluator } from "./modules/proactive/proactive-evaluator.js";
 import { GovernedExecutionProtocol } from "./modules/protocol/execution-protocol.js";
@@ -108,6 +109,7 @@ export interface BuiltApiApplication {
     slashCommands: SlashCommandEngine;
     modelGateway: CanonicalModelGateway;
     agentRuntime: GovernedAgentRuntime;
+    agentMissionFabric: DurableAgentFabric;
     nexusWorker: NexusWorkerRuntime;
     workerInvokerConfig: { workerUrl: string | null; secretConfigured: boolean };
     outboxSink: (event: { eventId: string; workspaceId: string; eventType: string; payload: Record<string, unknown> }) => Promise<void>;
@@ -496,8 +498,11 @@ export function buildApiApplication(deps: {
       (await learning.getActiveAdjustments({ workspaceId, actorUserId }).catch(() => []))
         .filter((a) => a.kind === "prompt_hint").map((a) => a.value),
   });
+  const agentMissionFabric = new DurableAgentFabric({ db: deps.db, workspaces, nexus, agents, tools: toolGateway,
+    agentRuntime, missions, hermesSessions, emergency, flags, goalAutonomy });
   const nexusWorker = new NexusWorkerRuntime({
-    nexus, handlers: buildNexusHandlers(deps.db), logger: deps.logger,
+    nexus, handlers: { ...buildNexusHandlers(deps.db), [AGENT_MISSION_JOB_TYPE]: job => agentMissionFabric.execute(job) },
+    allowAgentMissionSteps: true, logger: deps.logger,
   });
   const workerUrl = deps.workerUrl ?? extraConfig.INTERNAL_WORKER_URL ?? null;
   const outboxSinkUrl = deps.outboxSinkUrl ?? extraConfig.OUTBOX_SINK_URL;
@@ -564,6 +569,7 @@ export function buildApiApplication(deps: {
     omnirouteAdapter,
     neokensAdapter,
     agentRuntime,
+    agentMissionFabric,
     modelGateway,
     toolGateway,
     integrity,
@@ -626,6 +632,7 @@ export function buildApiApplication(deps: {
       slashCommands,
       modelGateway,
       agentRuntime,
+    agentMissionFabric,
       nexusWorker,
       workerInvokerConfig: { workerUrl, secretConfigured: Boolean(deps.config.INTERNAL_WORKER_SECRET) },
       outboxSink,

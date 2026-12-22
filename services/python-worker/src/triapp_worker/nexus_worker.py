@@ -125,6 +125,7 @@ class NexusWorkerRuntime:
                 f"""
                 SELECT id FROM nexus_jobs
                 WHERE workspace_id = $1
+                  AND job_type <> 'agent.fabric.step'
                   AND ((status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= $2)) OR (status = 'leased' AND lease_expires_at <= $2))
                 ORDER BY created_at ASC
                 LIMIT 1{lock_clause}

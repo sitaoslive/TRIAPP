@@ -355,6 +355,25 @@ CREATE TABLE IF NOT EXISTS missions (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS mission_agent_steps (
+  job_id text PRIMARY KEY REFERENCES nexus_jobs(id) ON DELETE CASCADE,
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  mission_id text NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+  step_key text NOT NULL,
+  actor_user_id text NOT NULL,
+  plan_sha256 text NOT NULL,
+  spec_json text NOT NULL,
+  created_at text NOT NULL,
+  UNIQUE (workspace_id, mission_id, step_key)
+);
+CREATE TABLE IF NOT EXISTS mission_agent_dependencies (
+  workspace_id text NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  job_id text NOT NULL REFERENCES mission_agent_steps(job_id) ON DELETE CASCADE,
+  prerequisite_job_id text NOT NULL REFERENCES mission_agent_steps(job_id) ON DELETE CASCADE,
+  PRIMARY KEY (job_id, prerequisite_job_id),
+  CHECK (job_id <> prerequisite_job_id)
+);
+
 CREATE TABLE IF NOT EXISTS memory_records (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -2062,5 +2081,7 @@ CREATE INDEX IF NOT EXISTS idx_triapp_quant_orders_workspace ON quant_orders (wo
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_positions_workspace ON quant_positions (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_risk_events_workspace ON quant_risk_events (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_quant_market_snapshots_workspace ON quant_market_snapshots (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_mission_agent_steps_mission ON mission_agent_steps (workspace_id, mission_id);
+CREATE INDEX IF NOT EXISTS idx_triapp_mission_agent_dependencies_workspace ON mission_agent_dependencies (workspace_id, job_id);
 -- END GENERATED INDEXES
 """

@@ -34,10 +34,11 @@
     "20261220130000_triapp_public_duplicate_isolation_rls_recursion_fix.sql",
     "20261220140000_triapp_device_push_tokens.sql",
     "20261221120000_triapp_rate_limit_buckets.sql",
-    "20261222000000_triapp_revenue_quant.sql"
+    "20261222000000_triapp_revenue_quant.sql",
+    "20261222190000_triapp_durable_agent_mission_steps.sql"
   ],
-  "tableCount": 119,
-  "indexCount": 101,
+  "tableCount": 121,
+  "indexCount": 103,
   "legacyPublicMirrors": [
     "budget_policies",
     "budget_reservations",
@@ -836,6 +837,21 @@
       "id",
       "provenance",
       "sensitivity",
+      "workspace_id"
+    ],
+    "mission_agent_dependencies": [
+      "job_id",
+      "prerequisite_job_id",
+      "workspace_id"
+    ],
+    "mission_agent_steps": [
+      "actor_user_id",
+      "created_at",
+      "job_id",
+      "mission_id",
+      "plan_sha256",
+      "spec_json",
+      "step_key",
       "workspace_id"
     ],
     "missions": [

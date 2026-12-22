@@ -56,10 +56,19 @@ export function registerGovernedTools(
     toolId: "memory.query",
     description: "Memory retrieval (local deterministic embedding, labeled)",
     requiredRole: "viewer", estimatedMaxCostCents: 0, requiresApproval: false,
-    inputSchema: z.object({ query: z.string().min(1), limit: z.number().int().min(1).max(50).optional() }),
+    inputSchema: z.object({ query: z.string().min(1), limit: z.number().int().min(1).max(50).optional(), publicOnly: z.boolean().optional() }),
     outputSchema: z.object({ results: z.array(z.object({
       id: z.string(), content: z.string(), score: z.number(), retrievalMode: z.string() })) }),
     execute: async (input, ctx) => {
+      if (input.publicOnly) {
+        const records = await deps.memory.queryWorkspaceMemories({ workspaceId: ctx.workspaceId, actorUserId: ctx.actorUserId, limit: 500 });
+        const terms = input.query.toLowerCase().split(/\s+/).filter(Boolean);
+        const matches = records.filter(r => r.sensitivity === "public").map(r => ({
+          id: r.id, content: r.content, score: terms.filter(t => r.content.toLowerCase().includes(t)).length / terms.length,
+          retrievalMode: "public_lexical",
+        })).filter(r => r.score > 0).sort((a,b) => b.score-a.score).slice(0,input.limit ?? 10);
+        return { output: { results: matches }, actualCostCents: 0 };
+      }
       const results = await deps.memory.semanticRetrieve({
         workspaceId: ctx.workspaceId, actorUserId: ctx.actorUserId,
         query: input.query, limit: input.limit ?? 10,

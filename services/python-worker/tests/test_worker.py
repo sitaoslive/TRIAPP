@@ -499,7 +499,7 @@ def test_worker_metrics_and_tracing_headers() -> None:
         db.close()
 
 
-def test_worker_integrity_endpoint_reports_119_tables_and_halt_state() -> None:
+def test_worker_integrity_endpoint_reports_121_tables_and_halt_state() -> None:
     unconf = _client(create_app(config=_cfg(database_url=None)))
     r503 = unconf.get("/v1/worker/integrity")
     assert r503.status_code == 503
@@ -512,7 +512,7 @@ def test_worker_integrity_endpoint_reports_119_tables_and_halt_state() -> None:
         assert r200.status_code == 200
         body = r200.json()
         assert body["health_state"] == "verified_operational"
-        assert body["table_count"] == 119  # 89 + 30 revenue/quant
+        assert body["table_count"] == 121  # 119 + 2 immutable mission graph tables
         assert body["global_paid_halted"] is False
     finally:
         db.close()
@@ -927,5 +927,26 @@ def test_worker_all_remaining_handlers_positive_and_negative_paths() -> None:
         pub_row = db.fetchone("SELECT result_json FROM nexus_jobs WHERE id = 'job-soc-pub'")
         assert pub_row is not None
         assert "verified_published" in str(pub_row["result_json"])
+    finally:
+        db.close()
+
+
+def test_legacy_python_worker_cannot_lease_governed_agent_mission() -> None:
+    db = _make_seeded_db()
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        db.execute(
+            """INSERT INTO nexus_jobs
+            (id,workspace_id,job_type,idempotency_key,status,estimated_cost_cents,payload_json,created_at,updated_at)
+            VALUES ('fabric-job','ws-1','agent.fabric.step','fabric-idem','pending',0,'{}',$1,$1)""",
+            (now,),
+        )
+        client = _client(create_app(config=_cfg(worker_id="legacy-python"), db=db))
+        response = client.post("/v1/nexus/tick", json={"workspace_id": "ws-1"})
+        assert response.status_code == 200
+        assert response.json()["outcome"] == "idle"
+        row = db.fetchone("SELECT status, leased_by FROM nexus_jobs WHERE id='fabric-job'", ())
+        assert row["status"] == "pending"
+        assert row["leased_by"] is None
     finally:
         db.close()

@@ -3,7 +3,7 @@
   "info": {
     "title": "TRIAPP API (generated route contract)",
     "version": "0.1.0",
-    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 326 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
+    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 328 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
   },
   "paths": {
     "/v1/acquisition/apify/actors": {
@@ -5236,6 +5236,70 @@
         "x-triapp-workspace-source": "body",
         "x-triapp-idempotency-key-referenced": false,
         "x-triapp-side-effect-policy": "halt_gated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/missions/agent-plan": {
+      "get": {
+        "operationId": "get_v1_missions_agent_plan",
+        "summary": "GET /v1/missions/agent-plan",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "handler_referenced",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_v1_missions_agent_plan",
+        "summary": "POST /v1/missions/agent-plan",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
         "responses": {
           "2XX": {
             "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",

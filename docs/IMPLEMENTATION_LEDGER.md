@@ -1258,3 +1258,6 @@ Reused agent-fabric/infra-prep/commission/preflight/backup/integrity.
 Gate report today: NO-GO with named owner/live blockers. No deploy/
 publish/spend/outbound/live trading/paid inference/credentials.
 Revenue USD 0; production NO-GO; live-verified 0%.
+
+## 2026-12-22 — Durable unified Agent Fabric (replaces sandbox-only operational path)
+Base: 616c7cba135990a4ae3f90a63db6b62194fb59a1. Added immutable mission_agent_steps and mission_agent_dependencies graph metadata; NEXUS sole queue. Owner plan API, canonical worker and central scheduler wiring, governed manifest/free-read-only execution, Hermes checkpoints, independent SENTINEL draft integrity and execution trace settlement, canonical learning outbox, goal/owner/expiry/kill-switch revalidation and Python legacy exclusion. PostgreSQL date normalization fixes shared contract compatibility. Restrictive RLS blocks direct client graph job/mission forgery. Local Vitest: 1222 passed, 2 existing device/live skips (118 files); Python 31 passed. Disposable PostgreSQL: 30 migrations, latest replayed twice, 57/57 checks, 121/121 RLS; real three-step synthetic runtime with concurrent leases, duplicate dispatch prevention, 3 traces, zero paid reservations. See docs/operations/DURABLE_AGENT_FABRIC_20261222.md. No live providers, spending, deployment, revenue or actual sales verified; production NO-GO.

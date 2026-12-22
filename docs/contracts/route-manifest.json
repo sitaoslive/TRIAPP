@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 326,
+  "routeCount": 328,
   "routes": [
     {
       "method": "GET",
@@ -2020,6 +2020,30 @@
       "sideEffectPolicy": "halt_gated_mutation",
       "approvalGateReferenced": false,
       "haltGateReferenced": true
+    },
+    {
+      "method": "GET",
+      "path": "/v1/missions/agent-plan",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/agent-plan",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "none_detected",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
     },
     {
       "method": "POST",

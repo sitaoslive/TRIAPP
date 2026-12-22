@@ -1,6 +1,6 @@
 import type { DatabaseClient } from "../../db/types.js";
 import type { Logger } from "../../logging/logger.js";
-import type { NexusOrchestrator } from "./nexus-orchestrator.js";
+import { AGENT_MISSION_JOB_TYPE, type NexusOrchestrator } from "./nexus-orchestrator.js";
 
 export class BlockedJobError extends Error {
   public readonly code: string;
@@ -18,6 +18,7 @@ export interface NexusHandlerJob {
   payload: Record<string, unknown>;
   attempt: number;
   estimatedCostCents: number;
+  workerId?: string;
 }
 
 export type NexusJobHandler = (job: NexusHandlerJob) => Promise<{
@@ -82,17 +83,20 @@ export class NexusWorkerRuntime {
   private readonly nexus: NexusOrchestrator;
   private readonly handlers: Map<string, NexusJobHandler>;
   private readonly logger: Logger | undefined;
+  private readonly allowAgentMissionSteps: boolean;
   private readonly alertHook: ((kind: string, detail: Record<string, unknown>) => void) | undefined;
 
   public constructor(deps: {
     nexus: NexusOrchestrator;
     handlers: Record<string, NexusJobHandler>;
     logger?: Logger;
+    allowAgentMissionSteps?: boolean;
     alertHook?: (kind: string, detail: Record<string, unknown>) => void;
   }) {
     this.nexus = deps.nexus;
     this.handlers = new Map(Object.entries(deps.handlers));
     this.logger = deps.logger;
+    this.allowAgentMissionSteps = deps.allowAgentMissionSteps === true && this.handlers.has(AGENT_MISSION_JOB_TYPE);
     this.alertHook = deps.alertHook;
   }
 
@@ -126,14 +130,15 @@ export class NexusWorkerRuntime {
       throw error;
     }
     const job = await this.nexus.leaseNextJob(
-      params.workspaceId, params.workerId, params.leaseSeconds ?? 60, now);
+      params.workspaceId, params.workerId, params.leaseSeconds ?? 60, now, this.allowAgentMissionSteps);
     if (!job) return { outcome: "idle", jobId: null };
+    const leaseOwner = job.leasedBy ?? params.workerId;
     const match = /^(?:dead_letter:)?attempt:(\d+)\//.exec(job.lastError ?? "");
     const attempt = match ? Number(match[1]) + 1 : 1;
     const handler = this.handlers.get(job.jobType);
     if (!handler) {
       await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: `UNSUPPORTED_JOB_TYPE: no registered handler for ${job.jobType}`,
         attempt, now,
       });
@@ -150,7 +155,7 @@ export class NexusWorkerRuntime {
     } catch {
       // Corrupt payload must never reach a handler as a silent {} (P0-10).
       await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: "INVALID_PAYLOAD: job payloadJson is not a JSON object",
         attempt, now,
       });
@@ -159,7 +164,7 @@ export class NexusWorkerRuntime {
     if (requiresReconciliationBeforeRetry(payload, attempt)) {
       const state = externalMutationReconciliationState(payload);
       await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: `RECONCILIATION_REQUIRED: external mutation retry blocked; reconciliation state=${state}; provider readback must prove verified_not_applied before retry`,
         attempt, now,
       });
@@ -168,12 +173,12 @@ export class NexusWorkerRuntime {
     }
     try {
       await this.nexus.extendLease({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
-        leaseSeconds: params.leaseSeconds ?? 60, now,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
+        leaseSeconds: job.jobType === AGENT_MISSION_JOB_TYPE ? 180 : params.leaseSeconds ?? 60, now,
       });
       const { result, actualCostCents } = await handler({
         id: job.id, workspaceId: job.workspaceId, jobType: job.jobType,
-        payload, attempt, estimatedCostCents: job.estimatedCostCents,
+        payload, attempt, estimatedCostCents: job.estimatedCostCents, workerId: leaseOwner,
       });
       if (job.estimatedCostCents > 0 && actualCostCents === undefined) {
         throw new BlockedJobError("UNKNOWN_COST_BLOCKED", "Paid handler must report actualCostCents");
@@ -183,8 +188,8 @@ export class NexusWorkerRuntime {
         throw new BlockedJobError("COST_SETTLEMENT_BLOCKED", "actualCostCents outside 0..estimated");
       }
       await this.nexus.completeJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId, result,
-        ...(actualCostCents !== undefined ? { actualCostCents } : {}), now,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner, result,
+        ...(actualCostCents !== undefined ? { actualCostCents } : {}), now: job.jobType === AGENT_MISSION_JOB_TYPE ? new Date() : now,
       });
       this.logger?.info("nexus_job_completed", { correlationId: params.correlationId,
         jobId: job.id, jobType: job.jobType, attempt });
@@ -192,7 +197,7 @@ export class NexusWorkerRuntime {
     } catch (error) {
       if (error instanceof BlockedJobError) {
         await this.nexus.failJob({
-          workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+          workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
           errorMessage: `${error.code}: ${error.message}`, attempt, now,
         });
         return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: error.code, attempt };
@@ -202,7 +207,7 @@ export class NexusWorkerRuntime {
         // Ambiguous external mutation: the provider may have applied it.
         // No automatic retry is scheduled; reconciliation state is required.
         await this.nexus.failJob({
-          workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+          workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
           errorMessage: `RECONCILIATION_REQUIRED: external mutation failed ambiguously (${error instanceof Error ? error.message : String(error)}); retry requires reconciliation.state=verified_not_applied from provider readback`,
           attempt, now,
         });
@@ -210,7 +215,7 @@ export class NexusWorkerRuntime {
         return { outcome: "blocked", jobId: job.id, jobType: job.jobType, reason: "RECONCILIATION_REQUIRED", attempt };
       }
       const failure = await this.nexus.failJob({
-        workspaceId: params.workspaceId, jobId: job.id, workerId: params.workerId,
+        workspaceId: params.workspaceId, jobId: job.id, workerId: leaseOwner,
         errorMessage: error instanceof Error ? error.message : String(error),
         retryable: true, attempt,
         ...(params.maxAttempts !== undefined ? { maxAttempts: params.maxAttempts } : {}), now,
@@ -502,8 +507,8 @@ export function buildNexusHandlers(db: DatabaseClient): Record<string, NexusJobH
     const now = new Date();
     const rows = await db.query<{ id: string }>(
       `SELECT id FROM nexus_jobs WHERE workspace_id=$1 AND status='leased'
-       AND lease_expires_at IS NOT NULL AND lease_expires_at <= $2 AND id <> $3 LIMIT 50`,
-      [job.workspaceId, now.toISOString(), job.id]);
+       AND lease_expires_at IS NOT NULL AND lease_expires_at <= $2 AND id <> $3 AND job_type <> $4 LIMIT 50`,
+      [job.workspaceId, now.toISOString(), job.id, AGENT_MISSION_JOB_TYPE]);
     for (const row of rows.rows) {
       await db.query(
         "UPDATE nexus_jobs SET status='pending', leased_by=NULL, lease_expires_at=NULL, updated_at=$1 WHERE id=$2 AND workspace_id=$3 AND status='leased'",

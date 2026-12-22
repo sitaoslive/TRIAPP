@@ -42,3 +42,33 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           pytest -q tests
+
+  postgres-fabric-integrity:
+    name: PostgreSQL Migration, RLS & Durable Agent Mission Acceptance
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: triapp_fabric_ephemeral
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d triapp_fabric_ephemeral"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PHASE2_DB_EPHEMERAL: "1"
+      PHASE2_DB_ADMIN_URL: postgres://postgres@127.0.0.1:54329/triapp_fabric_ephemeral
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @triapp/contracts
+      - run: node scripts/phase2-db-pg-verify.mjs
+      - run: node --import tsx scripts/verify-durable-fabric-pg.ts

@@ -187,6 +187,32 @@ try {
     record("authenticated u1 sees only own workspace row", false, err.message);
   }
 
+  // Durable Fabric metadata and queue ownership: actual PostgreSQL role isolation.
+  await client.query(`INSERT INTO triapp.missions
+    (id,workspace_id,project_id,objective,priority,autonomy_level,budget_cap_cents,status,stop_conditions_json)
+    VALUES ('fabric_m','ws_a','p_a','draft only','high',2,0,'running','["halt"]');
+    INSERT INTO triapp.nexus_jobs (id,workspace_id,job_type,idempotency_key,status,payload_json)
+    VALUES ('fabric_j','ws_a','agent.fabric.step','fabric-test','pending','{}');
+    INSERT INTO triapp.mission_agent_steps(job_id,workspace_id,mission_id,step_key,actor_user_id,plan_sha256,spec_json,created_at)
+    VALUES ('fabric_j','ws_a','fabric_m','step','owner','synthetic','{}','2026-12-22');
+  `);
+  const ownerGraph = await asRole("authenticated", u1, () =>
+    client.query("SELECT job_id FROM triapp.mission_agent_steps WHERE job_id='fabric_j'"));
+  record("Fabric owner sees own immutable graph", ownerGraph.rowCount === 1);
+  await expectDenied("Fabric other workspace cannot see graph", "authenticated", u2,
+    "SELECT job_id FROM triapp.mission_agent_steps");
+  await expectDenied("Fabric anonymous cannot see graph", "anon", null,
+    "SELECT job_id FROM triapp.mission_agent_steps");
+  await expectDenied("Fabric direct owner cannot update graph metadata", "authenticated", u1,
+    "UPDATE triapp.mission_agent_steps SET spec_json='{}' WHERE job_id='fabric_j' RETURNING job_id");
+  await expectDenied("Fabric direct owner cannot forge job completion", "authenticated", u1,
+    "UPDATE triapp.nexus_jobs SET status='completed' WHERE id='fabric_j' RETURNING id");
+  await expectDenied("Fabric direct owner cannot forge mission completion", "authenticated", u1,
+    "UPDATE triapp.missions SET status='completed' WHERE id='fabric_m' RETURNING id");
+  const serviceGraph = await asRole("service_role", null, () =>
+    client.query("SELECT job_id FROM triapp.mission_agent_steps WHERE job_id='fabric_j'"));
+  record("Fabric backend service can read graph", serviceGraph.rowCount === 1);
+
   // A-010 inventory view: owner/service view of the 18 isolated mirrors.
   const inv = await client.query(
     "SELECT count(*)::int AS n, count(*) FILTER (WHERE legacy_rls_enabled)::int AS rls, " +

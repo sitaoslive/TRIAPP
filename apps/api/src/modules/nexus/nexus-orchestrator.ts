@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   NexusJobSchema,
   WorkerHeartbeatSchema,
@@ -14,6 +14,15 @@ import {
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
 import { EmergencyControlsService } from "../control/emergency-controls.js";
+
+/** Reserved for the durable owner-authorized mission graph; generic API/tool submission cannot claim it. */
+export const AGENT_MISSION_JOB_TYPE = "agent.fabric.step";
+
+export interface AgentMissionGraphStep {
+  key: string;
+  dependsOn: readonly string[];
+  spec: Record<string, unknown>;
+}
 
 export interface SubmitNexusJobInput {
   workspaceId: string;
@@ -59,6 +68,9 @@ export class NexusOrchestrator {
   }
 
   public async submitJob(input: SubmitNexusJobInput): Promise<NexusJob> {
+    if (input.jobType.trim() === AGENT_MISSION_JOB_TYPE) {
+      throw new ValidationError("Agent mission steps must be submitted through the owner-authorized mission graph");
+    }
     if (!input.jobType.trim() || !input.idempotencyKey.trim()) {
       throw new ValidationError("jobType and idempotencyKey are required");
     }
@@ -154,11 +166,83 @@ export class NexusOrchestrator {
     return this.getJob(input.workspaceId, id);
   }
 
+  /**
+   * Persist only immutable graph metadata; nexus_jobs is the sole execution queue.
+   * The mission status CAS serializes concurrent submissions, including PostgreSQL.
+   * No provider call or budget reservation occurs here.
+   */
+  public async submitAgentMissionGraph(input: {
+    workspaceId: string; missionId: string; actorUserId: string;
+    planSha256: string; steps: readonly AgentMissionGraphStep[]; now?: Date;
+  }): Promise<{ missionId: string; planSha256: string; replayed: boolean; jobs: Array<{ stepKey: string; jobId: string }> }> {
+    await this.assertExecutionNotHalted(input.workspaceId);
+    if (!/^[a-f0-9]{64}$/.test(input.planSha256) || input.steps.length < 1 || input.steps.length > 12) {
+      throw new ValidationError("Invalid bounded agent mission graph");
+    }
+    const now = input.now ?? new Date();
+    const at = now.toISOString();
+    return this.db.withTransaction(async (tx) => {
+      const owner = await tx.query<{ role: string }>(
+        "SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2 AND role='owner'",
+        [input.workspaceId, input.actorUserId]);
+      if (!owner.rows[0]) throw new ConflictError("Mission graph requires a current workspace owner");
+      // UPDATE locks the mission row. An existing graph is never rewritten.
+      const changed = await tx.query(
+        "UPDATE missions SET status='running', updated_at=$1 WHERE id=$2 AND workspace_id=$3 AND status='approved' AND autonomy_level>=2",
+        [at, input.missionId, input.workspaceId]);
+      const existing = await tx.query<{ step_key: string; job_id: string; plan_sha256: string; actor_user_id: string }>(
+        "SELECT step_key, job_id, plan_sha256, actor_user_id FROM mission_agent_steps WHERE workspace_id=$1 AND mission_id=$2 ORDER BY step_key",
+        [input.workspaceId, input.missionId]);
+      if (existing.rows.length) {
+        if (changed.rowCount !== 0 || existing.rows.length !== input.steps.length || existing.rows.some(r =>
+          r.plan_sha256 !== input.planSha256 || r.actor_user_id !== input.actorUserId)) {
+          throw new ConflictError("Mission already has a different immutable agent plan");
+        }
+        return { missionId: input.missionId, planSha256: input.planSha256, replayed: true,
+          jobs: existing.rows.map(r => ({ stepKey: r.step_key, jobId: r.job_id })) };
+      }
+      if (changed.rowCount !== 1) throw new ConflictError("Approved internal-autonomy mission required");
+      const project = await tx.query<{ status: string }>(
+        "SELECT p.status FROM projects p JOIN missions m ON m.project_id=p.id AND m.workspace_id=p.workspace_id WHERE m.workspace_id=$1 AND m.id=$2",
+        [input.workspaceId, input.missionId]);
+      if (project.rows[0]?.status !== "active") throw new ConflictError("Mission project is not active");
+      const jobs = input.steps.map(step => ({ stepKey: step.key, jobId: randomUUID() }));
+      const ids = new Map(jobs.map(j => [j.stepKey, j.jobId]));
+      if (ids.size !== input.steps.length) throw new ValidationError("Duplicate graph step key");
+      for (const step of input.steps) {
+        const jobId = ids.get(step.key)!;
+        const payload = JSON.stringify({ missionId: input.missionId, stepKey: step.key, planSha256: input.planSha256 });
+        await tx.query(
+          `INSERT INTO nexus_jobs (id,workspace_id,job_type,idempotency_key,status,estimated_cost_cents,reservation_id,leased_by,lease_expires_at,payload_json,result_json,last_error,created_at,updated_at)
+           VALUES ($1,$2,$3,$4,'pending',0,NULL,NULL,NULL,$5,NULL,NULL,$6,$6)`,
+          [jobId, input.workspaceId, AGENT_MISSION_JOB_TYPE, `agent-mission:${input.missionId}:${step.key}`, payload, at]);
+        await tx.query(
+          `INSERT INTO mission_agent_steps (job_id,workspace_id,mission_id,step_key,actor_user_id,plan_sha256,spec_json,created_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [jobId, input.workspaceId, input.missionId, step.key, input.actorUserId, input.planSha256, JSON.stringify(step.spec), at]);
+        await this.outbox.enqueue({ eventId: `nexus.job.submitted:${jobId}`, workspaceId: input.workspaceId,
+          eventType: "nexus.job.submitted", payload: { jobId, jobType: AGENT_MISSION_JOB_TYPE, missionId: input.missionId, estimatedCostCents: 0 }, now }, tx);
+      }
+      for (const step of input.steps) for (const dependency of step.dependsOn) {
+        const prerequisite = ids.get(dependency);
+        if (!prerequisite || dependency === step.key) throw new ValidationError("Invalid graph dependency");
+        await tx.query("INSERT INTO mission_agent_dependencies (workspace_id,job_id,prerequisite_job_id) VALUES ($1,$2,$3)",
+          [input.workspaceId, ids.get(step.key)!, prerequisite]);
+      }
+      await tx.query(`INSERT INTO audit_logs (id,workspace_id,actor_id,action,resource_type,resource_id,outcome,metadata_json,created_at)
+        VALUES ($1,$2,$3,'agent.mission.plan.authorized','mission',$4,'allowed',$5,$6)`,
+        [`agent-plan:${input.missionId}`, input.workspaceId, input.actorUserId, input.missionId,
+          JSON.stringify({ planSha256: input.planSha256, jobIds: jobs.map(j=>j.jobId), maxCostCents: 0 }), at]);
+      return { missionId: input.missionId, planSha256: input.planSha256, replayed: false, jobs };
+    });
+  }
+
   public async leaseNextJob(
     workspaceId: string,
     workerId: string,
     leaseSeconds = 60,
     now = new Date(),
+    allowAgentMissionSteps = false,
   ): Promise<NexusJob | null> {
     if (!workerId.trim()) {
       throw new ValidationError("workerId is required");
@@ -167,13 +251,18 @@ export class NexusOrchestrator {
     const leaseExpiresAt = new Date(now.getTime() + leaseSeconds * 1000).toISOString();
 
     return this.db.withTransaction(async (tx) => {
-      const candidate = await tx.query<{ id: string }>(
-        `SELECT id FROM nexus_jobs
-         WHERE workspace_id = $1
-           AND ((status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= $2)) OR (status = 'leased' AND lease_expires_at <= $2))
-         ORDER BY created_at ASC
-         LIMIT 1`,
-        [workspaceId, nowIso],
+      const candidate = await tx.query<{ id: string; job_type: string }>(
+        `SELECT j.id, j.job_type FROM nexus_jobs j
+         WHERE j.workspace_id = $1
+           AND ((j.status = 'pending' AND (j.lease_expires_at IS NULL OR j.lease_expires_at <= $2)) OR (j.status = 'leased' AND j.lease_expires_at <= $2))
+           AND (j.job_type <> $3 OR ($4 = 1
+             AND EXISTS (SELECT 1 FROM mission_agent_steps s JOIN missions m ON m.id=s.mission_id AND m.workspace_id=s.workspace_id
+               WHERE s.job_id=j.id AND s.workspace_id=j.workspace_id AND m.status='running')
+             AND NOT EXISTS (SELECT 1 FROM mission_agent_dependencies d LEFT JOIN nexus_jobs p ON p.id=d.prerequisite_job_id AND p.workspace_id=d.workspace_id
+               WHERE d.job_id=j.id AND d.workspace_id=j.workspace_id AND (p.id IS NULL OR p.status<>'completed'))))
+         ORDER BY j.created_at ASC, j.id ASC
+         LIMIT 1${this.db.engine === "postgres" ? " FOR UPDATE SKIP LOCKED" : ""}`,
+        [workspaceId, nowIso, AGENT_MISSION_JOB_TYPE, allowAgentMissionSteps ? 1 : 0],
       );
       const next = candidate.rows[0];
       if (!next) {
@@ -184,7 +273,8 @@ export class NexusOrchestrator {
         `UPDATE nexus_jobs
          SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
          WHERE id = $4 AND workspace_id = $5`,
-        [workerId.trim(), leaseExpiresAt, nowIso, next.id, workspaceId],
+        [next.job_type === AGENT_MISSION_JOB_TYPE ? `${workerId.trim()}:${randomUUID()}` : workerId.trim(),
+          next.job_type === AGENT_MISSION_JOB_TYPE ? new Date(now.getTime() + 180_000).toISOString() : leaseExpiresAt, nowIso, next.id, workspaceId],
       );
 
       const loaded = await tx.query<NexusJobRow>(
@@ -215,9 +305,9 @@ export class NexusOrchestrator {
       const updated = await tx.query(
         `UPDATE nexus_jobs
          SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
-         WHERE id = $4 AND workspace_id = $5
+         WHERE id = $4 AND workspace_id = $5 AND job_type <> $6
            AND ((status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= $3)) OR (status = 'leased' AND lease_expires_at <= $3))`,
-        [workerId.trim(), leaseExpiresAt, nowIso, jobId, workspaceId],
+        [workerId.trim(), leaseExpiresAt, nowIso, jobId, workspaceId, AGENT_MISSION_JOB_TYPE],
       );
       if (updated.rowCount === 0) {
         return null;
@@ -258,12 +348,61 @@ export class NexusOrchestrator {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
     await this.db.withTransaction(async (tx) => {
-      await tx.query(
+      if (job.jobType === AGENT_MISSION_JOB_TYPE) {
+        if (!job.leaseExpiresAt || job.leaseExpiresAt <= nowIso) throw new ConflictError("Agent mission lease expired");
+        const r = params.result;
+        const digest = createHash("sha256").update(JSON.stringify({ draft: r.draft, runId: r.runId, evidenceSha256: r.evidenceSha256 })).digest("hex");
+        if (typeof r.draft !== "string" || !r.draft.trim() || r.artifactHash !== digest ||
+            !/^[a-f0-9]{64}$/.test(String(r.evidenceSha256)) || params.actualCostCents !== 0 ||
+            r.status !== "sentinel_verified_draft" || r.verifiedRevenue !== false) {
+          throw new ConflictError("Agent mission step requires persisted independent SENTINEL inspection and zero-cost evidence");
+        }
+        const binding = await tx.query<{mission_id: string; spec_json: string; actor_user_id: string}>(
+          "SELECT mission_id,spec_json,actor_user_id FROM mission_agent_steps WHERE job_id=$1 AND workspace_id=$2",
+          [params.jobId, params.workspaceId]);
+        const step = binding.rows[0];
+        if (!step) throw new ConflictError("Missing agent mission binding");
+        const lock = await tx.query("UPDATE missions SET updated_at=$1 WHERE workspace_id=$2 AND id=$3 AND status='running'",
+          [nowIso, params.workspaceId, step.mission_id]);
+        if (lock.rowCount !== 1) throw new ConflictError("Agent mission is no longer running");
+        const agentId = JSON.parse(step.spec_json).step.agentId;
+        const verified = await tx.query<{ id: string }>(
+          `SELECT q.id FROM quality_inspections q
+           JOIN execution_traces t ON t.workspace_id=q.workspace_id AND t.id=$5 AND t.agent_id=$6 AND t.status='completed' AND t.cost_cents=0 AND t.evidence_ref=$7
+           JOIN hermes_sessions h ON h.workspace_id=q.workspace_id AND h.id=$8 AND h.mission_id=$9 AND h.owner_user_id=$10 AND h.status='closed'
+           WHERE q.id=$1 AND q.workspace_id=$2 AND q.target_id=$3 AND q.target_type='mission_output' AND q.passed=$4
+             AND q.evidence_summary LIKE $11`,
+          [String(r.inspectionId ?? ""), params.workspaceId, params.jobId, true, String(r.runId), agentId,
+            "sha256:" + r.evidenceSha256, String(r.hermesSessionId), step.mission_id, step.actor_user_id,
+            "[SENTINEL_INDEPENDENT_V1 policy=% sha256=" + digest.slice(0,16) + "] producer=" + agentId + " %"]);
+        if (!verified.rows[0]) throw new ConflictError("Agent mission step requires persisted independent SENTINEL inspection, trace and closed Hermes checkpoint");
+
+      }
+      const updated = await tx.query(
         `UPDATE nexus_jobs
          SET status = 'completed', result_json = $1, lease_expires_at = NULL, updated_at = $2
-         WHERE id = $3 AND workspace_id = $4`,
-        [JSON.stringify(params.result), nowIso, params.jobId, params.workspaceId],
+         WHERE id = $3 AND workspace_id = $4 AND status='leased' AND leased_by=$5 AND (job_type <> $6 OR lease_expires_at > $2)`,
+        [JSON.stringify(params.result), nowIso, params.jobId, params.workspaceId, params.workerId, AGENT_MISSION_JOB_TYPE],
       );
+      if (updated.rowCount !== 1) throw new ConflictError("Job lease lost before completion");
+      if (job.jobType === AGENT_MISSION_JOB_TYPE) {
+        const linked = await tx.query<{ mission_id: string }>(
+          "SELECT mission_id FROM mission_agent_steps WHERE workspace_id=$1 AND job_id=$2",
+          [params.workspaceId, params.jobId]);
+        const missionId = linked.rows[0]?.mission_id;
+        if (!missionId) throw new ConflictError("Missing mission graph binding");
+        // Serialize final-state evaluation across concurrently completed siblings.
+        await tx.query("UPDATE missions SET updated_at=$1 WHERE workspace_id=$2 AND id=$3 AND status='running'",
+          [nowIso, params.workspaceId, missionId]);
+        const done = await tx.query(
+          `UPDATE missions SET status='completed', updated_at=$1 WHERE workspace_id=$2 AND id=$3 AND status='running'
+           AND NOT EXISTS (SELECT 1 FROM mission_agent_steps s JOIN nexus_jobs j ON j.id=s.job_id AND j.workspace_id=s.workspace_id
+             WHERE s.workspace_id=$2 AND s.mission_id=$3 AND j.status<>'completed')`,
+          [nowIso, params.workspaceId, missionId]);
+        if (done.rowCount === 1) await this.outbox.enqueue({
+          eventId: `mission.completed:${missionId}`, workspaceId: params.workspaceId, eventType: "mission.completed",
+          payload: { missionId, evidenceType: "sentinel_verified_drafts", verifiedRevenue: false }, now }, tx);
+      }
       await this.outbox.enqueue(
         {
           eventId: `nexus.job.completed:${params.jobId}`,
@@ -296,7 +435,7 @@ export class NexusOrchestrator {
     }
     const attempt = Math.max(1, Math.floor(params.attempt ?? 1));
     const maxAttempts = Math.max(1, Math.min(params.maxAttempts ?? 5, 20));
-    const willRetry = (params.retryable ?? false) && attempt < maxAttempts;
+    const willRetry = job.jobType !== AGENT_MISSION_JOB_TYPE && (params.retryable ?? false) && attempt < maxAttempts;
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
     const nextAttemptAt = willRetry
@@ -315,11 +454,30 @@ export class NexusOrchestrator {
     } else {
       const terminal = params.retryable ? `dead_letter:${stored}`.slice(0, 1000) : stored;
       await this.db.withTransaction(async (tx) => {
-        await tx.query(
+        if (job.jobType === AGENT_MISSION_JOB_TYPE) {
+          await tx.query(`UPDATE missions SET status='failed',updated_at=$1 WHERE workspace_id=$2 AND status='running'
+            AND id IN (SELECT mission_id FROM mission_agent_steps WHERE workspace_id=$2 AND job_id=$3)`,
+            [nowIso, params.workspaceId, params.jobId]);
+        }
+        const failed = await tx.query(
           `UPDATE nexus_jobs SET status = 'failed', last_error = $1, lease_expires_at = NULL,
-                  updated_at = $2 WHERE id = $3 AND workspace_id = $4`,
-          [terminal, nowIso, params.jobId, params.workspaceId],
+                  updated_at = $2 WHERE id = $3 AND workspace_id = $4 AND status='leased' AND leased_by=$5`,
+          [terminal, nowIso, params.jobId, params.workspaceId, params.workerId],
         );
+        if (failed.rowCount !== 1) throw new ConflictError("Job lease lost before failure settlement");
+        if (job.jobType === AGENT_MISSION_JOB_TYPE) {
+          const link = await tx.query<{ mission_id: string }>(
+            "SELECT mission_id FROM mission_agent_steps WHERE workspace_id=$1 AND job_id=$2",
+            [params.workspaceId, params.jobId]);
+          const missionId = link.rows[0]?.mission_id;
+          if (missionId) {
+            await tx.query("UPDATE missions SET status='failed', updated_at=$1 WHERE id=$2 AND workspace_id=$3 AND status='running'",
+              [nowIso, missionId, params.workspaceId]);
+            await tx.query(`UPDATE nexus_jobs SET status='cancelled',leased_by=NULL,lease_expires_at=NULL,last_error='Dependency or mission failed',updated_at=$1
+              WHERE workspace_id=$2 AND status IN ('pending','leased') AND id IN (SELECT job_id FROM mission_agent_steps WHERE workspace_id=$2 AND mission_id=$3)`,
+              [nowIso, params.workspaceId, missionId]);
+          }
+        }
         await this.outbox.enqueue({
           eventId: `nexus.job.dead_letter:${params.jobId}`,
           workspaceId: params.workspaceId,
@@ -340,8 +498,9 @@ export class NexusOrchestrator {
     const expires = new Date(now.getTime() + (params.leaseSeconds ?? 60) * 1000).toISOString();
     const res = await this.db.query(
       `UPDATE nexus_jobs SET lease_expires_at = $1, updated_at = $2
-       WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5`,
-      [expires, now.toISOString(), params.jobId, params.workspaceId, params.workerId],
+       WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5
+         AND (job_type <> $6 OR lease_expires_at > $7)`,
+      [expires, now.toISOString(), params.jobId, params.workspaceId, params.workerId, AGENT_MISSION_JOB_TYPE, now.toISOString()],
     );
     if (res.rowCount === 0) throw new ConflictError("Job is not actively leased by this worker");
     await this.recordHeartbeat({ workerId: params.workerId, workspaceId: params.workspaceId, status: "healthy", now });
@@ -426,12 +585,13 @@ export class NexusOrchestrator {
 
       const jobIds: string[] = [];
       for (const row of stale.rows) {
-        await tx.query(
+        const recovered = await tx.query(
           `UPDATE nexus_jobs
            SET status = 'pending', leased_by = NULL, lease_expires_at = NULL, updated_at = $1
-           WHERE id = $2 AND workspace_id = $3 AND status = 'leased'`,
+           WHERE id = $2 AND workspace_id = $3 AND status = 'leased' AND lease_expires_at <= $1`,
           [nowIso, row.id, row.workspace_id],
         );
+        if (recovered.rowCount !== 1) continue;
         await this.outbox.enqueue(
           {
             eventId: `nexus.lease.recovered:${row.id}:${nowIso}`,
@@ -500,6 +660,18 @@ export class NexusOrchestrator {
         tx,
       );
 
+      if (row.job_type === AGENT_MISSION_JOB_TYPE) {
+        const link = await tx.query<{ mission_id: string }>(
+          "SELECT mission_id FROM mission_agent_steps WHERE workspace_id=$1 AND job_id=$2",
+          [params.workspaceId, params.jobId]);
+        if (link.rows[0]) {
+          await tx.query("UPDATE missions SET status='cancelled',updated_at=$1 WHERE workspace_id=$2 AND id=$3 AND status='running'",
+            [nowIso, params.workspaceId, link.rows[0].mission_id]);
+          await tx.query(`UPDATE nexus_jobs SET status='cancelled',leased_by=NULL,lease_expires_at=NULL,last_error='Mission cancelled',updated_at=$1
+            WHERE workspace_id=$2 AND status IN ('pending','leased') AND id IN (SELECT job_id FROM mission_agent_steps WHERE workspace_id=$2 AND mission_id=$3)`,
+            [nowIso, params.workspaceId, link.rows[0].mission_id]);
+        }
+      }
       const updated = await tx.query<NexusJobRow>(
         `SELECT id, workspace_id, job_type, idempotency_key, status, estimated_cost_cents,
                 reservation_id, leased_by, lease_expires_at, payload_json, result_json,
