@@ -1,6 +1,6 @@
 # NEXUS reconciliation — PR #52 + PR #54 + unblock layer (2026-12-22)
 
-Reconciled onto main `8487472` (Autonomous OS #65). Supersedes stale
+Reconciled onto main `3930f31` (custom checkout #67, over Autonomous OS #65). Supersedes stale
 PR #52 (`faf2017`, base `10e3a09`) and PR #54 (`cd9d96c`, base `712497c`);
 both close as superseded once this lands. Enhance-only; canonical modules
 reused (nexus-orchestrator, worker-runtime, customer-journey, commerce
@@ -17,7 +17,7 @@ lifecycle/portfolio/excellence/autonomous-os/checkout layers.
 - Durable GHL checkout: catalogue + customer journey + checkout bindings;
   entitlement only on verified payment (GHL/test/simulated refused).
 - Migration `20261222180000` (+3 tables → 127, RLS workspace-scoped);
-  403 routes (+9). Manifest/OpenAPI/mobile/integrity/docs-truth regenerated.
+  406 routes (+9 over checkout 397). Manifest/OpenAPI/mobile/integrity/docs-truth regenerated.
 - Workflow-file changes from PR #52 excluded (GitHub App lacks workflows
   permission; owner-pasted only).
 

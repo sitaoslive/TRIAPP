@@ -99,6 +99,9 @@ import {
   validateCadenceJob, validateExecutionContext, validateMissionContract,
   CanonicalIdentityRegistry,
 } from "../modules/autonomous-os/index.js";
+import {
+  buildTestOrder, customCheckoutConfig, evaluateEntitlement, sandboxBrandQaEvidence, scoreCheckoutBrandQa,
+} from "../modules/commerce/custom-checkout.js";
 import type { McpServerRegistry } from "../modules/mcp/mcp-registry.js";
 import type { ScopedMemoryService } from "../modules/memory/memory-service.js";
 import { AgentMissionPlanSchema, type DurableAgentFabric } from "../modules/agent-fabric/durable-agent-fabric.js";
@@ -1738,6 +1741,65 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
   // 7-level certification): deterministic sandbox classification + evaluators.
   // No publishing, spending, outbound or live execution in these routes.
   const identityRegistry = new CanonicalIdentityRegistry();
+
+  // ---- Custom checkout brand-QA: config + honest scoring + test order.
+  // Stripe TEST mode only; entitlement only on verified webhook (existing
+  // /v1/commerce/webhooks/stripe path); nothing here enables live payments.
+  const checkoutRoutes: RouteDefinition[] = [
+    {
+      method: "GET",
+      path: "/v1/commerce/checkout/config",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const wallets = (ctx.url.searchParams.get("wallets") ?? "").split(",").filter(Boolean);
+        sendJson(ctx.res, 200, { config: customCheckoutConfig(wallets) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/commerce/checkout/brand-qa",
+      handler: async (ctx) => {
+        const workspaceId = requireQueryParam(ctx.url, "workspaceId");
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { brandQa: scoreCheckoutBrandQa(sandboxBrandQaEvidence()) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/commerce/checkout/test-order",
+      handler: async (ctx) => {
+        const line = z.object({
+          id: z.string().min(1), label: z.string().min(1),
+          amountMinor: z.number().int().nonnegative(),
+          kind: z.enum(["core", "bump", "upsell"]),
+        }).strict();
+        const body = parseBody(z.object({
+          workspaceId: z.string().min(1),
+          core: line, bump: line.optional(), upsell: line.optional(),
+          bumpSelected: z.boolean(), upsellAccepted: z.boolean(),
+          currency: z.string().min(3).max(3),
+          attribution: z.object({
+            businessId: z.string().min(1), campaignId: z.string().min(1),
+            contentId: z.string().min(1), sourceAssetId: z.string().min(1),
+          }).strict(),
+        }).strict(), await readJsonBody(ctx.req));
+        const principal = services.auth.authenticateRequest(ctx.req);
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
+        const order = buildTestOrder(body);
+        sendJson(ctx.res, 200, {
+          order,
+          entitlementPreview: evaluateEntitlement({
+            eventType: "checkout.session.completed", signatureVerified: false,
+            amountMinor: order.totalMinor, expectedAmountMinor: order.totalMinor,
+            currency: body.currency, expectedCurrency: body.currency, testMode: true,
+          }),
+        });
+      },
+    },
+  ];
   const autonomousOsRoutes: RouteDefinition[] = [
     {
       method: "GET",
@@ -9771,5 +9833,6 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     ...revenueQuantRoutes,
     ...excellenceRoutes,
     ...autonomousOsRoutes,
+    ...checkoutRoutes,
   ];
 }
