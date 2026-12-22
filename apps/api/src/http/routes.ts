@@ -115,7 +115,8 @@ import {
   SELLBIRD_OUTBOUND_ENABLED, growthRegistryCounts, mapGrowthCommand, runAllPilots,
 } from "../modules/growth/index.js";
 import {
-  LICENSE_UPSTREAMS, VENTURE_UPSTREAMS, assertNoSecretValues, commissioningStatus,
+  LICENSE_UPSTREAMS, OWNER_LICENSE_SIGN_OFF, SIGNED_LICENSE_DECISIONS,
+  VENTURE_UPSTREAMS, assertNoSecretValues, commissioningStatus,
   effectiveLicenseState, listScheduledIntelligence, listVentureServices,
   mapVenturesCommand, runVenturesPilots, venturesRegistryCounts,
 } from "../modules/ventures/index.js";
@@ -2831,8 +2832,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, {
           upstreams: LICENSE_UPSTREAMS.map((u) => ({
             ...u, effectiveState: effectiveLicenseState(u.id),
+            signedDecision: SIGNED_LICENSE_DECISIONS[u.id] ?? null,
           })),
-          honesty: "Engineering decision support, not legal advice. AltoRank/Sellbird recommended approved_independent pending human sign-off; agents cannot self-approve; counsel review recommended before commercial launch.",
+          ownerSignOff: OWNER_LICENSE_SIGN_OFF,
+          honesty: "Engineering decision support, not legal advice. Owner signed 2026-12-22: AltoRank/Sellbird approved_independent (independent capability only, upstream AGPL adapters remain disabled), ACA subscriber/FSL-internal; agents cannot self-approve; counsel review required before commercial launch.",
         });
       },
     },

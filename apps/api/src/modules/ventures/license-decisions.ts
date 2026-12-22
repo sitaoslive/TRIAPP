@@ -10,11 +10,13 @@ import { getVentureService } from "./finance-ops.js";
  * Upstreams were audited read-only at pinned SHAs and never executed or
  * vendored. AltoRank and Sellbird are AGPL-3.0-only with no published
  * dual/commercial AGPL-exemption license (official sources checked
- * 2026-12-22); the recommended decision for both is
+ * 2026-12-22); the owner signed the recommended decision for both,
  * `approved_independent` — Trinity's own independently developed
- * capability, zero copied upstream code. ACA platform is FSL-1.1-ALv2
- * (internal/agency/client use allowed, competing hosted resale
- * prohibited). ReverseBusiness, ACA skills and Marketing Skills are MIT.
+ * capability, zero copied upstream code, upstream AGPL adapters remain
+ * disabled. ACA platform is FSL-1.1-ALv2, signed as subscriber /
+ * FSL-internal (internal/agency/client use allowed, competing hosted
+ * resale prohibited). ReverseBusiness, ACA skills and Marketing
+ * Skills are MIT.
  *
  * Hard invariants:
  *  - A decision transition requires a HUMAN approver, a date and a
@@ -217,10 +219,46 @@ export function recordLicenseDecision(
 
 export type LicenseDecisionMap = Partial<Record<LicenseUpstreamId, LicenseDecisionRecord>>;
 
+/** Owner sign-off, verbatim, 2026-12-22 10:55 America/Bogota. */
+export const OWNER_LICENSE_SIGN_OFF =
+  "I sign: AltoRank and Sellbird approved_independent, ACA subscriber/FSL-internal" as const;
+
+const SIGN_OFF_RATIONALE =
+  "Owner sign-off 2026-12-22: \"" + OWNER_LICENSE_SIGN_OFF + "\". Recommended option; " +
+  "no dual/commercial AGPL license published; independent implementation only, " +
+  "zero copied upstream code, upstream AGPL adapters remain disabled; " +
+  "counsel review required before commercial launch.";
+
+/**
+ * Signed decisions recorded 2026-12-22. ACA "subscriber/FSL-internal"
+ * maps to the registry state `approved_commercial` (subscriber), with
+ * FSL-internal use and the competing-resale prohibition in obligations.
+ * counselReviewed stays false: sign-off is not counsel review.
+ */
+export const SIGNED_LICENSE_DECISIONS: LicenseDecisionMap = {
+  altorank: {
+    upstreamId: "altorank", state: "approved_independent", approver: "owner",
+    actorKind: "human", decidedAt: "2026-12-22", rationale: SIGN_OFF_RATIONALE,
+    counselReviewed: false, reviewBy: "2027-06-22",
+  },
+  sellbird: {
+    upstreamId: "sellbird", state: "approved_independent", approver: "owner",
+    actorKind: "human", decidedAt: "2026-12-22", rationale: SIGN_OFF_RATIONALE,
+    counselReviewed: false, reviewBy: "2027-06-22",
+  },
+  "aca-platform": {
+    upstreamId: "aca-platform", state: "approved_commercial", approver: "owner",
+    actorKind: "human", decidedAt: "2026-12-22",
+    rationale: SIGN_OFF_RATIONALE +
+      " ACA mode: hosted subscriber and/or FSL-internal own/client campaigns; competing hosted resale prohibited.",
+    counselReviewed: false, reviewBy: "2027-06-22",
+  },
+};
+
 /** Effective state: recorded decision wins, else the registry initial state. */
 export function effectiveLicenseState(
   upstreamId: LicenseUpstreamId,
-  decisions: LicenseDecisionMap = {},
+  decisions: LicenseDecisionMap = SIGNED_LICENSE_DECISIONS,
 ): LicenseDecisionState {
   return decisions[upstreamId]?.state ?? getLicenseUpstream(upstreamId).initialState;
 }
@@ -241,7 +279,7 @@ export interface CatalogueLicenseGateResult {
 export function evaluateCatalogueLicenseGate(
   serviceId: string,
   upstreamId: LicenseUpstreamId,
-  decisions: LicenseDecisionMap = {},
+  decisions: LicenseDecisionMap = SIGNED_LICENSE_DECISIONS,
 ): CatalogueLicenseGateResult {
   const svc = getVentureService(serviceId);
   const state = effectiveLicenseState(upstreamId, decisions);
@@ -275,7 +313,7 @@ const MODE_REQUIRED_STATE: Record<AdapterMode, LicenseDecisionState> = {
 export function adapterEnablementAllowed(
   upstreamId: LicenseUpstreamId,
   mode: AdapterMode,
-  decisions: LicenseDecisionMap = {},
+  decisions: LicenseDecisionMap = SIGNED_LICENSE_DECISIONS,
 ): { allowed: boolean; state: LicenseDecisionState; reasons: string[] } {
   const state = effectiveLicenseState(upstreamId, decisions);
   const required = MODE_REQUIRED_STATE[mode];
@@ -339,7 +377,10 @@ export function licenseSignOffTemplate(upstreamId: LicenseUpstreamId) {
 export function venturesLicenseDecisionsCounts() {
   return {
     upstreams: LICENSE_UPSTREAMS.length,
-    awaitingReview: LICENSE_UPSTREAMS.filter((u) => u.initialState === "awaiting_license_review").length,
+    awaitingReview: LICENSE_UPSTREAMS.filter(
+      (u) => effectiveLicenseState(u.id) === "awaiting_license_review",
+    ).length,
+    signedDecisions: Object.keys(SIGNED_LICENSE_DECISIONS).length,
     permissiveRecorded: LICENSE_UPSTREAMS.filter((u) => !u.copyleftOrRestricted).length,
   };
 }
