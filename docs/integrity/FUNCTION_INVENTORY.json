@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T22:22:46.105Z",
-  "headSha": "692ec3d",
+  "generatedAt": "2026-12-22T22:29:28.605Z",
+  "headSha": "54cb8b8",
   "totals": {
-    "exportedSymbols": 946,
-    "httpRoutes": 394,
+    "exportedSymbols": 959,
+    "httpRoutes": 397,
     "duplicateRoutes": 0,
     "databaseTables": 124,
     "registeredUiActions": 128
@@ -48,6 +48,18 @@
     {
       "method": "POST",
       "path": "/v1/excellence/command/plan"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/checkout/config"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commerce/checkout/brand-qa"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/commerce/checkout/test-order"
     },
     {
       "method": "GET",
@@ -1845,6 +1857,41 @@
   "symbols": [
     {
       "language": "typescript",
+      "file": "packages/contracts/src/checkout-brand.ts",
+      "kind": "function",
+      "symbol": "stripeAppearanceConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "packages/contracts/src/checkout-brand.ts",
+      "kind": "function",
+      "symbol": "checkoutPaymentMethodConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "packages/contracts/src/checkout-brand.ts",
+      "kind": "function",
+      "symbol": "turnstileCheckoutConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "packages/contracts/src/checkout-brand.ts",
+      "kind": "function",
+      "symbol": "validateCheckoutAttribution",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "packages/contracts/src/checkout-brand.ts",
+      "kind": "function",
+      "symbol": "checkoutViewportCheck",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "packages/contracts/src/route-manifest.ts",
       "kind": "class",
       "symbol": "UnknownRouteError",
@@ -2758,6 +2805,55 @@
       "file": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "kind": "class",
       "symbol": "CommerceAndFinancialLedger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/custom-checkout.ts",
+      "kind": "function",
+      "symbol": "nativeOfferComponent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/custom-checkout.ts",
+      "kind": "function",
+      "symbol": "buildTestOrder",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/custom-checkout.ts",
+      "kind": "function",
+      "symbol": "evaluateEntitlement",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/custom-checkout.ts",
+      "kind": "function",
+      "symbol": "evaluateAssetInspection",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/custom-checkout.ts",
+      "kind": "function",
+      "symbol": "scoreCheckoutBrandQa",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/custom-checkout.ts",
+      "kind": "function",
+      "symbol": "sandboxBrandQaEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/custom-checkout.ts",
+      "kind": "function",
+      "symbol": "customCheckoutConfig",
       "classification": "verified"
     },
     {
@@ -7910,6 +8006,13 @@
       "file": "apps/api/src/workers/render-cron-dispatcher.ts",
       "kind": "function",
       "symbol": "runCentralScheduleDispatcher",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/components/CustomCheckout.tsx",
+      "kind": "function",
+      "symbol": "CustomCheckout",
       "classification": "verified"
     },
     {
