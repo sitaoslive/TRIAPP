@@ -170,8 +170,12 @@ describe("Cross-Layer Connection, Zero-Conflict & Deployment Parity Audit", () =
   });
 
   it("verifies Render deployment blueprint env and port parity", () => {
-    expect(renderYamlSrc).toContain("TRINITY_WORKER_ID");
-    expect(renderYamlSrc).toContain("TRINITY_DAILY_CEILING_CENTS");
+    // Minimal staging blueprint (2026-12-22): one free API service;
+    // worker env keys left with the worker service (Contabo runtime).
+    expect(renderYamlSrc).toContain("name: trinity-api-staging");
+    expect(renderYamlSrc).toContain("plan: free");
+    expect(renderYamlSrc).not.toContain("TRINITY_WORKER_ID");
+    expect(renderYamlSrc).not.toContain("plan: starter");
     expect(webPkgSrc).toContain("next start -H 0.0.0.0");
     expect(webPkgSrc).not.toContain("next start -p 3000");
   });

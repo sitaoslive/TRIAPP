@@ -1,16 +1,32 @@
-# TRINITY REBIRTH — RENDER NATIVE AUTONOMOUS CLOUD OPERATING SYSTEM
-# Official Render Blueprint Specification (Sections 06, 08, 09, 16, 27, 46, 48)
-# Zero n8n dependencies. Zero hardcoded credentials. All secrets entered via Render env groups (sync: false).
+# TRINITY — MINIMAL RENDER STAGING BLUEPRINT (2026-12-22)
+# Architecture: Contabo is the primary runtime; Render is workflows/staging
+# only (Alpha workspace primary, Daniela workspace backup). This blueprint
+# intentionally creates ONE free staging API web service — no web console,
+# no worker, no cron (those were 4 paid Starter services; worker/scheduler
+# belong to the Contabo runtime / later workflow layer, web console later).
+# autoDeploy is false: merging this file deploys nothing; owner applies the
+# blueprint manually after the price review in docs/operations/RENDER_MINIMAL_STAGING.md.
+# Env protection: every trinity-core-secrets entry is sync: false (names
+# only), so blueprint sync preserves values the owner stored manually and
+# never overwrites them; APP_VERSION is the sole literal (version pin).
+# No staging database yet (Supabase decision parked): NODE_ENV stays
+# development at service level so the API boots for /health/live +
+# commissioning verification; /health/ready honestly reports degraded
+# (503) until DATABASE_URL points at a real staging DB, then flip
+# NODE_ENV to staging. Never point this at a production database.
+# NEXT_PUBLIC_TRIAPP_API_URL is intentionally absent: no web service in
+# this blueprint, so nothing prompts for it; add it sync: false when the
+# web console service is created, set to this API's public URL then.
 
 envVarGroups:
   - name: trinity-core-secrets
     envVars:
       - key: NODE_ENV
-        value: production
+        sync: false
       - key: TRINITY_PREPAID_ONLY
-        value: "true"
+        sync: false
       - key: DATABASE_SCHEMA
-        value: triapp
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
@@ -72,7 +88,7 @@ envVarGroups:
       - key: STRIPE_CHECKOUT_CANCEL_URL
         sync: false
       - key: STRIPE_ALLOW_LIVE
-        value: "false"
+        sync: false
       - key: YOUTUBE_CLIENT_ID
         sync: false
       - key: YOUTUBE_CLIENT_SECRET
@@ -104,45 +120,45 @@ envVarGroups:
       - key: MARKET_DATA_API_KEY
         sync: false
       - key: QUANT_LIVE_TRADING_AUTHORIZED
-        value: "false"
+        sync: false
       - key: SAPPER_CONCEPTS_ENABLED
-        value: "false"
+        sync: false
       - key: SELLBIRD_OUTBOUND_ENABLED
-        value: "false"
+        sync: false
       - key: MARKETING_SKILLS_ENABLED
-        value: "false"
+        sync: false
       - key: EXTERNAL_PUBLICATION_ENABLED
-        value: "false"
+        sync: false
       - key: TRINITY_OUTBOUND_ENABLED
-        value: "false"
+        sync: false
       - key: SECURITY_DYNAMIC_TESTING_ENABLED
-        value: "false"
+        sync: false
       - key: AGENT_AUTOMATION_MODE
-        value: "supervised"
+        sync: false
       - key: AGENT_DAILY_SPEND_BUDGET_USD
-        value: "0"
+        sync: false
       - key: GROWTH_DAILY_BUDGET_USD
-        value: "0"
+        sync: false
       - key: REVERSEBUSINESS_ENABLED
-        value: "false"
+        sync: false
       - key: REVERSEBUSINESS_UPSTREAM_REVISION
-        value: "dfd7d8119edc2e87d19f882a0678baa9d279804c"
+        sync: false
       - key: REVERSEBUSINESS_MAX_PAGES
-        value: "5"
+        sync: false
       - key: REVERSEBUSINESS_TIMEOUT_SECONDS
-        value: "60"
+        sync: false
       - key: ALTORANK_ENABLED
-        value: "false"
+        sync: false
       - key: ALTORANK_UPSTREAM_REVISION
-        value: "6cf37f1d6f8b419b9feb8ce9f696d6c544c1639e"
+        sync: false
       - key: ALTORANK_BASE_URL
         sync: false
       - key: ALTORANK_API_KEY
         sync: false
       - key: ALTORANK_PUBLISHING_ENABLED
-        value: "false"
+        sync: false
       - key: ACA_ENABLED
-        value: "false"
+        sync: false
       - key: ACA_BASE_URL
         sync: false
       - key: ACA_API_KEY
@@ -152,7 +168,7 @@ envVarGroups:
       - key: ACA_WORKSPACE_ID
         sync: false
       - key: ACA_OUTBOUND_ENABLED
-        value: "false"
+        sync: false
       - key: DATAFORSEO_LOGIN
         sync: false
       - key: DATAFORSEO_PASSWORD
@@ -160,11 +176,11 @@ envVarGroups:
       - key: SELLBIRD_API_TOKEN
         sync: false
       - key: DATAFORSEO_DAILY_CAP_USD
-        value: "0"
+        sync: false
       - key: DATAFORSEO_MONTHLY_CAP_USD
-        value: "0"
+        sync: false
       - key: GSC_ENABLED
-        value: "false"
+        sync: false
       - key: GSC_PROPERTY
         sync: false
       - key: GSC_SERVICE_ACCOUNT_EMAIL
@@ -172,31 +188,31 @@ envVarGroups:
       - key: GSC_SERVICE_ACCOUNT_PRIVATE_KEY
         sync: false
       - key: VENTURE_DAILY_BUDGET_USD
-        value: "0"
+        sync: false
       - key: EXTERNAL_COMMUNICATION_ENABLED
-        value: "false"
+        sync: false
       - key: QWEN4_ENABLED
-        value: "false"
+        sync: false
       - key: QWEN4_MODEL_ID
-        value: "Qwen/Qwen4-35B-A3B"
+        sync: false
       - key: QWEN4_REVISION
         sync: false
       - key: QWEN4_ENDPOINT_URL
         sync: false
       - key: QWEN4_FREE_ONLY
-        value: "true"
+        sync: false
       - key: QWEN4_MAX_CONTEXT_TOKENS
-        value: "262144"
+        sync: false
       - key: QWEN4_MAX_OUTPUT_TOKENS
-        value: "8192"
+        sync: false
       - key: QWEN4_TIMEOUT_MS
-        value: "120000"
+        sync: false
       - key: AI_FREE_FIRST
-        value: "true"
+        sync: false
       - key: AI_PAID_FALLBACK_ENABLED
-        value: "false"
+        sync: false
       - key: AI_DAILY_BUDGET_USD
-        value: "0"
+        sync: false
       - key: HF_TOKEN
         sync: false
       - key: OMNIROUTE_VERIFIED_MODELS_JSON
@@ -233,21 +249,21 @@ envVarGroups:
       - key: APP_VERSION
         value: "0.1.0"
       - key: DATABASE_POOL_MAX
-        value: "10"
+        sync: false
       - key: DATABASE_CONNECT_TIMEOUT_MS
-        value: "5000"
+        sync: false
       - key: DATABASE_HEALTH_TIMEOUT_MS
-        value: "2000"
+        sync: false
       - key: TRINITY_MAX_DAILY_BUDGET_CENTS
-        value: "500"
+        sync: false
       - key: TRINITY_AUTH_ISSUER
-        value: trinity-rebirth
+        sync: false
       - key: TRINITY_AUTH_AUDIENCE
-        value: trinity-api
+        sync: false
       - key: PROVIDER_HTTP_TIMEOUT_MS
-        value: "30000"
+        sync: false
       - key: NEOKENS_PROTOCOL
-        value: anthropic
+        sync: false
       - key: ELEVENLABS_VOICE_ID
         sync: false
       - key: TELEGRAM_ACADEMY_CHANNEL_ID
@@ -265,7 +281,7 @@ envVarGroups:
       - key: LTX_API_BASE_URL
         sync: false
       - key: RENDER_API_BASE_URL
-        value: https://api.render.com/v1
+        sync: false
 
       - key: TRINITY_WEBHOOK_SECRETS_JSON
         sync: false
@@ -274,71 +290,23 @@ envVarGroups:
       - key: TRINITY_LEX_WORKSPACE_IDS
         sync: false
       - key: TRINITY_TRUST_PROXY_HOPS
-        value: "0"
+        sync: false
 
 services:
   - type: web
-    name: trinity-api
+    name: trinity-api-staging
     runtime: node
     region: oregon
-    plan: starter
+    plan: free
     autoDeploy: false
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci && npm run build --workspace=@triapp/contracts && npm run build --workspace=@triapp/api
     startCommand: node apps/api/dist/index.js
-    healthCheckPath: /health/ready
+    healthCheckPath: /health/live
     envVars:
       - fromGroup: trinity-core-secrets
+      - key: NODE_ENV
+        value: development
       - key: HOST
         value: 0.0.0.0
-      - key: PORT
-        value: "10000"
-      - key: LOG_LEVEL
-        value: info
-
-  - type: web
-    name: trinity-web
-    runtime: node
-    region: oregon
-    plan: starter
-    autoDeploy: false
-    buildCommand: npm ci && npm run build --workspace=@triapp/web
-    startCommand: npm run start --workspace=@triapp/web
-    healthCheckPath: /
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: PORT
-        value: "10000"
-      - key: NEXT_PUBLIC_TRIAPP_API_URL
-        sync: false
-
-  - type: worker
-    name: trinity-nexus-worker
-    runtime: python
-    region: oregon
-    plan: starter
-    autoDeploy: false
-    rootDir: services/python-worker
-    buildCommand: pip install -e .
-    startCommand: uvicorn triapp_worker.app:app --host 0.0.0.0 --port 8080
-    envVars:
-      - fromGroup: trinity-core-secrets
-      - key: TRINITY_WORKER_ID
-        value: render-nexus-worker-1
-      - key: TRINITY_DAILY_CEILING_CENTS
-        value: "500"
-      - key: TRINITY_WORKER_SCHEDULER_ENABLED
-        value: "true"
-
-  - type: cron
-    name: trinity-scheduler-dispatcher
-    runtime: node
-    region: oregon
-    plan: starter
-    schedule: "*/5 * * * *"
-    buildCommand: npm ci && npm run build --workspace=@triapp/contracts && npm run build --workspace=@triapp/api
-    startCommand: node apps/api/dist/workers/render-cron-dispatcher.js
-    envVars:
-      - fromGroup: trinity-core-secrets
       - key: LOG_LEVEL
         value: info
