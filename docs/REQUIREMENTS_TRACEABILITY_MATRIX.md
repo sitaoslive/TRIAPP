@@ -315,3 +315,20 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | L13-4 | Provider commissioning honest states, kill switch, mock transports, ambiguous POST no-retry | capability-brain/commissioning.ts | layer13-capability-brain.test.ts | sandbox verified; live blocked-owner |
 | L13-5 | Full GHL sandbox surface, isolation, bindings, attribution wiring sandbox_wired_live_blocked | capability-brain/ghl-sandbox.ts + attribution-core.ts | layer13-ghl-sandbox.test.ts | sandbox verified; live blocked-owner |
 | L13-6 | Mission-mode: approvals, stop/pause, theatre, USD0 cockpit, briefing, 500k scenario math | capability-brain/mission-mode.ts | layer13-mission-mode.test.ts | sandbox verified; production NO-GO |
+
+## Master Plan gap layer (2026-12-22, base main e2ece07)
+| Req | Requirement | Existing implementation | Missing | Change | Test | Evidence | Release status |
+|---|---|---|---|---|---|---|---|
+| MP-§8 | Profit allocation + stop-loss | lifecycle evaluate/experiments, unit-economics | portfolio allocator, 8-trigger stop-loss | `masterplan-gaps.ts allocatePortfolio/evaluateMasterplanStopLoss`, routes allocate/stop-loss | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§10 | Weighted fair scheduling | autonomous-scheduler, NEXUS leases | fairness/starvation/reservation policy | `fairSchedule` priority classes 1-8 | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§14 | Funnel factory acceptance | commerce unified OS, GHL funnel sync | spec validator | `validateFunnelSpec` 17 requirements | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§16 | Model gateway cache/breaker/dedup | model-routing, model-gateway circuit hook | tenant semantic cache, dedup, cost/accepted | `TenantSemanticCache/ModelProviderCircuitBreaker/deduplicateRequests` | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§19 | Nine learning brains evidence | lifecycle scorecard, portfolio brains | per-brain real-evidence status | `brainEvidenceStatus` | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§21 | APEX tokens/commands | mobile theme, Jarvis routes | canonical token/command registry | `APEX_DESIGN_TOKENS/APEX_OWNER_COMMANDS`, status route | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§22 | Daily schedule Bogota | autonomous-scheduler canonical schedules | §22 timetable registry | `DAILY_OPERATING_SCHEDULE/dailySchedule` | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§23 | Metrics provenance | capability cards provenance | metric validator | `validateProvenancedMetric` | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§25 | Named failure scenarios | sandbox scenarios, drills | 19-scenario registry/status | `FAILURE_SCENARIOS/failureScenarioStatus` | masterplan-gaps.test.ts | sandbox | PARTIAL (registry; live drills owner-gated) |
+| MP-§28 | Canonical docs | docs/* existing paths | traceability refresh | this section + docs/lifecycle/MASTERPLAN_GAP_AUDIT.md | docs:truth | sandbox | SANDBOX_VERIFIED |
+| MP-§29 | Checkpoint protocol | ledger/release record | checkpoint validator | `validateCheckpoint` | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-§31 | Executive report | portfolio certification | honest report generator | `executiveReport` USD0/NO-GO | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
+| MP-live | Live commissioning/payment/Samsung/GO | fail-closed contracts | credentials, staging, device | none (owner gates) | n/a | none | BLOCKED_OWNER |

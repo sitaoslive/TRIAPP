@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T20:29:42.499Z",
-  "headSha": "0443c5f",
-  "nodeCount": 214,
-  "edgeCount": 759,
+  "generatedAt": "2026-12-22T20:57:48.430Z",
+  "headSha": "aa3f286",
+  "nodeCount": 215,
+  "edgeCount": 760,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -150,6 +150,7 @@
     "apps/api/src/modules/revenue-engine/market-evidence.ts",
     "apps/api/src/modules/revenue-engine/marketplace-sandbox.ts",
     "apps/api/src/modules/revenue-engine/marketplaces.ts",
+    "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
     "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
     "apps/api/src/modules/revenue-engine/optimization-loop.ts",
     "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
@@ -3150,6 +3151,11 @@
     {
       "from": "apps/api/src/modules/revenue-engine/index.ts",
       "to": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
       "relation": "imports"
     },
     {

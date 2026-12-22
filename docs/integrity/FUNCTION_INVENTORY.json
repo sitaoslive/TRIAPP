@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T20:29:42.499Z",
-  "headSha": "0443c5f",
+  "generatedAt": "2026-12-22T20:57:48.430Z",
+  "headSha": "aa3f286",
   "totals": {
-    "exportedSymbols": 902,
-    "httpRoutes": 373,
+    "exportedSymbols": 916,
+    "httpRoutes": 376,
     "duplicateRoutes": 0,
     "databaseTables": 124,
     "registeredUiActions": 128
@@ -1164,6 +1164,18 @@
     {
       "method": "GET",
       "path": "/v1/platform/commissioning/providers"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revenue/masterplan/status"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/masterplan/allocate"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/revenue/masterplan/stop-loss"
     },
     {
       "method": "GET",
@@ -6104,6 +6116,104 @@
       "file": "apps/api/src/modules/revenue-engine/marketplaces.ts",
       "kind": "class",
       "symbol": "MarketplaceRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "allocatePortfolio",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "evaluateMasterplanStopLoss",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "fairSchedule",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "validateFunnelSpec",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "class",
+      "symbol": "TenantSemanticCache",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "class",
+      "symbol": "ModelProviderCircuitBreaker",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "deduplicateRequests",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "costPerAcceptedResult",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "brainEvidenceStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "dailySchedule",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "validateProvenancedMetric",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "failureScenarioStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "validateCheckpoint",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/revenue-engine/masterplan-gaps.ts",
+      "kind": "function",
+      "symbol": "executiveReport",
       "classification": "verified"
     },
     {
