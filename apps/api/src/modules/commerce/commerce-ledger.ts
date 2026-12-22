@@ -150,6 +150,16 @@ export class CommerceAndFinancialLedger {
     externalPaymentId: string;
     paymentFeeCents: number;
     paymentSignatureVerified: boolean;
+    /**
+     * P0-05 captured-payment evidence. When supplied (always, from the signed
+     * webhook / provider readback paths) every field must match the order
+     * exactly; entitlement is granted only on a captured, exact-amount,
+     * exact-currency payment. Omitted only by legacy internal callers that
+     * already verified the signed event upstream.
+     */
+    paidAmountCents?: number;
+    currency?: string;
+    paymentStatus?: string;
     now?: Date;
   }): Promise<{ order: OrderContract; entitlement: EntitlementContract; deduplicated: boolean }> {
     if (!params.paymentSignatureVerified) {
@@ -163,6 +173,21 @@ export class CommerceAndFinancialLedger {
     }
     if (!Number.isInteger(params.paymentFeeCents) || params.paymentFeeCents < 0) {
       throw new ValidationError("paymentFeeCents must be a non-negative integer");
+    }
+    if (params.paidAmountCents !== undefined &&
+        (!Number.isInteger(params.paidAmountCents) || params.paidAmountCents < 0)) {
+      throw new ValidationError("paidAmountCents must be a non-negative integer");
+    }
+    if (params.currency !== undefined && params.currency.trim().toLowerCase() !== "usd") {
+      throw new ConflictError(
+        `Payment currency "${params.currency}" does not match order currency USD; entitlement grant blocked`,
+      );
+    }
+    if (params.paymentStatus !== undefined &&
+        !["paid", "captured", "succeeded"].includes(params.paymentStatus.trim().toLowerCase())) {
+      throw new ConflictError(
+        `Payment status "${params.paymentStatus}" is not captured/paid; entitlement grant blocked`,
+      );
     }
 
     const now = params.now ?? new Date();
@@ -180,12 +205,23 @@ export class CommerceAndFinancialLedger {
         created_at: string;
       }>(
         `SELECT id, workspace_id, product_id, customer_ref, amount_cents, status, external_payment_id, created_at
-         FROM orders WHERE id = $1 AND workspace_id = $2`,
+         FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
         [params.orderId, params.workspaceId],
       );
       const orderRow = orderRes.rows[0];
       if (!orderRow) {
         throw new NotFoundError("Order not found in workspace");
+      }
+      // P0-05: exact amount only — partial AND overpayment both block the
+      // grant (overpayment needs reconciliation, never silent acceptance).
+      if (params.paidAmountCents !== undefined &&
+          params.paidAmountCents !== Number(orderRow.amount_cents)) {
+        throw new ConflictError(
+          `Paid amount (${params.paidAmountCents}¢) does not exactly match order amount (${Number(orderRow.amount_cents)}¢); entitlement grant blocked`,
+        );
+      }
+      if (params.paymentFeeCents > Number(orderRow.amount_cents)) {
+        throw new ConflictError("paymentFeeCents exceeds order amount; entitlement grant blocked");
       }
 
       // Idempotent duplicate payment replay check
@@ -236,13 +272,28 @@ export class CommerceAndFinancialLedger {
       if (orderRow.status !== "pending_payment") {
         throw new ConflictError(`Cannot verify payment for order in status "${orderRow.status}"`);
       }
+      // One external payment can fund exactly one order (clean conflict
+      // instead of a raw unique-violation under concurrent duplicates).
+      const otherRes = await tx.query<{ id: string }>(
+        `SELECT id FROM orders WHERE external_payment_id = $1 AND id <> $2 LIMIT 1`,
+        [params.externalPaymentId, orderRow.id],
+      );
+      if (otherRes.rows.length > 0) {
+        throw new ConflictError(
+          "externalPaymentId already applied to a different order; entitlement grant blocked",
+          "IDEMPOTENCY_CONFLICT",
+        );
+      }
 
       const amountCents = Number(orderRow.amount_cents);
-      await tx.query(
+      const updated = await tx.query(
         `UPDATE orders SET status = 'payment_verified', external_payment_id = $1, updated_at = $2
-         WHERE id = $3 AND workspace_id = $4`,
+         WHERE id = $3 AND workspace_id = $4 AND status = 'pending_payment'`,
         [params.externalPaymentId, nowIso, orderRow.id, params.workspaceId],
       );
+      if (updated.rowCount === 0) {
+        throw new ConflictError("Order state changed concurrently; payment grant requires reconciliation");
+      }
 
       const entId = randomUUID();
       await tx.query(
@@ -367,6 +418,9 @@ export class CommerceAndFinancialLedger {
           amount_total?: number;
           amount_refunded?: number;
           amount?: number;
+          currency?: string;
+          payment_status?: string;
+          status?: string;
           payment_fee_cents?: number;
           metadata?: { workspaceId?: string; orderId?: string };
         };
@@ -394,10 +448,29 @@ export class CommerceAndFinancialLedger {
       if (expectedAmountCents < 0) {
         throw new NotFoundError("Order not found in workspace");
       }
-      const paidCents = obj.amount_total ?? 0;
-      if (paidCents < expectedAmountCents) {
+      // P0-05: entitlement only on captured evidence — a completed session
+      // with payment_status != "paid" (unpaid/async/failed), a missing or
+      // non-USD currency, or any amount other than the exact order amount
+      // (partial or overpayment) never grants access.
+      if (obj.payment_status !== "paid") {
         throw new ConflictError(
-          `Partial payment detected (${paidCents}¢ < ${expectedAmountCents}¢); entitlement grant blocked`,
+          `Checkout session payment_status "${obj.payment_status ?? "missing"}" is not "paid"; entitlement grant blocked`,
+        );
+      }
+      if (obj.status !== undefined && obj.status !== "complete") {
+        throw new ConflictError(
+          `Checkout session status "${obj.status}" is not "complete"; entitlement grant blocked`,
+        );
+      }
+      if ((obj.currency ?? "").trim().toLowerCase() !== "usd") {
+        throw new ConflictError(
+          `Checkout session currency "${obj.currency ?? "missing"}" does not match order currency USD; entitlement grant blocked`,
+        );
+      }
+      const paidCents = obj.amount_total ?? 0;
+      if (!Number.isInteger(paidCents) || paidCents !== expectedAmountCents) {
+        throw new ConflictError(
+          `Paid amount (${paidCents}¢) does not exactly match order amount (${expectedAmountCents}¢); entitlement grant blocked`,
         );
       }
       const result = await this.verifyPaymentAndGrantEntitlement({
@@ -406,6 +479,9 @@ export class CommerceAndFinancialLedger {
         externalPaymentId: obj.id,
         paymentFeeCents: obj.payment_fee_cents ?? 0,
         paymentSignatureVerified: true,
+        paidAmountCents: paidCents,
+        currency: obj.currency ?? "usd",
+        paymentStatus: obj.payment_status,
         now,
       });
       return {
@@ -417,19 +493,51 @@ export class CommerceAndFinancialLedger {
     }
 
     if (parsed.type === "charge.refunded") {
-      const refundAmountCents = obj.amount_refunded ?? obj.amount ?? 0;
+      if (obj.currency !== undefined && obj.currency.trim().toLowerCase() !== "usd") {
+        throw new ConflictError(
+          `Refund currency "${obj.currency}" does not match order currency USD; blocked`,
+        );
+      }
+      // Stripe charge.amount_refunded is CUMULATIVE for the charge. Convert
+      // to the incremental refund not yet recorded; a replay or an
+      // out-of-order older cumulative total records nothing new.
+      const cumulativeRefundedCents = obj.amount_refunded ?? obj.amount ?? 0;
+      if (!Number.isInteger(cumulativeRefundedCents) || cumulativeRefundedCents <= 0) {
+        throw new ValidationError("charge.refunded requires a positive integer amount_refunded");
+      }
+      const priorRes = await this.db.query<{ total: number | string | null }>(
+        `SELECT COALESCE(SUM(amount_cents), 0) AS total FROM financial_transactions
+         WHERE workspace_id = $1 AND category = 'refund'
+           AND substr(external_ref, 1, $2) = $3`,
+        [workspaceId, orderId.length + 1, `${orderId}:`],
+      );
+      const incrementalCents = cumulativeRefundedCents - Number(priorRes.rows[0]?.total ?? 0);
+      if (incrementalCents <= 0) {
+        return {
+          eventType: "charge.refunded", orderId,
+          refundAmountCents: cumulativeRefundedCents, deduplicated: true,
+        };
+      }
       const refund = await this.processRefund({
         workspaceId,
         orderId,
-        refundRef: obj.id,
-        refundAmountCents,
+        refundRef: `${obj.id}:${cumulativeRefundedCents}`,
+        refundAmountCents: incrementalCents,
         now,
       });
-      return { eventType: "charge.refunded", orderId, refundAmountCents, deduplicated: refund.deduplicated };
+      return { eventType: "charge.refunded", orderId, refundAmountCents: cumulativeRefundedCents, deduplicated: refund.deduplicated };
     }
 
     if (parsed.type === "charge.dispute.created") {
+      if (obj.currency !== undefined && obj.currency.trim().toLowerCase() !== "usd") {
+        throw new ConflictError(
+          `Dispute currency "${obj.currency}" does not match order currency USD; blocked`,
+        );
+      }
       const disputeAmountCents = obj.amount ?? 0;
+      if (!Number.isInteger(disputeAmountCents) || disputeAmountCents <= 0) {
+        throw new ValidationError("charge.dispute.created requires a positive integer amount");
+      }
       const dispute = await this.processDisputeOrChargeback({
         workspaceId,
         orderId,
@@ -443,38 +551,126 @@ export class CommerceAndFinancialLedger {
     throw new ValidationError(`Unsupported Stripe payment webhook event type "${parsed.type ?? "unknown"}"`);
   }
 
+  /**
+   * P0-05 ambiguous-state reconciliation: when a checkout/payment call's
+   * outcome is unknown (timeout, dropped response), the ONLY safe next step
+   * is provider readback — never a blind retry that could double-charge or
+   * double-grant. This classifies readback evidence and grants entitlement
+   * solely when the provider confirms a captured, exact-amount, USD payment.
+   * Missing readback stays explicitly unknown and grants nothing.
+   */
+  public async reconcileAmbiguousPayment(params: {
+    workspaceId: string;
+    orderId: string;
+    externalPaymentId: string;
+    paymentFeeCents?: number;
+    readback: {
+      paymentStatus?: string;
+      sessionStatus?: string;
+      amountTotalCents?: number;
+      currency?: string;
+    } | null;
+    now?: Date;
+  }): Promise<{
+    state: "captured_granted" | "captured_deduplicated" | "not_captured" | "mismatch" | "unknown_requires_readback";
+    entitlementGranted: boolean;
+    entitlementId: string | null;
+    reason: string;
+  }> {
+    if (!params.readback) {
+      return {
+        state: "unknown_requires_readback",
+        entitlementGranted: false,
+        entitlementId: null,
+        reason: "Provider outcome unknown and no readback evidence; do not retry blindly — reconcile via provider readback first",
+      };
+    }
+    const orderRes = await this.db.query<{ amount_cents: number | string }>(
+      "SELECT amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
+      [params.orderId, params.workspaceId],
+    );
+    const orderRow = orderRes.rows[0];
+    if (!orderRow) throw new NotFoundError("Order not found in workspace");
+    const expected = Number(orderRow.amount_cents);
+    const rb = params.readback;
+    if (rb.paymentStatus !== "paid" ||
+        (rb.sessionStatus !== undefined && rb.sessionStatus !== "complete")) {
+      return {
+        state: "not_captured", entitlementGranted: false, entitlementId: null,
+        reason: `Provider readback payment_status="${rb.paymentStatus ?? "missing"}" session_status="${rb.sessionStatus ?? "n/a"}" is not captured; no entitlement`,
+      };
+    }
+    if ((rb.currency ?? "").trim().toLowerCase() !== "usd" ||
+        rb.amountTotalCents !== expected) {
+      return {
+        state: "mismatch", entitlementGranted: false, entitlementId: null,
+        reason: `Provider readback amount=${rb.amountTotalCents ?? "missing"} currency=${rb.currency ?? "missing"} does not exactly match order ${expected} USD; manual reconciliation required, no entitlement`,
+      };
+    }
+    const result = await this.verifyPaymentAndGrantEntitlement({
+      workspaceId: params.workspaceId,
+      orderId: params.orderId,
+      externalPaymentId: params.externalPaymentId,
+      paymentFeeCents: params.paymentFeeCents ?? 0,
+      // Provider readback is the authoritative payment evidence here.
+      paymentSignatureVerified: true,
+      paidAmountCents: rb.amountTotalCents,
+      currency: rb.currency ?? "usd",
+      paymentStatus: rb.paymentStatus,
+      ...(params.now ? { now: params.now } : {}),
+    });
+    return {
+      state: result.deduplicated ? "captured_deduplicated" : "captured_granted",
+      entitlementGranted: result.entitlement.status === "active",
+      entitlementId: result.entitlement.id,
+      reason: result.deduplicated
+        ? "Readback confirms captured payment already granted; replay deduplicated"
+        : "Readback confirms captured exact payment; entitlement granted",
+    };
+  }
+
   public async processDisputeOrChargeback(params: {
     workspaceId: string;
     orderId: string;
     disputeRef: string;
     disputeAmountCents: number;
     now?: Date;
-  }): Promise<{ deduplicated: boolean }> {
+  }): Promise<{ deduplicated: boolean; entitlementRevoked: boolean }> {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
-    if (!params.disputeRef.trim() || !Number.isInteger(params.disputeAmountCents) || params.disputeAmountCents < 0) {
-      throw new ValidationError("disputeRef and non-negative integer disputeAmountCents are required");
+    if (!params.disputeRef.trim() || !Number.isInteger(params.disputeAmountCents) || params.disputeAmountCents <= 0) {
+      throw new ValidationError("disputeRef and positive integer disputeAmountCents are required");
     }
+    // Order-scoped ledger ref: enables per-order cumulative accounting and
+    // keeps the (workspace, category, external_ref) unique replay guard.
+    const ledgerRef = `${params.orderId}:${params.disputeRef}`;
     return this.db.withTransaction(async (tx) => {
-      const orderRes = await tx.query<{ id: string; amount_cents: number | string }>(
-        "SELECT id, amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
+      const orderRes = await tx.query<{ id: string; amount_cents: number | string; status: string }>(
+        `SELECT id, amount_cents, status FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
         [params.orderId, params.workspaceId],
       );
-      if (orderRes.rows.length === 0) {
+      const order = orderRes.rows[0];
+      if (!order) {
         throw new NotFoundError("Order not found in workspace");
       }
-      if (params.disputeAmountCents > Number(orderRes.rows[0]?.amount_cents ?? 0)) {
+      if (params.disputeAmountCents > Number(order.amount_cents)) {
         throw new ConflictError("Dispute amount exceeds order amount; blocked");
       }
       // C-006: replay of the same dispute ref never duplicates ledger rows.
       const existing = await tx.query<{ id: string }>(
         `SELECT id FROM financial_transactions
-         WHERE workspace_id = $1 AND category = 'chargeback' AND external_ref = $2 LIMIT 1`,
-        [params.workspaceId, params.disputeRef],
+         WHERE workspace_id = $1 AND category = 'chargeback' AND external_ref IN ($2, $3) LIMIT 1`,
+        [params.workspaceId, ledgerRef, params.disputeRef],
       );
       if (existing.rows.length > 0) {
-        return { deduplicated: true };
+        return { deduplicated: true, entitlementRevoked: true };
+      }
+      // A dispute can only claw back a captured payment.
+      if (order.status !== "payment_verified" && order.status !== "fulfilled") {
+        throw new ConflictError(
+          `Cannot dispute order in status "${order.status}" (no captured payment to claw back)`,
+        );
       }
 
       await tx.query(
@@ -488,7 +684,7 @@ export class CommerceAndFinancialLedger {
       await tx.query(
         `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
          VALUES ($1, $2, NULL, 'chargeback', $3, 'USD', $4, $5, $6)`,
-        [randomUUID(), params.workspaceId, params.disputeAmountCents, params.disputeRef, true, nowIso],
+        [randomUUID(), params.workspaceId, params.disputeAmountCents, ledgerRef, true, nowIso],
       );
       await this.outbox.enqueue(
         {
@@ -500,68 +696,120 @@ export class CommerceAndFinancialLedger {
         },
         tx,
       );
-      return { deduplicated: false };
+      return { deduplicated: false, entitlementRevoked: true };
     });
   }
 
+  /**
+   * Records ONE incremental refund. Partial refunds keep the entitlement
+   * active; entitlement is revoked (and the order marked refunded) only
+   * when cumulative refunds reach the full order amount. Cumulative
+   * refunds can never exceed the captured amount.
+   */
   public async processRefund(params: {
     workspaceId: string;
     orderId: string;
     refundRef: string;
     refundAmountCents: number;
     now?: Date;
-  }): Promise<{ deduplicated: boolean }> {
+  }): Promise<{
+    deduplicated: boolean;
+    entitlementRevoked: boolean;
+    partial: boolean;
+    cumulativeRefundedCents: number;
+  }> {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
 
-    if (!params.refundRef.trim() || !Number.isInteger(params.refundAmountCents) || params.refundAmountCents < 0) {
-      throw new ValidationError("refundRef and non-negative integer refundAmountCents are required");
+    if (!params.refundRef.trim() || !Number.isInteger(params.refundAmountCents) || params.refundAmountCents <= 0) {
+      throw new ValidationError("refundRef and positive integer refundAmountCents are required");
     }
+    const ledgerRef = `${params.orderId}:${params.refundRef}`;
     return this.db.withTransaction(async (tx) => {
-      const orderRes = await tx.query<{ id: string; amount_cents: number | string }>(
-        "SELECT id, amount_cents FROM orders WHERE id = $1 AND workspace_id = $2",
+      const orderRes = await tx.query<{ id: string; amount_cents: number | string; status: string }>(
+        `SELECT id, amount_cents, status FROM orders WHERE id = $1 AND workspace_id = $2${this.db.engine === "postgres" ? " FOR UPDATE" : ""}`,
         [params.orderId, params.workspaceId],
       );
-      if (orderRes.rows.length === 0) {
+      const order = orderRes.rows[0];
+      if (!order) {
         throw new NotFoundError("Order not found in workspace");
       }
-      if (params.refundAmountCents > Number(orderRes.rows[0]?.amount_cents ?? 0)) {
+      const orderAmountCents = Number(order.amount_cents);
+      if (params.refundAmountCents > orderAmountCents) {
         throw new ConflictError("Refund amount exceeds order amount; blocked");
       }
+      const priorRes = await tx.query<{ total: number | string | null }>(
+        `SELECT COALESCE(SUM(amount_cents), 0) AS total FROM financial_transactions
+         WHERE workspace_id = $1 AND category = 'refund'
+           AND substr(external_ref, 1, $2) = $3`,
+        [params.workspaceId, params.orderId.length + 1, `${params.orderId}:`],
+      );
+      const priorRefundedCents = Number(priorRes.rows[0]?.total ?? 0);
       // C-006: replay of the same refund ref never duplicates ledger rows.
       const existing = await tx.query<{ id: string }>(
         `SELECT id FROM financial_transactions
-         WHERE workspace_id = $1 AND category = 'refund' AND external_ref = $2 LIMIT 1`,
-        [params.workspaceId, params.refundRef],
+         WHERE workspace_id = $1 AND category = 'refund' AND external_ref IN ($2, $3) LIMIT 1`,
+        [params.workspaceId, ledgerRef, params.refundRef],
       );
       if (existing.rows.length > 0) {
-        return { deduplicated: true };
+        return {
+          deduplicated: true,
+          entitlementRevoked: priorRefundedCents >= orderAmountCents,
+          partial: priorRefundedCents < orderAmountCents,
+          cumulativeRefundedCents: priorRefundedCents,
+        };
       }
+      // A refund can only return a captured payment.
+      if (order.status !== "payment_verified" && order.status !== "fulfilled") {
+        throw new ConflictError(
+          `Cannot refund order in status "${order.status}" (no captured payment to refund)`,
+        );
+      }
+      const cumulativeRefundedCents = priorRefundedCents + params.refundAmountCents;
+      if (cumulativeRefundedCents > orderAmountCents) {
+        throw new ConflictError(
+          `Cumulative refunds (${cumulativeRefundedCents}¢) exceed order amount (${orderAmountCents}¢); blocked`,
+        );
+      }
+      const fullRefund = cumulativeRefundedCents >= orderAmountCents;
 
-      await tx.query(
-        "UPDATE orders SET status = 'refunded', updated_at = $1 WHERE id = $2 AND workspace_id = $3",
-        [nowIso, params.orderId, params.workspaceId],
-      );
-      await tx.query(
-        "UPDATE entitlements SET status = 'revoked', updated_at = $1 WHERE order_id = $2 AND workspace_id = $3",
-        [nowIso, params.orderId, params.workspaceId],
-      );
       await tx.query(
         `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
          VALUES ($1, $2, NULL, 'refund', $3, 'USD', $4, $5, $6)`,
-        [randomUUID(), params.workspaceId, params.refundAmountCents, params.refundRef, true, nowIso],
+        [randomUUID(), params.workspaceId, params.refundAmountCents, ledgerRef, true, nowIso],
       );
+      if (fullRefund) {
+        await tx.query(
+          "UPDATE orders SET status = 'refunded', updated_at = $1 WHERE id = $2 AND workspace_id = $3",
+          [nowIso, params.orderId, params.workspaceId],
+        );
+        await tx.query(
+          "UPDATE entitlements SET status = 'revoked', updated_at = $1 WHERE order_id = $2 AND workspace_id = $3",
+          [nowIso, params.orderId, params.workspaceId],
+        );
+      }
       await this.outbox.enqueue(
         {
           eventId: `payment.refunded:${params.refundRef}`,
           workspaceId: params.workspaceId,
           eventType: "payment.refunded",
-          payload: { orderId: params.orderId, refundAmountCents: params.refundAmountCents },
+          payload: {
+            orderId: params.orderId,
+            refundAmountCents: params.refundAmountCents,
+            cumulativeRefundedCents,
+            partial: !fullRefund,
+            entitlementRevoked: fullRefund,
+          },
           now,
         },
         tx,
       );
-      return { deduplicated: false };
+      return {
+        deduplicated: false,
+        entitlementRevoked: fullRefund,
+        partial: !fullRefund,
+        cumulativeRefundedCents,
+      };
     });
   }
 

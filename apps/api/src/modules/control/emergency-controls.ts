@@ -61,6 +61,39 @@ export class EmergencyControlsService {
     return Boolean(res.rows[0]?.halted);
   }
 
+  /**
+   * Canonical halt scopes for any execution path (P0-10): direct API job
+   * submission, scheduler enqueue, and background worker execution must all
+   * honour the same controls. Mobile clients reach these same API paths, so
+   * enforcement here is the API-side guarantee; native Android halt UX is
+   * tracked separately (PR #35) and is not duplicated here.
+   */
+  public static executionHaltChecks(
+    workspaceId: string,
+    options: { paid?: boolean; externalComms?: boolean } = {},
+  ): Array<{ scopeType: EmergencyControlScope; scopeId: string }> {
+    const checks: Array<{ scopeType: EmergencyControlScope; scopeId: string }> = [
+      { scopeType: "global_autonomous_missions", scopeId: "global" },
+      { scopeType: "workspace", scopeId: workspaceId },
+    ];
+    if (options.paid) {
+      checks.push({ scopeType: "global_paid_execution", scopeId: "global" });
+    }
+    if (options.externalComms) {
+      checks.push({ scopeType: "global_external_comms", scopeId: "global" });
+    }
+    return checks;
+  }
+
+  public async assertExecutionNotHalted(
+    workspaceId: string,
+    options: { paid?: boolean; externalComms?: boolean } = {},
+  ): Promise<void> {
+    await this.assertNotHalted(
+      EmergencyControlsService.executionHaltChecks(workspaceId, options),
+    );
+  }
+
   public async assertNotHalted(
     checks: ReadonlyArray<{ scopeType: EmergencyControlScope; scopeId: string }>,
   ): Promise<void> {

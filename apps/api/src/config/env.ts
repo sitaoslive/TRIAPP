@@ -64,6 +64,7 @@ export const EnvSchema = z
     DATABASE_HEALTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000),
     SUPABASE_URL: SafeProviderUrlSchema,
     SUPABASE_ANON_KEY: OptionalNonEmptyStringSchema,
+    CREATIVE_STUDIO_STORE_PATH: OptionalNonEmptyStringSchema,
     TRINITY_PREPAID_ONLY: BooleanEnvSchema.default(true),
     TRINITY_MAX_DAILY_BUDGET_CENTS: z.coerce.number().int().min(1).max(500).default(500),
     TRINITY_AUTH_TOKEN_SECRET: OptionalNonEmptyStringSchema,

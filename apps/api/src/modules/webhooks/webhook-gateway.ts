@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
-import { AuthorizationError, ValidationError } from "../../errors/app-error.js";
+import { AuthorizationError, ConflictError, ValidationError } from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 
 export interface WebhookIngestInput {
@@ -72,8 +72,18 @@ export class WebhookGateway {
   }
 
   public async ingest(input: WebhookIngestInput): Promise<WebhookIngestResult> {
-    if (!input.provider.trim() || !input.externalEventId.trim()) {
-      throw new ValidationError("provider and externalEventId are required");
+    if (!input.provider.trim() || !input.externalEventId.trim() || !input.workspaceId.trim()) {
+      throw new ValidationError("provider, externalEventId and workspaceId are required");
+    }
+    if (!Number.isInteger(input.timestampSeconds) || input.timestampSeconds <= 0) {
+      throw new ValidationError("timestampSeconds must be a positive integer epoch");
+    }
+    if (input.maxSkewSeconds !== undefined &&
+        (!Number.isFinite(input.maxSkewSeconds) || input.maxSkewSeconds < 0 || input.maxSkewSeconds > 3600)) {
+      throw new ValidationError("maxSkewSeconds must be between 0 and 3600");
+    }
+    if (!/^[0-9a-fA-F]+$/.test(input.signatureHex.trim())) {
+      throw new AuthorizationError("Webhook signature is not hex; rejected", "AUTHORIZATION_DENIED");
     }
     // C-007: secret comes from server config, never from the caller.
     const serverSecret = this.providerSecrets[input.provider.trim().toLowerCase()];
@@ -111,7 +121,7 @@ export class WebhookGateway {
       signingSecret,
     );
     const expectedBuf = Buffer.from(expectedHex, "utf8");
-    const providedBuf = Buffer.from(input.signatureHex.trim(), "utf8");
+    const providedBuf = Buffer.from(input.signatureHex.trim().toLowerCase(), "utf8");
     const valid =
       expectedBuf.length === providedBuf.length && timingSafeEqual(expectedBuf, providedBuf);
 
@@ -124,24 +134,40 @@ export class WebhookGateway {
 
     const payloadSha256 = createHash("sha256").update(input.rawPayload).digest("hex");
 
-    const existing = await this.db.query<{ id: string; payload_sha256: string }>(
-      `SELECT id, payload_sha256 FROM webhook_receipts WHERE provider = $1 AND external_event_id = $2`,
-      [input.provider.trim(), input.externalEventId.trim()],
-    );
-    if (existing.rows[0]) {
+    const findExisting = async (): Promise<WebhookIngestResult | null> => {
+      const existing = await this.db.query<{
+        id: string; payload_sha256: string; workspace_id: string;
+      }>(
+        `SELECT id, payload_sha256, workspace_id FROM webhook_receipts WHERE provider = $1 AND external_event_id = $2`,
+        [input.provider.trim(), input.externalEventId.trim()],
+      );
+      const row = existing.rows[0];
+      if (!row) return null;
+      // Same event id carrying a DIFFERENT payload or workspace is not a
+      // benign replay — it is a forgery/confusion attempt. Reject loudly
+      // instead of silently acknowledging it as a duplicate.
+      if (row.payload_sha256 !== payloadSha256 || row.workspace_id !== input.workspaceId) {
+        throw new ConflictError(
+          "Webhook event id already recorded with a different payload or workspace; rejected",
+          "IDEMPOTENCY_CONFLICT",
+        );
+      }
       return {
-        receiptId: existing.rows[0].id,
+        receiptId: row.id,
         provider: input.provider.trim(),
         externalEventId: input.externalEventId.trim(),
         status: "duplicate",
-        payloadSha256: existing.rows[0].payload_sha256,
+        payloadSha256: row.payload_sha256,
       };
-    }
+    };
+    const duplicate = await findExisting();
+    if (duplicate) return duplicate;
 
     const receiptId = randomUUID();
     const nowIso = now.toISOString();
 
-    await this.db.withTransaction(async (tx) => {
+    try {
+      await this.db.withTransaction(async (tx) => {
       await tx.query(
         `INSERT INTO webhook_receipts
           (id, provider, external_event_id, workspace_id, signature_verified, payload_sha256, status, received_at)
@@ -171,7 +197,25 @@ export class WebhookGateway {
         },
         tx,
       );
-    });
+      });
+    } catch (err) {
+      // Concurrent duplicate delivery: the unique (provider,
+      // external_event_id) guard fired. Resolve as duplicate (or payload
+      // conflict) instead of surfacing a raw DB error / double-processing.
+      // DB layers wrap errors (e.g. "SQLite query failed"); walk the cause
+      // chain for the underlying constraint message.
+      const messages: string[] = [];
+      let cursor: unknown = err;
+      while (cursor instanceof Error) {
+        messages.push(cursor.message);
+        cursor = cursor.cause;
+      }
+      if (/unique|duplicate key/i.test(messages.join(" | "))) {
+        const raced = await findExisting();
+        if (raced) return raced;
+      }
+      throw err;
+    }
 
     return {
       receiptId,

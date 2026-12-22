@@ -1962,12 +1962,42 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           workspaceId: RQ_WS, projectId: z.string().min(1),
           files: z.array(z.object({
             role: z.enum(["interior_pdf", "cover_pdf", "ebook_epub"]),
-            sha256: z.string().min(1), filename: z.string().min(1),
-          }).strict()).min(1),
+            // Optional claimed hash, verified against the decoded bytes.
+            sha256: z.string().min(1).optional(), filename: z.string().min(1),
+            // P0-08: actual file bytes (base64) are required; a hash-only
+            // metadata claim is rejected below, never packaged.
+            contentBase64: z.string().min(1).max(24_000_000).optional(),
+          }).strict()).min(1).max(3),
           approvalId: RQ_APPROVAL, actorKind: RQ_ACTOR,
-        }).strict(), await readJsonBody(ctx.req));
+        }).strict(),
+        // Route-scoped cap: base64 interior+cover PDFs exceed the global
+        // 1 MiB JSON limit (same precedent as showroom photo uploads).
+        await readJsonBody(ctx.req, 32 * 1024 * 1024));
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "admin");
         revenueEngine.kdp.getProject(body.workspaceId, body.projectId);
+        // Decode + validate bytes BEFORE the approval gate so a
+        // metadata-only/malformed request fails closed without consuming
+        // an approval.
+        const files = body.files.map((file) => {
+          if (!file.contentBase64) {
+            throw new ValidationError(
+              `${file.role} "${file.filename}": metadata-only package claim rejected — ` +
+                "contentBase64 with the actual file bytes is required for verification",
+            );
+          }
+          const compact = file.contentBase64.replace(/\s+/g, "");
+          const padded = compact.padEnd(Math.ceil(compact.length / 4) * 4, "=");
+          const bytes = Buffer.from(padded, "base64");
+          if (bytes.byteLength === 0 || bytes.toString("base64") !== padded) {
+            throw new ValidationError(
+              `${file.role} "${file.filename}": contentBase64 is not valid base64`,
+            );
+          }
+          return {
+            role: file.role, filename: file.filename, bytes,
+            ...(file.sha256 ? { sha256: file.sha256 } : {}),
+          };
+        });
         const authorization = await rqGate({
           workspaceId: body.workspaceId, actorUserId: principal.userId,
           ...(body.approvalId ? { approvalId: body.approvalId } : {}),
@@ -1976,7 +2006,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         });
         sendJson(ctx.res, 201, {
           package: revenueEngine.kdp.generatePublishingPackage({
-            workspaceId: body.workspaceId, projectId: body.projectId, files: body.files,
+            workspaceId: body.workspaceId, projectId: body.projectId, files,
           }),
           authorization,
           note: "Manual-required package only; nothing is published by this endpoint.",

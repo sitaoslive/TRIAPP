@@ -45,6 +45,25 @@ export interface ReserveBudgetInput {
 }
 
 export const DEFAULT_GLOBAL_DAILY_CAP_CENTS = 500; // USD $5.00/day aggregate prepaid ceiling across ALL workspaces
+// P0-06: there is deliberately NO auto-top-up path in this module. Recording
+// a verified prepaid balance never moves money; insufficient balance blocks.
+
+/**
+ * A provider-call outcome is ambiguous when the call may have executed (and
+ * may have cost money) but no definite result was observed: timeouts,
+ * network failures, 5xx, or errors explicitly flagged ambiguous. Ambiguous
+ * outcomes must keep their budget hold for reconciliation — never release
+ * (would under-count spend) and never blind-retry (could double-spend).
+ */
+export function isAmbiguousProviderOutcome(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { ambiguous?: unknown; name?: unknown; details?: Record<string, unknown> };
+  if (e.ambiguous === true || e.details?.ambiguous === true) return true;
+  if (e.name === "TimeoutError" || e.name === "AbortError") return true;
+  const httpStatus = e.details?.httpStatus;
+  if (typeof httpStatus === "number" && httpStatus >= 500) return true;
+  return err instanceof Error && /network failure|timed? ?out|outcome unknown|ambiguous/i.test(err.message);
+}
 
 export class FinancialGovernor {
   private readonly db: DatabaseClient;
@@ -210,6 +229,12 @@ export class FinancialGovernor {
   }
 
   public async reserveBudget(input: ReserveBudgetInput): Promise<BudgetReservation> {
+    return (await this.reserveBudgetInternal(input)).reservation;
+  }
+
+  private async reserveBudgetInternal(
+    input: ReserveBudgetInput,
+  ): Promise<{ reservation: BudgetReservation; replayed: boolean }> {
     if (
       input.estimatedCostCents === null ||
       input.estimatedCostCents === undefined ||
@@ -272,7 +297,7 @@ export class FinancialGovernor {
       const existing = existingRes.rows[0];
       if (existing) {
         if (
-          existing.provider !== input.provider ||
+          existing.provider.trim().toLowerCase() !== input.provider.trim().toLowerCase() ||
           Number(existing.reserved_cents) !== estimatedCostCents
         ) {
           throw new ConflictError(
@@ -280,7 +305,7 @@ export class FinancialGovernor {
             "IDEMPOTENCY_CONFLICT",
           );
         }
-        return BudgetReservationSchema.parse({
+        return { replayed: true, reservation: BudgetReservationSchema.parse({
           id: existing.id,
           workspaceId: existing.workspace_id,
           idempotencyKey: existing.idempotency_key,
@@ -290,7 +315,7 @@ export class FinancialGovernor {
           status: existing.status,
           createdAt: existing.created_at,
           updatedAt: existing.updated_at,
-        });
+        }) };
       }
 
       // C-008: approvals actually gate execution. Mandatory above the
@@ -418,20 +443,23 @@ export class FinancialGovernor {
       // is required (B-006/C-007).
       let walletVerified = false;
       let walletEvidenceFound = false;
+      let walletBalanceCents: number | null = null;
+      let walletVerifiedAtIso: string | null = null;
       try {
         const walletRes = await tx.query<{
           balance_cents: number | string;
+          verified_at: string;
           expires_at: string;
         }>(
-          `SELECT balance_cents, expires_at FROM prepaid_wallets WHERE provider = $1`,
+          `SELECT balance_cents, verified_at, expires_at FROM prepaid_wallets WHERE provider = $1`,
           [providerKey],
         );
         const walletRow = walletRes.rows[0];
         if (walletRow) {
           walletEvidenceFound = true;
-          walletVerified =
-            Date.parse(walletRow.expires_at) > now.getTime() &&
-            Number(walletRow.balance_cents) >= estimatedCostCents;
+          walletBalanceCents = Number(walletRow.balance_cents);
+          walletVerifiedAtIso = walletRow.verified_at;
+          walletVerified = Date.parse(walletRow.expires_at) > now.getTime();
         }
       } catch {
         // Table absent on an unmigrated DB: no evidence, fail closed below
@@ -442,9 +470,9 @@ export class FinancialGovernor {
         const walletEntry = this.verifiedPrepaidWallets.get(providerKey);
         if (walletEntry !== undefined) {
           walletEvidenceFound = true;
-          walletVerified =
-            now.getTime() <= walletEntry.expiresAtMs &&
-            walletEntry.balanceCents >= estimatedCostCents;
+          walletBalanceCents = walletEntry.balanceCents;
+          walletVerifiedAtIso = new Date(walletEntry.verifiedAtMs).toISOString();
+          walletVerified = now.getTime() <= walletEntry.expiresAtMs;
         }
       }
       if (
@@ -453,6 +481,22 @@ export class FinancialGovernor {
         process.env.NODE_ENV === "test"
       ) {
         walletVerified = input.prepaidWalletVerified;
+      }
+      if (mustBePrepaid && walletEvidenceFound && walletVerified &&
+          walletBalanceCents !== null && walletVerifiedAtIso !== null) {
+        // P0-06: the verified balance is a snapshot. Holds/commits placed
+        // since verification draw against it in aggregate — checking each
+        // reservation against the full balance alone would let concurrent
+        // holds collectively exceed the prepaid wallet (no auto-top-up).
+        const drawnRes = await tx.query<{ total: number | string | null }>(
+          `SELECT COALESCE(SUM(CASE WHEN status = 'committed' THEN settled_cents ELSE reserved_cents END), 0) AS total
+           FROM budget_reservations
+           WHERE lower(provider) = $1 AND status IN ('held', 'committed')
+             AND created_at >= $2`,
+          [providerKey, walletVerifiedAtIso],
+        );
+        const drawnCents = Number(drawnRes.rows[0]?.total ?? 0);
+        walletVerified = drawnCents + estimatedCostCents <= walletBalanceCents;
       }
       if (mustBePrepaid && !walletVerified) {
         throw new BudgetPolicyError(
@@ -544,7 +588,7 @@ export class FinancialGovernor {
         ],
       );
 
-      return BudgetReservationSchema.parse({
+      return { replayed: false, reservation: BudgetReservationSchema.parse({
         id,
         workspaceId: input.workspaceId,
         idempotencyKey: input.idempotencyKey,
@@ -554,7 +598,7 @@ export class FinancialGovernor {
         status: "held",
         createdAt: nowIso,
         updatedAt: nowIso,
-      });
+      }) };
     });
   }
 
@@ -569,16 +613,21 @@ export class FinancialGovernor {
     const now = new Date().toISOString();
 
     return this.db.withTransaction(async (tx) => {
+      if (this.db.engine === "postgres") {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["budget-reservation:global"]);
+      }
       const found = await tx.query<{
         id: string;
         workspace_id: string;
         idempotency_key: string;
         provider: string;
         reserved_cents: number | string;
+        settled_cents: number | string | null;
         status: string;
         created_at: string;
+        updated_at: string;
       }>(
-        `SELECT id, workspace_id, idempotency_key, provider, reserved_cents, status, created_at
+        `SELECT id, workspace_id, idempotency_key, provider, reserved_cents, settled_cents, status, created_at, updated_at
          FROM budget_reservations WHERE id = $1 AND workspace_id = $2`,
         [reservationId, workspaceId],
       );
@@ -586,6 +635,24 @@ export class FinancialGovernor {
       const row = found.rows[0];
       if (!row) {
         throw new NotFoundError("Budget reservation not found");
+      }
+      // Idempotent commit replay (e.g. commit response was lost): the same
+      // settlement returns the recorded result; a different amount is a
+      // conflict requiring reconciliation, never a silent overwrite.
+      if (row.status === "committed") {
+        if (Number(row.settled_cents) === actualCostCents) {
+          return BudgetReservationSchema.parse({
+            id: row.id, workspaceId: row.workspace_id,
+            idempotencyKey: row.idempotency_key, provider: row.provider,
+            reservedCents: Number(row.reserved_cents),
+            settledCents: Number(row.settled_cents), status: "committed",
+            createdAt: row.created_at, updatedAt: row.updated_at,
+          });
+        }
+        throw new ConflictError(
+          `Reservation already committed at ${Number(row.settled_cents)} cents; cannot re-commit at ${actualCostCents} cents`,
+          "IDEMPOTENCY_CONFLICT",
+        );
       }
       if (row.status !== "held") {
         throw new ConflictError(`Cannot commit reservation in status "${row.status}"`);
@@ -652,12 +719,15 @@ export class FinancialGovernor {
         }
       }
 
-      await tx.query(
+      const committed = await tx.query(
         `UPDATE budget_reservations
          SET status = 'committed', settled_cents = $1, updated_at = $2
          WHERE id = $3 AND workspace_id = $4 AND status = 'held'`,
         [actualCostCents, now, reservationId, workspaceId],
       );
+      if (committed.rowCount === 0) {
+        throw new ConflictError("Reservation state changed concurrently; settlement requires reconciliation");
+      }
 
       return BudgetReservationSchema.parse({
         id: row.id,
@@ -698,16 +768,28 @@ export class FinancialGovernor {
       if (!row) {
         throw new NotFoundError("Budget reservation not found");
       }
+      // Idempotent release replay returns the recorded release.
+      if (row.status === "released") {
+        return BudgetReservationSchema.parse({
+          id: row.id, workspaceId: row.workspace_id,
+          idempotencyKey: row.idempotency_key, provider: row.provider,
+          reservedCents: Number(row.reserved_cents), settledCents: 0,
+          status: "released", createdAt: row.created_at, updatedAt: now,
+        });
+      }
       if (row.status !== "held") {
         throw new ConflictError(`Cannot release reservation in status "${row.status}"`);
       }
 
-      await tx.query(
+      const released = await tx.query(
         `UPDATE budget_reservations
          SET status = 'released', settled_cents = 0, updated_at = $1
-         WHERE id = $2 AND workspace_id = $3`,
+         WHERE id = $2 AND workspace_id = $3 AND status = 'held'`,
         [now, reservationId, workspaceId],
       );
+      if (released.rowCount === 0) {
+        throw new ConflictError("Reservation state changed concurrently; release requires reconciliation");
+      }
 
       return BudgetReservationSchema.parse({
         id: row.id,
@@ -721,6 +803,49 @@ export class FinancialGovernor {
         updatedAt: now,
       });
     });
+  }
+
+  /**
+   * P0-06 reserve-before-call execution: the ONLY sanctioned shape for a
+   * consequential paid provider call.
+   *  - Unknown/over-cap cost blocks in reserveBudget; `call` never runs.
+   *  - An idempotency-key replay never re-runs `call` (the prior attempt
+   *    may already have spent); it conflicts and requires reconciliation.
+   *  - Success commits the actual cost (partial cost releases the unused
+   *    remainder implicitly: only settled_cents counts against caps).
+   *  - Definite failure releases the hold. Ambiguous failure (timeout /
+   *    network / 5xx / flagged) KEEPS the hold for reconciliation and is
+   *    never blind-retried here.
+   *  - Actual cost above the reservation cannot commit; the hold is kept
+   *    and the overage surfaces as an explicit BudgetPolicyError.
+   */
+  public async executeWithBudgetReservation<T>(
+    input: ReserveBudgetInput,
+    call: (reservation: BudgetReservation) => Promise<T>,
+    actualCostCents: number | ((result: T) => number),
+    options: { isAmbiguousError?: (err: unknown) => boolean } = {},
+  ): Promise<{ result: T; reservation: BudgetReservation }> {
+    const { reservation, replayed } = await this.reserveBudgetInternal(input);
+    if (replayed) {
+      throw new ConflictError(
+        `Idempotency key "${input.idempotencyKey}" already has a reservation in status "${reservation.status}"; provider call not re-run — reconcile the prior attempt first`,
+        "IDEMPOTENCY_CONFLICT",
+      );
+    }
+    let result: T;
+    try {
+      result = await call(reservation);
+    } catch (err) {
+      const ambiguous = (options.isAmbiguousError ?? isAmbiguousProviderOutcome)(err);
+      if (!ambiguous) {
+        await this.releaseReservation(input.workspaceId, reservation.id).catch(() => undefined);
+      }
+      // Ambiguous: hold intentionally retained for reconciliation/recovery.
+      throw err;
+    }
+    const actual = typeof actualCostCents === "function" ? actualCostCents(result) : actualCostCents;
+    const committed = await this.commitReservation(input.workspaceId, reservation.id, actual);
+    return { result, reservation: committed };
   }
 
   /**

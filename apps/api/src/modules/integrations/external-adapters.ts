@@ -208,26 +208,63 @@ export class StripeHttpAdapter {
         503,
       );
     }
-    const parts = Object.fromEntries(
-      signatureHeader.split(",").map((kv) => {
-        const [k, v] = kv.trim().split("=");
-        return [k ?? "", v ?? ""];
-      }),
-    );
-    const timestamp = Number(parts.t);
-    const v1 = parts.v1;
-    if (!Number.isFinite(timestamp) || !v1) {
+    // Parse strictly: exactly one integer `t`, one or more `v1`
+    // signatures (Stripe sends several during secret rotation; any one
+    // matching is valid). Unknown schemes (e.g. v0) are ignored, but
+    // structurally malformed segments reject the whole header.
+    let timestampRaw: string | undefined;
+    const v1Signatures: string[] = [];
+    for (const segment of signatureHeader.split(",")) {
+      const eq = segment.indexOf("=");
+      const key = eq > 0 ? segment.slice(0, eq).trim() : "";
+      const value = eq > 0 ? segment.slice(eq + 1).trim() : "";
+      if (!key || !value) {
+        throw new AuthorizationError("Malformed Stripe-Signature header");
+      }
+      if (key === "t") {
+        if (timestampRaw !== undefined) {
+          throw new AuthorizationError("Malformed Stripe-Signature header");
+        }
+        timestampRaw = value;
+      } else if (key === "v1") {
+        v1Signatures.push(value);
+      }
+    }
+    if (
+      timestampRaw === undefined ||
+      v1Signatures.length === 0 ||
+      !/^\d+$/.test(timestampRaw)
+    ) {
+      throw new AuthorizationError("Malformed Stripe-Signature header");
+    }
+    const timestamp = Number(timestampRaw);
+    if (
+      !Number.isSafeInteger(timestamp) ||
+      !Number.isFinite(nowEpochSec) ||
+      !Number.isFinite(toleranceSeconds) ||
+      toleranceSeconds < 0
+    ) {
       throw new AuthorizationError("Malformed Stripe-Signature header");
     }
     if (Math.abs(nowEpochSec - timestamp) > toleranceSeconds) {
       throw new AuthorizationError("Stripe webhook timestamp outside replay tolerance window");
     }
+    // Signed payload uses the timestamp exactly as received in the header.
     const expected = createHmac("sha256", this.webhookSecret)
-      .update(`${timestamp}.${rawBody}`)
-      .digest("hex");
-    const a = Buffer.from(expected, "hex");
-    const b = Buffer.from(v1, "hex");
-    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      .update(`${timestampRaw}.${rawBody}`)
+      .digest();
+    // Timing-safe comparison against every well-formed v1 candidate;
+    // accept if any matches. Malformed (non-hex / wrong-length)
+    // candidates never match.
+    let matched = false;
+    for (const candidate of v1Signatures) {
+      if (/^[0-9a-fA-F]{64}$/.test(candidate)) {
+        if (timingSafeEqual(expected, Buffer.from(candidate, "hex"))) {
+          matched = true;
+        }
+      }
+    }
+    if (!matched) {
       throw new AuthorizationError("Invalid Stripe webhook HMAC signature");
     }
     return true;

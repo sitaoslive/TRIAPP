@@ -160,6 +160,42 @@ describe("External Provider HTTP Adapters — GHL v2, Stripe, ElevenLabs, Apify 
     expect(() =>
       stripe.verifyWebhookSignature(rawWebhook, `t=${nowSec},v1=${"0".repeat(64)}`, 300, nowSec),
     ).toThrow(/signature/i);
+    // Secret rotation: multiple v1 signatures, any one matching is valid
+    // (in either position); none matching still rejects.
+    const wrongSig = "0".repeat(64);
+    expect(stripe.verifyWebhookSignature(
+      rawWebhook, `t=${nowSec},v1=${wrongSig},v1=${validSig}`, 300, nowSec,
+    )).toBe(true);
+    expect(stripe.verifyWebhookSignature(
+      rawWebhook, `t=${nowSec},v1=${validSig},v1=${wrongSig}`, 300, nowSec,
+    )).toBe(true);
+    expect(() => stripe.verifyWebhookSignature(
+      rawWebhook, `t=${nowSec},v1=${wrongSig},v1=${"1".repeat(64)}`, 300, nowSec,
+    )).toThrow(/signature/i);
+    // Malformed headers reject: non-integer/duplicate/missing timestamp,
+    // missing or malformed v1, structurally broken segments.
+    for (const header of [
+      "",
+      `v1=${validSig}`,
+      `t=${nowSec}`,
+      `t=${nowSec}.5,v1=${validSig}`,
+      `t=1e9,v1=${validSig}`,
+      `t=-${nowSec},v1=${validSig}`,
+      `t=abc,v1=${validSig}`,
+      `t=,v1=${validSig}`,
+      `t=${nowSec},t=${nowSec},v1=${validSig}`,
+      `t=${nowSec},v1=not-hex`,
+      `t=${nowSec},v1=${validSig.slice(0, 63)}`,
+      `t=${nowSec},v1=${validSig}zz`,
+      `t=${nowSec},garbage,v1=${validSig}`,
+      `t=${nowSec},v1=`,
+      `t=${nowSec},v0=${validSig}`,
+    ]) {
+      expect(
+        () => stripe.verifyWebhookSignature(rawWebhook, header, 300, nowSec),
+        header,
+      ).toThrow(/malformed|signature/i);
+    }
 
     const eleven = new ElevenLabsHttpAdapter({
       baseUrl,

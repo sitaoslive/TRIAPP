@@ -1,7 +1,13 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CreativeStudioPipeline } from "../src/modules/cinema/creative-studio.js";
+import { QA_DIMENSIONS } from "../src/modules/cinema/creative-qa.js";
+import { InMemoryCreativeProjectStore } from "../src/modules/cinema/creative-store.js";
+import {
+  CreativeStudioPipeline,
+  type CreativeProject,
+} from "../src/modules/cinema/creative-studio.js";
 import { ProfitEngine } from "../src/modules/revenue/profit-engine.js";
 import { CustomerJourneyEngine } from "../src/modules/revenue/customer-journey.js";
 
@@ -10,9 +16,44 @@ import { CustomerJourneyEngine } from "../src/modules/revenue/customer-journey.j
  * file; production pipelines block explicitly without configured providers.
  */
 const RIGHTS = "a".repeat(64);
+const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+// On-brand Trinity usage + provenance so the §10.2 rubric QA can pass.
+const PROVENANCE = ["brief://launch", "licence://stock-123"];
+const BRAND_USAGE = {
+  colorsUsed: ["#000000", "#FF6A00", "#F4F3EF"],
+  fontsUsed: ["Archivo", "Inter"],
+};
+
+function fullScores(total: number): Record<string, number> {
+  const scores: Record<string, number> = {};
+  for (const dimension of QA_DIMENSIONS) scores[dimension.id] = dimension.weight;
+  scores.art_direction = 15 - (100 - total);
+  return scores;
+}
+
+function fullEvidence(): Record<string, string> {
+  const evidence: Record<string, string> = {};
+  for (const dimension of QA_DIMENSIONS) evidence[dimension.id] = `evidence://${dimension.id}`;
+  return evidence;
+}
+
+/** Independent §10.2 rubric argument (evaluator != producer). */
+function independentRubric() {
+  return {
+    evaluatorId: "sentinel-evaluator",
+    evaluatorVersion: "sentinel-qa-v1",
+    confidence: 0.9,
+    scores: fullScores(94),
+    evidence: fullEvidence(),
+  };
+}
 
 function fakeProviders() {
+  const renderBytes = Buffer.from("render-bytes");
   return {
+    // Explicit test double: production default fails closed without a
+    // durable store (P0-07), so tests inject the in-memory store.
+    store: new InMemoryCreativeProjectStore<CreativeProject>(),
     imageProvider: {
       isConfigured: () => true,
       generateImage: async () => ({
@@ -27,6 +68,12 @@ function fakeProviders() {
         provider: "ltx_direct" as const, model: "ltx-video-pro",
         providerJobRef: "vid_job_1", status: "queued" as const,
       }),
+      // Completion is byte-verified: poll returns the actual output bytes.
+      pollVideoJob: async (providerJobRef: string) => ({
+        provider: "ltx_direct", providerJobRef, status: "succeeded" as const,
+        bytes: Buffer.from("video-bytes"), contentType: "video/mp4",
+        actualCostCents: null,
+      }),
     },
     voiceProvider: {
       isConfigured: () => true,
@@ -37,8 +84,9 @@ function fakeProviders() {
     },
     renderProvider: {
       render: async () => ({
-        providerJobRef: "render_1", outputChecksumSha256: "b".repeat(64),
-        sizeBytes: 1024, actualCostCents: 5,
+        providerJobRef: "render_1", outputBytes: renderBytes,
+        outputChecksumSha256: sha256(renderBytes),
+        sizeBytes: renderBytes.byteLength, actualCostCents: 5,
       }),
     },
     publisher: {
@@ -49,11 +97,14 @@ function fakeProviders() {
 
 describe("B-012 creative studio pipeline", () => {
   it("blocks explicitly without providers; never fabricates assets/render/publish", async () => {
-    const studio = new CreativeStudioPipeline({});
+    const studio = new CreativeStudioPipeline({
+      store: new InMemoryCreativeProjectStore<CreativeProject>(),
+    });
     const project = studio.createProject({
       workspaceId: "ws_1", title: "Launch",
       script: "A clear script about the product and its verified benefits.",
       brandConstraints: ["Trinity palette"], rightsEvidenceSha256: RIGHTS,
+      provenanceRefs: PROVENANCE, brandUsage: BRAND_USAGE,
     });
     await expect(studio.generateAssets(project.id, { imagePrompt: "x", motionPrompt: "y" }))
       .rejects.toMatchObject({ code: "TRANSPORT_UNCONFIGURED" });
@@ -67,12 +118,14 @@ describe("B-012 creative studio pipeline", () => {
       workspaceId: "ws_1", title: "Launch",
       script: "A clear script about the product and its verified benefits for teams.",
       brandConstraints: ["Trinity palette"], rightsEvidenceSha256: RIGHTS,
+      provenanceRefs: PROVENANCE, brandUsage: BRAND_USAGE,
     });
     // Idempotent creation.
     const again = studio.createProject({
       workspaceId: "ws_1", title: "Launch",
       script: "A clear script about the product and its verified benefits for teams.",
       brandConstraints: ["Trinity palette"], rightsEvidenceSha256: RIGHTS,
+      provenanceRefs: PROVENANCE, brandUsage: BRAND_USAGE,
     });
     expect(again.id).toBe(project.id);
     expect(project.costBasis).toBe("estimate");
@@ -82,8 +135,9 @@ describe("B-012 creative studio pipeline", () => {
     });
     expect(studio.getProject(project.id).stage).toBe("assets_ready");
     expect(studio.getProject(project.id).actualCostCents).toBe(8);
+    await studio.completeVideoAsset(project.id);
     await studio.render(project.id);
-    const qa = studio.runQa(project.id);
+    const qa = studio.runQa(project.id, independentRubric());
     expect(qa.stage).toBe("qa_passed");
     expect(() => studio.approve(project.id, { ownerApproved: false }))
       .toThrow(/owner approval/);
@@ -105,10 +159,12 @@ describe("B-012 creative studio pipeline", () => {
       workspaceId: "ws_1", title: "No rights",
       script: "A clear script about the product and its verified benefits for teams.",
       brandConstraints: ["Trinity palette"],
+      provenanceRefs: PROVENANCE, brandUsage: BRAND_USAGE,
     });
     await studio.generateAssets(project.id, { imagePrompt: "x", motionPrompt: "y" });
+    await studio.completeVideoAsset(project.id);
     await studio.render(project.id);
-    const qa = studio.runQa(project.id);
+    const qa = studio.runQa(project.id, independentRubric());
     expect(qa.stage).toBe("qa_failed");
     expect(qa.qaChecks.find((c) => c.id === "rights_evidence")?.passed).toBe(false);
     expect(() => studio.approve(project.id, { ownerApproved: true })).toThrow(/QA must pass/);
