@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T16:58:40.102Z",
-  "headSha": "ae55974",
-  "nodeCount": 183,
-  "edgeCount": 658,
+  "generatedAt": "2026-12-22T17:55:20.222Z",
+  "headSha": "66612f4",
+  "nodeCount": 190,
+  "edgeCount": 678,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -19,6 +19,7 @@
     "apps/api/src/index.ts",
     "apps/api/src/logging/logger.ts",
     "apps/api/src/logging/observability.ts",
+    "apps/api/src/modules/agent-fabric/agent-fabric.ts",
     "apps/api/src/modules/agent-manager/agent-manager.ts",
     "apps/api/src/modules/agent-manager/cache-engine.ts",
     "apps/api/src/modules/agent-manager/circuit-breaker.ts",
@@ -37,6 +38,7 @@
     "apps/api/src/modules/cinema/brand-tokens.ts",
     "apps/api/src/modules/cinema/cinema-service.ts",
     "apps/api/src/modules/cinema/creative-qa.ts",
+    "apps/api/src/modules/cinema/creative-sandbox.ts",
     "apps/api/src/modules/cinema/creative-store.ts",
     "apps/api/src/modules/cinema/creative-studio.ts",
     "apps/api/src/modules/cinema/providers.ts",
@@ -50,6 +52,7 @@
     "apps/api/src/modules/financial/financial-governor.ts",
     "apps/api/src/modules/flags/feature-flags.ts",
     "apps/api/src/modules/governance/governance-service.ts",
+    "apps/api/src/modules/governance/upstream-parity.ts",
     "apps/api/src/modules/growth/automation.ts",
     "apps/api/src/modules/growth/compliance.ts",
     "apps/api/src/modules/growth/execution.ts",
@@ -123,11 +126,13 @@
     "apps/api/src/modules/quant/types.ts",
     "apps/api/src/modules/quant/upstream.ts",
     "apps/api/src/modules/revenue-engine/business-registry.ts",
+    "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
     "apps/api/src/modules/revenue-engine/digital-products.ts",
     "apps/api/src/modules/revenue-engine/index.ts",
     "apps/api/src/modules/revenue-engine/ip-assets.ts",
     "apps/api/src/modules/revenue-engine/kdp-pdf.ts",
     "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+    "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
     "apps/api/src/modules/revenue-engine/kdp.ts",
     "apps/api/src/modules/revenue-engine/marketplaces.ts",
     "apps/api/src/modules/revenue-engine/opportunity-scoring.ts",
@@ -163,6 +168,7 @@
     "apps/api/src/modules/workspaces/workspace-service.ts",
     "apps/api/src/modules/youtube/youtube-api-adapter.ts",
     "apps/api/src/modules/youtube/youtube-business-engine.ts",
+    "apps/api/src/modules/youtube/youtube-package.ts",
     "apps/api/src/workers/render-cron-dispatcher.ts",
     "apps/web/src/app/layout.tsx",
     "apps/web/src/app/page.tsx",
@@ -173,6 +179,7 @@
     "apps/web/src/components/TriIntelligence.tsx",
     "apps/web/src/lib/action-registry.ts",
     "apps/web/src/lib/api-client.ts",
+    "apps/web/src/lib/contract-coverage.ts",
     "apps/web/src/lib/tri-intelligence.ts",
     "packages/contracts/src/domain.ts",
     "packages/contracts/src/index.ts",
@@ -932,6 +939,16 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/agent-fabric.ts",
+      "to": "apps/api/src/modules/providers/qwen4.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/agent-manager/agent-manager.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -1314,6 +1331,21 @@
     {
       "from": "apps/api/src/modules/cinema/creative-qa.ts",
       "to": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "to": "apps/api/src/modules/cinema/brand-tokens.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "to": "apps/api/src/modules/cinema/creative-qa.ts",
       "relation": "imports"
     },
     {
@@ -2717,6 +2749,31 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "to": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "to": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "to": "apps/api/src/modules/revenue-engine/unit-economics.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue-engine/digital-products.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2822,6 +2879,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/revenue-engine/index.ts",
+      "to": "apps/api/src/modules/revenue-engine/commercial-pilot-harness.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/revenue-engine/ip-assets.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2843,6 +2905,31 @@
     },
     {
       "from": "apps/api/src/modules/revenue-engine/kdp-reports.ts",
+      "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "to": "apps/api/src/modules/cinema/creative-sandbox.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "to": "apps/api/src/modules/revenue-engine/digital-products.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
+      "to": "apps/api/src/modules/revenue-engine/kdp.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/kdp-sandbox.ts",
       "to": "apps/api/src/modules/revenue-engine/types.ts",
       "relation": "imports"
     },
@@ -3357,6 +3444,16 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/youtube/youtube-package.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/youtube/youtube-package.ts",
+      "to": "apps/api/src/modules/youtube/youtube-business-engine.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/workers/render-cron-dispatcher.ts",
       "to": "apps/api/src/app.ts",
       "relation": "imports"
@@ -3442,6 +3539,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/web/src/app/showroom/page.tsx",
+      "to": "apps/web/src/lib/contract-coverage.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/web/src/components/DesignShowroomStudio.tsx",
       "to": "apps/web/src/lib/api-client.ts",
       "relation": "imports"
@@ -3474,6 +3576,11 @@
     {
       "from": "apps/web/src/components/TriIntelligence.tsx",
       "to": "apps/web/src/lib/tri-intelligence.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/lib/contract-coverage.ts",
+      "to": "apps/web/src/lib/action-registry.ts",
       "relation": "imports"
     },
     {

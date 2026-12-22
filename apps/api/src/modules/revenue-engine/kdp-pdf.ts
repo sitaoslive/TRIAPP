@@ -13,7 +13,8 @@ import { inflateSync } from "node:zlib";
  *    TrimBox/BleedBox dimensions when present
  *  - cover: exactly one full-wrap page at cover dimensions (an interior
  *    file submitted as cover, or vice versa, is a role-mismatch error)
- *  - fonts: embedded (FontFile/2/3 in the font descriptor); non-embedded
+ *  - fonts: embedded (FontFile/2/3 in the font descriptor, or Type3
+ *    CharProcs glyph streams in-file); non-embedded
  *    non-standard fonts are errors, standard-14 unembedded is a warning,
  *    text with no parseable fonts is an error (unverifiable)
  *  - images: effective DPI from pixel size vs placed size (cm matrix);
@@ -223,7 +224,10 @@ function collectPages(objects: Map<string, PdfObject>): PageInfo[] {
 function collectFonts(objects: Map<string, PdfObject>): KdpFontInfo[] {
   const fonts: KdpFontInfo[] = [];
   for (const obj of objects.values()) {
-    const baseFont = /\/BaseFont\s*\/([^\s/<>\[\]()]+)/.exec(obj.dict)?.[1];
+    const isType3 = /\/Subtype\s*\/Type3\b/.test(obj.dict);
+    const baseFont =
+      /\/BaseFont\s*\/([^\s/<>\[\]()]+)/.exec(obj.dict)?.[1] ??
+      (isType3 ? (/\/Name\s*\/([^\s/<>\[\]()]+)/.exec(obj.dict)?.[1] ?? "Type3") : undefined);
     if (!baseFont) continue;
     const descriptorRef = /\/FontDescriptor\s+(\d+)\s+(\d+)\s+R/.exec(obj.dict);
     let embedded = false;
@@ -231,6 +235,10 @@ function collectFonts(objects: Map<string, PdfObject>): KdpFontInfo[] {
       const descriptor = objects.get(`${descriptorRef[1]} ${descriptorRef[2]}`);
       embedded = Boolean(descriptor && /\/FontFile[23]?\b/.test(descriptor.dict));
     }
+    // Type3 glyphs are content streams inside the file (CharProcs), so a
+    // Type3 font with CharProcs is embedded by construction; without
+    // CharProcs it stays unembedded and fails closed below.
+    if (isType3 && /\/CharProcs\b/.test(obj.dict)) embedded = true;
     const normalized = baseFont.replace(/^[A-Z]{6}\+/, "").toLowerCase();
     fonts.push({ baseFont, embedded, standard14: STANDARD_14_FONTS.has(normalized) });
   }

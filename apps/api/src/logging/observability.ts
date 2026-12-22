@@ -335,3 +335,83 @@ export class AlertDispatcher {
     return status;
   }
 }
+
+/* ---------------- SLO / error-budget evaluation (Layer 10) ----------------
+ * Deterministic implementation of docs/operations/SLO.md: availability
+ * target 99.5% over 30 days => 0.5% error budget; burning >2% of the
+ * 30-day budget in 1 hour pages (critical), >5% in 6 hours warns;
+ * exhausted budget freezes non-essential deploys. Pure function over
+ * synthetic/measured samples — measuring live traffic remains an owner
+ * monitoring task; no SLO compliance is claimed by this code existing. */
+
+export interface SloBurnWindow {
+  /** Window length in hours (SLO.md defines 1h page / 6h warn). */
+  hours: number;
+  /** 5xx errors observed inside the window. */
+  errors: number;
+}
+
+export interface SloEvaluation {
+  status: "ok" | "warning" | "critical" | "exhausted" | "insufficient_data";
+  availability: number | null;
+  target: number;
+  /** Allowed errors over the full window at observed volume. */
+  errorBudget: number;
+  budgetConsumedFraction: number | null;
+  budgetRemainingFraction: number | null;
+  burnAlerts: Array<{ hours: number; consumedFraction: number; severity: "warning" | "critical" }>;
+  freezeNonEssentialDeploys: boolean;
+  detail: string;
+}
+
+export const SLO_AVAILABILITY_TARGET = 0.995;
+export const SLO_BURN_THRESHOLDS = [
+  { hours: 1, maxConsumedFraction: 0.02, severity: "critical" as const },
+  { hours: 6, maxConsumedFraction: 0.05, severity: "warning" as const },
+];
+
+export function evaluateSlo(input: {
+  totalRequests: number;
+  totalErrors: number;
+  target?: number;
+  burnWindows?: readonly SloBurnWindow[];
+  minRequests?: number;
+}): SloEvaluation {
+  const target = input.target ?? SLO_AVAILABILITY_TARGET;
+  const minRequests = input.minRequests ?? 20;
+  const errorBudget = Math.round(input.totalRequests * (1 - target) * 1e6) / 1e6;
+  if (input.totalRequests < minRequests || errorBudget <= 0) {
+    return {
+      status: "insufficient_data", availability: null, target, errorBudget,
+      budgetConsumedFraction: null, budgetRemainingFraction: null,
+      burnAlerts: [], freezeNonEssentialDeploys: false,
+      detail: `Only ${input.totalRequests} requests (< ${minRequests}); no SLO verdict`,
+    };
+  }
+  const availability = 1 - input.totalErrors / input.totalRequests;
+  const consumed = input.totalErrors / errorBudget;
+  const burnAlerts: SloEvaluation["burnAlerts"] = [];
+  for (const w of input.burnWindows ?? []) {
+    const rule = SLO_BURN_THRESHOLDS.find((t) => t.hours === w.hours);
+    if (!rule) continue;
+    const frac = w.errors / errorBudget;
+    if (frac > rule.maxConsumedFraction + 1e-9) {
+      burnAlerts.push({ hours: w.hours, consumedFraction: frac, severity: rule.severity });
+    }
+  }
+  const exhausted = consumed >= 1 - 1e-9;
+  const status = exhausted ? "exhausted"
+    : burnAlerts.some((a) => a.severity === "critical") ? "critical"
+    : burnAlerts.length > 0 ? "warning" : "ok";
+  return {
+    status, availability, target, errorBudget,
+    budgetConsumedFraction: consumed,
+    budgetRemainingFraction: Math.max(0, 1 - consumed),
+    burnAlerts,
+    freezeNonEssentialDeploys: exhausted,
+    detail: exhausted
+      ? "Error budget exhausted; freeze non-essential deploys until window recovers"
+      : `Availability ${(availability * 100).toFixed(3)}% vs ${(target * 100).toFixed(1)}% target; ` +
+        `${(consumed * 100).toFixed(1)}% of error budget consumed`,
+  };
+}

@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { DesignShowroomStudio } from "../../components/DesignShowroomStudio";
-import { clearOwnerSession, loadOwnerSession, resolveShowroomShare } from "../../lib/api-client";
+import {
+  clearOwnerSession, loadOwnerSession, resolveShowroomShare,
+  type ResolvedShowroomShare,
+} from "../../lib/api-client";
+import { structuredRows } from "../../lib/contract-coverage";
 
 export default function ShowroomPage() {
   const [apiBaseUrl] = useState(
@@ -17,18 +21,25 @@ export default function ShowroomPage() {
     const session = loadOwnerSession();
     if (session) { setBearerToken(session.token); setSessionExpiresAt(session.expiresAtEpochMs); }
   }, []);
-  const [shareState, setShareState] = useState<string | null>(null);
+  type ShareState =
+    | { kind: "loading" }
+    | { kind: "error"; message: string }
+    | { kind: "ready"; share: ResolvedShowroomShare };
+  const [shareState, setShareState] = useState<ShareState | null>(null);
 
   // A-018/C-013: a customer opening ?share=<token> resolves publicly —
   // no bearer token or workspace id required from the customer.
   useEffect(() => {
     const share = new URLSearchParams(window.location.search).get("share");
     if (!share) return;
-    setShareState("Resolving shared proposal…");
+    setShareState({ kind: "loading" });
     resolveShowroomShare(apiBaseUrl, share)
-      .then((res) => setShareState(`Shared proposal: ${JSON.stringify(res.share).slice(0, 600)}`))
+      .then((res) => setShareState({ kind: "ready", share: res.share }))
       .catch((err: unknown) =>
-        setShareState(err instanceof Error ? `Share unavailable: ${err.message}` : "Share unavailable."),
+        setShareState({
+          kind: "error",
+          message: err instanceof Error ? `Share unavailable: ${err.message}` : "Share unavailable.",
+        }),
       );
   }, [apiBaseUrl]);
 
@@ -36,7 +47,27 @@ export default function ShowroomPage() {
     return (
       <main style={{ maxWidth: 900, margin: "0 auto", padding: 24, color: "#f4f4f6" }}>
         <h1>Shared design proposal</h1>
-        <p role="status">{shareState}</p>
+        {shareState.kind === "loading" && <p role="status">Resolving shared proposal…</p>}
+        {shareState.kind === "error" && <p role="alert">{shareState.message}</p>}
+        {shareState.kind === "ready" && (
+          <>
+            <p role="status">
+              Read-only proposal · expires {new Date(shareState.share.expiresAt).toLocaleString()}
+            </p>
+            <table aria-label="Shared proposal details" style={{ borderCollapse: "collapse", width: "100%" }}>
+              <tbody>
+                {structuredRows(shareState.share.snapshot).map((row, index) => (
+                  <tr key={`${row.label}-${index}`}>
+                    <th scope="row" style={{ textAlign: "left", padding: "6px 12px 6px 0", verticalAlign: "top" }}>
+                      {row.label || "Proposal"}
+                    </th>
+                    <td style={{ padding: "6px 0" }}>{row.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
       </main>
     );
   }

@@ -1,14 +1,14 @@
 # TRINITY REBIRTH — Auto-Generated Architecture Map
 
-> Generated from live source code by `scripts/integrity-engine.mjs` at commit `ae55974`.
+> Generated from live source code by `scripts/integrity-engine.mjs` at commit `66612f4`.
 
-- **Discovered Source Nodes:** 183
-- **Discovered Import Edges:** 658
+- **Discovered Source Nodes:** 190
+- **Discovered Import Edges:** 678
 - **Circular Dependencies:** 0
 - **Architecture Fitness Violations:** 0
 - **HTTP Endpoints:** 326
 - **Database Tables (triapp):** 119
-- **Registered UI Actions:** 93
+- **Registered UI Actions:** 128
 
 ```mermaid
 flowchart TD
@@ -18,6 +18,7 @@ flowchart TD
   Web --> Contracts
   API --> DB[("Supabase PostgreSQL (triapp schema)")]
   Worker["Python Worker / Hermes (services/python-worker)"] --> DB
+  API --> mod_agent_fabric["module: agent-fabric"]
   API --> mod_agent_manager["module: agent-manager"]
   API --> mod_agents["module: agents"]
   API --> mod_apex["module: apex"]

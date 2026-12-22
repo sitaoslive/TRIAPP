@@ -1735,7 +1735,15 @@ export function clearOwnerSession(): void {
 }
 
 /** A-018/C-013: public showroom share resolve — share token only, no bearer/workspace. */
-export async function resolveShowroomShare(apiBaseUrl: string, shareToken: string): Promise<{ share: unknown }> {
+export interface ResolvedShowroomShare {
+  shareId: string;
+  expiresAt: string;
+  readOnly: true;
+  snapshot: Record<string, unknown>;
+}
+export async function resolveShowroomShare(
+  apiBaseUrl: string, shareToken: string,
+): Promise<{ share: ResolvedShowroomShare }> {
   const normalized = apiBaseUrl.replace(/\/$/, "");
   const res = await apiFetch(`${normalized}/v1/showroom/shares/resolve`, {
     method: "POST", cache: "no-store",
@@ -1743,7 +1751,7 @@ export async function resolveShowroomShare(apiBaseUrl: string, shareToken: strin
     body: JSON.stringify({ shareToken }),
   });
   if (!res.ok) throw new Error(`Share resolve failed with HTTP ${res.status}`);
-  return (await res.json()) as { share: unknown };
+  return (await res.json()) as { share: ResolvedShowroomShare };
 }
 
 // ---------------------------------------------------------------------------

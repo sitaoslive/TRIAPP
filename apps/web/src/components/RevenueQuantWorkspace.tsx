@@ -324,8 +324,10 @@ export function RevenueQuantWorkspace(props: {
                 const quote = await kdpProjectAction(apiBaseUrl, bearerToken, "royalty-quote",
                   { workspaceId, projectId: selectedProject.id });
                 await loadRevenue();
-                return `Rights ${JSON.stringify((rights as { rightsScreen?: { passed?: boolean } }).rightsScreen?.passed)} · ` +
-                  `preflight ${JSON.stringify((preflight as { preflight?: { passed?: boolean } }).preflight?.passed)} · ` +
+                const gate = (passed: boolean | undefined) =>
+                  passed === undefined ? "not reported" : passed ? "passed" : "failed";
+                return `Rights ${gate((rights as { rightsScreen?: { passed?: boolean } }).rightsScreen?.passed)} · ` +
+                  `preflight ${gate((preflight as { preflight?: { passed?: boolean } }).preflight?.passed)} · ` +
                   `royalty/unit ${(quote as { royaltyQuote?: { royaltyPerUnitMinor?: number } }).royaltyQuote?.royaltyPerUnitMinor} minor. ` +
                   "Package generation stays approval-gated + manual-required.";
               })}>Set price + rights + preflight + quote</button>

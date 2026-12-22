@@ -813,13 +813,17 @@ export class CommerceAndFinancialLedger {
     });
   }
 
-  public async computeVerifiedProfitLoss(workspaceId: string): Promise<VerifiedProfitLossSummary> {
+  public async computeVerifiedProfitLoss(
+    workspaceId: string,
+    period?: { from: Date; through: Date },
+  ): Promise<VerifiedProfitLossSummary> {
     const res = await this.db.query<{ category: string; total: number | string }>(
       `SELECT category, COALESCE(SUM(amount_cents), 0) AS total
        FROM financial_transactions
        WHERE workspace_id = $1 AND verified = $2
+       ${period ? "AND occurred_at >= $3 AND occurred_at <= $4" : ""}
        GROUP BY category`,
-      [workspaceId, true],
+      period ? [workspaceId, true, period.from.toISOString(), period.through.toISOString()] : [workspaceId, true],
     );
 
     const byCategory = new Map<string, number>();
