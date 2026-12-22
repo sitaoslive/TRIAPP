@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-20T22:42:29.750Z",
-  "headSha": "7db14b8",
+  "generatedAt": "2026-12-22T14:09:05.449Z",
+  "headSha": "b4bd0ac",
   "totals": {
-    "exportedSymbols": 636,
-    "httpRoutes": 317,
+    "exportedSymbols": 726,
+    "httpRoutes": 323,
     "duplicateRoutes": 0,
     "databaseTables": 119,
     "registeredUiActions": 80
@@ -264,6 +264,30 @@
     {
       "method": "POST",
       "path": "/v1/growth/command/map"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ventures/status"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ventures/upstreams"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ventures/services"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ventures/schedules"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ventures/pilots"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ventures/command/map"
     },
     {
       "method": "POST",
@@ -2361,7 +2385,7 @@
       "language": "typescript",
       "file": "apps/api/src/modules/growth/marketing.ts",
       "kind": "class",
-      "symbol": "ExperimentRegistry",
+      "symbol": "GrowthExperimentRegistry",
       "classification": "verified"
     },
     {
@@ -5337,6 +5361,636 @@
       "file": "apps/api/src/modules/tools/tool-gateway.ts",
       "kind": "class",
       "symbol": "ToolGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "acaSkill",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "acaSkillsByTrack",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "assertAcaUseAllowed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "providerPosture",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "normalizeEmail",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "emailDomain",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "class",
+      "symbol": "AcquisitionProviderCoordinator",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "evaluateVenturesOutreachGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "class",
+      "symbol": "BuyingSignalRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "class",
+      "symbol": "InboundFunnel",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "scoreIcp",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "classifyAcquisitionReply",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "generateSalesEnablementArtifact",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/acquisition.ts",
+      "kind": "function",
+      "symbol": "venturesAcquisitionCounts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "ventureUpstream",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "validateVentureUpstreamRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "validateCollectionUrl",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "validateRedirectChain",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "validateCollectionPlan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "validateDissectionReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "assertValidDissectionReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "checkIpOverlap",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "assessVentureOpportunity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "validateMarketValidation",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "createVentureRecord",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "canTransitionVenture",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "transitionVenture",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "generateBusinessFactoryArtifacts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/discovery.ts",
+      "kind": "function",
+      "symbol": "venturesDiscoveryCounts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "listVentureServices",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "getVentureService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "configureServicePrice",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "evaluateServiceLicenseGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "calculateMargins",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "calculateBreakEven",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "calculateCac",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "calculatePayback",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "calculateRetention",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "calculateLtvMinor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "runScenarioEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "calculateIllustrativeMix",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "attributeRevenue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "summarizeAttribution",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "recommendProfitabilityAction",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "classifyLedgerCandidate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "assertActualLedgerEntry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "class",
+      "symbol": "VenturePortfolioRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "assertBusinessIsolation",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "evaluateAgentAccess",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "evaluateSentinelChecklist",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "evaluateOmniRouteBudget",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "listScheduledIntelligence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "parseVenturesEnv",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "class",
+      "symbol": "VenturesEmergencyControls",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/finance-ops.ts",
+      "kind": "function",
+      "symbol": "venturesFinanceOpsCounts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/index.ts",
+      "kind": "function",
+      "symbol": "venturesRegistryCounts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/pilots.ts",
+      "kind": "function",
+      "symbol": "runVenturesPilots",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/pilots.ts",
+      "kind": "function",
+      "symbol": "mapVenturesCommand",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "assertAltoRankAdapterEnabled",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "assertSourcedMetric",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "sourcedMetric",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "tokenizeKeyword",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "significantTokens",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "classifySearchIntent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "createKeywordRecord",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "tokenOverlap",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "clusterKeywords",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "analyzeContentGaps",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "buildTopicalPlan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "auditWebsiteReadiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "validateContentPlanItem",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "createContentPlanItem",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "createContentPlan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "evaluateArticleDraft",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "assertArticleDraftPublishable",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "listCmsAdapters",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "getCmsAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "assertCmsAdapterCanPublishLive",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "renderMarkdownExport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "renderHtmlExport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "exportArticle",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "verifyPublishedUrl",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "class",
+      "symbol": "PublishingApprovalEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "createAiVisibilityMeasurement",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "summarizeAiVisibility",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "evaluateSearchDataAccess",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "assertSearchDataAccess",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "evaluateOmniRouteSeoAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "assertOmniRouteSeoAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/seo.ts",
+      "kind": "function",
+      "symbol": "venturesSeoCounts",
       "classification": "verified"
     },
     {

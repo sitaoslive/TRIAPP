@@ -1937,3 +1937,10 @@ export const fetchGrowthStatus = (apiBaseUrl: string, workspaceId: string, beare
 export const fetchGrowthPilots = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
   rqRequest<{ pilots: Array<{ id: string; classification: string }>; honesty: string }>(
     apiBaseUrl, bearerToken, `/v1/growth/pilots?${rqWs(workspaceId)}`);
+export const fetchVenturesStatus = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ capability: string; outboundEnabled: boolean; externalPublicationEnabled: boolean;
+    verifiedRevenueUsd: number; authoritativeCrm: string; productionStatus: string; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/ventures/status?${rqWs(workspaceId)}`);
+export const fetchVenturesPilots = (apiBaseUrl: string, workspaceId: string, bearerToken: string) =>
+  rqRequest<{ pilots: Array<{ id: string; classification: string; passed: boolean }>; honesty: string }>(
+    apiBaseUrl, bearerToken, `/v1/ventures/pilots?${rqWs(workspaceId)}`);

@@ -123,6 +123,46 @@ envVarGroups:
         value: "0"
       - key: GROWTH_DAILY_BUDGET_USD
         value: "0"
+      - key: REVERSEBUSINESS_ENABLED
+        value: "false"
+      - key: REVERSEBUSINESS_UPSTREAM_REVISION
+        value: "dfd7d8119edc2e87d19f882a0678baa9d279804c"
+      - key: REVERSEBUSINESS_MAX_PAGES
+        value: "5"
+      - key: REVERSEBUSINESS_TIMEOUT_SECONDS
+        value: "60"
+      - key: ALTORANK_ENABLED
+        value: "false"
+      - key: ALTORANK_UPSTREAM_REVISION
+        value: "6cf37f1d6f8b419b9feb8ce9f696d6c544c1639e"
+      - key: ALTORANK_BASE_URL
+        sync: false
+      - key: ALTORANK_API_KEY
+        sync: false
+      - key: ALTORANK_PUBLISHING_ENABLED
+        value: "false"
+      - key: ACA_ENABLED
+        value: "false"
+      - key: ACA_BASE_URL
+        sync: false
+      - key: ACA_API_KEY
+        sync: false
+      - key: ACA_MCP_URL
+        sync: false
+      - key: ACA_WORKSPACE_ID
+        sync: false
+      - key: ACA_OUTBOUND_ENABLED
+        value: "false"
+      - key: DATAFORSEO_LOGIN
+        sync: false
+      - key: DATAFORSEO_PASSWORD
+        sync: false
+      - key: SELLBIRD_API_TOKEN
+        sync: false
+      - key: VENTURE_DAILY_BUDGET_USD
+        value: "0"
+      - key: EXTERNAL_COMMUNICATION_ENABLED
+        value: "false"
       - key: QWEN4_ENABLED
         value: "false"
       - key: QWEN4_MODEL_ID
