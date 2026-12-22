@@ -503,6 +503,10 @@ export function buildApiApplication(deps: {
   const outboxSinkUrl = deps.outboxSinkUrl ?? extraConfig.OUTBOX_SINK_URL;
   const outboxSink = async (event: { eventId: string; workspaceId: string; eventType: string; payload: Record<string, unknown> }): Promise<void> => {
     // Internal consumers first (real work), then optional external webhook.
+    // Produce durable workspace-scoped notifications from actual committed domain events.
+    // No model, paid operation, or external notification is needed for this action.
+    await proactive.observeTrustedEvent(event);
+    await learning.observeTrustedOutcome(event);
     if (event.eventType === "hermes.dispatch.requested") {
       await createHermesOutboxSink(hermes, governance)(event);
       return;

@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-22T16:33:13.607Z",
-  "headSha": "1593369",
+  "generatedAt": "2026-12-22T16:58:40.102Z",
+  "headSha": "ae55974",
   "totals": {
-    "exportedSymbols": 770,
-    "httpRoutes": 325,
+    "exportedSymbols": 775,
+    "httpRoutes": 326,
     "duplicateRoutes": 0,
     "databaseTables": 119,
-    "registeredUiActions": 80
+    "registeredUiActions": 93
   },
   "routes": [
     {
@@ -754,6 +754,10 @@
       "path": "/v1/apex/briefing"
     },
     {
+      "method": "GET",
+      "path": "/v1/learning/records"
+    },
+    {
       "method": "POST",
       "path": "/v1/learning/records"
     },
@@ -1432,6 +1436,19 @@
     "quant_market_snapshots"
   ],
   "uiActions": [
+    "TRI_LEARNING",
+    "TRI_ADVISORY",
+    "TRI_ACTIVITY_MONITOR",
+    "TRI_DECISIONS",
+    "TRI_GOALS",
+    "TRI_APPROVALS",
+    "TRI_DICTATE",
+    "TRI_SPEECH",
+    "TRI_MEMORY_READ",
+    "TRI_MEMORY_SAVE",
+    "TRI_MEMORY_FORGET",
+    "TRI_GOAL_CREATE",
+    "TRI_APPROVAL_REJECT",
     "NAV_HOME",
     "NAV_APEX",
     "NAV_WORKSPACES",
@@ -6437,6 +6454,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/web/src/components/TriIntelligence.tsx",
+      "kind": "function",
+      "symbol": "TriIntelligence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "apiFetch",
@@ -6867,6 +6891,34 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "resolveShowroomShare",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/tri-intelligence.ts",
+      "kind": "function",
+      "symbol": "triRequest",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/tri-intelligence.ts",
+      "kind": "function",
+      "symbol": "sendTriTurn",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/tri-intelligence.ts",
+      "kind": "function",
+      "symbol": "getActivity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/tri-intelligence.ts",
+      "kind": "function",
+      "symbol": "parseActivity",
       "classification": "verified"
     },
     {

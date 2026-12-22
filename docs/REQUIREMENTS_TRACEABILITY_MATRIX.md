@@ -43,6 +43,8 @@ Phase-2 evidence: phase2-agents/security/ops/db/e2e/android-static tests; script
 | Contabo staging SSH verification (2026-12-22) | `.github/workflows/contabo-verify.yml` | YAML and Bash syntax; isolated repository guards; five simulated SSH success/failure checks | Sandbox verified workflow only; full PR CI, backup evidence and remote GitHub-to-VPS verification pending; production NO-GO |
 
 | Contabo automated verification trigger (2026-12-22) | `.github/workflows/contabo-verify.yml` | PR #38 CI passed; narrow main push path trigger checked in isolation | Follow-up CI and live verification pending; no deployment |
+| TRI executive intelligence (2026-12-22) | `TriIntelligence.tsx`, `tri-intelligence.ts`, canonical Jarvis route, internal outbox consumer, persistent goal/memory/approval APIs | Targeted local API/client regressions and static integrity checks; see `docs/operations/TRI_EXECUTIVE_INTELLIGENCE.md` | First integration increment only; live model/voice/device, worker and autonomous engineering commissioning pending; production NO-GO |
+
 ---
 
 ## Blueprint closure extension (2026-12-22, Partition D)
@@ -101,7 +103,7 @@ means no owner action is the current blocker (engineering work remains).
 | 10 | Agent Workforce / Sapper/Ruflo/Agency | `agents/`; `agent-manager/`; `growth/workforce.ts`, `upstreams.ts` | `phase2-agents.test.ts`, `growth-workforce-knowledge.test.ts`, `part05-agent-manager.test.ts` | SANDBOX_VERIFIED | — (no duplicate swarm runtime; Ruflo/Agency parity UNKNOWN) |
 | 11 | Skill discovery / Seed Skill / Vercel | `skills/skill-factory.ts`, `skill-registry.ts`; `skills/` (9 packs); `/v1/skill-factory/*` | `skill-factory-e2e.test.ts` | SANDBOX_VERIFIED | Approve any upstream skill import (pin + rights audit first) |
 | 12 | Memory / knowledge / founder intelligence | `memory/memory-service.ts`; `knowledge/document-ingestion.ts`; `intelligence/context-compiler.ts` | `memory-and-missions.test.ts`, `prompt03-intelligence.test.ts` | SANDBOX_VERIFIED | Consent/deletion policy for personal scopes |
-| 13 | OmniRoute, NeoKens, Qwen, token optimizer/Ponytail | `providers/model-gateway.ts`, `model-routing.ts`, `qwen4.ts`, `http-adapters.ts`; `agent-manager/semantic-cache.ts` | `model-gateway.test.ts`, `qwen4-omniroute.test.ts`, `provider-http-adapters-resilience.test.ts` | SANDBOX_VERIFIED | Credentials + pinned Qwen4 revision + capability probes (P0-11); PR #13 Ponytail plugin not merged |
+| 13 | OmniRoute, NeoKens, Qwen, token optimizer/Ponytail | `providers/model-gateway.ts`, `model-routing.ts`, `qwen4.ts`, `http-adapters.ts`; `agent-manager/semantic-cache.ts` | `model-gateway.test.ts`, `qwen4-omniroute.test.ts`, `provider-http-adapters-resilience.test.ts` | SANDBOX_VERIFIED | Credentials + pinned Qwen4 revision + capability probes (P0-11); PR #13 Trinity OMNI marketplace/governed engineering skills merged upstream 2026-12-22 (`23807a6`), actual Claude CLI validation still outstanding |
 | 14 | Agent Reach and tool/MCP integration | `tools/tool-gateway.ts`; `mcp/mcp-registry.ts`; `security/untrusted-content.ts`, `outbound-url.ts` | `tool-gateway-and-controls.test.ts`, `phase2-security.test.ts` | CODE_OBSERVED | Approve each external source/adapter scope |
 | 15 | Creative Studio / Cinema / media router | `cinema/cinema-service.ts`, `creative-studio.ts`, `providers.ts`, `brand-tokens.ts`; `/v1/cinema/*` | `part04-cinema.test.ts`, `remediation-c-commercial-creative.test.ts` | CODE_OBSERVED | Approve paid generation budget before any paid render (P0-07) |
 | 16 | Original YouTube/Trinity Viral | `youtube/youtube-business-engine.ts`, `youtube-api-adapter.ts`; `/v1/youtube/*` | `external-integrations-adapters.test.ts` | CODE_OBSERVED | YouTube OAuth + channel ownership; first-pilot approval |
@@ -222,7 +224,20 @@ with measured 325/119 source counts), `apps/android/README.md` (login-session
 persistence and device-token endpoint now exist; 3 JVM test files, not 2),
 `README.md` (measured counts + NO-GO/USD 0 status). Historical ledger entries
 (`docs/IMPLEMENTATION_LEDGER.md`) keep their dated numbers (53/64 tables etc.)
-as history; they are not current claims. `docs/operations/COUNTS.generated.json`
-numbers match this SHA but its `gitSha` stamp (`dd2a9d1`) is stale — regenerate
-via `npm run docs:truth` at integration time (not run here to avoid clobbering
-parallel partitions' generated files).
+as history; they are not current claims.
+
+Reconciliation addendum (2026-12-22, merging main `23807a6` into this branch):
+main advanced past the measured base `9d577e9` with #40 TRI executive
+conversation/voice/scoped goals (`9bdc952`, row above the blueprint extension)
+and #13 Trinity OMNI marketplace/governed engineering skills (`23807a6` — no
+longer merely a port candidate; see `docs/OLD_PR_SEMANTIC_REVIEW_20261222.md`).
+Generated artifacts were regenerated at reconciliation, not hand-edited:
+`docs/operations/COUNTS.generated.json` + `CERTIFICATION.generated.md` via
+`node scripts/docs-truth.mjs --write` and `docs/contracts/route-manifest.json`
++ `openapi.json` via `node scripts/generate-route-manifest.mjs` (`--check`
+clean). Main then advanced once more to `372f407` (#43 TRI continuous
+learning/bounded autonomous engineering) and was merged in the same
+reconciliation; final regenerated counts: 326 routes, 119 tables, 29
+migrations, 101 API + 5 web + 2 contracts vitest files, 172 env-manifest
+variables.
+The measured-counts table above remains the dated `9d577e9` record.

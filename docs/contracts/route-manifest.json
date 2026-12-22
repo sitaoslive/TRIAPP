@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 325,
+  "routeCount": 326,
   "routes": [
     {
       "method": "GET",
@@ -1805,10 +1805,12 @@
       "method": "POST",
       "path": "/v1/jarvis/command",
       "auth": "authenticated",
-      "requiredRole": null,
-      "rolesDetected": [],
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
       "workspaceSource": "body",
-      "idempotencyKeyReferenced": false,
+      "idempotencyKeyReferenced": true,
       "sideEffectPolicy": "authenticated_mutation",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
@@ -1870,6 +1872,18 @@
       "workspaceSource": "none_detected",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/learning/records",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body_or_query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },

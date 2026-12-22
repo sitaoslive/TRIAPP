@@ -2,8 +2,17 @@
 
 Read-only review of PRs #15/#13/#12/#11/#10/#9/#7/#6/#5/#4/#2/#1 against
 main at `9d577e9`, per blueprint §6. **Nothing was closed, merged, commented
-on or modified.** Dependabot PRs and drafts outside this list were not touched
-(#13/#12/#11/#10/#9/#6/#5/#4/#2/#1 are themselves drafts; review only).
+on or modified by this review.** Dependabot PRs and drafts outside this list
+were not touched (#12/#11/#10/#9/#6/#5/#4/#2/#1 are themselves drafts; review
+only).
+
+**Update at blueprint-branch reconciliation (2026-12-22):** PR #13 has since
+merged upstream into main as `23807a6` ("feat(claude): add Trinity OMNI
+marketplace and governed engineering skills (#13)", 21 files, +551/-0 — the
+same footprint reviewed below). It is therefore no longer a port candidate or
+an owner adopt-or-close decision; its classification below is updated to
+merged-on-main. Actual Claude CLI validation remains outstanding (structural
+layout validation only). All other classifications are unchanged.
 
 Method: GitHub read tools (`pull_request_read` get + get_files) for title,
 body, head/base SHAs, size and changed-file lists; then checked main for the
@@ -21,7 +30,7 @@ without a semantic rebase onto current `routes.ts`/schema/auth contracts.
 | PR | Title (short) | Head @ base | Size | Classification | Recommendation |
 |---:|---|---|---|---|---|
 | #15 | Shared product revenue engine + isolated commercial sandbox | `66d2133` @ `2bc704e`, open | +852/-31, 25 files | **unique-change (partial)** | Port-review, do not merge branch |
-| #13 | Trinity OMNI Claude marketplace + governed skills | `d6398b3` @ `2bc704e`, draft | +551/-0, 21 files | **unique-change** | Owner decision: adopt plugin or close |
+| #13 | Trinity OMNI Claude marketplace + governed skills | `d6398b3` @ `2bc704e`, draft at review | +551/-0, 21 files | **merged-on-main** (`23807a6`, 2026-12-22) | None — landed upstream; actual Claude CLI validation still outstanding |
 | #12 | Release consolidation: audit remediation | `f70065d` @ `2bc704e`, draft | +7928/-1311, 145 files | **superseded** | Close after owner approval |
 | #11 | Commercial verification + autonomy hardening | `b06924d` @ `2bc704e`, draft | +314/-43, 14 files | **superseded (verify 2 items)** | Spot-check, then close after approval |
 | #10 | Part 20 operational intelligence graph | `8aed1c5` @ `c72c0bd` (#6), draft | +787/-53, 23 files | **unique-change (partial)** | Port-review graph, do not merge branch |
@@ -48,13 +57,15 @@ new migration number and reconciliation with portfolio-finance to avoid a
 second attribution ledger. Blueprint §6 flags #15 for review; verdict: real
 unique value, port semantically, never merge the branch.
 
-### #13 — unique-change
+### #13 — merged-on-main (was unique-change at review)
 Adds `.claude-plugin/marketplace.json` + `plugins/trinity-omni/` (13 manually
-invocable skills, review catalog, layout validator). Absent on main; main's
-`skills/` holds 9 different product skill packs. No runtime impact. Blueprint
-§6: manual invocation + structural validation done, actual Claude CLI
-validation outstanding. Owner decision: adopt as engineering tooling (validate
-with real CLI first) or close; either way it does not block release.
+invocable skills, review catalog, layout validator). At review time it was
+absent on main (main's `skills/` holds 9 different product skill packs) and
+classified unique-change pending an owner adopt-or-close decision. It has
+since merged upstream as `23807a6` with the identical 21-file/+551 footprint,
+so the port-candidate claim is retired. No runtime impact. Blueprint §6:
+manual invocation + structural validation done, actual Claude CLI validation
+still outstanding; it does not block release.
 
 ### #12 — superseded
 Consolidation of #6/#10 + reviewed #7/#11/#9 (145 files). Its constituent
@@ -141,8 +152,9 @@ onto current main rather than reviving the branch; otherwise close.
 
 - Equivalent-on-main: **#7** (close candidate).
 - Superseded: **#12, #6, #5, #4, #1** (+ #11, #9 after the named spot-checks).
+- Merged-on-main since review: **#13** (Claude marketplace/governed skills,
+  `23807a6`; actual Claude CLI validation outstanding).
 - Unique-change port candidates: **#15** (product revenue/sandbox),
-  **#13** (Claude plugin, owner decision), **#10** (operational graph),
-  **#2** (optimizer catalogue/policy layer).
+  **#10** (operational graph), **#2** (optimizer catalogue/policy layer).
 - No PR was closed or modified by this review; closing any of them needs
   explicit owner authorization (blueprint §6).

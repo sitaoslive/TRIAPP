@@ -3,7 +3,7 @@
   "info": {
     "title": "TRIAPP API (generated route contract)",
     "version": "0.1.0",
-    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 325 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
+    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 326 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
   },
   "paths": {
     "/v1/acquisition/apify/actors": {
@@ -4677,9 +4677,9 @@
         "operationId": "post_v1_jarvis_command",
         "summary": "POST /v1/jarvis/command",
         "x-triapp-auth": "authenticated",
-        "x-triapp-required-role": null,
+        "x-triapp-required-role": "owner",
         "x-triapp-workspace-source": "body",
-        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-idempotency-key-referenced": true,
         "x-triapp-side-effect-policy": "authenticated_mutation",
         "responses": {
           "2XX": {
@@ -4871,6 +4871,37 @@
       }
     },
     "/v1/learning/records": {
+      "get": {
+        "operationId": "get_v1_learning_records",
+        "summary": "GET /v1/learning/records",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "body_or_query",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "post_v1_learning_records",
         "summary": "POST /v1/learning/records",

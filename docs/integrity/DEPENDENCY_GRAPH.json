@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T16:33:13.607Z",
-  "headSha": "1593369",
-  "nodeCount": 181,
-  "edgeCount": 655,
+  "generatedAt": "2026-12-22T16:58:40.102Z",
+  "headSha": "ae55974",
+  "nodeCount": 183,
+  "edgeCount": 658,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -170,8 +170,10 @@
     "apps/web/src/components/DesignShowroomStudio.tsx",
     "apps/web/src/components/OwnerConsole.tsx",
     "apps/web/src/components/RevenueQuantWorkspace.tsx",
+    "apps/web/src/components/TriIntelligence.tsx",
     "apps/web/src/lib/action-registry.ts",
     "apps/web/src/lib/api-client.ts",
+    "apps/web/src/lib/tri-intelligence.ts",
     "packages/contracts/src/domain.ts",
     "packages/contracts/src/index.ts",
     "packages/contracts/src/route-manifest.ts",
@@ -3446,6 +3448,11 @@
     },
     {
       "from": "apps/web/src/components/OwnerConsole.tsx",
+      "to": "apps/web/src/components/TriIntelligence.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/OwnerConsole.tsx",
       "to": "apps/web/src/components/DesignShowroomStudio.tsx",
       "relation": "imports"
     },
@@ -3461,6 +3468,16 @@
     },
     {
       "from": "apps/web/src/components/RevenueQuantWorkspace.tsx",
+      "to": "apps/web/src/lib/api-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/TriIntelligence.tsx",
+      "to": "apps/web/src/lib/tri-intelligence.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/lib/tri-intelligence.ts",
       "to": "apps/web/src/lib/api-client.ts",
       "relation": "imports"
     }
