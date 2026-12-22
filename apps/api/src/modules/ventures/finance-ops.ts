@@ -814,7 +814,8 @@ export function assertActualLedgerEntry(candidate: LedgerCandidate): LedgerClass
 
 export type VentureStatus = "draft" | "active" | "paused" | "emergency_stopped" | "archived";
 
-export interface VentureRecord {
+/** Portfolio registry entry; distinct from discovery's lifecycle VentureRecord. */
+export interface VentureRegistryRecord {
   id: string;
   workspaceId: string;
   /** Owning business; records never mix across businesses. */
@@ -836,7 +837,7 @@ export interface VentureBusinessRecord {
 }
 
 export interface VenturePortfolioSnapshot {
-  ventures: VentureRecord[];
+  ventures: VentureRegistryRecord[];
   records: VentureBusinessRecord[];
 }
 
@@ -847,7 +848,7 @@ export interface VenturePortfolioSnapshot {
  * business; cross-business reads/writes are rejected.
  */
 export class VenturePortfolioRegistry {
-  private readonly ventures = new Map<string, VentureRecord>();
+  private readonly ventures = new Map<string, VentureRegistryRecord>();
   private records: VentureBusinessRecord[] = [];
 
   public registerVenture(input: {
@@ -858,10 +859,10 @@ export class VenturePortfolioRegistry {
     brand: VentureBrand;
     status?: VentureStatus;
     createdAt?: string;
-  }): VentureRecord {
+  }): VentureRegistryRecord {
     const id = assertNonEmpty(input.id, "id");
     if (this.ventures.has(id)) throw new ValidationError(`Venture already registered: ${id}`);
-    const venture: VentureRecord = {
+    const venture: VentureRegistryRecord = {
       id,
       workspaceId: assertNonEmpty(input.workspaceId, "workspaceId"),
       businessId: assertNonEmpty(input.businessId, "businessId"),
@@ -875,13 +876,13 @@ export class VenturePortfolioRegistry {
     return { ...venture };
   }
 
-  public getVenture(id: string): VentureRecord {
+  public getVenture(id: string): VentureRegistryRecord {
     const venture = this.ventures.get(id);
     if (!venture) throw new ValidationError(`Unknown venture: ${id}`);
     return { ...venture };
   }
 
-  public listVentures(filter?: { businessId?: string; brand?: VentureBrand }): VentureRecord[] {
+  public listVentures(filter?: { businessId?: string; brand?: VentureBrand }): VentureRegistryRecord[] {
     return [...this.ventures.values()]
       .filter(
         (v) =>
