@@ -22,6 +22,7 @@ class TriApiClient(private val baseUrl: String) {
                 throw IllegalArgumentException("apiBaseUrl is not a valid URL")
             }
             require(url.protocol == "https") { "apiBaseUrl must use https (SSRF guard)" }
+            require(url.path in listOf("", "/") && url.query == null && url.ref == null && url.port in listOf(-1, 443)) { "apiBaseUrl must be an HTTPS origin" }
             require(url.userInfo.isNullOrBlank()) { "apiBaseUrl must not embed credentials" }
             val host = url.host.lowercase()
             require(host.isNotBlank() && host.contains('.')) { "apiBaseUrl host must be a public FQDN" }
@@ -41,6 +42,15 @@ class TriApiClient(private val baseUrl: String) {
             require(!host.contains(':')) { "apiBaseUrl IPv6 literals are not allowed" }
             return trimmed
         }
+    }
+
+    fun fetchWorkspaces(bearerToken: String): Pair<Int, String> =
+        request("GET", "/v1/workspaces", bearerToken, null)
+
+    fun fetchOwnerWorkspaces(bearerToken: String): List<TriWorkspace> {
+        val (status, body) = fetchWorkspaces(bearerToken)
+        check(status in 200..299) { "Workspace discovery rejected" }
+        return TriResponseSummary.ownerWorkspaces(body)
     }
 
     fun checkLiveness(): Pair<Int, String> = request("GET", "/health/live", null, null)
@@ -530,10 +540,11 @@ class TriApiClient(private val baseUrl: String) {
                 outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
             }
         }
+        try {
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
         val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-        connection.disconnect()
         return status to body
+        } finally { connection.disconnect() }
     }
 }

@@ -84,17 +84,9 @@ class EncryptedQueueStore(context: Context) : QueueStore {
 
 class TriSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        val token = SecureSessionStore(applicationContext).load()
-            ?: return Result.failure() // fail-closed; queue retained for next login
-        val apiBaseUrl = inputData.getString(KEY_API_BASE_URL)?.takeIf { it.isNotBlank() }
-            ?: DEFAULT_API_BASE_URL
-        val coordinator = TriOfflineSyncCoordinator(
-            EncryptedQueueStore(applicationContext),
-            TriApiClient(apiBaseUrl),
-        )
-        if (coordinator.pendingCount() == 0) return Result.success()
-        val result = coordinator.flushDetailed(token)
-        return if (result.stoppedOnTransient && result.remaining > 0) Result.retry() else Result.success()
+        // Retain legacy queue; backend mutating JARVIS calls lack durable idempotency.
+        // Never replay ambiguous commands after process death or a network error.
+        return Result.failure()
     }
 
     companion object {
@@ -105,6 +97,8 @@ class TriSyncWorker(context: Context, params: WorkerParameters) : Worker(context
 
 object TriSyncScheduler {
     private const val UNIQUE_WORK_NAME = "tri-offline-sync"
+
+    fun cancel(context: Context) { WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME) }
 
     fun enqueue(context: Context, apiBaseUrl: String) {
         val request = OneTimeWorkRequestBuilder<TriSyncWorker>()
