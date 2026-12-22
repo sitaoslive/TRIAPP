@@ -49,10 +49,10 @@ describe("Section 18 — canonical route manifest contract", () => {
       .sort();
     expect(manifestKeys).toEqual(runtimeKeys);
     expect(manifest.routeCount).toBe(runtimeRoutes.length);
-    // Exact pin: 394 = 386 (excellence engine) + 8 autonomous-os delta routes
-    // (features/businesses/status/money-loop/certify/factories/mission/identity);
+    // Exact pin: 397 = 394 (autonomous-os delta) + 3 custom-checkout routes
+    // (commerce/checkout/config, brand-qa, test-order);
     // update only with a regenerated manifest and a named route change.
-    expect(manifest.routeCount).toBe(394);
+    expect(manifest.routeCount).toBe(397);
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });

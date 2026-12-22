@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T22:22:46.105Z",
-  "headSha": "692ec3d",
-  "nodeCount": 225,
-  "edgeCount": 780,
+  "generatedAt": "2026-12-22T22:29:28.605Z",
+  "headSha": "54cb8b8",
+  "nodeCount": 229,
+  "edgeCount": 783,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -54,6 +54,7 @@
     "apps/api/src/modules/cinema/creative-studio.ts",
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
+    "apps/api/src/modules/commerce/custom-checkout.ts",
     "apps/api/src/modules/commerce/design-showroom.ts",
     "apps/api/src/modules/commerce/image-metadata.ts",
     "apps/api/src/modules/commerce/unified-commercial-os.ts",
@@ -204,9 +205,11 @@
     "apps/api/src/modules/youtube/youtube-business-engine.ts",
     "apps/api/src/modules/youtube/youtube-package.ts",
     "apps/api/src/workers/render-cron-dispatcher.ts",
+    "apps/web/src/app/checkout/page.tsx",
     "apps/web/src/app/layout.tsx",
     "apps/web/src/app/page.tsx",
     "apps/web/src/app/showroom/page.tsx",
+    "apps/web/src/components/CustomCheckout.tsx",
     "apps/web/src/components/DesignShowroomStudio.tsx",
     "apps/web/src/components/OwnerConsole.tsx",
     "apps/web/src/components/RevenueQuantWorkspace.tsx",
@@ -215,6 +218,7 @@
     "apps/web/src/lib/api-client.ts",
     "apps/web/src/lib/contract-coverage.ts",
     "apps/web/src/lib/tri-intelligence.ts",
+    "packages/contracts/src/checkout-brand.ts",
     "packages/contracts/src/domain.ts",
     "packages/contracts/src/index.ts",
     "packages/contracts/src/phone-responses.ts",
@@ -246,6 +250,11 @@
     {
       "from": "packages/contracts/src/index.ts",
       "to": "packages/contracts/src/phone-responses.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "packages/contracts/src/index.ts",
+      "to": "packages/contracts/src/checkout-brand.ts",
       "relation": "imports"
     },
     {
@@ -831,6 +840,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/autonomous-os/index.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/commerce/custom-checkout.ts",
       "relation": "imports"
     },
     {
@@ -4066,6 +4080,11 @@
     {
       "from": "apps/api/src/workers/render-cron-dispatcher.ts",
       "to": "apps/api/src/modules/workflows/workflow-executor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/app/checkout/page.tsx",
+      "to": "apps/web/src/components/CustomCheckout.tsx",
       "relation": "imports"
     },
     {

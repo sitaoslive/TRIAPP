@@ -175,3 +175,18 @@ h3 {
 .tri-monitor p { overflow-wrap: anywhere; font-size: .87rem; }
 .tri-memory > summary { cursor: pointer; }
 @media(max-width: 760px) { .tri-grid { grid-template-columns: minmax(0, 1fr); } .tri-monitor { max-height: 370px; } }
+
+/* Custom checkout: black/ivory/gold, single-outline offers, mobile-first. */
+.checkout-shell { max-width: 560px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; background: #000; color: #f4f3ef; }
+.checkout-hero { text-align: left; padding: 24px 0 8px; }
+.checkout-logo { letter-spacing: .18em; font-weight: 700; }
+.checkout-sub { color: #b3b3b3; }
+.checkout-card { background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.checkout-line { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; }
+.checkout-total { border-top: 1px solid #c9a227; color: #e3c565; }
+.checkout-offer { display: flex; align-items: center; gap: 12px; min-height: 44px; border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.checkout-offer input { accent-color: #c9a227; width: 20px; height: 20px; flex: none; }
+.checkout-offer span { flex: 1; }
+@media (max-width: 412px) { .checkout-shell { padding: 16px; } }
+@media (max-width: 390px) { .checkout-shell { padding: 16px; } .checkout-card { padding: 14px; } }
+@media (max-width: 360px) { .checkout-shell { padding: 16px; } .checkout-line, .checkout-offer { font-size: 15px; } }
