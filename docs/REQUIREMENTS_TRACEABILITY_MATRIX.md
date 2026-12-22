@@ -43,3 +43,5 @@ Phase-2 evidence: phase2-agents/security/ops/db/e2e/android-static tests; script
 | Contabo staging SSH verification (2026-12-22) | `.github/workflows/contabo-verify.yml` | YAML and Bash syntax; isolated repository guards; five simulated SSH success/failure checks | Sandbox verified workflow only; full PR CI, backup evidence and remote GitHub-to-VPS verification pending; production NO-GO |
 
 | Contabo automated verification trigger (2026-12-22) | `.github/workflows/contabo-verify.yml` | PR #38 CI passed; narrow main push path trigger checked in isolation | Follow-up CI and live verification pending; no deployment |
+
+| TRI executive intelligence (2026-12-22) | `TriIntelligence.tsx`, `tri-intelligence.ts`, canonical Jarvis route, internal outbox consumer, persistent goal/memory/approval APIs | Targeted local API/client regressions and static integrity checks; see `docs/operations/TRI_EXECUTIVE_INTELLIGENCE.md` | First integration increment only; live model/voice/device, worker and autonomous engineering commissioning pending; production NO-GO |

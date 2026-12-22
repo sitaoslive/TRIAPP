@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -8,7 +9,9 @@ export type ProactiveTriggerType =
   | "mission.completed"
   | "budget.threshold"
   | "emergency_control.halted"
-  | "opportunity.qualified";
+  | "opportunity.qualified"
+  | "nexus.job.completed"
+  | "nexus.job.dead_letter";
 
 export type ProactiveUrgency = "critical" | "high" | "normal" | "low";
 
@@ -52,12 +55,36 @@ export class ProactiveTriggerEvaluator {
   }): Promise<ProactiveDecision> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "admin");
 
-    const outboxEventId = `proactive.briefing:${params.eventId}`;
+    return this.record(params);
+  }
+
+  /** Called only by the internal outbox consumer, never with arbitrary HTTP event claims. */
+  public async observeTrustedEvent(event: {
+    workspaceId: string; eventId: string; eventType: string;
+  }, now = new Date()): Promise<ProactiveDecision | null> {
+    const summaries = {
+      "payment.verified": "A payment verification event was recorded.",
+      "nexus.job.completed": "A NEXUS job completed. Review its execution evidence.",
+      "nexus.job.dead_letter": "A NEXUS job exhausted recovery attempts. Review the failed job.",
+    } as const;
+    if (!Object.hasOwn(summaries, event.eventType)) return null;
+    const triggerType = event.eventType as keyof typeof summaries;
+    return this.record({ workspaceId: event.workspaceId, eventId: event.eventId,
+      triggerType, summary: summaries[triggerType], now, trustedOutbox: true });
+  }
+
+  private async record(params: {
+    workspaceId: string; eventId: string; triggerType: ProactiveTriggerType;
+    summary: string; localHour?: number; now?: Date; trustedOutbox?: boolean;
+  }): Promise<ProactiveDecision> {
+    // Event IDs are global in the outbox; hash the workspace and source together.
+    const outboxEventId = "proactive.briefing:" + createHash("sha256")
+      .update(JSON.stringify([params.workspaceId, params.eventId, params.trustedOutbox === true])).digest("hex");
     const urgency = this.classifyUrgency(params.triggerType);
 
     const existing = await this.db.query<{ event_id: string }>(
-      "SELECT event_id FROM event_outbox WHERE event_id = $1 AND workspace_id = $2",
-      [outboxEventId, params.workspaceId],
+      "SELECT event_id FROM event_outbox WHERE (event_id = $1 OR event_id = $3) AND workspace_id = $2",
+      [outboxEventId, params.workspaceId, params.trustedOutbox ? outboxEventId : `proactive.briefing:${params.eventId}`],
     );
     if (existing.rows.length > 0) {
       return {
@@ -75,13 +102,14 @@ export class ProactiveTriggerEvaluator {
     const action: ProactiveDecision["action"] =
       inQuietHours && urgency !== "critical" ? "defer_quiet_hours" : "notify_now";
 
-    await this.outbox.enqueue({
+    const queued = await this.outbox.enqueue({
       eventId: outboxEventId,
       workspaceId: params.workspaceId,
       eventType:
         action === "notify_now" ? "proactive.notification.queued" : "proactive.notification.deferred",
       payload: {
         sourceEventId: params.eventId,
+        origin: params.trustedOutbox ? "trusted_outbox" : "operator_evaluation",
         triggerType: params.triggerType,
         urgency,
         action,
@@ -95,7 +123,7 @@ export class ProactiveTriggerEvaluator {
       workspaceId: params.workspaceId,
       triggerType: params.triggerType,
       urgency,
-      action,
+      action: queued.deduplicated ? "deduplicated" : action,
       summary: params.summary,
     };
   }
@@ -103,11 +131,13 @@ export class ProactiveTriggerEvaluator {
   private classifyUrgency(triggerType: ProactiveTriggerType): ProactiveUrgency {
     switch (triggerType) {
       case "emergency_control.halted":
+      case "nexus.job.dead_letter":
       case "delivery.failed":
         return "critical";
       case "payment.verified":
       case "budget.threshold":
         return "high";
+      case "nexus.job.completed":
       case "mission.completed":
         return "normal";
       case "opportunity.qualified":

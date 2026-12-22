@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TriIntelligence } from "./TriIntelligence";
 import { DesignShowroomStudio } from "./DesignShowroomStudio";
 import { RevenueQuantWorkspace } from "./RevenueQuantWorkspace";
 import {
@@ -46,7 +47,6 @@ import {
   probeBackendHealth,
   runDueSkillSchedules,
   runGovernedProtocolCheck,
-  sendJarvisCommand,
   triggerSyntheticProbes,
   type AcquisitionDashboardApiResponse,
   type ApexBriefingApiResponse,
@@ -55,7 +55,6 @@ import {
   type CapabilitySnapshotResponse,
   type IntegrationsHealthApiResponse,
   type IntegrityDashboardResponse,
-  type JarvisCommandApiResponse,
   type LiveBackendProbe,
   type NativeWorkflowCatalogApiResponse,
   type ProtocolExecutionApiResponse,
@@ -210,10 +209,6 @@ export function OwnerConsole() {
     confirmedIncidents: number;
     blockedSecurityEvents: number;
   } | null>(null);
-  const [commandInput, setCommandInput] = useState("");
-  const [commandResponse, setCommandResponse] = useState<JarvisCommandApiResponse["result"] | null>(
-    null,
-  );
   const [actionError, setActionError] = useState<string | null>(null);
   // C-012: in-flight guard — double click can never duplicate a mutation.
   const inFlight = useRef<Set<string>>(new Set());
@@ -247,6 +242,19 @@ export function OwnerConsole() {
     setApexBriefing(null); setWealthCenter(null); setWeeklyReview(null);
     setProtocolEnvelope(null); setAcquisitionDash(null); setPilotReport(null);
   }, []);
+
+  // Discover memberships after login; require explicit workspace selection for TRI.
+  useEffect(() => {
+    let cancelled = false;
+    setWorkspaces([]);
+    changeWorkspace("");
+    if (bearerToken) void fetchWorkspaces(API_BASE_URL, bearerToken).then(data => {
+      if (!cancelled) setWorkspaces(data.workspaces);
+    }).catch(err => {
+      if (!cancelled) setActionError(err instanceof Error ? err.message : "Workspace discovery failed");
+    });
+    return () => { cancelled = true; };
+  }, [bearerToken, changeWorkspace]);
 
   const refreshHealth = useCallback(async () => {
     setLoading(true);
@@ -527,24 +535,6 @@ export function OwnerConsole() {
     if (errors.length > 0) setActionError(`Some panels failed — ${errors.join("; ")}`);
   };
 
-  const handleSendCommand = async () => {
-    setActionError(null);
-    if (!bearerToken.trim() || !workspaceId.trim() || !commandInput.trim()) {
-      setActionError("Owner bearer token, workspaceId, and command are required.");
-      return;
-    }
-    try {
-      const res = await sendJarvisCommand(
-        API_BASE_URL,
-        workspaceId.trim(),
-        commandInput.trim(),
-        bearerToken.trim(),
-      );
-      setCommandResponse(res.result);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Command failed");
-    }
-  };
 
   return (
     <main className="shell">
@@ -702,52 +692,16 @@ export function OwnerConsole() {
                   </form>
                 </>
               )}
-              <input
-                type="text"
-                placeholder="Workspace ID"
-                value={workspaceId}
-                onChange={(e) => changeWorkspace(e.target.value)}
-                aria-label="Workspace ID"
-              />
-              <input
-                type="text"
-                placeholder="Command (e.g. Which agents are working?)"
-                value={commandInput}
-                onChange={(e) => setCommandInput(e.target.value)}
-                aria-label="APEX Command" onKeyDown={(e) => { if (e.key === "Enter") void runOnce("handleSendCommand", handleSendCommand); }}
-              />
+              {bearerToken && <label>Workspace <select aria-label="Workspace ID" value={workspaceId} onChange={e => changeWorkspace(e.target.value)}>
+                <option value="">Select authorized workspace</option>
+                {workspaces.map(item => <option key={item.workspace.id} value={item.workspace.id}>{item.workspace.name} ({item.role})</option>)}
+              </select></label>}
             </div>
-            <div className="status-row">
-              {[
-                "What is our next financial milestone?",
-                "Show me the evidence",
-                "¿Cuánto hemos ganado?",
-                "Pause outbound commercial communications",
-              ].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className="nav-btn"
-                  onClick={() => setCommandInput(preset)}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="action-btn"
-              disabled={busyCount > 0} onClick={() => void runOnce("handleSendCommand", handleSendCommand)}
-            >
-              Send Command to APEX
-            </button>
-            {commandResponse && (
-              <div className="status-row">
-                <div className="status-chip">Intent: {commandResponse.intent}</div>
-                <div className="status-chip">Lang: {commandResponse.language.toUpperCase()}</div>
-                <p className="muted">{commandResponse.summary}</p>
-              </div>
+            {bearerToken && workspaceId && (
+              <TriIntelligence key={bearerToken + ":" + workspaceId}
+                scope={{ base: API_BASE_URL, workspaceId, token: bearerToken }} />
             )}
+            {bearerToken && !workspaceId && <p className="muted">Select an authorized workspace to start TRI. Use WORKSPACES to refresh memberships.</p>}
           </>
         )}
 

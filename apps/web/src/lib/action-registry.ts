@@ -13,6 +13,18 @@ export interface FrontendActionSpec {
 }
 
 export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
+  { actionId: "TRI_ADVISORY", intent: "Request verified-free text-only model advice with per-turn consent", requiredPermission: "owner", target: "POST /v1/jarvis/command", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_ACTIVITY_MONITOR", intent: "Refresh scoped activity, decisions, goals and approvals", requiredPermission: "authenticated", target: "GET /v1/events/stream", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_DECISIONS", intent: "Read APEX decision evidence", requiredPermission: "authenticated", target: "GET /v1/apex/decisions", errorBehavior: "Show unavailable data", testReference: "apps/web/test/tri-intelligence.test.ts" },
+  { actionId: "TRI_GOALS", intent: "Read persistent workspace goals", requiredPermission: "authenticated", target: "GET /v1/intelligence/goals", errorBehavior: "Show unavailable data", testReference: "apps/web/test/tri-intelligence.test.ts" },
+  { actionId: "TRI_APPROVALS", intent: "Read pending workspace approvals", requiredPermission: "authenticated", target: "GET /v1/approvals", errorBehavior: "Show unavailable data", testReference: "apps/web/test/tri-intelligence.test.ts" },
+  { actionId: "TRI_DICTATE", intent: "Capture and review browser speech transcription", requiredPermission: "authenticated", target: "browser speech recognition", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_SPEECH", intent: "Speak response or generic proactive alert; interrupt playback locally", requiredPermission: "authenticated", target: "browser speech synthesis", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_MEMORY_READ", intent: "Inspect scoped workspace memories", requiredPermission: "authenticated", target: "GET /v1/memory", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_MEMORY_SAVE", intent: "Explicitly save a workspace preference or procedure", requiredPermission: "owner", target: "POST /v1/memory", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_MEMORY_FORGET", intent: "Forget an individually confirmed memory record", requiredPermission: "owner", target: "POST /v1/memory/forget", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_GOAL_CREATE", intent: "Create a persistent preparation-level goal", requiredPermission: "owner", target: "POST /v1/intelligence/goals", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
+  { actionId: "TRI_APPROVAL_REJECT", intent: "Reject an individually confirmed pending approval", requiredPermission: "owner", target: "POST /v1/approvals/decide", errorBehavior: "Report failure; never infer successful execution", testReference: "apps/web/test/tri-intelligence.test.ts; production build" },
   {
     actionId: "NAV_HOME",
     intent: "Switch to Executive Home & Live System Integrity view",
