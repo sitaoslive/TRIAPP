@@ -2,6 +2,10 @@ name: Contabo staging SSH verification
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/contabo-verify.yml
 
 permissions: {}
 
