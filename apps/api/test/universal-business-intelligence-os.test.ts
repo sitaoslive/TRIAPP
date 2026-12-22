@@ -70,7 +70,7 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
     await applyCoreSchema(db);
 
     const app = buildApiApplication({
-      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET }),
+      config: loadConfig({ NODE_ENV: "test", TRINITY_AUTH_TOKEN_SECRET: TEST_SECRET, GHL_LOCATION_ID: "loc_trinity" }),
       db,
       logger: createLogger("error"),
     });
@@ -268,6 +268,10 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
       process.env.GHL_WEBHOOK_PUBLIC_KEY = publicKey
         .export({ type: "spki", format: "pem" })
         .toString();
+      // Seed a trusted internal fixture; an HTTP caller cannot mark this verified.
+      await app.services.ghlSync.recordSyncMapping({workspaceId, locationId:"loc_trinity",
+        entityType:"contact",internalEntityId:"local-cnt-100",externalEntityId:"cnt_100",
+        sourceOfTruth:"ghl",verifiedReadAfterWrite:true});
       const rawGhl = JSON.stringify({
         type: "ContactCreate",
         locationId: "loc_trinity",
@@ -285,6 +289,12 @@ describe("Universal Business Intelligence, Knowledge & Autonomous Operations OS"
       const okGhlJson = (await okGhl.json()) as { verifiedEd25519: boolean; ignoredLoop: boolean };
       expect(okGhlJson.verifiedEd25519).toBe(true);
       expect(okGhlJson.ignoredLoop).toBe(false);
+      const duplicate = await fetch(`${baseUrl}/v1/webhooks/ghl`, {
+        method:"POST",headers:{"Content-Type":"application/json","x-wh-signature":validSig},body:rawGhl
+      });
+      expect(((await duplicate.json()) as {status:string}).status).toBe("duplicate");
+      const mapped = await app.services.ghlSync.listWorkspaceSyncRecords(workspaceId);
+      expect(mapped[0]?.syncStatus).toBe("pending_verification");
 
       // Echo-loop webhook from triapp_sync is safely ignored
       const echoRaw = JSON.stringify({

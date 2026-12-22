@@ -10485,7 +10485,7 @@
         "summary": "POST /v1/webhooks/ghl",
         "x-triapp-auth": "webhook_signature",
         "x-triapp-required-role": null,
-        "x-triapp-workspace-source": "handler_referenced",
+        "x-triapp-workspace-source": "none_detected",
         "x-triapp-idempotency-key-referenced": false,
         "x-triapp-side-effect-policy": "webhook_ingress",
         "responses": {

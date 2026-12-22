@@ -44,6 +44,8 @@ export class GhlRestV2Adapter {
     this.fetchImpl = resilientFetchImpl(config.fetchImpl, "ghl", this.timeoutMs, config.onCostAttribution);
   }
 
+  public getConfiguredLocationId(): string | undefined { return this.locationId; }
+
   public isConfigured(): boolean {
     return Boolean(this.apiKey && this.locationId);
   }
