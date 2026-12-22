@@ -115,7 +115,8 @@ import {
   SELLBIRD_OUTBOUND_ENABLED, growthRegistryCounts, mapGrowthCommand, runAllPilots,
 } from "../modules/growth/index.js";
 import {
-  VENTURE_UPSTREAMS, listScheduledIntelligence, listVentureServices,
+  LICENSE_UPSTREAMS, VENTURE_UPSTREAMS, assertNoSecretValues, commissioningStatus,
+  effectiveLicenseState, listScheduledIntelligence, listVentureServices,
   mapVenturesCommand, runVenturesPilots, venturesRegistryCounts,
 } from "../modules/ventures/index.js";
 import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
@@ -2819,6 +2820,48 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         sendJson(ctx.res, 200, {
           pilots: runVenturesPilots(),
           honesty: "Sandbox pilots A-F only; zero publication/outbound/spend/network side effects.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/license-decisions",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        sendJson(ctx.res, 200, {
+          upstreams: LICENSE_UPSTREAMS.map((u) => ({
+            ...u, effectiveState: effectiveLicenseState(u.id),
+          })),
+          honesty: "Engineering decision support, not legal advice. AltoRank/Sellbird recommended approved_independent pending human sign-off; agents cannot self-approve; counsel review recommended before commercial launch.",
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/ventures/commissioning",
+      handler: async (ctx) => {
+        await rqViewer(ctx);
+        const env = {
+          ACA_ENABLED: process.env.ACA_ENABLED === "true",
+          ACA_BASE_URL: process.env.ACA_BASE_URL,
+          ACA_API_KEY: process.env.ACA_API_KEY,
+          ACA_MCP_URL: process.env.ACA_MCP_URL,
+          ACA_WORKSPACE_ID: process.env.ACA_WORKSPACE_ID,
+          ACA_OUTBOUND_ENABLED: process.env.ACA_OUTBOUND_ENABLED === "true",
+          DATAFORSEO_LOGIN: process.env.DATAFORSEO_LOGIN,
+          DATAFORSEO_PASSWORD: process.env.DATAFORSEO_PASSWORD,
+          DATAFORSEO_DAILY_CAP_USD: Number(process.env.DATAFORSEO_DAILY_CAP_USD ?? 0),
+          DATAFORSEO_MONTHLY_CAP_USD: Number(process.env.DATAFORSEO_MONTHLY_CAP_USD ?? 0),
+          GSC_ENABLED: process.env.GSC_ENABLED === "true",
+          GSC_PROPERTY: process.env.GSC_PROPERTY,
+          GSC_SERVICE_ACCOUNT_EMAIL: process.env.GSC_SERVICE_ACCOUNT_EMAIL,
+          GSC_SERVICE_ACCOUNT_PRIVATE_KEY: process.env.GSC_SERVICE_ACCOUNT_PRIVATE_KEY,
+        };
+        const status = commissioningStatus(env);
+        assertNoSecretValues(JSON.stringify(status), env);
+        sendJson(ctx.res, 200, {
+          ...status,
+          honesty: "Configured yes/no only; secret values never returned; zero network calls; DataForSEO caps default 0 = blocked; ACA outbound disabled regardless of credentials.",
         });
       },
     },

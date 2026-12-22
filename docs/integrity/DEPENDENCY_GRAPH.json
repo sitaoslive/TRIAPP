@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-22T14:09:05.449Z",
-  "headSha": "b4bd0ac",
-  "nodeCount": 172,
-  "edgeCount": 627,
+  "generatedAt": "2026-12-22T15:30:36.094Z",
+  "headSha": "dd2a9d1",
+  "nodeCount": 174,
+  "edgeCount": 634,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -141,9 +141,11 @@
     "apps/api/src/modules/skills/skill-registry.ts",
     "apps/api/src/modules/tools/tool-gateway.ts",
     "apps/api/src/modules/ventures/acquisition.ts",
+    "apps/api/src/modules/ventures/commissioning.ts",
     "apps/api/src/modules/ventures/discovery.ts",
     "apps/api/src/modules/ventures/finance-ops.ts",
     "apps/api/src/modules/ventures/index.ts",
+    "apps/api/src/modules/ventures/license-decisions.ts",
     "apps/api/src/modules/ventures/pilots.ts",
     "apps/api/src/modules/ventures/seo.ts",
     "apps/api/src/modules/voice/voice-session-service.ts",
@@ -2956,6 +2958,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/ventures/commissioning.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/ventures/discovery.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -3022,6 +3029,16 @@
     },
     {
       "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/license-decisions.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/commissioning.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
       "to": "apps/api/src/modules/ventures/discovery.ts",
       "relation": "imports"
     },
@@ -3037,6 +3054,26 @@
     },
     {
       "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/finance-ops.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/license-decisions.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/index.ts",
+      "to": "apps/api/src/modules/ventures/commissioning.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/license-decisions.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/ventures/license-decisions.ts",
       "to": "apps/api/src/modules/ventures/finance-ops.ts",
       "relation": "imports"
     },

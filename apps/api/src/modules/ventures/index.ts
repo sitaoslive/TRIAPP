@@ -18,11 +18,15 @@ export * from "./seo.js";
 export * from "./acquisition.js";
 export * from "./finance-ops.js";
 export * from "./pilots.js";
+export * from "./license-decisions.js";
+export * from "./commissioning.js";
 
 import { venturesDiscoveryCounts } from "./discovery.js";
 import { venturesSeoCounts } from "./seo.js";
 import { venturesAcquisitionCounts } from "./acquisition.js";
 import { venturesFinanceOpsCounts } from "./finance-ops.js";
+import { venturesLicenseDecisionsCounts } from "./license-decisions.js";
+import { venturesCommissioningCounts } from "./commissioning.js";
 
 export function venturesRegistryCounts() {
   return {
@@ -30,5 +34,7 @@ export function venturesRegistryCounts() {
     seo: venturesSeoCounts(),
     acquisition: venturesAcquisitionCounts(),
     financeOps: venturesFinanceOpsCounts(),
+    licenseDecisions: venturesLicenseDecisionsCounts(),
+    commissioning: venturesCommissioningCounts(),
   };
 }

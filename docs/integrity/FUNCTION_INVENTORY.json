@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T14:09:05.449Z",
-  "headSha": "b4bd0ac",
+  "generatedAt": "2026-12-22T15:30:36.094Z",
+  "headSha": "dd2a9d1",
   "totals": {
-    "exportedSymbols": 726,
-    "httpRoutes": 323,
+    "exportedSymbols": 744,
+    "httpRoutes": 325,
     "duplicateRoutes": 0,
     "databaseTables": 119,
     "registeredUiActions": 80
@@ -284,6 +284,14 @@
     {
       "method": "GET",
       "path": "/v1/ventures/pilots"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ventures/license-decisions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ventures/commissioning"
     },
     {
       "method": "POST",
@@ -5395,7 +5403,7 @@
       "language": "typescript",
       "file": "apps/api/src/modules/ventures/acquisition.ts",
       "kind": "function",
-      "symbol": "normalizeEmail",
+      "symbol": "normalizeAcquisitionEmail",
       "classification": "verified"
     },
     {
@@ -5459,6 +5467,76 @@
       "file": "apps/api/src/modules/ventures/acquisition.ts",
       "kind": "function",
       "symbol": "venturesAcquisitionCounts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "acaCommissioningStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "dataForSeoCommissioningStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "gscCommissioningStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "commissioningStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "estimateDataForSeoCallUsd",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "authorizeDataForSeoSpend",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "assertDataForSeoSpendAllowed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "credentialRotationDue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "assertNoSecretValues",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/commissioning.ts",
+      "kind": "function",
+      "symbol": "venturesCommissioningCounts",
       "classification": "verified"
     },
     {
@@ -5753,6 +5831,62 @@
       "file": "apps/api/src/modules/ventures/index.ts",
       "kind": "function",
       "symbol": "venturesRegistryCounts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "getLicenseUpstream",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "recordLicenseDecision",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "effectiveLicenseState",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "evaluateCatalogueLicenseGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "adapterEnablementAllowed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "verifyZeroCopiedUpstreamCode",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "licenseSignOffTemplate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/ventures/license-decisions.ts",
+      "kind": "function",
+      "symbol": "venturesLicenseDecisionsCounts",
       "classification": "verified"
     },
     {

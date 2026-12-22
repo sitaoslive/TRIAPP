@@ -159,6 +159,18 @@ envVarGroups:
         sync: false
       - key: SELLBIRD_API_TOKEN
         sync: false
+      - key: DATAFORSEO_DAILY_CAP_USD
+        value: "0"
+      - key: DATAFORSEO_MONTHLY_CAP_USD
+        value: "0"
+      - key: GSC_ENABLED
+        value: "false"
+      - key: GSC_PROPERTY
+        sync: false
+      - key: GSC_SERVICE_ACCOUNT_EMAIL
+        sync: false
+      - key: GSC_SERVICE_ACCOUNT_PRIVATE_KEY
+        sync: false
       - key: VENTURE_DAILY_BUDGET_USD
         value: "0"
       - key: EXTERNAL_COMMUNICATION_ENABLED

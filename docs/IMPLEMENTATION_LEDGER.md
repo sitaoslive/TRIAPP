@@ -911,3 +911,21 @@ emergency controls, pilots A-F. Routes +6 (/v1/ventures/*), env
 manifest 165, tables 119 (no migration; §47 reuse). Web/Android wired.
 Revenue USD 0; production NO-GO; Android compile BLOCKED (no JDK/SDK);
 secret rotation e2e3b2b still pending owner-side.
+
+## 2026-12-22 — License decisions + credential commissioning (sandbox verified)
+Branch trinity-omni/license-credentials-20261222 from main dd2a9d1
+(owner re-confirmed processing checkout as-is; push/PR/merge only if
+CI passes). modules/ventures/license-decisions.ts: registry +
+state machine (human approver required, agents cannot self-approve),
+SENTINEL catalogue gate, adapter-mode gate, zero-copied-code scan.
+AltoRank/Sellbird recommended approved_independent (no dual/commercial
+AGPL license published), ACA FSL subscriber/internal, permissive
+recorded; docs/operations/LICENSE_DECISIONS.md (not legal advice).
+modules/ventures/commissioning.ts: ACA OAuth-preferred, DataForSEO
+caps default 0=blocked with per-call estimates, GSC readonly service
+account; fail-closed, zero network, secrets never echoed, outbound
+disabled regardless; docs/operations/CREDENTIAL_COMMISSIONING.md.
+Routes +2 (/v1/ventures/{license-decisions,commissioning} = 325),
+env manifest 171 (+6: DataForSEO caps, GSC). No credentials exist yet;
+owner sign-off + credential storage + e2e3b2b rotation pending.
+Revenue USD 0; production NO-GO.
