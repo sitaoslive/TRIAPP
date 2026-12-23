@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-23T14:56:50.892Z",
-  "headSha": "7262270",
-  "variableCount": 148,
+  "generatedAt": "2026-12-23T15:15:52.756Z",
+  "headSha": "5ca7725",
+  "variableCount": 150,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -76,6 +76,20 @@
     {
       "name": "DATABASE_HEALTH_TIMEOUT_MS",
       "hasDefault": true,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "DB_SSL_MODE",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
+      "layer": "backend_api"
+    },
+    {
+      "name": "DB_SSL_CA",
+      "hasDefault": false,
       "secret": false,
       "failClosedWhenMissing": false,
       "layer": "backend_api"

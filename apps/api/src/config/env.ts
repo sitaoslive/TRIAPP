@@ -62,6 +62,18 @@ export const EnvSchema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(5000),
     DATABASE_HEALTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2000),
+    // DB TLS: explicit mode wins over DATABASE_URL sslmode. Unset = URL-driven
+    // behavior (no silent weakening). Production rejects disable/no-verify.
+    DB_SSL_MODE: z
+      .string()
+      .optional()
+      .transform((v) => {
+        if (v === undefined) return undefined;
+        const trimmed = v.trim().toLowerCase();
+        return trimmed.length > 0 ? trimmed : undefined;
+      })
+      .pipe(z.enum(["disable", "no-verify", "verify-ca", "verify-full"]).optional()),
+    DB_SSL_CA: OptionalNonEmptyStringSchema,
     SUPABASE_URL: SafeProviderUrlSchema,
     SUPABASE_ANON_KEY: OptionalNonEmptyStringSchema,
     CREATIVE_STUDIO_STORE_PATH: OptionalNonEmptyStringSchema,
@@ -218,6 +230,13 @@ export const EnvSchema = z
       }
     }
 
+    if (env.NODE_ENV === "production" && (env.DB_SSL_MODE === "disable" || env.DB_SSL_MODE === "no-verify")) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["DB_SSL_MODE"],
+        message: "DB_SSL_MODE disable/no-verify is forbidden in production; use verify-ca or verify-full with DB_SSL_CA",
+      });
+    }
     if (env.TRINITY_CORS_ALLOWED_ORIGINS?.split(",").some((o) => o.trim() === "*")) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
