@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T15:45:23.483Z",
-  "headSha": "072dcde",
+  "generatedAt": "2026-12-23T18:40:38.306Z",
+  "headSha": "b18259d",
   "totals": {
-    "exportedSymbols": 1009,
+    "exportedSymbols": 1023,
     "httpRoutes": 428,
     "duplicateRoutes": 0,
     "databaseTables": 127,
@@ -3093,6 +3093,104 @@
       "file": "apps/api/src/modules/commerce/image-metadata.ts",
       "kind": "function",
       "symbol": "stripImageMetadata",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "evaluateAsset",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "class",
+      "symbol": "AssetRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "evaluateSellable",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "upsellAllowed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "class",
+      "symbol": "CommissionLedger",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "evaluateAttribution",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "class",
+      "symbol": "OrderRouter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "evaluateProfitability",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "evaluateChannel",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "permissionAllowed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "commerceExecutiveReport",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "subscriptionTransition",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "budgetGuard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce/muse-commerce.ts",
+      "kind": "function",
+      "symbol": "optOutGuard",
       "classification": "verified"
     },
     {
