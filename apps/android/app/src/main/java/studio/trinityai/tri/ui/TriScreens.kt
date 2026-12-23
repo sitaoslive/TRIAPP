@@ -3,6 +3,7 @@ package studio.trinityai.tri.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -21,10 +22,9 @@ import studio.trinityai.tri.theme.TrinityOrange
 import studio.trinityai.tri.theme.TrinitySmoke
 
 /**
- * Master Directive Part X (Sections 20–21):
- * Canonical TRI destinations (HOME, APEX, WORKSPACES, STUDIO, CONTROL,
- * plus Partition D REVENUE + QUANT)
- * with explicit fail-closed, empty, error, and offline states — zero fake metrics.
+ * Plain-language daily screens for Dani. One clear action per screen.
+ * Nothing here invents numbers: money stays verified-only, anything not
+ * proven says so, and every button either works or shows the exact error.
  */
 @Composable
 fun TriDestinationContent(
@@ -34,29 +34,29 @@ fun TriDestinationContent(
 ) {
     val description = when (state.activeDestination) {
         TriDestination.HOME ->
-            "Executive Command Center: live APEX Morning Briefing (ES/EN), verified revenue, pending approvals, and urgent LEX sanitized handoffs."
+            "Your day at a glance: what happened, what needs you, and the one next step."
         TriDestination.APEX ->
-            "APEX OMNI Bilingual Voice & Text Interface: speak or type naturally in Spanish or English. Fails closed when LLM provider is unconfigured."
+            "Ask me anything — type or speak. I prepare the work; you approve anything that spends, publishes, or contacts people."
         TriDestination.WORKSPACES ->
-            "Isolated Portfolio: Personal HQ, Trinity Studio, TRINITY TO START, TRINITY ACTION LAB, PETWISE, Atomé Design, and isolated LEX Supreme Colombia."
+            "Your businesses, kept separate. Tap to see which ones you can open."
         TriDestination.STUDIO ->
-            "Trinity Cinema, Universal Skill Factory & SENTINEL Gate: Teach APEX, certified SKILL.md automations, OpenAI Images + Direct LTX Video (fal.ai forbidden), and approval queue."
+            "Things waiting for your yes or no. Nothing goes out without your approval."
         TriDestination.CONTROL ->
-            "Control & Integrity Center: J01–J35 release gate, USD \$5/day prepaid Financial Governor, Skill Factory emergency pause, and integration health."
+            "Safety checks: spending caps, release gates, and whether systems are healthy."
         TriDestination.REVENUE ->
-            "Digital Revenue Engine: businesses, KDP studio (guided manual publishing), products, marketplace states, portfolio finance. Verified revenue stays USD 0 until real sales; publish/spend are approval-gated."
+            "Real money only. Verified revenue stays USD 0 until a real sale settles — no forecasts dressed up as income."
         TriDestination.QUANT ->
-            "TRINITY QUANT — Dashboard, Strategy Lab, Market Intelligence, AI Quant Desk (APEX), Trading Control Center: paper mode by default, live disabled without owner authorization + certification + broker. Carm1ne6 upstream pinned/isolated (14 strategies, 10 bots, 10 desks, none live-certified), SENTINEL risk, brokers not_configured honestly, Qwen4 via OmniRoute free-first (not_configured until capability tests pass), owner kill switch. Simulated results are never revenue."
+            "Paper trading only. Live trading is off until you authorize and certify it. Simulated results are never revenue."
     }
 
     val primaryActionLabel = when (state.activeDestination) {
-        TriDestination.HOME -> "Load Live APEX Briefing (ES)"
-        TriDestination.APEX -> "Send APEX command"
-        TriDestination.WORKSPACES -> "Load authorized workspaces"
-        TriDestination.STUDIO -> "Inspect SENTINEL Creative Queue"
-        TriDestination.CONTROL -> "Load Integrity Status"
-        TriDestination.REVENUE -> "Load Revenue Overview"
-        TriDestination.QUANT -> "Load Quant Status (Paper, Live Disabled)"
+        TriDestination.HOME -> "Show my day"
+        TriDestination.APEX -> "Send to Muse"
+        TriDestination.WORKSPACES -> "Show my businesses"
+        TriDestination.STUDIO -> "Show what needs my approval"
+        TriDestination.CONTROL -> "Check safety"
+        TriDestination.REVENUE -> "Show my money"
+        TriDestination.QUANT -> "Show paper trading"
     }
 
     Surface(
@@ -64,33 +64,41 @@ fun TriDestinationContent(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
                 text = state.activeDestination.label,
                 color = TrinityOrange,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.headlineSmall,
             )
             Text(
                 text = description,
                 color = EditorialWhite,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                text = "Status: ${state.statusDetail}",
+                text = state.statusDetail,
                 color = TrinitySmoke,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
             )
             Button(
                 enabled = enabled,
                 onClick = { onRequestAction(primaryActionLabel) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = TrinityOrange,
                     contentColor = TrinityBlack,
                 ),
             ) {
-                Text(text = primaryActionLabel)
+                Text(text = primaryActionLabel, style = MaterialTheme.typography.titleMedium)
+            }
+            if (!enabled) {
+                Text(
+                    text = "Sign in first — then this button works.",
+                    color = TrinitySmoke,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

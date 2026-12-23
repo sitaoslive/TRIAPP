@@ -67,7 +67,8 @@ describe("PHASE3 journey: session + push (C-021/C-015)", () => {
     const session = (await viaCookie.json()) as { userId: string; expiresInSeconds: number };
     expect(session.userId).toBe("owner-1");
     expect(session.expiresInSeconds).toBeGreaterThan(0);
-    expect(session.expiresInSeconds).toBeLessThanOrEqual(900);
+    expect(session.expiresInSeconds).toBeGreaterThan(7 * 60 * 60);
+    expect(session.expiresInSeconds).toBeLessThanOrEqual(8 * 60 * 60);
 
     // CSRF: cookie mutation from a foreign origin is rejected.
     const csrf = await fetch(`${baseUrl}/v1/auth/refresh`, {

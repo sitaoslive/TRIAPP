@@ -18,11 +18,11 @@ class TriLauncherTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun coldStartLockedAndNavigationDoesNotReset() {
-        compose.onNodeWithText("Workspace: Locked (Owner Auth Required)").assertIsDisplayed()
-        compose.onNodeWithText("Log in").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Hi Dani — sign in and I will show your day.").assertIsDisplayed()
+        compose.onNodeWithText("Sign in").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("nav_APEX").performClick().assertIsSelected()
-        compose.onNodeWithText("Send APEX command").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Send to Muse").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("nav_HOME").performClick().assertIsSelected()
-        compose.onNodeWithText("Load Live APEX Briefing (ES)").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Show my day").performScrollTo().assertIsNotEnabled()
     }
 }

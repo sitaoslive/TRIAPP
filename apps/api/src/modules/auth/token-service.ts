@@ -35,6 +35,9 @@ function base64UrlDecodeToString(input: string): string {
 /** C-021: HttpOnly session cookie (web). Bearer remains for Android/API. */
 export const SESSION_COOKIE_NAME = "tri_session";
 
+/** Owner daily-use session: 8 hours; client auto-refreshes before expiry. */
+export const OWNER_SESSION_TTL_SECONDS = 8 * 60 * 60;
+
 export function buildSessionCookie(token: string, maxAgeSeconds: number, secure: boolean): string {
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
@@ -88,7 +91,7 @@ export class AuthTokenService {
     return this.secret;
   }
 
-  public signToken(userId: string, ttlSeconds = 900, nowEpochSec = Math.floor(Date.now() / 1000)): string {
+  public signToken(userId: string, ttlSeconds = OWNER_SESSION_TTL_SECONDS, nowEpochSec = Math.floor(Date.now() / 1000)): string {
     if (!userId.trim()) {
       throw new ValidationError("userId is required to issue a token");
     }
@@ -203,7 +206,7 @@ export class AuthTokenService {
    * Expired tokens cannot refresh (fail-closed; log in again).
    */
   public refreshToken(
-    token: string, ttlSeconds = 900, nowEpochSec = Math.floor(Date.now() / 1000),
+    token: string, ttlSeconds = OWNER_SESSION_TTL_SECONDS, nowEpochSec = Math.floor(Date.now() / 1000),
   ): { token: string; principal: AuthPrincipal; expiresInSeconds: number } {
     const principal = this.verifyToken(token, nowEpochSec);
     const next = this.signToken(principal.userId, ttlSeconds, nowEpochSec);
