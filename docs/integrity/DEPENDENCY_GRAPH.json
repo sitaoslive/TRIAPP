@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-23T15:45:23.483Z",
-  "headSha": "072dcde",
-  "nodeCount": 247,
+  "generatedAt": "2026-12-23T18:40:38.306Z",
+  "headSha": "b18259d",
+  "nodeCount": 248,
   "edgeCount": 850,
   "circularDependencies": [],
   "fitnessViolations": [],
@@ -61,6 +61,7 @@
     "apps/api/src/modules/commerce/custom-checkout.ts",
     "apps/api/src/modules/commerce/design-showroom.ts",
     "apps/api/src/modules/commerce/image-metadata.ts",
+    "apps/api/src/modules/commerce/muse-commerce.ts",
     "apps/api/src/modules/commerce/unified-commercial-os.ts",
     "apps/api/src/modules/commerce/vision-adapter.ts",
     "apps/api/src/modules/control/emergency-controls.ts",
