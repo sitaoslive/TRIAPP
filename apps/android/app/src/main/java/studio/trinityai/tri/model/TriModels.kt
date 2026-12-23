@@ -2,13 +2,13 @@ package studio.trinityai.tri.model
 
 // Directive Section 59 — Primary Destinations (Partition D adds REVENUE + QUANT)
 enum class TriDestination(val label: String) {
-    HOME("HOME"),
-    APEX("APEX"),
-    WORKSPACES("WORKSPACES"),
-    STUDIO("STUDIO"),
-    CONTROL("CONTROL"),
-    REVENUE("REVENUE"),
-    QUANT("QUANT"),
+    HOME("Today"),
+    APEX("Talk to Muse"),
+    WORKSPACES("Businesses"),
+    STUDIO("Approvals"),
+    CONTROL("Safety"),
+    REVENUE("Money"),
+    QUANT("Trading (paper)"),
 }
 
 sealed interface TriSessionState {
@@ -37,5 +37,5 @@ data class TriUiState(
     val activeDestination: TriDestination = TriDestination.HOME,
     val session: TriSessionState = TriSessionState.Unauthenticated,
     val backendReachable: Boolean = false,
-    val statusDetail: String = "Owner session required (fail-closed).",
+    val statusDetail: String = "Sign in to continue.",
 )

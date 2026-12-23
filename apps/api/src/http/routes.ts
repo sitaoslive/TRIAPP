@@ -32,7 +32,7 @@ import type { CanonicalModelGateway } from "../modules/providers/model-gateway.j
 import type { ToolGateway } from "../modules/tools/tool-gateway.js";
 import type { PrivateAssetService } from "../modules/assets/asset-service.js";
 import {
-  buildClearSessionCookie, buildSessionCookie, type AuthTokenService,
+  buildClearSessionCookie, buildSessionCookie, OWNER_SESSION_TTL_SECONDS, type AuthTokenService,
 } from "../modules/auth/token-service.js";
 import type { PushTokenService } from "../modules/push/push-token-service.js";
 import type { PhoneReadService } from "../modules/phone/phone-read-service.js";
@@ -3534,15 +3534,15 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           await readJsonBody(ctx.req),
         );
         const owner = verifyOwnerLogin(body);
-        const token = services.auth.signToken(owner.userId, 900);
+        const token = services.auth.signToken(owner.userId, OWNER_SESSION_TTL_SECONDS);
         // C-021: HttpOnly cookie for web + bearer in body for Android/API.
         const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
           process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
-        ctx.res.setHeader("Set-Cookie", buildSessionCookie(token, 900, secure));
+        ctx.res.setHeader("Set-Cookie", buildSessionCookie(token, OWNER_SESSION_TTL_SECONDS, secure));
         sendJson(ctx.res, 200, {
           token,
           tokenType: "Bearer",
-          expiresInSeconds: 900,
+          expiresInSeconds: OWNER_SESSION_TTL_SECONDS,
           userId: owner.userId,
           sessionCookie: "tri_session (HttpOnly, SameSite=Strict)",
         });
@@ -3571,10 +3571,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         if (!presented) {
           throw new AuthorizationError("Missing session token to refresh");
         }
-        const refreshed = services.auth.refreshToken(presented, 900);
+        const refreshed = services.auth.refreshToken(presented, OWNER_SESSION_TTL_SECONDS);
         const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
           process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
-        ctx.res.setHeader("Set-Cookie", buildSessionCookie(refreshed.token, 900, secure));
+        ctx.res.setHeader("Set-Cookie", buildSessionCookie(refreshed.token, OWNER_SESSION_TTL_SECONDS, secure));
         sendJson(ctx.res, 200, {
           token: refreshed.token,
           tokenType: "Bearer",
