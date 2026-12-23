@@ -59,7 +59,12 @@ export const HealthReadyResponseSchema = z.object({
       engine: z.enum(["postgres", "sqlite", "none"]),
       latencyMs: z.number().nonnegative().optional(),
       reason: z.string().optional(),
+      // Presence only, never the connection string itself.
+      configured: z.boolean().optional(),
     }),
+    // Presence booleans only: no email, user id or hash ever leaves here.
+    owner: z.object({ provisioned: z.boolean() }).optional(),
+    rateLimit: z.object({ scope: z.string().min(1) }).optional(),
   }),
 });
 
