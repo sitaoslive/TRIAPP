@@ -293,9 +293,15 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       if (path !== "/health/live") {
         // C-023/A-019: separate buckets so one client, preflights, or UI
         // traffic cannot starve signed webhooks (and vice versa).
+        // GET /v1/workspaces is session bootstrap: the app fetches it
+        // immediately after login and discards the session if it fails,
+        // so it shares the auth bucket's in-memory fallback (20/min)
+        // instead of deadlocking on the shared store/DB outage.
+        // POST /v1/workspaces and every other api route stay fail-closed.
+        const sessionBootstrap = method === "GET" && path === "/v1/workspaces";
         const bucket = method === "OPTIONS" ? "preflight"
           : path.includes("/webhooks/") ? "webhook"
-          : path.startsWith("/v1/auth/") || path.startsWith("/setup/") ? "auth" : "api";
+          : path.startsWith("/v1/auth/") || path.startsWith("/setup/") || sessionBootstrap ? "auth" : "api";
         const limit = bucket === "webhook" ? rateLimitMax * 5
           : bucket === "auth" ? Math.min(rateLimitMax, 20)
           : rateLimitMax;

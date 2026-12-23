@@ -3688,8 +3688,14 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/workspaces",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
-        const list = await services.workspaces.listWorkspacesWithRoleForUser(principal.userId);
-        sendJson(ctx.res, 200, { workspaces: list });
+        // Session bootstrap: env owner gets workspace+membership created
+        // idempotently, or a labeled degraded workspace if DB is down,
+        // so a valid login is never discarded by discovery failure.
+        const result = await services.workspaces.listForSessionBootstrap(
+          principal.userId,
+          process.env.TRINITY_OWNER_USER_ID,
+        );
+        sendJson(ctx.res, 200, result);
       },
     },
     {
