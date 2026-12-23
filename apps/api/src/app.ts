@@ -4,6 +4,7 @@ import type { DatabaseClient } from "./db/types.js";
 import { createCoreRoutes } from "./http/routes.js";
 import { createApiServer } from "./http/server.js";
 import type { Logger } from "./logging/logger.js";
+import type { RateLimitStore } from "./modules/security/rate-limit-store.js";
 import { UniversalAgentManager } from "./modules/agent-manager/agent-manager.js";
 import { SlashCommandEngine } from "./modules/agent-manager/slash-commands.js";
 import { AgentManifestRegistry, createFullAgentRegistry } from "./modules/agents/agent-registry.js";
@@ -164,6 +165,8 @@ export function buildApiApplication(deps: {
   workerUrl?: string;
   hermesWebhookUrl?: string;
   outboxSinkUrl?: string;
+  /** Test/commissioning injection; defaults to engine-selected store. */
+  rateLimitStore?: RateLimitStore;
 }): BuiltApiApplication {
   const extraConfig = deps.config as unknown as Record<string, string | undefined>;
   const auth = new AuthTokenService({
@@ -610,6 +613,7 @@ export function buildApiApplication(deps: {
     db: deps.db,
     logger: deps.logger,
     routes,
+    ...(deps.rateLimitStore ? { rateLimitStore: deps.rateLimitStore } : {}),
   });
 
   return {
