@@ -22,10 +22,10 @@ describe("owner password hash setup route", () => {
     }
   });
 
-  async function startTestServer() {
+  async function startTestServer(rateLimitStore?: unknown) {
     const db = new SqliteDatabaseClient(":memory:");
     const config = loadConfig({ NODE_ENV: "test", PORT: "0", LOG_LEVEL: "error" });
-    const server = createApiServer({ config, db, logger: createLogger("error", () => {}) });
+    const server = createApiServer({ config, db, logger: createLogger("error", () => {}), ...(rateLimitStore ? { rateLimitStore } : {}) } as never);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
     const address = server.address() as AddressInfo;
     closers.push(async () => {
@@ -58,6 +58,32 @@ describe("owner password hash setup route", () => {
     expect(res.status).toBe(404);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("serves setup via in-memory fallback when shared store is unavailable, auth stays fail-closed", async () => {
+    delete process.env.TRINITY_OWNER_PASSWORD_HASH;
+    const down = { scope: "shared", hit: async () => { throw new Error("store down"); } };
+    const baseUrl = await startTestServer(down);
+    const res = await fetch(`${baseUrl}/setup/owner-password-hash`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-ratelimit-limit")).toBe("20");
+    expect(res.headers.get("x-ratelimit-scope")).toBe("single_instance");
+    expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
+    const auth = await fetch(`${baseUrl}/v1/auth/login`, { method: "POST" });
+    expect(auth.status).toBe(503);
+    expect(((await auth.json()) as { error: { code: string } }).error.code)
+      .toBe("RATE_LIMIT_STORE_UNAVAILABLE");
+  });
+
+  it("fallback limiter returns 429 after 20 setup hits in a minute", async () => {
+    delete process.env.TRINITY_OWNER_PASSWORD_HASH;
+    const down = { scope: "shared", hit: async () => { throw new Error("store down"); } };
+    const baseUrl = await startTestServer(down);
+    let last = 0;
+    for (let i = 0; i < 21; i += 1) {
+      last = (await fetch(`${baseUrl}/setup/owner-password-hash`)).status;
+    }
+    expect(last).toBe(429);
   });
 
   it("page never sends the password anywhere and carries no identity", () => {

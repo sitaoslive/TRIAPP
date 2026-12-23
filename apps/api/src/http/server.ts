@@ -11,6 +11,7 @@ import {
 import type { Logger } from "../logging/logger.js";
 import { OWNER_HASH_SETUP_HTML } from "./owner-hash-setup.js";
 import {
+  InMemoryRateLimitStore,
   rateLimitStoreForEngine,
   type RateLimitStore,
 } from "../modules/security/rate-limit-store.js";
@@ -204,6 +205,10 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   const rateLimitMax = deps.rateLimitMaxRequests ?? 120;
   const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
   const rateLimitStore: RateLimitStore = deps.rateLimitStore ?? rateLimitStoreForEngine(deps.db.engine, deps.db);
+  // Setup-page-only fallback: provisioning must not deadlock on the shared
+  // store/DB it exists to bootstrap. Single-instance, 20/min/IP; auth and
+  // every other route stay fail-closed when the shared store is down.
+  const setupFallbackStore = new InMemoryRateLimitStore();
   const trustProxyHops = deps.trustProxyHops ??
     (deps.config as unknown as Record<string, unknown>).TRINITY_TRUST_PROXY_HOPS as number ?? 0;
   const allowedOrigins = corsAllowedOrigins(
@@ -295,21 +300,29 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           : rateLimitMax;
         const key = `${bucket}:${rateLimitClientKey(req, trustProxyHops)}`;
         let decision;
+        let scope: string = rateLimitStore.scope;
         try {
           decision = await rateLimitStore.hit(key, limit, rateLimitWindowMs);
         } catch {
-          metrics.recordCounter("triapp_rate_limit_total", { outcome: "store_unavailable", scope: rateLimitStore.scope });
-          // Shared-store failure fails closed, never silently unlimited.
-          sendJson(res, 503, { error: { code: "RATE_LIMIT_STORE_UNAVAILABLE",
-            message: "Rate-limit store unavailable; request blocked (fail-closed).",
-            requestId, retryable: true } });
-          return;
+          if (method === "GET" && path === "/setup/owner-password-hash") {
+            decision = await setupFallbackStore.hit(
+              `setup:${rateLimitClientKey(req, trustProxyHops)}`, 20, 60_000,
+            );
+            scope = setupFallbackStore.scope;
+          } else {
+            metrics.recordCounter("triapp_rate_limit_total", { outcome: "store_unavailable", scope: rateLimitStore.scope });
+            // Shared-store failure fails closed, never silently unlimited.
+            sendJson(res, 503, { error: { code: "RATE_LIMIT_STORE_UNAVAILABLE",
+              message: "Rate-limit store unavailable; request blocked (fail-closed).",
+              requestId, retryable: true } });
+            return;
+          }
         }
         res.setHeader("X-RateLimit-Limit", String(decision.limit));
         res.setHeader("X-RateLimit-Remaining", String(Math.max(0, decision.limit - decision.count)));
-        res.setHeader("X-RateLimit-Scope", rateLimitStore.scope);
+        res.setHeader("X-RateLimit-Scope", scope);
         metrics.recordCounter("triapp_rate_limit_total", {
-          outcome: decision.allowed ? "allowed" : "denied", scope: rateLimitStore.scope,
+          outcome: decision.allowed ? "allowed" : "denied", scope,
         });
         if (!decision.allowed) {
           res.setHeader("Retry-After", String(decision.retryAfterSeconds));
