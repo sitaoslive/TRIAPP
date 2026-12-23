@@ -223,6 +223,74 @@ export class WorkspaceService {
     });
   }
 
+  /**
+   * Session-bootstrap listing for GET /v1/workspaces (app login flow).
+   * The env-configured owner must never be locked out by a missing
+   * workspace row or a DB outage right after a valid login:
+   * - empty list for the owner -> idempotently create workspace+membership
+   * - DB unreachable for the owner -> clearly-labeled degraded workspace
+   *   (session establishes honestly; DB-backed screens still fail
+   *   individually, nothing is claimed persisted)
+   * Non-owners get the plain list; their errors propagate unchanged.
+   */
+  public async listForSessionBootstrap(
+    userId: string,
+    ownerUserId: string | undefined,
+  ): Promise<{
+    workspaces: Array<{ workspace: Workspace; role: WorkspaceRole; degraded?: boolean }>;
+    degraded: boolean;
+  }> {
+    const isOwner = Boolean(ownerUserId?.trim()) && userId === ownerUserId?.trim();
+    try {
+      const list = await this.listWorkspacesWithRoleForUser(userId);
+      if (list.length > 0 || !isOwner) {
+        return { workspaces: list, degraded: false };
+      }
+      const created = await this.ensureOwnerWorkspace(userId);
+      return { workspaces: [{ workspace: created, role: "owner" }], degraded: false };
+    } catch (error) {
+      if (!isOwner) throw error;
+      return {
+        workspaces: [{
+          workspace: WorkspaceSchema.parse({
+            id: "owner-bootstrap",
+            slug: "owner-bootstrap",
+            name: "Trinity Owner (staging degraded)",
+            createdAt: new Date(0).toISOString(),
+          }),
+          role: "owner",
+          degraded: true,
+        }],
+        degraded: true,
+      };
+    }
+  }
+
+  /** Idempotent owner workspace: reuse slug row, ensure owner membership. */
+  public async ensureOwnerWorkspace(ownerUserId: string): Promise<Workspace> {
+    const slug = "trinity-owner";
+    const existing = await this.db.query<{
+      id: string; slug: string; name: string; created_at: string;
+    }>("SELECT id, slug, name, created_at FROM workspaces WHERE slug = $1", [slug]);
+    const row = existing.rows[0];
+    if (!row) {
+      const created = await this.createWorkspace({
+        slug, name: "Trinity Owner", ownerUserId,
+      });
+      return created.workspace;
+    }
+    const membership = await this.getMembership(row.id, ownerUserId);
+    if (!membership) {
+      await this.db.query(
+        "INSERT INTO workspace_memberships (workspace_id, user_id, role, created_at) VALUES ($1, $2, $3, $4)",
+        [row.id, ownerUserId, "owner", new Date().toISOString()],
+      );
+    }
+    return WorkspaceSchema.parse({
+      id: row.id, slug: row.slug, name: row.name, createdAt: row.created_at,
+    });
+  }
+
   /** C-011: web contract shape [{ workspace, role }] for GET /v1/workspaces. */
   public async listWorkspacesWithRoleForUser(
     userId: string,
