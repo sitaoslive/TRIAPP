@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-23T00:52:36.025Z",
-  "headSha": "f41f13b",
+  "generatedAt": "2026-12-23T07:25:23.783Z",
+  "headSha": "4d6604c",
   "totals": {
-    "exportedSymbols": 994,
-    "httpRoutes": 426,
+    "exportedSymbols": 1001,
+    "httpRoutes": 428,
     "duplicateRoutes": 0,
     "databaseTables": 127,
     "registeredUiActions": 128
@@ -832,6 +832,14 @@
     {
       "method": "GET",
       "path": "/v1/brand/system"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agents/orchestra"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agents/handoff/validate"
     },
     {
       "method": "POST",
@@ -1983,6 +1991,13 @@
     },
     {
       "language": "typescript",
+      "file": "packages/contracts/src/brand-system.ts",
+      "kind": "function",
+      "symbol": "evaluateWowGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "packages/contracts/src/checkout-brand.ts",
       "kind": "function",
       "symbol": "stripeAppearanceConfig",
@@ -2518,6 +2533,48 @@
       "file": "apps/api/src/modules/agents/governed-tools.ts",
       "kind": "function",
       "symbol": "assertCoreToolsRegistered",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/orchestra.ts",
+      "kind": "function",
+      "symbol": "validateOrchestraHandoff",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/orchestra.ts",
+      "kind": "function",
+      "symbol": "sentinelVeto",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/orchestra.ts",
+      "kind": "function",
+      "symbol": "financeGovernor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/orchestra.ts",
+      "kind": "function",
+      "symbol": "hermesConsentGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/orchestra.ts",
+      "kind": "function",
+      "symbol": "handlerDepthSummary",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/agents/orchestra.ts",
+      "kind": "function",
+      "symbol": "orchestraStatus",
       "classification": "verified"
     },
     {
