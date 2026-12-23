@@ -65,7 +65,7 @@ describe("owner password hash setup route", () => {
     expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
     expect(res.headers.get("x-ratelimit-limit")).toBeTruthy();
     const body = await res.text();
-    expect(body).toContain('autocomplete="current-password"');
+    expect(body).toContain('autocomplete="new-password"');
     expect(body).toContain('autocomplete="username"');
     expect(body).toContain('name="robots" content="noindex,nofollow"');
   });
@@ -140,5 +140,62 @@ describe("owner password hash setup route", () => {
     expect(OWNER_HASH_SETUP_HTML).not.toContain("@");
     expect(OWNER_HASH_SETUP_HTML).toContain("preventDefault");
     expect(OWNER_HASH_SETUP_HTML).toContain("scrypt$");
+  });
+});
+
+import { hashOwnerPassword, parseOwnerPasswordHash, verifyOwnerLogin } from "../src/modules/auth/platform.js";
+
+describe("owner login hash parsing (401 diagnostics)", () => {
+  const env = (hash: string) => ({
+    TRINITY_OWNER_EMAIL: "owner@example.test",
+    TRINITY_OWNER_USER_ID: "owner",
+    TRINITY_OWNER_PASSWORD_HASH: hash,
+  });
+
+  it("verifies despite paste whitespace, newlines and surrounding quotes", () => {
+    const hash = hashOwnerPassword("synthetic-owner-password");
+    const mangled = `  "${hash.slice(0, 40)}\n  ${hash.slice(40, 90)} \n${hash.slice(90)}"  `;
+    expect(verifyOwnerLogin({ email: "Owner@Example.Test", password: "synthetic-owner-password" }, env(mangled)).userId).toBe("owner");
+  });
+
+  it("verifies base64url / missing-padding variants", () => {
+    const hash = hashOwnerPassword("synthetic-owner-password");
+    const variant = hash.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    expect(parseOwnerPasswordHash(variant)).not.toBeNull();
+    expect(verifyOwnerLogin({ email: "owner@example.test", password: "synthetic-owner-password" }, env(variant)).userId).toBe("owner");
+  });
+
+  it("malformed/truncated hash is a distinct 503 config error, not 401", () => {
+    const hash = hashOwnerPassword("synthetic-owner-password");
+    for (const bad of [hash.slice(0, 80), "scrypt$16384$8$1$@@@$@@@", "not-a-hash", hash.replace("scrypt", "bcrypt")]) {
+      try {
+        verifyOwnerLogin({ email: "owner@example.test", password: "synthetic-owner-password" }, env(bad));
+        throw new Error("expected throw");
+      } catch (err) {
+        const e = err as { statusCode?: number; details?: { reason?: string } };
+        expect(e.statusCode).toBe(503);
+        expect(e.details?.reason).toBe("OWNER_HASH_MALFORMED");
+      }
+    }
+  });
+
+  it("well-formed hash + wrong password stays 401 AUTHENTICATION_INVALID", () => {
+    const hash = hashOwnerPassword("synthetic-owner-password");
+    try {
+      verifyOwnerLogin({ email: "owner@example.test", password: "wrong-password-123" }, env(hash));
+      throw new Error("expected throw");
+    } catch (err) {
+      const e = err as { statusCode?: number; code?: string };
+      expect(e.statusCode).toBe(401);
+      expect(e.code).toBe("AUTHENTICATION_INVALID");
+    }
+  });
+
+  it("setup page confirms password, avoids autofill, shows hash length", () => {
+    expect(OWNER_HASH_SETUP_HTML).toContain('name="confirm"');
+    expect(OWNER_HASH_SETUP_HTML).toContain('autocomplete="new-password"');
+    expect(OWNER_HASH_SETUP_HTML).not.toContain('autocomplete="current-password"');
+    expect(OWNER_HASH_SETUP_HTML).toContain("expected 130");
+    expect(OWNER_HASH_SETUP_HTML).toContain("Passwords do not match");
   });
 });

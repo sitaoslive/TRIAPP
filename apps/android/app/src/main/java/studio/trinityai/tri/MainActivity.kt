@@ -341,7 +341,11 @@ fun TriShell(
                                     null
                                 }
                                 if (parsed == null) {
-                                    "Login rejected (HTTP $status). Owner session required (fail-closed)."
+                                    "Login rejected (HTTP $status): " + runCatching {
+                                        org.json.JSONObject(body).getJSONObject("error")
+                                            .let { it.optString("code") + " " + it.optString("message") }
+                                    }.getOrDefault("unparseable server response") +
+                                    ". Owner session required (fail-closed)."
                                 } else {
                                     val choices = client.fetchOwnerWorkspaces(parsed.token)
                                     val selectedWorkspace = (if (workspaceId.isBlank()) choices.firstOrNull()

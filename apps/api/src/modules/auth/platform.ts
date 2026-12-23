@@ -59,9 +59,48 @@ export function hashOwnerPassword(password: string): string {
   return `scrypt$16384$8$1$${salt.toString("base64")}$${key.toString("base64")}`;
 }
 
-function verifyScryptHash(password: string, encoded: string): boolean {
-  const parts = encoded.split("$");
-  if (parts.length !== 6 || parts[0] !== "scrypt") return false;
+/**
+ * Normalize a pasted owner hash: strip surrounding quotes and ALL internal
+ * whitespace/newlines (clipboard line-wrap from the setup page / Render env
+ * paste is the common corruption). Never logs or returns the value elsewhere.
+ */
+export function normalizeOwnerPasswordHash(raw: string): string {
+  let value = raw.trim();
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1);
+  }
+  return value.replace(/\s+/g, "");
+}
+
+function decodeBase64Strict(segment: string): Buffer | null {
+  // Accept base64url and missing padding (paste variants), reject anything else.
+  const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) return null;
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+  const buf = Buffer.from(padded, "base64");
+  // Canonical re-encode check catches truncated/corrupted segments that
+  // Buffer.from would otherwise silently accept.
+  if (buf.toString("base64").replace(/=+$/, "") !== normalized.replace(/=+$/, "")) {
+    return null;
+  }
+  return buf;
+}
+
+export interface ParsedOwnerHash {
+  n: number;
+  r: number;
+  p: number;
+  salt: Buffer;
+  expected: Buffer;
+}
+
+/** Parse + validate the env hash shape. Null = malformed (config error). */
+export function parseOwnerPasswordHash(raw: string): ParsedOwnerHash | null {
+  const parts = normalizeOwnerPasswordHash(raw).split("$");
+  if (parts.length !== 6 || parts[0] !== "scrypt") return null;
   const n = Number(parts[1]);
   const r = Number(parts[2]);
   const p = Number(parts[3]);
@@ -71,19 +110,22 @@ function verifyScryptHash(password: string, encoded: string): boolean {
     !Number.isInteger(r) || r < 1 || r > 16 ||
     !Number.isInteger(p) || p < 1 || p > 4
   ) {
-    return false;
+    return null;
   }
-  let salt: Buffer;
-  let expected: Buffer;
-  try {
-    salt = Buffer.from(parts[4] ?? "", "base64");
-    expected = Buffer.from(parts[5] ?? "", "base64");
-  } catch {
-    return false;
-  }
-  if (salt.length < 8 || expected.length < 32 || expected.length > 128) return false;
-  const actual = scryptSync(password, salt, expected.length, { N: n, r, p });
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+  const salt = decodeBase64Strict(parts[4] ?? "");
+  const expected = decodeBase64Strict(parts[5] ?? "");
+  if (!salt || !expected) return null;
+  if (salt.length < 8 || expected.length < 32 || expected.length > 128) return null;
+  return { n, r, p, salt, expected };
+}
+
+function verifyScryptHash(password: string, parsed: ParsedOwnerHash): boolean {
+  const actual = scryptSync(password, parsed.salt, parsed.expected.length, {
+    N: parsed.n,
+    r: parsed.r,
+    p: parsed.p,
+  });
+  return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected);
 }
 
 export interface OwnerLoginResult {
@@ -103,9 +145,19 @@ export function verifyOwnerLogin(
       "Owner login is not configured (TRINITY_OWNER_EMAIL / TRINITY_OWNER_USER_ID / TRINITY_OWNER_PASSWORD_HASH); failing closed",
     );
   }
+  const parsedHash = parseOwnerPasswordHash(passwordHash);
+  if (!parsedHash) {
+    // Distinct from a credential mismatch: the stored hash itself is
+    // malformed/truncated (bad paste), so no password can ever match.
+    // 503 config error tells the owner to re-paste, not retype.
+    throw new ServiceUnavailableError(
+      "Owner password hash in environment is malformed or truncated; re-generate on the setup page and re-paste the full hash",
+      { reason: "OWNER_HASH_MALFORMED" },
+    );
+  }
   const emailOk = input.email.trim().toLowerCase() === ownerEmail;
   // Always run the KDF so wrong-email and wrong-password cost the same.
-  const passwordOk = verifyScryptHash(input.password, passwordHash);
+  const passwordOk = verifyScryptHash(input.password, parsedHash);
   if (!emailOk || !passwordOk) {
     throw new AuthenticationError("Invalid owner credentials", "AUTHENTICATION_INVALID");
   }
