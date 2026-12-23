@@ -98,3 +98,6 @@ USD 0, production NO-GO. Merge never implies deploy (`autoDeploy: false`).
 No publish/outbound/spend beyond USD 5/day prepaid cap, no live
 trading, no Stripe live, no production deploy/GO, no workflow-file
 pushes (owner-applied), merge only CI green on exact head.
+
+## DB TLS staging fix (2026-12-23)
+Staging `/health/ready` degraded: database down, "self-signed certificate in certificate chain", DATABASE_URL configured. Cause: no `ssl` Pool option; URL `sslmode=require` = verify-full in current pg. Fix: `DB_SSL_MODE` (`disable|no-verify|verify-ca|verify-full`, unset = URL-driven) + `DB_SSL_CA`; production rejects `disable`/`no-verify`. Staging: set `DB_SSL_MODE=no-verify` in `triapp-staging-secrets` (non-secret), deploy, verify ready database up. Durable: provider CA + `verify-full`.

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T14:56:50.892Z",
-  "headSha": "7262270",
+  "generatedAt": "2026-12-23T15:15:52.756Z",
+  "headSha": "5ca7725",
   "totals": {
-    "exportedSymbols": 1003,
+    "exportedSymbols": 1004,
     "httpRoutes": 428,
     "duplicateRoutes": 0,
     "databaseTables": 127,
@@ -2085,6 +2085,13 @@
       "file": "apps/api/src/db/pagination.ts",
       "kind": "function",
       "symbol": "clampPagination",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/db/postgres.ts",
+      "kind": "function",
+      "symbol": "resolveDatabaseSsl",
       "classification": "verified"
     },
     {

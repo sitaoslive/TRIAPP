@@ -159,6 +159,30 @@
       "inApiEnvSchema": true
     },
     {
+      "key": "DB_SSL_CA",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": false,
+      "inApiEnvSchema": true
+    },
+    {
+      "key": "DB_SSL_MODE",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": false,
+      "inApiEnvSchema": true
+    },
+    {
       "key": "DEEPSEEK_API_KEY",
       "scope": "reserved",
       "status": "reserved-unused",

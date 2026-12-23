@@ -392,6 +392,8 @@ async function runCli(): Promise<void> {
           maxConnections: 2,
           connectionTimeoutMs: config.DATABASE_CONNECT_TIMEOUT_MS,
           healthTimeoutMs: config.DATABASE_HEALTH_TIMEOUT_MS,
+          sslMode: config.DB_SSL_MODE,
+          sslCa: config.DB_SSL_CA,
         })
       : new UnconfiguredDatabaseClient();
 

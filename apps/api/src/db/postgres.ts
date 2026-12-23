@@ -8,12 +8,61 @@ import type {
   SqlParam,
 } from "./types.js";
 
+export type DatabaseSslMode = "disable" | "no-verify" | "verify-ca" | "verify-full";
+
 export interface PostgresClientOptions {
   connectionString: string;
   schema?: string;
   maxConnections?: number;
   connectionTimeoutMs?: number;
   healthTimeoutMs?: number;
+  sslMode?: DatabaseSslMode;
+  sslCa?: string;
+}
+
+export interface ResolvedDatabaseSsl {
+  connectionString: string;
+  ssl: false | { rejectUnauthorized: boolean; ca?: string; checkServerIdentity?: () => undefined } | undefined;
+}
+
+/**
+ * Explicit DB_SSL_MODE wins over DATABASE_URL ssl params: pg-connection-string
+ * would otherwise let sslmode in the URL override the Pool ssl object, so
+ * ssl* params are stripped only when a mode is explicitly set. Unset mode =
+ * URL untouched (back-compat, no silent weakening).
+ */
+export function resolveDatabaseSsl(
+  connectionString: string,
+  sslMode?: DatabaseSslMode,
+  sslCa?: string,
+): ResolvedDatabaseSsl {
+  if (sslMode === undefined) {
+    return { connectionString, ssl: undefined };
+  }
+  let stripped = connectionString;
+  try {
+    const url = new URL(connectionString);
+    for (const key of [...url.searchParams.keys()]) {
+      if (key.toLowerCase().startsWith("ssl")) url.searchParams.delete(key);
+    }
+    stripped = url.toString();
+  } catch {
+    stripped = connectionString;
+  }
+  const ca = sslCa?.replace(/\\n/g, "\n").trim() || undefined;
+  switch (sslMode) {
+    case "disable":
+      return { connectionString: stripped, ssl: false };
+    case "no-verify":
+      return { connectionString: stripped, ssl: { rejectUnauthorized: false } };
+    case "verify-ca":
+      return {
+        connectionString: stripped,
+        ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}), checkServerIdentity: () => undefined },
+      };
+    case "verify-full":
+      return { connectionString: stripped, ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) } };
+  }
 }
 
 /** pg returns timestamptz as Date; the shared DB contracts expect ISO strings,
@@ -34,8 +83,10 @@ export class PostgresDatabaseClient implements DatabaseClient {
     if (!/^[a-z_][a-z0-9_]*$/.test(schema)) {
       throw new DatabaseError(`Invalid PostgreSQL schema identifier: ${schema}`);
     }
+    const resolved = resolveDatabaseSsl(options.connectionString, options.sslMode, options.sslCa);
     this.pool = new Pool({
-      connectionString: options.connectionString,
+      connectionString: resolved.connectionString,
+      ...(resolved.ssl !== undefined ? { ssl: resolved.ssl } : {}),
       max: options.maxConnections ?? 10,
       connectionTimeoutMillis: options.connectionTimeoutMs ?? 5000,
       options: `-c search_path=${schema}`,
