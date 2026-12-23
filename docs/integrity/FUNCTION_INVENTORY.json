@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-23T00:07:58.023Z",
-  "headSha": "3758ae5",
+  "generatedAt": "2026-12-23T00:09:39.729Z",
+  "headSha": "ab4e539",
   "totals": {
-    "exportedSymbols": 988,
-    "httpRoutes": 422,
+    "exportedSymbols": 994,
+    "httpRoutes": 426,
     "duplicateRoutes": 0,
     "databaseTables": 127,
     "registeredUiActions": 128
@@ -812,6 +812,22 @@
     {
       "method": "GET",
       "path": "/v1/jarvis/briefing"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/connection"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/update-check"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/telemetry"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/autofix"
     },
     {
       "method": "GET",
@@ -4238,6 +4254,48 @@
       "file": "apps/api/src/modules/jarvis/command-router.ts",
       "kind": "class",
       "symbol": "JarvisCommandRouter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/connection.ts",
+      "kind": "function",
+      "symbol": "heartbeat",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/connection.ts",
+      "kind": "function",
+      "symbol": "updateCheck",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/connection.ts",
+      "kind": "function",
+      "symbol": "sanitizeTelemetry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/connection.ts",
+      "kind": "function",
+      "symbol": "remoteConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/connection.ts",
+      "kind": "function",
+      "symbol": "healthDashboard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/connection.ts",
+      "kind": "function",
+      "symbol": "autoFixGate",
       "classification": "verified"
     },
     {

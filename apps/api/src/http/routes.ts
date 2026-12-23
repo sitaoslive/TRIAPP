@@ -85,6 +85,7 @@ import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import { routeJarvisMessage, moneyDashboard, batchQuestions, CONNECTED_FUNCTIONS, JARVIS_WORKFORCE, dailyBriefing } from "../modules/jarvis/command-center.js";
+import { heartbeat, updateCheck, sanitizeTelemetry, remoteConfig, healthDashboard, autoFixGate } from "../modules/jarvis/connection.js";
 import { BRAND, BRAND_TYPE, SURFACE_RULES } from "@triapp/contracts";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
 import type { ContinuousLearningEngine } from "../modules/learning/learning-engine.js";
@@ -5222,6 +5223,52 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
         const period = ctx.url.searchParams.get("period") === "evening" ? "evening" : "morning";
         sendJson(ctx.res, 200, { briefing: dailyBriefing(period) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/connection",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { heartbeat: heartbeat(), health: healthDashboard(),
+          remoteConfig: remoteConfig() });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/update-check",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const code = Number(ctx.url.searchParams.get("versionCode") ?? "1") || 1;
+        sendJson(ctx.res, 200, updateCheck(code));
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/telemetry",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(JarvisCommandBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        sendJson(ctx.res, 200, sanitizeTelemetry({ command: body.command }, false));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/autofix",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { safe: autoFixGate("restart_staging_service"),
+          risky: autoFixGate("deploy_production") });
       },
     },
     {
