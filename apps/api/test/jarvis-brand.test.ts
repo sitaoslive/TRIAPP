@@ -37,10 +37,10 @@ describe("jarvis command center + brand system", () => {
     expect(SURFACE_RULES.social.accent).toBe(BRAND.eclipseOrange);
     expect(SURFACE_RULES.commerce.accent).toBe(BRAND.champagneGold);
     const good = brandScore("jarvis", { paletteOnly: true, contrastAa: true,
-      accentShare: 0.08, typeScaleOk: true, inspectedArtifact: true, criticalDefects: 0 });
+      accentShare: 0.04, typeScaleOk: true, inspectedArtifact: true, criticalDefects: 0 });
     expect(good.score).toBe(100); expect(good.gate92).toBe(true);
     const uninspected = brandScore("jarvis", { paletteOnly: true, contrastAa: true,
-      accentShare: 0.08, typeScaleOk: true, inspectedArtifact: false, criticalDefects: 0 });
+      accentShare: 0.04, typeScaleOk: true, inspectedArtifact: false, criticalDefects: 0 });
     expect(uninspected.gate92).toBe(false);
   });
 });

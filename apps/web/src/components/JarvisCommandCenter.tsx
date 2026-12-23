@@ -1,7 +1,7 @@
 // Jarvis command center surface — brand-system tokens (obsidian/ivory,
 // eclipse accent, gold only for verified money). Sandbox preview.
-const C = { obsidian: "#000000", graphite: "#161616", ivory: "#F4F3EF",
-  gold: "#C9A227", eclipse: "#FF6A00", smoke: "#B3B3B3", border: "#2A2A2A" };
+const C = { obsidian: "#0A0A0A", graphite: "#2A2A2E", ivory: "#F5EFE3",
+  gold: "#C9A24B", eclipse: "#E86A17", smoke: "#CFC6B4", border: "rgba(245,239,227,.16)" }; // DESIGN_V4 tokens, accent <=5%
 const cards = [
   ["Verified revenue", "$0", "settled only · test separated"],
   ["Spend today", "$0 / $5", "prepaid cap · organic-first"],
@@ -28,7 +28,7 @@ export function JarvisCommandCenter() {
           gap: 16, margin: "40px 0" }}>
           {cards.map(([n, v, d]) => (
             <article key={n} style={{ background: C.graphite, border: `1px solid ${C.border}`,
-              borderRadius: 20, padding: 24 }}>
+              borderRadius: 0, padding: 24 }}>
               <h2 style={{ margin: 0, fontSize: 13, letterSpacing: "0.18em", color: C.smoke }}>{n}</h2>
               <p style={{ fontFamily: "Fraunces, Georgia, serif", fontSize: 36, margin: "10px 0",
                 color: n === "Verified revenue" ? C.gold : C.ivory }}>{v}</p>

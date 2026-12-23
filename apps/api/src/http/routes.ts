@@ -86,7 +86,8 @@ import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engin
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import { routeJarvisMessage, moneyDashboard, batchQuestions, CONNECTED_FUNCTIONS, JARVIS_WORKFORCE, dailyBriefing } from "../modules/jarvis/command-center.js";
 import { heartbeat, updateCheck, sanitizeTelemetry, remoteConfig, healthDashboard, autoFixGate } from "../modules/jarvis/connection.js";
-import { BRAND, BRAND_TYPE, SURFACE_RULES } from "@triapp/contracts";
+import { BRAND, BRAND_TYPE, DESIGN_V4, SURFACE_RULES, evaluateWowGate } from "@triapp/contracts";
+import { orchestraStatus, validateOrchestraHandoff } from "../modules/agents/orchestra.js";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
 import type { ContinuousLearningEngine } from "../modules/learning/learning-engine.js";
 import {
@@ -5280,7 +5281,37 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
         sendJson(ctx.res, 200, { brand: BRAND, type: BRAND_TYPE, surfaces: SURFACE_RULES,
-          accentDiscipline: "70/20/10", gate: ">=92_zero_critical_evidence_gated" });
+          designV4: DESIGN_V4, accentDiscipline: "colour_at_door_accent_max_5pct",
+          gate: ">=92_zero_critical_evidence_gated_owner_wow_exact_batch" });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/agents/orchestra",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { orchestra: orchestraStatus(),
+          wowGateExample: evaluateWowGate({ producerScore: 95, independentScore: null,
+            criticalDefects: [], accentShare: 0.04, language: "en", destination: "social",
+            mediaKind: "still", ownerWow: false, exactBatchApproved: false, inspectedArtifact: true }) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/agents/handoff/validate",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(JarvisCommandBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        sendJson(ctx.res, 200, { validation: validateOrchestraHandoff({
+          mission: body.command, business: "trinity", authorizationVerbatim: "owner_directive_recorded",
+          constraints: ["sandbox_only"], evidenceRequired: ["readback"],
+          stopConditions: ["gate_failure"], budgetReservationCents: 0,
+          expiryIso: new Date(Date.now() + 3600_000).toISOString(), requestedActions: [] },
+          new Date().toISOString()) });
       },
     },
     {

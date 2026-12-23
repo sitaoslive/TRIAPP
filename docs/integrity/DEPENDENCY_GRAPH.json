@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T00:52:36.025Z",
-  "headSha": "f41f13b",
-  "nodeCount": 245,
-  "edgeCount": 842,
+  "generatedAt": "2026-12-23T07:25:23.783Z",
+  "headSha": "4d6604c",
+  "nodeCount": 246,
+  "edgeCount": 846,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -30,6 +30,7 @@
     "apps/api/src/modules/agents/agent-registry.ts",
     "apps/api/src/modules/agents/agent-runtime.ts",
     "apps/api/src/modules/agents/governed-tools.ts",
+    "apps/api/src/modules/agents/orchestra.ts",
     "apps/api/src/modules/agents/team-delegation.ts",
     "apps/api/src/modules/apex/apex-executive-engine.ts",
     "apps/api/src/modules/assets/asset-service.ts",
@@ -895,6 +896,11 @@
     },
     {
       "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/agents/orchestra.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/knowledge/document-ingestion.ts",
       "relation": "imports"
     },
@@ -1401,6 +1407,21 @@
     {
       "from": "apps/api/src/modules/agents/governed-tools.ts",
       "to": "apps/api/src/modules/tools/tool-gateway.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/orchestra.ts",
+      "to": "apps/api/src/modules/capabilities/brain-registry.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/orchestra.ts",
+      "to": "apps/api/src/modules/nexus/job-gates.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agents/orchestra.ts",
+      "to": "apps/api/src/modules/agents/agent-registry.ts",
       "relation": "imports"
     },
     {
