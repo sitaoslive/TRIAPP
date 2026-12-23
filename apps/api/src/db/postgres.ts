@@ -16,8 +16,8 @@ export interface PostgresClientOptions {
   maxConnections?: number;
   connectionTimeoutMs?: number;
   healthTimeoutMs?: number;
-  sslMode?: DatabaseSslMode;
-  sslCa?: string;
+  sslMode?: DatabaseSslMode | undefined;
+  sslCa?: string | undefined;
 }
 
 export interface ResolvedDatabaseSsl {
