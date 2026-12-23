@@ -49,12 +49,12 @@ describe("Section 18 — canonical route manifest contract", () => {
       .sort();
     expect(manifestKeys).toEqual(runtimeKeys);
     expect(manifest.routeCount).toBe(runtimeRoutes.length);
-    // Exact pin: 416 = 414 + 2 petwise completeness routes (curriculum, completeness); prior: 414 = 411 (#69) + 3 petwise routes;
+    // Exact pin: 422 = 416 + 6 jarvis/brand routes (messages, dashboard, questions, functions, briefing, brand/system); prior: 416 = 414 + 2 petwise completeness routes (curriculum, completeness); prior: 414 = 411 (#69) + 3 petwise routes;
     // prior pin: 411 = 406 (nexus reconciliation) + 5 revenue-distribution routes
     // (growth/distribution status, affiliate/evaluate, creator/score,
     // dm-lane/advance, apify-import/plan);
     // update only with a regenerated manifest and a named route change.
-    expect(manifest.routeCount).toBe(416);
+    expect(manifest.routeCount).toBe(422);
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });
