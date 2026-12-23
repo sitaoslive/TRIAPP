@@ -205,10 +205,11 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   const rateLimitMax = deps.rateLimitMaxRequests ?? 120;
   const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
   const rateLimitStore: RateLimitStore = deps.rateLimitStore ?? rateLimitStoreForEngine(deps.db.engine, deps.db);
-  // Setup-page-only fallback: provisioning must not deadlock on the shared
-  // store/DB it exists to bootstrap. Single-instance, 20/min/IP; auth and
-  // every other route stay fail-closed when the shared store is down.
-  const setupFallbackStore = new InMemoryRateLimitStore();
+  // Auth-bucket-only fallback: owner provisioning/login must not deadlock
+  // on the shared store/DB outage they exist to bootstrap/recover from.
+  // Single-instance, 20/min/IP, brute-force still capped; every non-auth
+  // route stays fail-closed when the shared store is down.
+  const authFallbackStore = new InMemoryRateLimitStore();
   const trustProxyHops = deps.trustProxyHops ??
     (deps.config as unknown as Record<string, unknown>).TRINITY_TRUST_PROXY_HOPS as number ?? 0;
   const allowedOrigins = corsAllowedOrigins(
@@ -304,11 +305,9 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         try {
           decision = await rateLimitStore.hit(key, limit, rateLimitWindowMs);
         } catch {
-          if (method === "GET" && path === "/setup/owner-password-hash") {
-            decision = await setupFallbackStore.hit(
-              `setup:${rateLimitClientKey(req, trustProxyHops)}`, 20, 60_000,
-            );
-            scope = setupFallbackStore.scope;
+          if (bucket === "auth") {
+            decision = await authFallbackStore.hit(key, 20, 60_000);
+            scope = authFallbackStore.scope;
           } else {
             metrics.recordCounter("triapp_rate_limit_total", { outcome: "store_unavailable", scope: rateLimitStore.scope });
             // Shared-store failure fails closed, never silently unlimited.

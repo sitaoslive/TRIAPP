@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T07:25:23.783Z",
-  "headSha": "4d6604c",
+  "generatedAt": "2026-12-23T08:00:10.114Z",
+  "headSha": "016366f",
   "nodeCount": 246,
-  "edgeCount": 846,
+  "edgeCount": 847,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -307,6 +307,11 @@
     {
       "from": "apps/api/src/app.ts",
       "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/app.ts",
+      "to": "apps/api/src/modules/security/rate-limit-store.ts",
       "relation": "imports"
     },
     {

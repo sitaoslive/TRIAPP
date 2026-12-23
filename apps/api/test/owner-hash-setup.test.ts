@@ -1,6 +1,8 @@
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
+import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { OWNER_HASH_SETUP_HTML } from "../src/http/owner-hash-setup.js";
 import { createApiServer } from "../src/http/server.js";
@@ -35,6 +37,23 @@ describe("owner password hash setup route", () => {
     return `http://127.0.0.1:${address.port}`;
   }
 
+  async function startFullApp(rateLimitStore: unknown) {
+    const db = new SqliteDatabaseClient(":memory:");
+    await applyCoreSchema(db);
+    const config = loadConfig({ NODE_ENV: "test", PORT: "0", LOG_LEVEL: "error" });
+    const app = buildApiApplication({
+      config, db, logger: createLogger("error", () => {}),
+      rateLimitStore,
+    } as never);
+    await new Promise<void>((resolve) => app.server.listen(0, "127.0.0.1", () => resolve()));
+    const address = app.server.address() as AddressInfo;
+    closers.push(async () => {
+      await new Promise<void>((resolve) => app.server.close(() => resolve()));
+      await db.close();
+    });
+    return `http://127.0.0.1:${address.port}`;
+  }
+
   it("serves the client-side-only setup page while the hash is unset", async () => {
     delete process.env.TRINITY_OWNER_PASSWORD_HASH;
     const baseUrl = await startTestServer();
@@ -60,7 +79,7 @@ describe("owner password hash setup route", () => {
     expect(body.error.code).toBe("NOT_FOUND");
   });
 
-  it("serves setup via in-memory fallback when shared store is unavailable, auth stays fail-closed", async () => {
+  it("serves setup and login via in-memory fallback when shared store is unavailable, other routes stay fail-closed", async () => {
     delete process.env.TRINITY_OWNER_PASSWORD_HASH;
     const down = { scope: "shared", hit: async () => { throw new Error("store down"); } };
     const baseUrl = await startTestServer(down);
@@ -69,10 +88,38 @@ describe("owner password hash setup route", () => {
     expect(res.headers.get("x-ratelimit-limit")).toBe("20");
     expect(res.headers.get("x-ratelimit-scope")).toBe("single_instance");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
-    const auth = await fetch(`${baseUrl}/v1/auth/login`, { method: "POST" });
-    expect(auth.status).toBe(503);
-    expect(((await auth.json()) as { error: { code: string } }).error.code)
+    // Login reaches auth validation instead of dying at the rate limiter:
+    // invalid shape is a 4xx, never 503 RATE_LIMIT_STORE_UNAVAILABLE.
+    const appUrl = await startFullApp(down);
+    const auth = await fetch(`${appUrl}/v1/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "not-an-email" }),
+    });
+    expect([400, 401]).toContain(auth.status);
+    expect(auth.headers.get("x-ratelimit-limit")).toBe("20");
+    expect(auth.headers.get("x-ratelimit-scope")).toBe("single_instance");
+    const authBody = (await auth.json()) as { error: { code: string } };
+    expect(authBody.error.code).not.toBe("RATE_LIMIT_STORE_UNAVAILABLE");
+    // Non-auth routes unchanged: still fail-closed 503.
+    const api = await fetch(`${baseUrl}/v1/anything`);
+    expect(api.status).toBe(503);
+    expect(((await api.json()) as { error: { code: string } }).error.code)
       .toBe("RATE_LIMIT_STORE_UNAVAILABLE");
+  });
+
+  it("fallback limiter returns 429 after 20 login hits in a minute", async () => {
+    const down = { scope: "shared", hit: async () => { throw new Error("store down"); } };
+    const baseUrl = await startFullApp(down);
+    let last = 0;
+    for (let i = 0; i < 21; i += 1) {
+      last = (await fetch(`${baseUrl}/v1/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "not-an-email" }),
+      })).status;
+    }
+    expect(last).toBe(429);
   });
 
   it("fallback limiter returns 429 after 20 setup hits in a minute", async () => {
