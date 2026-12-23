@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T00:09:39.729Z",
-  "headSha": "ab4e539",
-  "nodeCount": 244,
-  "edgeCount": 841,
+  "generatedAt": "2026-12-23T00:52:36.025Z",
+  "headSha": "f41f13b",
+  "nodeCount": 245,
+  "edgeCount": 842,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -14,6 +14,7 @@
     "apps/api/src/db/sqlite.ts",
     "apps/api/src/db/types.ts",
     "apps/api/src/errors/app-error.ts",
+    "apps/api/src/http/owner-hash-setup.ts",
     "apps/api/src/http/routes.ts",
     "apps/api/src/http/server.ts",
     "apps/api/src/index.ts",
@@ -1060,6 +1061,11 @@
     {
       "from": "apps/api/src/http/server.ts",
       "to": "apps/api/src/logging/logger.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/http/owner-hash-setup.ts",
       "relation": "imports"
     },
     {

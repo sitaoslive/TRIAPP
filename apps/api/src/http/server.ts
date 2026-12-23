@@ -9,6 +9,7 @@ import {
   normalizeUnknownError,
 } from "../errors/app-error.js";
 import type { Logger } from "../logging/logger.js";
+import { OWNER_HASH_SETUP_HTML } from "./owner-hash-setup.js";
 import {
   rateLimitStoreForEngine,
   type RateLimitStore,
@@ -288,7 +289,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         // traffic cannot starve signed webhooks (and vice versa).
         const bucket = method === "OPTIONS" ? "preflight"
           : path.includes("/webhooks/") ? "webhook"
-          : path.startsWith("/v1/auth/") ? "auth" : "api";
+          : path.startsWith("/v1/auth/") || path.startsWith("/setup/") ? "auth" : "api";
         const limit = bucket === "webhook" ? rateLimitMax * 5
           : bucket === "auth" ? Math.min(rateLimitMax, 20)
           : rateLimitMax;
@@ -338,6 +339,25 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           timestamp: new Date().toISOString(),
         };
         sendJson(res, 200, payload);
+        return;
+      }
+
+      if (method === "GET" && path === "/setup/owner-password-hash") {
+        // Staging provisioning aid only while owner login is unprovisioned;
+        // disappears (404) once the hash is set. Password is hashed
+        // client-side only and never reaches this server. Rate-limited via
+        // the auth bucket above; noindex + strict CSP + no-store.
+        if (process.env.TRINITY_OWNER_PASSWORD_HASH?.trim()) {
+          sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Not found", requestId, retryable: false } });
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'");
+        res.setHeader("Referrer-Policy", "no-referrer");
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        res.end(OWNER_HASH_SETUP_HTML);
         return;
       }
 
