@@ -210,6 +210,11 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   // Single-instance, 20/min/IP, brute-force still capped; every non-auth
   // route stays fail-closed when the shared store is down.
   const authFallbackStore = new InMemoryRateLimitStore();
+  // Readiness must report the truth during the outage it diagnoses:
+  // /health/ready gets its own in-memory fallback instead of dying at
+  // the shared rate-limit store with a misleading 503 (observed live
+  // on staging 2026-12-23). Still capped, never unlimited.
+  const healthFallbackStore = new InMemoryRateLimitStore();
   const trustProxyHops = deps.trustProxyHops ??
     (deps.config as unknown as Record<string, unknown>).TRINITY_TRUST_PROXY_HOPS as number ?? 0;
   const allowedOrigins = corsAllowedOrigins(
@@ -290,6 +295,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       const url = new URL(req.url ?? "/", `http://${host}`);
       const path = url.pathname;
 
+      let rateLimitScope: string = rateLimitStore.scope;
       if (path !== "/health/live") {
         // C-023/A-019: separate buckets so one client, preflights, or UI
         // traffic cannot starve signed webhooks (and vice versa).
@@ -299,8 +305,10 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         // instead of deadlocking on the shared store/DB outage.
         // POST /v1/workspaces and every other api route stay fail-closed.
         const sessionBootstrap = method === "GET" && path === "/v1/workspaces";
+        const healthProbe = method === "GET" && path === "/health/ready";
         const bucket = method === "OPTIONS" ? "preflight"
           : path.includes("/webhooks/") ? "webhook"
+          : healthProbe ? "health"
           : path.startsWith("/v1/auth/") || path.startsWith("/setup/") || sessionBootstrap ? "auth" : "api";
         const limit = bucket === "webhook" ? rateLimitMax * 5
           : bucket === "auth" ? Math.min(rateLimitMax, 20)
@@ -314,6 +322,9 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           if (bucket === "auth") {
             decision = await authFallbackStore.hit(key, 20, 60_000);
             scope = authFallbackStore.scope;
+          } else if (bucket === "health") {
+            decision = await healthFallbackStore.hit(key, rateLimitMax, rateLimitWindowMs);
+            scope = healthFallbackStore.scope;
           } else {
             metrics.recordCounter("triapp_rate_limit_total", { outcome: "store_unavailable", scope: rateLimitStore.scope });
             // Shared-store failure fails closed, never silently unlimited.
@@ -323,6 +334,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
             return;
           }
         }
+        rateLimitScope = scope;
         res.setHeader("X-RateLimit-Limit", String(decision.limit));
         res.setHeader("X-RateLimit-Remaining", String(Math.max(0, decision.limit - decision.count)));
         res.setHeader("X-RateLimit-Scope", scope);
@@ -388,7 +400,15 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           version: deps.config.APP_VERSION,
           timestamp: new Date().toISOString(),
           checks: {
-            database: dbHealth,
+            database: { ...dbHealth, configured: Boolean(deps.config.DATABASE_URL) },
+            owner: {
+              provisioned: Boolean(
+                process.env.TRINITY_OWNER_EMAIL?.trim() &&
+                process.env.TRINITY_OWNER_USER_ID?.trim() &&
+                process.env.TRINITY_OWNER_PASSWORD_HASH?.trim(),
+              ),
+            },
+            rateLimit: { scope: rateLimitScope },
           },
         };
         sendJson(res, isReady ? 200 : 503, payload);
