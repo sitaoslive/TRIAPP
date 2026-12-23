@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T23:43:17.048Z",
-  "headSha": "4dc5a94",
+  "generatedAt": "2026-12-23T00:07:58.023Z",
+  "headSha": "3758ae5",
   "totals": {
-    "exportedSymbols": 982,
-    "httpRoutes": 416,
+    "exportedSymbols": 988,
+    "httpRoutes": 422,
     "duplicateRoutes": 0,
     "databaseTables": 127,
     "registeredUiActions": 128
@@ -792,6 +792,30 @@
     {
       "method": "POST",
       "path": "/v1/jarvis/command"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/messages"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/dashboard"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/questions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/functions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/briefing"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/brand/system"
     },
     {
       "method": "POST",
@@ -1934,6 +1958,13 @@
     "LOAD_VENTURES_PILOTS"
   ],
   "symbols": [
+    {
+      "language": "typescript",
+      "file": "packages/contracts/src/brand-system.ts",
+      "kind": "function",
+      "symbol": "brandScore",
+      "classification": "verified"
+    },
     {
       "language": "typescript",
       "file": "packages/contracts/src/checkout-brand.ts",
@@ -4172,6 +4203,34 @@
       "file": "apps/api/src/modules/intelligence/state-transition-guard.ts",
       "kind": "function",
       "symbol": "assertCommercialInvariantTransition",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/command-center.ts",
+      "kind": "function",
+      "symbol": "routeJarvisMessage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/command-center.ts",
+      "kind": "function",
+      "symbol": "moneyDashboard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/command-center.ts",
+      "kind": "function",
+      "symbol": "batchQuestions",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/command-center.ts",
+      "kind": "function",
+      "symbol": "dailyBriefing",
       "classification": "verified"
     },
     {
@@ -8253,6 +8312,13 @@
       "file": "apps/web/src/components/DesignShowroomStudio.tsx",
       "kind": "function",
       "symbol": "DesignShowroomStudio",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/components/JarvisCommandCenter.tsx",
+      "kind": "function",
+      "symbol": "JarvisCommandCenter",
       "classification": "verified"
     },
     {

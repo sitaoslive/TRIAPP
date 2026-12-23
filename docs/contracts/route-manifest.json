@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 416,
+  "routeCount": 422,
   "routes": [
     {
       "method": "GET",
@@ -1004,6 +1004,20 @@
         "viewer"
       ],
       "workspaceSource": "query",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/brand/system",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "read_only",
       "approvalGateReferenced": false,
@@ -2404,6 +2418,20 @@
       "haltGateReferenced": false
     },
     {
+      "method": "GET",
+      "path": "/v1/jarvis/briefing",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
       "method": "POST",
       "path": "/v1/jarvis/command",
       "auth": "authenticated",
@@ -2414,6 +2442,62 @@
       "workspaceSource": "body",
       "idempotencyKeyReferenced": true,
       "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/dashboard",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/functions",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/messages",
+      "auth": "authenticated",
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/questions",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },

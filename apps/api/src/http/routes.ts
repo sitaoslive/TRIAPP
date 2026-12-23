@@ -84,6 +84,8 @@ import type { YouTubeBusinessEngine } from "../modules/youtube/youtube-business-
 import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-scheduler.js";
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
+import { routeJarvisMessage, moneyDashboard, batchQuestions, CONNECTED_FUNCTIONS, JARVIS_WORKFORCE, dailyBriefing } from "../modules/jarvis/command-center.js";
+import { BRAND, BRAND_TYPE, SURFACE_RULES } from "@triapp/contracts";
 import type { DocumentIngestionService } from "../modules/knowledge/document-ingestion.js";
 import type { ContinuousLearningEngine } from "../modules/learning/learning-engine.js";
 import {
@@ -1939,7 +1941,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const principal = services.auth.authenticateRequest(ctx.req);
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
         sendJson(ctx.res, 200, { status: autonomousOsStatus(), moneyLoop: MONEY_LOOP,
-          gateCoverage: moneyLoopGateCoverage(), workforce: WORKFORCE,
+          gateCoverage: moneyLoopGateCoverage(), workforce: JARVIS_WORKFORCE,
           intelligenceRegistry: INTELLIGENCE_REGISTRY, cadence: OPERATING_CADENCE });
       },
     },
@@ -5163,6 +5165,75 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         return finish(result as unknown as Record<string, unknown>);
         });
         sendJson(ctx.res, out.status, out.body);
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/messages",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(JarvisCommandBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        sendJson(ctx.res, 200, { routing: routeJarvisMessage(body.command),
+          bridge: "governed_contract_sandbox", liveClaudeBridge: false,
+          voice: "on_device_stt_same_path_tts_reply_wake_blocked_BT-08_BT-21" });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/dashboard",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { dashboard: moneyDashboard(), workforce: JARVIS_WORKFORCE });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/questions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, batchQuestions([]));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/functions",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { functions: CONNECTED_FUNCTIONS, workforce: JARVIS_WORKFORCE });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/briefing",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const period = ctx.url.searchParams.get("period") === "evening" ? "evening" : "morning";
+        sendJson(ctx.res, 200, { briefing: dailyBriefing(period) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/brand/system",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { brand: BRAND, type: BRAND_TYPE, surfaces: SURFACE_RULES,
+          accentDiscipline: "70/20/10", gate: ">=92_zero_critical_evidence_gated" });
       },
     },
     {
