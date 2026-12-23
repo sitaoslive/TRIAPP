@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T00:07:58.023Z",
-  "headSha": "3758ae5",
-  "nodeCount": 243,
-  "edgeCount": 840,
+  "generatedAt": "2026-12-23T00:09:39.729Z",
+  "headSha": "ab4e539",
+  "nodeCount": 244,
+  "edgeCount": 841,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -103,6 +103,7 @@
     "apps/api/src/modules/intelligence/state-transition-guard.ts",
     "apps/api/src/modules/jarvis/command-center.ts",
     "apps/api/src/modules/jarvis/command-router.ts",
+    "apps/api/src/modules/jarvis/connection.ts",
     "apps/api/src/modules/knowledge/document-ingestion.ts",
     "apps/api/src/modules/learning/learning-engine.ts",
     "apps/api/src/modules/mcp/mcp-registry.ts",
@@ -884,6 +885,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/jarvis/command-center.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/jarvis/connection.ts",
       "relation": "imports"
     },
     {
