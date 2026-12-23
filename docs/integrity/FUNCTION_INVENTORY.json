@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T08:48:30.656Z",
-  "headSha": "a519e65",
+  "generatedAt": "2026-12-23T09:07:29.487Z",
+  "headSha": "7262270",
   "totals": {
-    "exportedSymbols": 1001,
+    "exportedSymbols": 1003,
     "httpRoutes": 428,
     "duplicateRoutes": 0,
     "databaseTables": 127,
@@ -2638,6 +2638,20 @@
       "file": "apps/api/src/modules/auth/platform.ts",
       "kind": "function",
       "symbol": "hashOwnerPassword",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/platform.ts",
+      "kind": "function",
+      "symbol": "normalizeOwnerPasswordHash",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/platform.ts",
+      "kind": "function",
+      "symbol": "parseOwnerPasswordHash",
       "classification": "verified"
     },
     {
