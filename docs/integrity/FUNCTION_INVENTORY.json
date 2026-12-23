@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T15:15:52.756Z",
-  "headSha": "5ca7725",
+  "generatedAt": "2026-12-23T15:45:23.483Z",
+  "headSha": "072dcde",
   "totals": {
-    "exportedSymbols": 1004,
+    "exportedSymbols": 1009,
     "httpRoutes": 428,
     "duplicateRoutes": 0,
     "databaseTables": 127,
@@ -3240,6 +3240,41 @@
       "file": "apps/api/src/modules/excellence/production.ts",
       "kind": "function",
       "symbol": "planParallelProduction",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "kind": "function",
+      "symbol": "buildStoryFirstImagePrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "kind": "function",
+      "symbol": "buildClaudeCodingPacket",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "kind": "function",
+      "symbol": "buildMarketingSellingPrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "kind": "function",
+      "symbol": "scorePromptOutput",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "kind": "function",
+      "symbol": "planIteration",
       "classification": "verified"
     },
     {

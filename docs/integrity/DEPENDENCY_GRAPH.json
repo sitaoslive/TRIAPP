@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-23T15:15:52.756Z",
-  "headSha": "5ca7725",
-  "nodeCount": 246,
-  "edgeCount": 847,
+  "generatedAt": "2026-12-23T15:45:23.483Z",
+  "headSha": "072dcde",
+  "nodeCount": 247,
+  "edgeCount": 850,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -70,6 +70,7 @@
     "apps/api/src/modules/excellence/critic-council.ts",
     "apps/api/src/modules/excellence/index.ts",
     "apps/api/src/modules/excellence/production.ts",
+    "apps/api/src/modules/excellence/prompt-quality.ts",
     "apps/api/src/modules/excellence/prompt-registry.ts",
     "apps/api/src/modules/financial/financial-governor.ts",
     "apps/api/src/modules/flags/feature-flags.ts",
@@ -2025,8 +2026,23 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/excellence/index.ts",
+      "to": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/excellence/production.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/excellence/prompt-quality.ts",
+      "to": "apps/api/src/modules/excellence/prompt-registry.ts",
       "relation": "imports"
     },
     {
