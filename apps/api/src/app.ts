@@ -56,6 +56,7 @@ import { ContinuousLearningEngine } from "./modules/learning/learning-engine.js"
 import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
 import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
+import { EnterpriseNativeService } from "./modules/enterprise-native/enterprise-native.js";
 import { DurableAgentFabric } from "./modules/agent-fabric/durable-agent-fabric.js";
 import { AGENT_MISSION_JOB_TYPE, NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { UniversalPlatformOpsService } from "./modules/platform/universal-platform-ops.js";
@@ -91,6 +92,7 @@ export interface BuiltApiApplication {
     toolGateway: ToolGateway;
     memory: ScopedMemoryService;
     missions: MissionAndSentinelEngine;
+    enterpriseNative: EnterpriseNativeService;
     commerce: CommerceAndFinancialLedger;
     governance: GovernanceService;
     flags: FeatureFlagService;
@@ -206,6 +208,13 @@ export function buildApiApplication(deps: {
   const toolGateway = new ToolGateway({ workspaces, financial, emergency, db: deps.db, logger: deps.logger, governance });
   const memory = new ScopedMemoryService(deps.db, workspaces);
   const missions = new MissionAndSentinelEngine(deps.db, workspaces, outbox);
+  // Stage 4 native enterprise integration: registry/missions/bridge/Jarvis
+  // reads on the real DatabaseClient. Bootstrap identity is the existing
+  // INTERNAL_WORKER_SECRET (hashed at rest, never sent to the frontend);
+  // unset = bridge fails closed. Production remains NO-GO.
+  const enterpriseNative = new EnterpriseNativeService(deps.db, {
+    bootstrapToken: deps.config.INTERNAL_WORKER_SECRET,
+  });
   const commerce = new CommerceAndFinancialLedger(deps.db, outbox);
   const flags = new FeatureFlagService(deps.db);
   const webhooks = new WebhookGateway(deps.db, outbox, {
@@ -564,6 +573,7 @@ export function buildApiApplication(deps: {
     emergency,
     memory,
     missions,
+    enterpriseNative,
     commerce,
     governance,
     flags,
@@ -629,6 +639,7 @@ export function buildApiApplication(deps: {
       toolGateway,
       memory,
       missions,
+      enterpriseNative,
       commerce,
       governance,
       flags,
