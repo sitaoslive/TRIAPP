@@ -6,7 +6,7 @@
   "schemaTables": 128,
   "migrations": 34,
   "migrationIndexes": 125,
-  "vitestFiles": 148,
+  "vitestFiles": 149,
   "webVitestFiles": 7,
   "contractsVitestFiles": 3,
   "androidUnitTestFiles": 4,
