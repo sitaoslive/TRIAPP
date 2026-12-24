@@ -210,3 +210,56 @@ if (pgUrl) {
     it("skipped honestly", () => { expect(true).toBe(true); });
   });
 }
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  checkBusiness, evaluatePack, routeObjective, structureDashboard,
+  validateAgentRegistry, type AgentPack,
+} from "../src/modules/enterprise-native/structure-registry.js";
+
+describe("perfect structure registry (phase 2)", () => {
+  const registry = JSON.parse(
+    readFileSync(join(process.cwd(), "intelligence/agents/registry.yaml"), "utf8"),
+  ) as { agents: AgentPack[] };
+
+  it("123 differentiated agent packs, no placeholders or templating", () => {
+    const v = validateAgentRegistry(registry.agents);
+    expect(v.errors).toEqual([]);
+    expect(v.agents).toBe(123);
+    expect(v.departments).toBe(20);
+    expect(v.uniqueMissions).toBe(123);
+    expect(v.uniqueDeliverables).toBe(123);
+  });
+
+  it("dashboard computed from records, commercial proof stays 0", () => {
+    const d = structureDashboard(registry.agents);
+    expect(d.valid).toBe(true);
+    expect(d.commerciallyProven).toBe(0);
+    expect(Object.values(d.byDepartment).reduce((a, b) => a + b, 0)).toBe(123);
+  });
+
+  it("business isolation fails closed: walled, paused, unknown", () => {
+    expect(checkBusiness("LEX").allowed).toBe(false);
+    expect(checkBusiness("personal").allowed).toBe(false);
+    expect(checkBusiness("petwise").allowed).toBe(false);
+    expect(checkBusiness("unknown-biz").allowed).toBe(false);
+    expect(checkBusiness("trinity-to-start").allowed).toBe(true);
+  });
+
+  it("smallest effective workflow; ambiguity and walled escalate", () => {
+    const booking = routeObjective("fix booking link bug in api", "trinity-studio");
+    expect(booking.departments).toContain("engineering");
+    expect(booking.departments.length).toBeLessThan(6);
+    const venture = routeObjective("launch new business venture", "trinity-studio");
+    expect(venture.departments.length).toBe(20);
+    expect(routeObjective("do stuff", "trinity-studio").escalate).toBe(true);
+    expect(routeObjective("fix bug", "LEX").escalate).toBe(true);
+  });
+
+  it("producer cannot score own pack; critical overrides score", () => {
+    const pack = registry.agents[0];
+    expect(evaluatePack(pack, pack.id).verdict).toBe("reject");
+    expect(evaluatePack(pack, "sentinel").verdict).toBe("pass");
+  });
+});

@@ -20,6 +20,16 @@ export function verifyMasterStructure() {
   if (reg.agents.length !== 123) errors.push(`agents ${reg.agents.length} != 123`);
   if (new Set(reg.agents.map((a) => a.id)).size !== 123) errors.push("duplicate agent ids");
   for (const a of reg.agents) if (!deptAgents.has(a.id)) errors.push(`agent not in department ${a.id}`);
+  // Phase 2: differentiated packs, no placeholders/templating.
+  const missions = new Set(reg.agents.map((a) => a.mission));
+  const deliverables = new Set(reg.agents.map((a) => a.deliverable));
+  if (missions.size !== reg.agents.length) errors.push("templated agent missions");
+  if (deliverables.size !== reg.agents.length) errors.push("templated agent deliverables");
+  for (const a of reg.agents) {
+    if (a.status === "planned" || a.pack === "pending_differentiated_authoring") errors.push(`placeholder pack ${a.id}`);
+    if (!a.mission || !a.deliverable || !a.kpi || !a.hard_gate) errors.push(`incomplete pack ${a.id}`);
+    if (!a.evaluation?.producer_never_scorer) errors.push(`self-certification allowed ${a.id}`);
+  }
   const biz = readJsonYaml("BUSINESSES.yaml");
   for (const b of biz.businesses) if (!existsSync(join(root, b.config))) errors.push(`business config missing ${b.config}`);
   const caps = readJsonYaml("CAPABILITIES.yaml");
