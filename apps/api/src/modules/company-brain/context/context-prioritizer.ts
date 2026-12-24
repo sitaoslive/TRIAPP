@@ -1,5 +1,5 @@
 import type { MemoryRecord } from './context-isolation.js';
-export function prioritize(records: MemoryRecord[], query: string, now = Date.now()): MemoryRecord[] {
+export function CompanyBrainPrioritize(records: MemoryRecord[], query: string, now = Date.now()): MemoryRecord[] {
   const terms = new Set(query.toLowerCase().split(/\W+/).filter(Boolean));
   const score = (r: MemoryRecord): number => {
     const words = r.text.toLowerCase().split(/\W+/);

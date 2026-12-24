@@ -17,7 +17,7 @@ export const CREATIVE_DIRECTOR_CONTRACT: AgentContract = {
   escalation: { onBudgetExceeded: 'finance', onQualityFailure: 'sentinel', onMissingCapability: 'nexus' },
   history: { successes: 0, attempts: 0, avgCostCents: 0 },
 };
-export function validateContract(c: AgentContract): string[] {
+export function CompanyBrainValidateContract(c: AgentContract): string[] {
   const errors: string[] = [];
   if (!c.id || !c.department || !c.version) errors.push('id/department/version required');
   if (!c.capabilities.length) errors.push('capabilities required');
@@ -27,7 +27,7 @@ export function validateContract(c: AgentContract): string[] {
 }
 export interface AgentTask { capability: string; tools?: string[]; business: string; budgetCents: number }
 /** Select by historical success, capability fit, tools, expected cost, suitability. */
-export function selectAgent(agents: AgentContract[], task: AgentTask): AgentContract | undefined {
+export function CompanyBrainSelectAgent(agents: AgentContract[], task: AgentTask): AgentContract | undefined {
   const eligible = agents.filter((a) => a.capabilities.includes(task.capability)
     && (task.tools ?? []).every((t) => a.tools.includes(t))
     && a.history.avgCostCents <= task.budgetCents);
@@ -40,7 +40,7 @@ export function selectAgent(agents: AgentContract[], task: AgentTask): AgentCont
 }
 export interface Delegation { from: AgentContract; to: AgentContract; task: AgentTask; depth: number; maxDepth: number }
 /** Agents may delegate subtasks only within authorization + resource limits. */
-export function canDelegate(d: Delegation): { ok: boolean; reasons: string[] } {
+export function CompanyBrainCanDelegate(d: Delegation): { ok: boolean; reasons: string[] } {
   const reasons: string[] = [];
   if (d.depth >= d.maxDepth) reasons.push('delegation depth exceeded');
   if (!d.to.capabilities.includes(d.task.capability)) reasons.push('delegate lacks capability');

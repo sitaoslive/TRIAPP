@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CREATIVE_DIRECTOR_CONTRACT, SemanticMemory, WorkingMemory, answerTrinityColorQuestion,
-  buildContext, canDelegate, canPromote, extractLesson, getTrinityColors, hybridSearch,
-  nextGapStage, routeProvider, selectAgent, shouldEscalateToOwner, validateContract,
-  verifyFact, type MemoryRecord,
+  CREATIVE_DIRECTOR_CONTRACT, CompanyBrainSemanticMemory, CompanyBrainWorkingMemory, CompanyBrainAnswerTrinityColorQuestion,
+  CompanyBrainBuildContext, CompanyBrainCanDelegate, CompanyBrainCanPromote, CompanyBrainExtractLesson, CompanyBrainGetTrinityColors, CompanyBrainHybridSearch,
+  CompanyBrainNextGapStage, CompanyBrainRouteProvider, CompanyBrainSelectAgent, CompanyBrainShouldEscalateToOwner, CompanyBrainValidateContract,
+  CompanyBrainVerifyFact, type MemoryRecord,
 } from '../src/modules/company-brain/index.js';
 
 const rec = (p: Partial<MemoryRecord>): MemoryRecord => ({
@@ -12,10 +12,10 @@ const rec = (p: Partial<MemoryRecord>): MemoryRecord => ({
 
 describe('permanent brand rule', () => {
   it('colors are canonical and never asked again', () => {
-    expect(getTrinityColors().burntOrange.hex).toBe('#E86A17');
-    expect(getTrinityColors().obsidian.hex).toBe('#0A0A0A');
-    expect(answerTrinityColorQuestion()).toContain('do not ask again');
-    const ctx = buildContext([], { business: 'trinity', purpose: 'design' }, 'colors');
+    expect(CompanyBrainGetTrinityColors().burntOrange.hex).toBe('#E86A17');
+    expect(CompanyBrainGetTrinityColors().obsidian.hex).toBe('#0A0A0A');
+    expect(CompanyBrainAnswerTrinityColorQuestion()).toContain('do not ask again');
+    const ctx = CompanyBrainBuildContext([], { business: 'trinity', purpose: 'design' }, 'colors');
     expect(ctx.text).toContain('#E86A17');
   });
 });
@@ -28,47 +28,47 @@ describe('isolation: Atomé customer + LEX confidential never enter Trinity', ()
     rec({ id: 'trinity', text: 'trinity marketing plan' }),
   ];
   it('context builder excludes isolated records', () => {
-    const ctx = buildContext(records, { business: 'trinity', purpose: 'marketing workflow' }, 'marketing');
+    const ctx = CompanyBrainBuildContext(records, { business: 'trinity', purpose: 'marketing workflow' }, 'marketing');
     expect(ctx.records.map((r) => r.id)).not.toContain('atome-customer');
     expect(ctx.records.map((r) => r.id)).not.toContain('lex-case');
     expect(ctx.records.map((r) => r.id)).not.toContain('personal');
     expect(ctx.text).toContain('trinity marketing plan');
   });
   it('hybrid search permission-first', () => {
-    const hits = hybridSearch(records, { business: 'trinity', purpose: 'marketing' }, 'marketing secret');
+    const hits = CompanyBrainHybridSearch(records, { business: 'trinity', purpose: 'marketing' }, 'marketing secret');
     expect(hits.map((h) => h.record.id)).toEqual(['trinity']);
   });
 });
 
 describe('memory + knowledge', () => {
   it('semantic authority wins, working TTL expires', () => {
-    const s = new SemanticMemory();
+    const s = new CompanyBrainSemanticMemory();
     s.put('k', rec({ id: 'a', text: 'old', authority: 0.5 }));
     s.put('k', rec({ id: 'b', text: 'canonical', authority: 1 }));
     expect(s.get('trinity', 'k')?.text).toBe('canonical');
-    const w = new WorkingMemory(); w.put(rec({ id: 'w' }), 100, 1000);
+    const w = new CompanyBrainWorkingMemory(); w.put(rec({ id: 'w' }), 100, 1000);
     expect(w.get('w', 1050)).toBeDefined(); expect(w.get('w', 1200)).toBeUndefined();
   });
   it('fact verifier requires provenance and rejects contradiction', () => {
-    expect(verifyFact(rec({ tags: ['c'] }), []).ok).toBe(false);
+    expect(CompanyBrainVerifyFact(rec({ tags: ['c'] }), []).ok).toBe(false);
     const fact = rec({ id: 'f', tags: ['c'], text: 'orange', source: 'owner', authority: 0.5 });
     const peer = rec({ id: 'p', tags: ['c'], text: 'blue', source: 'owner', authority: 1 });
-    expect(verifyFact(fact, [peer]).ok).toBe(false);
+    expect(CompanyBrainVerifyFact(fact, [peer]).ok).toBe(false);
   });
 });
 
 describe('agent contracts, selection, delegation', () => {
   it('creative-director contract valid', () => {
-    expect(validateContract(CREATIVE_DIRECTOR_CONTRACT)).toEqual([]);
+    expect(CompanyBrainValidateContract(CREATIVE_DIRECTOR_CONTRACT)).toEqual([]);
     expect(CREATIVE_DIRECTOR_CONTRACT.escalation.onQualityFailure).toBe('sentinel');
   });
   it('selects by success/cost/tools and delegates within limits', () => {
     const good = { ...CREATIVE_DIRECTOR_CONTRACT, id: 'good', history: { successes: 9, attempts: 10, avgCostCents: 100 } };
     const weak = { ...CREATIVE_DIRECTOR_CONTRACT, id: 'weak', history: { successes: 1, attempts: 10, avgCostCents: 100 } };
     const task = { capability: 'art_direction', tools: ['image_generation'], business: 'trinity', budgetCents: 500 };
-    expect(selectAgent([weak, good], task)?.id).toBe('good');
-    expect(canDelegate({ from: good, to: weak, task, depth: 0, maxDepth: 2 }).ok).toBe(true);
-    expect(canDelegate({ from: good, to: weak, task, depth: 2, maxDepth: 2 }).ok).toBe(false);
+    expect(CompanyBrainSelectAgent([weak, good], task)?.id).toBe('good');
+    expect(CompanyBrainCanDelegate({ from: good, to: weak, task, depth: 0, maxDepth: 2 }).ok).toBe(true);
+    expect(CompanyBrainCanDelegate({ from: good, to: weak, task, depth: 2, maxDepth: 2 }).ok).toBe(false);
   });
 });
 
@@ -79,27 +79,27 @@ describe('provider router prepaid/no-topup/sensitive', () => {
     const topup = { ...base, id: 'topup', quality: 1, autoTopUp: true };
     const broke = { ...base, id: 'broke', quality: 1, creditsRemaining: 0 };
     const ok = { ...base, id: 'ok' };
-    expect(routeProvider([topup, broke, ok], { kind: 'voice', budgetCents: 100 })?.id).toBe('ok');
-    expect(routeProvider([topup], { kind: 'voice', budgetCents: 100, explicitAutoTopUpAuthorization: true })?.id).toBe('topup');
+    expect(CompanyBrainRouteProvider([topup, broke, ok], { kind: 'voice', budgetCents: 100 })?.id).toBe('ok');
+    expect(CompanyBrainRouteProvider([topup], { kind: 'voice', budgetCents: 100, explicitAutoTopUpAuthorization: true })?.id).toBe('topup');
   });
   it('sensitive requires approved provider', () => {
     const approved = { ...base, id: 'approved', kind: 'sensitive-operations' as const, privacy: 'approved-sensitive' as const };
     const standard = { ...base, id: 'standard', kind: 'sensitive-operations' as const };
-    expect(routeProvider([standard, approved], { kind: 'sensitive-operations', budgetCents: 100, sensitive: true })?.id).toBe('approved');
+    expect(CompanyBrainRouteProvider([standard, approved], { kind: 'sensitive-operations', budgetCents: 100, sensitive: true })?.id).toBe('approved');
   });
 });
 
 describe('capability gap + learning promotion', () => {
   it('escalates only after safe/external/test options fail', () => {
-    expect(nextGapStage({ capability: 'x' })).toBe('evaluate-safety');
-    expect(nextGapStage({ capability: 'x', safeToImplement: true, licenseOk: true })).toBe('isolated-test');
-    expect(nextGapStage({ capability: 'x', safeToImplement: true, licenseOk: true, isolatedTestPassed: true })).toBe('register');
-    expect(nextGapStage({ capability: 'x', registered: true })).toBe('resume-mission');
-    expect(shouldEscalateToOwner({ capability: 'x', safeToImplement: true, isolatedTestPassed: false })).toBe(true);
+    expect(CompanyBrainNextGapStage({ capability: 'x' })).toBe('evaluate-safety');
+    expect(CompanyBrainNextGapStage({ capability: 'x', safeToImplement: true, licenseOk: true })).toBe('isolated-test');
+    expect(CompanyBrainNextGapStage({ capability: 'x', safeToImplement: true, licenseOk: true, isolatedTestPassed: true })).toBe('register');
+    expect(CompanyBrainNextGapStage({ capability: 'x', registered: true })).toBe('resume-mission');
+    expect(CompanyBrainShouldEscalateToOwner({ capability: 'x', safeToImplement: true, isolatedTestPassed: false })).toBe(true);
   });
   it('promotion needs independent verifier + measured improvement', () => {
-    expect(canPromote({ producer: 'a', verifier: 'a', evidence: ['e'], measuredImprovement: true }).ok).toBe(false);
-    expect(canPromote({ producer: 'a', verifier: 'sentinel', evidence: ['e'], measuredImprovement: true }).ok).toBe(true);
-    expect(extractLesson([1, 1, 1].map((i) => ({ missionId: `${i}`, business: 'trinity', success: true, costCents: 1, at: i })))).toContain('repeat');
+    expect(CompanyBrainCanPromote({ producer: 'a', verifier: 'a', evidence: ['e'], measuredImprovement: true }).ok).toBe(false);
+    expect(CompanyBrainCanPromote({ producer: 'a', verifier: 'sentinel', evidence: ['e'], measuredImprovement: true }).ok).toBe(true);
+    expect(CompanyBrainExtractLesson([1, 1, 1].map((i) => ({ missionId: `${i}`, business: 'trinity', success: true, costCents: 1, at: i })))).toContain('repeat');
   });
 });

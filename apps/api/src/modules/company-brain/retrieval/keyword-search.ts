@@ -1,6 +1,6 @@
 import type { MemoryRecord } from '../context/context-isolation.js';
 export interface Scored { record: MemoryRecord; score: number }
-export function keywordSearch(records: MemoryRecord[], query: string): Scored[] {
+export function CompanyBrainKeywordSearch(records: MemoryRecord[], query: string): Scored[] {
   const terms = query.toLowerCase().split(/\W+/).filter(Boolean);
   return records.map((record) => {
     const text = record.text.toLowerCase();

@@ -1,5 +1,5 @@
 export interface Outcome { missionId: string; business: string; success: boolean; costCents: number; quality?: number; at: number }
-export class OutcomeRecorder {
+export class CompanyBrainOutcomeRecorder {
   private outcomes: Outcome[] = [];
   record(o: Outcome): void { this.outcomes.push(o); }
   successRate(business: string): number | undefined {

@@ -15,7 +15,7 @@ export interface RouteRequest {
  * enabled without explicit owner authorization. Unknown/insufficient credits
  * fail closed; sensitive work requires an approved provider/data policy.
  */
-export function routeProvider(candidates: ProviderCandidate[], req: RouteRequest): ProviderCandidate | undefined {
+export function CompanyBrainRouteProvider(candidates: ProviderCandidate[], req: RouteRequest): ProviderCandidate | undefined {
   const eligible = candidates.filter((c) => c.kind === req.kind
     && c.costPerCallCents <= req.budgetCents
     && c.creditsRemaining > 0 && c.rateLimitRemaining > 0

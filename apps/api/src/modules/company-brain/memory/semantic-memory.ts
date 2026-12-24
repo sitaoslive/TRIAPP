@@ -1,6 +1,6 @@
 import type { MemoryRecord } from '../context/context-isolation.js';
 /** Durable facts, keyed; newer authoritative fact replaces older for same key+business. */
-export class SemanticMemory {
+export class CompanyBrainSemanticMemory {
   private facts = new Map<string, MemoryRecord>();
   put(key: string, record: MemoryRecord): void {
     const k = `${record.business}:${key}`; const prev = this.facts.get(k);

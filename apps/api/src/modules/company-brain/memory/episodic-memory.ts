@@ -1,6 +1,6 @@
 import type { MemoryRecord } from '../context/context-isolation.js';
 /** Timestamped events per business; recall is always business-scoped. */
-export class EpisodicMemory {
+export class CompanyBrainEpisodicMemory {
   private events: MemoryRecord[] = [];
   record(event: MemoryRecord): void { this.events.push(event); }
   recall(business: string, since = 0): MemoryRecord[] {

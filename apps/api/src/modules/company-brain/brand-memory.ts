@@ -16,13 +16,13 @@ export const TRINITY_BRAND_RULE = Object.freeze({
   source: 'owner directive 2026-12-24; Design System V4 tokens',
   accentMaxShare: 0.05,
 });
-export function getTrinityColors(): typeof TRINITY_BRAND_COLORS { return TRINITY_BRAND_COLORS; }
-export function answerTrinityColorQuestion(): string {
+export function CompanyBrainGetTrinityColors(): typeof TRINITY_BRAND_COLORS { return TRINITY_BRAND_COLORS; }
+export function CompanyBrainAnswerTrinityColorQuestion(): string {
   const c = TRINITY_BRAND_COLORS;
   return `Trinity colors (canonical, do not ask again): obsidian ${c.obsidian.hex}, charcoal ${c.charcoal.hex}, ivory ${c.ivory.hex}, burnt orange ${c.burntOrange.hex} (accent at most 5%), champagne gold ${c.champagneGold.hex} (commerce micro-accent only).`;
 }
-export function trinityBrandMemoryRecord(now = Date.now()): MemoryRecord {
+export function CompanyBrainTrinityBrandMemoryRecord(now = Date.now()): MemoryRecord {
   return { id: 'brand:trinity:colors', business: 'trinity', sensitivity: 'internal',
-    text: answerTrinityColorQuestion(), tags: ['brand', 'colors', 'permanent-rule'],
+    text: CompanyBrainAnswerTrinityColorQuestion(), tags: ['brand', 'colors', 'permanent-rule'],
     createdAt: now, authority: 1, source: TRINITY_BRAND_RULE.source };
 }

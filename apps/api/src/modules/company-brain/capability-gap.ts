@@ -9,7 +9,7 @@ export interface GapAssessment {
  * capability, resume the original mission. Only when those options fail
  * should JARVIS request owner intervention.
  */
-export function nextGapStage(a: GapAssessment): GapStage {
+export function CompanyBrainNextGapStage(a: GapAssessment): GapStage {
   if (a.registered) return 'resume-mission';
   if (a.safeToImplement === undefined) return 'evaluate-safety';
   if (!a.safeToImplement && a.externalOptionOk === undefined) return 'evaluate-external';
@@ -18,4 +18,4 @@ export function nextGapStage(a: GapAssessment): GapStage {
   if (!a.isolatedTestPassed) return 'escalate-jarvis';
   return 'register';
 }
-export const shouldEscalateToOwner = (a: GapAssessment): boolean => nextGapStage(a) === 'escalate-jarvis';
+export const CompanyBrainShouldEscalateToOwner = (a: GapAssessment): boolean => CompanyBrainNextGapStage(a) === 'escalate-jarvis';

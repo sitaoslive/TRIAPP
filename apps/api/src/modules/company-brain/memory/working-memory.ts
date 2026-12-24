@@ -1,6 +1,6 @@
 import type { MemoryRecord } from '../context/context-isolation.js';
 /** Short-lived mission scratchpad with TTL; expired entries are invisible. */
-export class WorkingMemory {
+export class CompanyBrainWorkingMemory {
   private items = new Map<string, MemoryRecord>();
   put(record: MemoryRecord, ttlMs: number, now = Date.now()): void {
     this.items.set(record.id, { ...record, expiresAt: now + ttlMs });
