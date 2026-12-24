@@ -1,19 +1,19 @@
 # Certification Summary (GENERATED — do not hand-edit)
 
-Generated: 2026-12-24T12:50:36Z · gitSha: 1d059c9988d0eb06807b22d5265481ebcde4569e · version: 0.1.0
+Generated: 2026-12-24T12:53:35Z · gitSha: 9bd3b3c1e7cc9f93ed83b286ac9eb4ac8aaf3ab6 · version: 0.1.0
 Regenerate: `node scripts/docs-truth.mjs --write`
 
 | Metric | Count (from code) |
 |---|---|
-| API routes | 448 |
-| Schema tables (TS/migrations/Python parity) | 127 |
-| Migrations | 33 |
-| Migration indexes | 124 |
-| API vitest files | 146 |
+| API routes | 450 |
+| Schema tables (TS/migrations/Python parity) | 128 |
+| Migrations | 34 |
+| Migration indexes | 125 |
+| API vitest files | 147 |
 | Web vitest files | 7 |
 | Contracts vitest files | 3 |
 | Android JVM unit-test files | 4 |
-| Env manifest variables | 176 |
+| Env manifest variables | 179 |
 
 ## Honest gates (not certified here)
 
