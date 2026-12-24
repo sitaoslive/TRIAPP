@@ -95,7 +95,7 @@ describe('channels and Social Intelligence', () => {
       { channel: 'pinterest', hook: 'H2', body: 'B2', cta: 'Save' }])).toEqual([]);
   });
   it('monitors retention, hooks, comments, search, attribution, restrictions', () => {
-    const [bad, good] = socialIntelligence([
+    const [good, bad] = socialIntelligence([
       { channel: 'tiktok', businessId: 'trinity-to-start', views: 5000, retentionPct: 20,
         hookHold3sPct: 30, comments: 100, negativeComments: 50, shares: 1, saves: 1,
         searchDemandIndex: 40, attributedConversions: 0, platformRestriction: 'reach limit' },
