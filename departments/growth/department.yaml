@@ -1,0 +1,29 @@
+{
+  "id": "growth",
+  "mission": "Funnel and experiment system: full funnel is the standard",
+  "agents": [
+    "growth-strategist",
+    "funnel-architect",
+    "conversion-analyst",
+    "experiment-designer",
+    "landing-page-specialist"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/growth",
+    "apps/api/src/modules/commerce",
+    "apps/api/src/modules/revenue-engine"
+  ],
+  "kpis": [
+    "step conversion",
+    "experiment velocity with power",
+    "retention lift"
+  ],
+  "hard_gate": "no traffic to uncertified product",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

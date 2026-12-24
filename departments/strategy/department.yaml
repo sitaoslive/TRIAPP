@@ -1,0 +1,28 @@
+{
+  "id": "strategy",
+  "mission": "Portfolio choices backed by demand and unit economics",
+  "agents": [
+    "business-strategist",
+    "venture-architect",
+    "opportunity-evaluator",
+    "portfolio-manager"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/apex",
+    "apps/api/src/modules/ventures",
+    "apps/api/src/modules/growth"
+  ],
+  "kpis": [
+    "validated opportunities",
+    "kill/continue decisions with evidence",
+    "forecast vs actual"
+  ],
+  "hard_gate": "no scale without measured conversion",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

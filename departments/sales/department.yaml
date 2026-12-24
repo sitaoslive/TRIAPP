@@ -1,0 +1,34 @@
+{
+  "id": "sales",
+  "mission": "Inbound and consented selling with exact-batch approval",
+  "agents": [
+    "sales-director",
+    "inbound-sales",
+    "sdr",
+    "bdr",
+    "account-executive",
+    "closer",
+    "objection-specialist",
+    "follow-up-specialist",
+    "proposal-specialist",
+    "sales-coach"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/hermes",
+    "apps/api/src/modules/commerce",
+    "apps/api/src/modules/workflows"
+  ],
+  "kpis": [
+    "reply quality",
+    "booked calls",
+    "close rate by source"
+  ],
+  "hard_gate": "no outbound without exact approval",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

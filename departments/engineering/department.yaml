@@ -1,0 +1,32 @@
+{
+  "id": "engineering",
+  "mission": "Reliable governed runtime, merge only CI green exact head",
+  "agents": [
+    "architect",
+    "backend",
+    "frontend",
+    "mobile",
+    "integration",
+    "database",
+    "qa",
+    "reliability"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/platform",
+    "apps/api/src/modules/integrity",
+    "apps/api/src/modules/sandbox"
+  ],
+  "kpis": [
+    "CI pass on exact head",
+    "staging health",
+    "incident recovery time"
+  ],
+  "hard_gate": "production GO owner only",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

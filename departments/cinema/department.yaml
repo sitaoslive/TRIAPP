@@ -1,0 +1,32 @@
+{
+  "id": "cinema",
+  "mission": "Cinematic characters that talk and move, beat by beat",
+  "agents": [
+    "film-director",
+    "scriptwriter",
+    "storyboard-artist",
+    "cinematographer",
+    "video-editor",
+    "sound-designer",
+    "voice-specialist",
+    "subtitle-specialist"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/cinema",
+    "apps/api/src/modules/voice",
+    "apps/api/src/modules/youtube"
+  ],
+  "kpis": [
+    "beat completion",
+    "start/end frame coverage",
+    "redo rate"
+  ],
+  "hard_gate": "video paused until stills wow",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

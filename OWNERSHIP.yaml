@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "owner": "Dani",
+  "executive": "MUSE",
+  "execution_authority": "NEXUS",
+  "independent_veto": "SENTINEL",
+  "finance": "FINANCE",
+  "memory": "HERMES",
+  "owner_interface": "JARVIS",
+  "departments": {
+    "executive": {
+      "accountable_agent": "muse",
+      "registry": "departments/executive/department.yaml"
+    },
+    "strategy": {
+      "accountable_agent": "business-strategist",
+      "registry": "departments/strategy/department.yaml"
+    },
+    "research": {
+      "accountable_agent": "market-analyst",
+      "registry": "departments/research/department.yaml"
+    },
+    "product": {
+      "accountable_agent": "product-strategist",
+      "registry": "departments/product/department.yaml"
+    },
+    "offers": {
+      "accountable_agent": "offer-architect",
+      "registry": "departments/offers/department.yaml"
+    },
+    "acquisition": {
+      "accountable_agent": "icp-researcher",
+      "registry": "departments/acquisition/department.yaml"
+    },
+    "sales": {
+      "accountable_agent": "sales-director",
+      "registry": "departments/sales/department.yaml"
+    },
+    "marketing": {
+      "accountable_agent": "marketing-director",
+      "registry": "departments/marketing/department.yaml"
+    },
+    "branding": {
+      "accountable_agent": "brand-strategist",
+      "registry": "departments/branding/department.yaml"
+    },
+    "advertising": {
+      "accountable_agent": "media-buyer",
+      "registry": "departments/advertising/department.yaml"
+    },
+    "creative": {
+      "accountable_agent": "graphic-designer",
+      "registry": "departments/creative/department.yaml"
+    },
+    "cinema": {
+      "accountable_agent": "film-director",
+      "registry": "departments/cinema/department.yaml"
+    },
+    "social": {
+      "accountable_agent": "social-strategist",
+      "registry": "departments/social/department.yaml"
+    },
+    "growth": {
+      "accountable_agent": "growth-strategist",
+      "registry": "departments/growth/department.yaml"
+    },
+    "partnerships": {
+      "accountable_agent": "affiliate-manager",
+      "registry": "departments/partnerships/department.yaml"
+    },
+    "customer": {
+      "accountable_agent": "onboarding",
+      "registry": "departments/customer/department.yaml"
+    },
+    "financial": {
+      "accountable_agent": "controller",
+      "registry": "departments/financial/department.yaml"
+    },
+    "engineering": {
+      "accountable_agent": "architect",
+      "registry": "departments/engineering/department.yaml"
+    },
+    "security": {
+      "accountable_agent": "security-reviewer",
+      "registry": "departments/security/department.yaml"
+    },
+    "learning": {
+      "accountable_agent": "ai-researcher",
+      "registry": "departments/learning/department.yaml"
+    }
+  }
+}

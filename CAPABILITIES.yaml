@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "source_of_truth": "docs/CAPABILITY_REGISTRY.md",
+  "modules": [
+    {
+      "id": "agent-fabric",
+      "path": "apps/api/src/modules/agent-fabric",
+      "status": "implemented_code"
+    },
+    {
+      "id": "agent-manager",
+      "path": "apps/api/src/modules/agent-manager",
+      "status": "implemented_code"
+    },
+    {
+      "id": "agents",
+      "path": "apps/api/src/modules/agents",
+      "status": "implemented_code"
+    },
+    {
+      "id": "apex",
+      "path": "apps/api/src/modules/apex",
+      "status": "implemented_code"
+    },
+    {
+      "id": "assets",
+      "path": "apps/api/src/modules/assets",
+      "status": "implemented_code"
+    },
+    {
+      "id": "auth",
+      "path": "apps/api/src/modules/auth",
+      "status": "implemented_code"
+    },
+    {
+      "id": "autonomous-os",
+      "path": "apps/api/src/modules/autonomous-os",
+      "status": "implemented_code"
+    },
+    {
+      "id": "capabilities",
+      "path": "apps/api/src/modules/capabilities",
+      "status": "implemented_code"
+    },
+    {
+      "id": "capability-brain",
+      "path": "apps/api/src/modules/capability-brain",
+      "status": "implemented_code"
+    },
+    {
+      "id": "cinema",
+      "path": "apps/api/src/modules/cinema",
+      "status": "implemented_code"
+    },
+    {
+      "id": "commerce",
+      "path": "apps/api/src/modules/commerce",
+      "status": "implemented_code"
+    },
+    {
+      "id": "control",
+      "path": "apps/api/src/modules/control",
+      "status": "implemented_code"
+    },
+    {
+      "id": "enterprise-native",
+      "path": "apps/api/src/modules/enterprise-native",
+      "status": "implemented_code"
+    },
+    {
+      "id": "events",
+      "path": "apps/api/src/modules/events",
+      "status": "implemented_code"
+    },
+    {
+      "id": "excellence",
+      "path": "apps/api/src/modules/excellence",
+      "status": "implemented_code"
+    },
+    {
+      "id": "financial",
+      "path": "apps/api/src/modules/financial",
+      "status": "implemented_code"
+    },
+    {
+      "id": "flags",
+      "path": "apps/api/src/modules/flags",
+      "status": "implemented_code"
+    },
+    {
+      "id": "governance",
+      "path": "apps/api/src/modules/governance",
+      "status": "implemented_code"
+    },
+    {
+      "id": "growth",
+      "path": "apps/api/src/modules/growth",
+      "status": "implemented_code"
+    },
+    {
+      "id": "hermes",
+      "path": "apps/api/src/modules/hermes",
+      "status": "implemented_code"
+    },
+    {
+      "id": "integrations",
+      "path": "apps/api/src/modules/integrations",
+      "status": "implemented_code"
+    },
+    {
+      "id": "integrity",
+      "path": "apps/api/src/modules/integrity",
+      "status": "implemented_code"
+    },
+    {
+      "id": "intelligence",
+      "path": "apps/api/src/modules/intelligence",
+      "status": "implemented_code"
+    },
+    {
+      "id": "jarvis",
+      "path": "apps/api/src/modules/jarvis",
+      "status": "implemented_code"
+    },
+    {
+      "id": "knowledge",
+      "path": "apps/api/src/modules/knowledge",
+      "status": "implemented_code"
+    },
+    {
+      "id": "learning",
+      "path": "apps/api/src/modules/learning",
+      "status": "implemented_code"
+    },
+    {
+      "id": "mcp",
+      "path": "apps/api/src/modules/mcp",
+      "status": "implemented_code"
+    },
+    {
+      "id": "memory",
+      "path": "apps/api/src/modules/memory",
+      "status": "implemented_code"
+    },
+    {
+      "id": "missions",
+      "path": "apps/api/src/modules/missions",
+      "status": "implemented_code"
+    },
+    {
+      "id": "nexus",
+      "path": "apps/api/src/modules/nexus",
+      "status": "implemented_code"
+    },
+    {
+      "id": "petwise",
+      "path": "apps/api/src/modules/petwise",
+      "status": "implemented_code"
+    },
+    {
+      "id": "phone",
+      "path": "apps/api/src/modules/phone",
+      "status": "implemented_code"
+    },
+    {
+      "id": "platform",
+      "path": "apps/api/src/modules/platform",
+      "status": "implemented_code"
+    },
+    {
+      "id": "proactive",
+      "path": "apps/api/src/modules/proactive",
+      "status": "implemented_code"
+    },
+    {
+      "id": "protocol",
+      "path": "apps/api/src/modules/protocol",
+      "status": "implemented_code"
+    },
+    {
+      "id": "providers",
+      "path": "apps/api/src/modules/providers",
+      "status": "implemented_code"
+    },
+    {
+      "id": "push",
+      "path": "apps/api/src/modules/push",
+      "status": "implemented_code"
+    },
+    {
+      "id": "quant",
+      "path": "apps/api/src/modules/quant",
+      "status": "implemented_code"
+    },
+    {
+      "id": "revenue",
+      "path": "apps/api/src/modules/revenue",
+      "status": "implemented_code"
+    },
+    {
+      "id": "revenue-engine",
+      "path": "apps/api/src/modules/revenue-engine",
+      "status": "implemented_code"
+    },
+    {
+      "id": "sandbox",
+      "path": "apps/api/src/modules/sandbox",
+      "status": "implemented_code"
+    },
+    {
+      "id": "security",
+      "path": "apps/api/src/modules/security",
+      "status": "implemented_code"
+    },
+    {
+      "id": "skills",
+      "path": "apps/api/src/modules/skills",
+      "status": "implemented_code"
+    },
+    {
+      "id": "tools",
+      "path": "apps/api/src/modules/tools",
+      "status": "implemented_code"
+    },
+    {
+      "id": "ventures",
+      "path": "apps/api/src/modules/ventures",
+      "status": "implemented_code"
+    },
+    {
+      "id": "voice",
+      "path": "apps/api/src/modules/voice",
+      "status": "implemented_code"
+    },
+    {
+      "id": "wealth",
+      "path": "apps/api/src/modules/wealth",
+      "status": "implemented_code"
+    },
+    {
+      "id": "webhooks",
+      "path": "apps/api/src/modules/webhooks",
+      "status": "implemented_code"
+    },
+    {
+      "id": "workflows",
+      "path": "apps/api/src/modules/workflows",
+      "status": "implemented_code"
+    },
+    {
+      "id": "workspaces",
+      "path": "apps/api/src/modules/workspaces",
+      "status": "implemented_code"
+    },
+    {
+      "id": "youtube",
+      "path": "apps/api/src/modules/youtube",
+      "status": "implemented_code"
+    }
+  ],
+  "status_vocabulary": [
+    "planned",
+    "implemented_code",
+    "connected",
+    "tested",
+    "deployed_staging",
+    "independently_verified",
+    "commercially_proven"
+  ]
+}

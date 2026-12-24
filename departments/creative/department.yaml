@@ -1,0 +1,30 @@
+{
+  "id": "creative",
+  "mission": "Original visual assets, story before pixels",
+  "agents": [
+    "graphic-designer",
+    "image-specialist",
+    "product-photographer",
+    "3d-specialist",
+    "motion-designer",
+    "creative-qa"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/cinema",
+    "apps/api/src/modules/assets",
+    "apps/api/src/modules/excellence"
+  ],
+  "kpis": [
+    "asset QA score",
+    "reuse rate",
+    "production cost per approved asset"
+  ],
+  "hard_gate": "no copied IP, technique only",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

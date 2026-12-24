@@ -1,0 +1,29 @@
+{
+  "id": "security",
+  "mission": "Fail-closed auth, privacy, authorization and incident response",
+  "agents": [
+    "security-reviewer",
+    "privacy",
+    "authorization-auditor",
+    "compliance",
+    "incident-response"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/security",
+    "apps/api/src/modules/auth",
+    "apps/api/src/modules/governance"
+  ],
+  "kpis": [
+    "critical findings open",
+    "secret scan clean",
+    "approval bypass tests"
+  ],
+  "hard_gate": "no secrets in public repo",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

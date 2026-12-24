@@ -1,0 +1,29 @@
+{
+  "id": "partnerships",
+  "mission": "Affiliate and partner revenue with reconciled commissions",
+  "agents": [
+    "affiliate-manager",
+    "partner-researcher",
+    "creator-collaboration",
+    "marketplace-specialist",
+    "commission-analyst"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/commerce",
+    "apps/api/src/modules/revenue",
+    "apps/api/src/modules/financial"
+  ],
+  "kpis": [
+    "validated commissions",
+    "partner activation",
+    "reversal rate"
+  ],
+  "hard_gate": "estimated is never earnings",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

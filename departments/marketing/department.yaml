@@ -1,0 +1,31 @@
+{
+  "id": "marketing",
+  "mission": "Story-first campaigns tied to one keyword and one CTA",
+  "agents": [
+    "marketing-director",
+    "campaign-strategist",
+    "consumer-psychology",
+    "copywriter",
+    "email-marketer",
+    "lifecycle-marketer",
+    "seo-strategist"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/growth",
+    "apps/api/src/modules/cinema",
+    "apps/api/src/modules/youtube"
+  ],
+  "kpis": [
+    "qualified traffic",
+    "keyword conversion",
+    "creative score distribution"
+  ],
+  "hard_gate": "exact batch publish only",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

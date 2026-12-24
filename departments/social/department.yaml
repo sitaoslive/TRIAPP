@@ -1,0 +1,32 @@
+{
+  "id": "social",
+  "mission": "English-first social distribution through governed planner",
+  "agents": [
+    "social-strategist",
+    "instagram-specialist",
+    "tiktok-specialist",
+    "youtube-specialist",
+    "linkedin-specialist",
+    "community-manager",
+    "publisher",
+    "social-analyst"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/integrations",
+    "apps/api/src/modules/hermes",
+    "apps/api/src/modules/growth"
+  ],
+  "kpis": [
+    "published exact batches",
+    "MAP keyword responses",
+    "profile conversion"
+  ],
+  "hard_gate": "one post one keyword one CTA",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

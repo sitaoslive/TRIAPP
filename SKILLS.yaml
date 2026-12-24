@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "total": 147,
+  "license_permitted_bodies": 21,
+  "manifest_only": 126,
+  "manifest": "docs/skills-enhanced-manifest-20261224.json",
+  "rule": "skill file existing is not competence; unlicensed bodies never pushed to public repo"
+}

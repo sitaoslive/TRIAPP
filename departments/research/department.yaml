@@ -1,0 +1,29 @@
+{
+  "id": "research",
+  "mission": "Demand, competitor and consumer evidence before building",
+  "agents": [
+    "market-analyst",
+    "trend-researcher",
+    "competitor-analyst",
+    "consumer-researcher",
+    "demand-validator"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/intelligence",
+    "apps/api/src/modules/knowledge",
+    "apps/api/src/modules/growth"
+  ],
+  "kpis": [
+    "sourced hypotheses",
+    "demand validations",
+    "evidence freshness"
+  ],
+  "hard_gate": "public/authorized sources only",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

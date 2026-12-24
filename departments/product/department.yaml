@@ -1,0 +1,29 @@
+{
+  "id": "product",
+  "mission": "Products whose delivery matches the funnel promise exactly",
+  "agents": [
+    "product-strategist",
+    "product-architect",
+    "product-designer",
+    "product-validator",
+    "product-qa"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/commerce",
+    "apps/api/src/modules/capabilities",
+    "apps/api/src/modules/excellence"
+  ],
+  "kpis": [
+    "promise-alignment score",
+    "activation completion",
+    "defect escape rate"
+  ],
+  "hard_gate": "certification before traffic",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

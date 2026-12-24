@@ -1,0 +1,30 @@
+{
+  "id": "customer",
+  "mission": "Onboarding, delivery, support, refunds and retention",
+  "agents": [
+    "onboarding",
+    "customer-success",
+    "support",
+    "delivery",
+    "refunds",
+    "retention"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/workflows",
+    "apps/api/src/modules/hermes",
+    "apps/api/src/modules/commerce"
+  ],
+  "kpis": [
+    "time to first value",
+    "support resolution",
+    "refund cycle time"
+  ],
+  "hard_gate": "delivery must match promise",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}
