@@ -226,7 +226,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   // Jarvis PWA shell: static, public, no data — capped in-memory so a
   // shared-store outage never blocks installing/opening the front app.
   const jarvisStaticStore = new InMemoryRateLimitStore();
-  // Jarvis owner reads/advisory: bounded single-instance fallback so a
+  // Jarvis + enterprise owner reads/advisory: bounded fallback so a
   // shared-store outage does not 503 the whole front app (observed on
   // Dani's Samsung 2026-12-24). Mutations/webhooks stay fail-closed.
   const jarvisReadFallbackStore = new InMemoryRateLimitStore();
@@ -323,6 +323,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         const sessionBootstrap = method === "GET" && path === "/v1/workspaces";
         const jarvisOwnerLane =
           (method === "GET" && (path.startsWith("/v1/jarvis/") ||
+            path.startsWith("/v1/enterprise/") ||
             path === "/v1/commerce/pnl" || path === "/v1/approvals")) ||
           (method === "POST" && (path === "/v1/jarvis/advisory" ||
             path === "/v1/jarvis/command"));
