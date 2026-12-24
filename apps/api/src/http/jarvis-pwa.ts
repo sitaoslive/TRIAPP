@@ -14,7 +14,7 @@
  * Service worker caches the shell only — never API/auth responses.
  */
 
-export const JARVIS_PWA_VERSION = "2.0.0";
+export const JARVIS_PWA_VERSION = "2.1.0";
 
 export const JARVIS_MANIFEST = {
   name: "Trinity — Jarvis",
@@ -324,6 +324,7 @@ nav.tabs{grid-template-columns:repeat(5,1fr)}
       <p class="muted">The work, with evidence named. Live means live; blocked says why.</p>
       <div class="feed" id="workFeed"><div class="card"><p class="muted">Loading…</p></div></div>
       <div class="card"><h2>Jarvis score — spec vs proven</h2><div id="scoreLines"><p class="muted">Loading…</p></div></div>
+      <div class="card"><h2>Wiring — Muse ↔ TRIAPP ↔ Jarvis</h2><div id="wiringLines"><p class="muted">Loading…</p></div></div>
     </section>
 
     <section class="view" id="view-approvals">
@@ -603,6 +604,11 @@ async function loadFrontApp(){
         '</p><p class="muted">Evidence: ' + esc(w.evidence.replace(/_/g, " ")) + "</p>" +
         (w.href ? '<a class="btn ghost" href="' + esc(w.href) + '" target="_blank" rel="noopener">Open</a>' : "") + "</div>";
     }).join("");
+    if (fa.wiring) rows($("wiringLines"), fa.wiring.links.map(function(l){
+      return [l.from + " → " + l.to, l.state.replace(/_/g, " ") + " · " + l.score];
+    }).concat([["Wiring overall", fa.wiring.score + "/100"],
+      ["Bridge queue", fa.bridge ? fa.bridge.mode.replace(/_/g, " ") : "unknown"],
+      ["Blockers", fa.wiring.blockers.join(", ").replace(/_/g, " ") || "none"]]));
     rows($("scoreLines"), fa.score.lines.map(function(l){
       return [l.area.replace(/_/g, " "), l.proven + "/" + l.spec];
     }).concat([["Total proven / spec", fa.score.proven + "/" + fa.score.spec],

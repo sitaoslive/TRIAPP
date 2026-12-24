@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 431,
+  "routeCount": 437,
   "routes": [
     {
       "method": "GET",
@@ -2474,6 +2474,76 @@
       "haltGateReferenced": false
     },
     {
+      "method": "POST",
+      "path": "/v1/jarvis/bridge/claim",
+      "auth": "authenticated",
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/bridge/message",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/bridge/messages",
+      "auth": "authenticated",
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": true,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/bridge/queue",
+      "auth": "authenticated",
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/bridge/write-back",
+      "auth": "authenticated",
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
       "method": "GET",
       "path": "/v1/jarvis/briefing",
       "auth": "authenticated",
@@ -2616,6 +2686,20 @@
     {
       "method": "GET",
       "path": "/v1/jarvis/update-check",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/wiring",
       "auth": "authenticated",
       "requiredRole": "viewer",
       "rolesDetected": [
