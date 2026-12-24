@@ -161,6 +161,11 @@ import {
   mapVenturesCommand, runVenturesPilots, venturesRegistryCounts,
 } from "../modules/ventures/index.js";
 import { readJsonBody, readRawBody, sendJson, type RouteDefinition } from "./server.js";
+import {
+  ENTERPRISE_METHOD_SCOPES,
+  EnterpriseGateError,
+  type EnterpriseNativeService,
+} from "../modules/enterprise-native/enterprise-native.js";
 
 const CreateWorkspaceBodySchema = z
   .object({
@@ -1209,6 +1214,8 @@ export interface CoreRouteServices {
   emergency: EmergencyControlsService;
   memory: ScopedMemoryService;
   missions: MissionAndSentinelEngine;
+  /** Stage 4 native enterprise bridge/Jarvis reads (optional injection). */
+  enterpriseNative?: EnterpriseNativeService;
   commerce: CommerceAndFinancialLedger;
   governance: GovernanceService;
   flags: FeatureFlagService;
@@ -3518,6 +3525,167 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           );
         }
         sendJson(ctx.res, 200, { result });
+      },
+    },
+  ];
+
+
+  // Stage 4 enterprise-native: authenticated service-token bridge routes
+  // plus owner-session Jarvis reads (service token never reaches frontend).
+  // Always registered for the route manifest; handlers fail closed (503)
+  // when the service is not injected.
+  const enterpriseNative = services.enterpriseNative;
+  const enterpriseBearer = (ctx: { req: { headers: { authorization?: unknown } } }): string => {
+    const header = ctx.req.headers.authorization;
+    return typeof header === "string" && header.startsWith("Bearer ")
+      ? header.slice("Bearer ".length).trim() : "";
+  };
+  const enterpriseDispatch = async (
+    ctx: { req: never; res: never; url: URL },
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<void> => {
+    const c = ctx as unknown as {
+      req: { headers: { authorization?: unknown } };
+      res: Parameters<typeof sendJson>[0];
+    };
+    if (!enterpriseNative) {
+      sendJson(c.res, 503, { ok: false, error: "enterprise bridge not configured" });
+      return;
+    }
+    try {
+      const result = await enterpriseNative.dispatch(enterpriseBearer(c), method, params);
+      sendJson(c.res, 200, { ok: true, result });
+    } catch (error) {
+      if (error instanceof EnterpriseGateError) {
+        sendJson(c.res, error.statusCode, { ok: false, error: error.message });
+      } else { throw error; }
+    }
+  };
+  const enterpriseQuery = (url: URL): Record<string, unknown> =>
+    Object.fromEntries(url.searchParams.entries());
+  const enterpriseOwnerRead = async (
+    ctx: { req: never; res: never; url: URL },
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<void> => {
+    const c = ctx as unknown as { res: Parameters<typeof sendJson>[0] };
+    if (!enterpriseNative) {
+      sendJson(c.res, 503, { ok: false, error: "enterprise bridge not configured" });
+      return;
+    }
+    try {
+      sendJson(c.res, 200, { ok: true,
+        result: await enterpriseNative.ownerJarvisRead(method, params) });
+    } catch (error) {
+      if (error instanceof EnterpriseGateError) {
+        sendJson(c.res, error.statusCode, { ok: false, error: error.message });
+      } else { throw error; }
+    }
+  };
+  const enterpriseRoutes: RouteDefinition[] = [
+    {
+      method: "POST",
+      path: "/v1/enterprise/dispatch",
+      handler: async (ctx) => {
+        const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
+        const params = (body.params && typeof body.params === "object" && !Array.isArray(body.params))
+          ? body.params as Record<string, unknown> : {};
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), ENTERPRISE_METHOD_SCOPES[String(body.method ?? "")] ?? "admin",
+          typeof params.business === "string" ? params.business : undefined);
+        await enterpriseDispatch(ctx as never, String(body.method ?? ""), params);
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/enterprise/missions",
+      handler: async (ctx) => {
+        const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "mission:write",
+          typeof body.business === "string" ? body.business : undefined);
+        await enterpriseDispatch(ctx as never, "mission.create", body);
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/mission",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        await enterpriseDispatch(ctx as never, "mission.status", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/jarvis/today",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        await enterpriseDispatch(ctx as never, "jarvis.today", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/jarvis/missions",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        await enterpriseDispatch(ctx as never, "jarvis.missions", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/jarvis/activity",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        await enterpriseDispatch(ctx as never, "jarvis.activity", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/jarvis/requirements",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        await enterpriseDispatch(ctx as never, "jarvis.requirements", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/jarvis/money",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        await enterpriseDispatch(ctx as never, "jarvis.money", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/jarvis/approvals",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        await enterpriseDispatch(ctx as never, "jarvis.approvals", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/enterprise/today",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        const business = ctx.url.searchParams.get("business")?.trim() || "trinity";
+        await enterpriseOwnerRead(ctx as never, "jarvis.today", { business });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/enterprise/missions",
+      handler: async (ctx) => {
+        services.auth.authenticateRequest(ctx.req);
+        await enterpriseOwnerRead(ctx as never, "jarvis.missions", {});
       },
     },
   ];
@@ -10324,5 +10492,6 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     ...autonomousOsRoutes,
     ...checkoutRoutes,
     ...distributionRoutes,
+    ...enterpriseRoutes,
   ];
 }

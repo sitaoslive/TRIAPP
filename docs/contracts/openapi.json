@@ -3,7 +3,7 @@
   "info": {
     "title": "TRIAPP API (generated route contract)",
     "version": "0.1.0",
-    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 437 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
+    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 448 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
   },
   "paths": {
     "/v1/acquisition/apify/actors": {
@@ -4173,6 +4173,303 @@
         }
       }
     },
+    "/v1/enterprise/dispatch": {
+      "post": {
+        "operationId": "post_v1_enterprise_dispatch",
+        "summary": "POST /v1/enterprise/dispatch",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/jarvis/activity": {
+      "get": {
+        "operationId": "get_v1_enterprise_jarvis_activity",
+        "summary": "GET /v1/enterprise/jarvis/activity",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/jarvis/approvals": {
+      "get": {
+        "operationId": "get_v1_enterprise_jarvis_approvals",
+        "summary": "GET /v1/enterprise/jarvis/approvals",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/jarvis/missions": {
+      "get": {
+        "operationId": "get_v1_enterprise_jarvis_missions",
+        "summary": "GET /v1/enterprise/jarvis/missions",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/jarvis/money": {
+      "get": {
+        "operationId": "get_v1_enterprise_jarvis_money",
+        "summary": "GET /v1/enterprise/jarvis/money",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/jarvis/requirements": {
+      "get": {
+        "operationId": "get_v1_enterprise_jarvis_requirements",
+        "summary": "GET /v1/enterprise/jarvis/requirements",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/jarvis/today": {
+      "get": {
+        "operationId": "get_v1_enterprise_jarvis_today",
+        "summary": "GET /v1/enterprise/jarvis/today",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/mission": {
+      "get": {
+        "operationId": "get_v1_enterprise_mission",
+        "summary": "GET /v1/enterprise/mission",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/missions": {
+      "post": {
+        "operationId": "post_v1_enterprise_missions",
+        "summary": "POST /v1/enterprise/missions",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events/stream": {
       "get": {
         "operationId": "get_v1_events_stream",
@@ -6583,6 +6880,72 @@
         "x-triapp-auth": "authenticated",
         "x-triapp-required-role": "viewer",
         "x-triapp-workspace-source": "handler_referenced",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jarvis/enterprise/missions": {
+      "get": {
+        "operationId": "get_v1_jarvis_enterprise_missions",
+        "summary": "GET /v1/jarvis/enterprise/missions",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jarvis/enterprise/today": {
+      "get": {
+        "operationId": "get_v1_jarvis_enterprise_today",
+        "summary": "GET /v1/jarvis/enterprise/today",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
         "x-triapp-idempotency-key-referenced": false,
         "x-triapp-side-effect-policy": "read_only",
         "responses": {
