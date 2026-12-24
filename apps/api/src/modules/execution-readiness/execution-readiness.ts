@@ -96,7 +96,7 @@ export function assessReadiness(gaps: CapabilityGap[], nowMs: number): Readiness
   const nextQueue = open
     .filter((g) => g.dependsOn.every((d) => closedSet.has(d)))
     .sort((a, b) => sevRank[a.severity] - sevRank[b.severity] || a.id.localeCompare(b.id))
-    .map((g) => ({ id: g.id, severity: g.severity, ownerGate: g.ownerGate, departments: g.departments }));
+    .map((g) => ({ id: g.id, severity: g.severity, ...(g.ownerGate ? { ownerGate: g.ownerGate } : {}), departments: g.departments }));
   return {
     closed,
     openBySeverity,
