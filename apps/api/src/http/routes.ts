@@ -87,9 +87,10 @@ import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import { routeJarvisMessage, moneyDashboard, batchQuestions, CONNECTED_FUNCTIONS, JARVIS_WORKFORCE, dailyBriefing } from "../modules/jarvis/command-center.js";
-import { advisoryReply, frontAppPayload, intakePushSubscription } from "../modules/jarvis/front-app.js";
+import { advisoryReply, frontAppPayload, intakePushSubscription, pushConfig, type VapidConfig } from "../modules/jarvis/front-app.js";
+import { ghlReadModel, type GhlReadAdapterLike } from "../modules/jarvis/ghl-read-model.js";
 import { wiringStatus } from "../modules/jarvis/wiring-registry.js";
-import { bridgeStatus, claimBridgeMessage, enqueueBridgeMessage, getBridgeMessage, pollBridgeQueue, writeBackBridgeResult } from "../modules/jarvis/bridge-queue.js";
+import { memoryBridgeQueue, type BridgeQueueStore } from "../modules/jarvis/bridge-queue.js";
 import { heartbeat, updateCheck, sanitizeTelemetry, remoteConfig, healthDashboard, autoFixGate } from "../modules/jarvis/connection.js";
 import { BRAND, BRAND_TYPE, DESIGN_V4, SURFACE_RULES, evaluateWowGate } from "@triapp/contracts";
 import { orchestraStatus, validateOrchestraHandoff } from "../modules/agents/orchestra.js";
@@ -1216,6 +1217,12 @@ export interface CoreRouteServices {
   missions: MissionAndSentinelEngine;
   /** Stage 4 native enterprise bridge/Jarvis reads (optional injection). */
   enterpriseNative?: EnterpriseNativeService;
+  /** Durable Jarvis bridge queue (optional; memory fallback labeled). */
+  bridgeQueue?: BridgeQueueStore;
+  /** GHL read adapter for the Jarvis read model (optional injection). */
+  ghlReadAdapter?: GhlReadAdapterLike;
+  /** VAPID config for push subscribe gate (private key never served). */
+  vapid?: VapidConfig;
   commerce: CommerceAndFinancialLedger;
   governance: GovernanceService;
   flags: FeatureFlagService;
@@ -1273,6 +1280,7 @@ export interface CoreRouteServices {
 }
 
 export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[] {
+  const bridgeQueue: BridgeQueueStore = services.bridgeQueue ?? memoryBridgeQueue;
   /**
    * C-008 gate for historical direct side-effect routes (external send,
    * paid execution, publishing, financial commitment): a consumable
@@ -5496,7 +5504,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
         const period = ctx.url.searchParams.get("period") === "evening" ? "evening" : "morning";
-        sendJson(ctx.res, 200, { frontApp: frontAppPayload(period) });
+        sendJson(ctx.res, 200, { frontApp: frontAppPayload(period, {
+          bridge: await bridgeQueue.status(),
+          ...(services.vapid ? { vapid: services.vapid } : {}),
+        }) });
       },
     },
     {
@@ -5525,13 +5536,42 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     },
     {
       method: "GET",
+      path: "/v1/jarvis/push-config",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        // VAPID gate: public key only when a valid pair is configured;
+        // the private key never leaves the server, sender stays off.
+        sendJson(ctx.res, 200, { push: pushConfig(services.vapid ?? {}) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/ghl-read-model",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const syncRecords = await services.ghlSync.listWorkspaceSyncRecords(workspaceId)
+          .catch(() => []);
+        sendJson(ctx.res, 200, { ghl: await ghlReadModel({
+          ...(services.ghlReadAdapter ? { adapter: services.ghlReadAdapter } : {}),
+          syncRecordCount: syncRecords.length,
+        }) });
+      },
+    },
+    {
+      method: "GET",
       path: "/v1/jarvis/wiring",
       handler: async (ctx) => {
         const principal = services.auth.authenticateRequest(ctx.req);
         const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
         if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
-        sendJson(ctx.res, 200, { wiring: wiringStatus(), bridge: bridgeStatus() });
+        sendJson(ctx.res, 200, { wiring: wiringStatus(), bridge: await bridgeQueue.status() });
       },
     },
     {
@@ -5542,10 +5582,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const body = await readJsonBody(ctx.req) as { workspaceId?: string; text?: string; idempotencyKey?: string };
         if (!body.workspaceId) throw new ValidationError("workspaceId is required");
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
-        const out = enqueueBridgeMessage({ workspaceId: body.workspaceId,
+        const out = await bridgeQueue.enqueue({ workspaceId: body.workspaceId,
           text: body.text ?? "", idempotencyKey: body.idempotencyKey });
         sendJson(ctx.res, out.deduplicated ? 200 : 202,
-          { message: out.message, deduplicated: out.deduplicated, bridge: bridgeStatus() });
+          { message: out.message, deduplicated: out.deduplicated, bridge: await bridgeQueue.status() });
       },
     },
     {
@@ -5557,7 +5597,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
         const limit = Number(ctx.url.searchParams.get("limit") ?? "10") || 10;
-        sendJson(ctx.res, 200, { queue: pollBridgeQueue(workspaceId, limit), bridge: bridgeStatus() });
+        sendJson(ctx.res, 200, { queue: await bridgeQueue.poll(workspaceId, limit), bridge: await bridgeQueue.status() });
       },
     },
     {
@@ -5568,7 +5608,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const body = await readJsonBody(ctx.req) as { workspaceId?: string; id?: string };
         if (!body.workspaceId || !body.id) throw new ValidationError("workspaceId and id are required");
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
-        sendJson(ctx.res, 200, { message: claimBridgeMessage(body.id) });
+        sendJson(ctx.res, 200, { message: await bridgeQueue.claim(body.id) });
       },
     },
     {
@@ -5580,7 +5620,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           result?: string; evidence?: string; failed?: boolean };
         if (!body.workspaceId || !body.id) throw new ValidationError("workspaceId and id are required");
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
-        sendJson(ctx.res, 200, { message: writeBackBridgeResult({ id: body.id,
+        sendJson(ctx.res, 200, { message: await bridgeQueue.writeBack({ id: body.id,
           result: body.result ?? "", evidence: body.evidence, failed: body.failed }) });
       },
     },
@@ -5593,7 +5633,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         const id = ctx.url.searchParams.get("id")?.trim() ?? "";
         if (!workspaceId || !id) throw new ValidationError("workspaceId and id query parameters are required");
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
-        sendJson(ctx.res, 200, { message: getBridgeMessage(id) });
+        sendJson(ctx.res, 200, { message: await bridgeQueue.get(id) });
       },
     },
     {

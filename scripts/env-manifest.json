@@ -2113,6 +2113,42 @@
       "inEnvExample": true,
       "inRenderYaml": true,
       "inApiEnvSchema": true
+    },
+    {
+      "key": "TRINITY_VAPID_PUBLIC_KEY",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": true,
+      "inApiEnvSchema": true
+    },
+    {
+      "key": "TRINITY_VAPID_PRIVATE_KEY",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": true,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": true,
+      "inApiEnvSchema": true
+    },
+    {
+      "key": "TRINITY_VAPID_SUBJECT",
+      "scope": "api",
+      "status": "active",
+      "requiredInProduction": false,
+      "hasDefault": false,
+      "secret": false,
+      "commissionGroup": null,
+      "inEnvExample": true,
+      "inRenderYaml": true,
+      "inApiEnvSchema": true
     }
   ]
 }

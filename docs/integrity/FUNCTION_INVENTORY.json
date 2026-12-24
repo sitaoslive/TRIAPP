@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-24T06:13:52.669Z",
-  "headSha": "14c4dda",
+  "generatedAt": "2026-12-24T12:47:49.245Z",
+  "headSha": "78bed0c",
   "totals": {
-    "exportedSymbols": 1062,
-    "httpRoutes": 437,
+    "exportedSymbols": 1068,
+    "httpRoutes": 450,
     "duplicateRoutes": 0,
-    "databaseTables": 127,
+    "databaseTables": 128,
     "registeredUiActions": 128
   },
   "routes": [
@@ -404,6 +404,50 @@
     {
       "method": "POST",
       "path": "/v1/revenue-quant/command"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/enterprise/dispatch"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/enterprise/missions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/mission"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/jarvis/today"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/jarvis/missions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/jarvis/activity"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/jarvis/requirements"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/jarvis/money"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/jarvis/approvals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/enterprise/today"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/enterprise/missions"
     },
     {
       "method": "POST",
@@ -840,6 +884,14 @@
     {
       "method": "POST",
       "path": "/v1/jarvis/push-subscription"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/push-config"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/ghl-read-model"
     },
     {
       "method": "GET",
@@ -1850,6 +1902,7 @@
     "design_showroom_shares",
     "prepaid_wallets",
     "device_push_tokens",
+    "jarvis_bridge_messages",
     "rate_limit_buckets",
     "revenue_businesses",
     "revenue_opportunities",
@@ -3448,6 +3501,27 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
+      "kind": "class",
+      "symbol": "EnterpriseGateError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
+      "kind": "class",
+      "symbol": "EnterpriseNativeService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
+      "kind": "function",
+      "symbol": "createEnterpriseNativeRoutes",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/events/outbox-service.ts",
       "kind": "class",
       "symbol": "EventOutboxService",
@@ -4701,6 +4775,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "class",
+      "symbol": "DurableBridgeQueue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/jarvis/command-center.ts",
       "kind": "function",
       "symbol": "routeJarvisMessage",
@@ -4801,6 +4882,13 @@
       "language": "typescript",
       "file": "apps/api/src/modules/jarvis/front-app.ts",
       "kind": "function",
+      "symbol": "pushConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/front-app.ts",
+      "kind": "function",
       "symbol": "jarvisScore",
       "classification": "verified"
     },
@@ -4809,6 +4897,13 @@
       "file": "apps/api/src/modules/jarvis/front-app.ts",
       "kind": "function",
       "symbol": "frontAppPayload",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/ghl-read-model.ts",
+      "kind": "function",
+      "symbol": "ghlReadModel",
       "classification": "verified"
     },
     {

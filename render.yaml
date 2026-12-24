@@ -79,6 +79,12 @@ envVarGroups:
         sync: false
       - key: TRINITY_OWNER_PASSWORD_HASH
         sync: false
+      - key: TRINITY_VAPID_PUBLIC_KEY
+        sync: false
+      - key: TRINITY_VAPID_PRIVATE_KEY
+        sync: false
+      - key: TRINITY_VAPID_SUBJECT
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY

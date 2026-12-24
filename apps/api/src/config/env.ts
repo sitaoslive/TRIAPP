@@ -177,6 +177,12 @@ export const EnvSchema = z
     TRINITY_OWNER_EMAIL: OptionalNonEmptyStringSchema,
     TRINITY_OWNER_USER_ID: OptionalNonEmptyStringSchema,
     TRINITY_OWNER_PASSWORD_HASH: OptionalNonEmptyStringSchema,
+    // Jarvis web push (VAPID): unset = subscription honestly blocked,
+    // sender uncommissioned. Public key is served to the owner PWA only;
+    // private key never leaves the server.
+    TRINITY_VAPID_PUBLIC_KEY: OptionalNonEmptyStringSchema,
+    TRINITY_VAPID_PRIVATE_KEY: OptionalNonEmptyStringSchema,
+    TRINITY_VAPID_SUBJECT: OptionalNonEmptyStringSchema,
     // C-008: paid reservations above this need an approved approval request.
     TRINITY_APPROVAL_REQUIRED_ABOVE_CENTS: z.coerce.number().int().min(0).max(500).optional(),
     // A-011: explicit seed owner identity (never "first auth user").
