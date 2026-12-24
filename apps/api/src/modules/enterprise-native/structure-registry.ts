@@ -165,7 +165,7 @@ export function routeObjective(objective: string, business: string): RouteResult
       reason: "new venture requires full enterprise workflow",
     };
   }
-  const top = scored[0].score;
+  const top = scored[0]?.score ?? 0;
   const chosen = scored.filter((r) => r.score >= Math.max(1, top - 1)).map((r) => r.dept);
   // Quality/risk oversight joins customer-facing or gated work.
   if (/\b(publish|sell|price|pricing|refund|deploy|spend)\b/.test(text) && !chosen.includes("security")) {
@@ -232,7 +232,8 @@ export const PHASE_LADDER: Phase[] = ["authored", "connected", "tested", "deploy
 export interface DepartmentContract {
   id: string; accountable: string; oversight: string; kpi: string; hard_gate: string; phase: Phase;
 }
-export const DEPARTMENTS: DepartmentContract[] = [
+export const DEPARTMENTS: DepartmentContract[] = ([
+
   ["executive","MUSE","SENTINEL","highest-value mission selected with evidence","no bypass of quality/finance/risk veto"],
   ["strategy","MUSE","SENTINEL","portfolio decisions with kill/scale criteria","no new venture without demand evidence"],
   ["research","NEXUS","SENTINEL","evidence-backed demand findings","facts separated from hypotheses"],
@@ -253,7 +254,7 @@ export const DEPARTMENTS: DepartmentContract[] = [
   ["engineering","NEXUS","SENTINEL","CI-green merges and recovery proof","merge only CI green exact head"],
   ["learning","HERMES","SENTINEL","measured improvement after learning","promotion only on measured improvement"],
   ["security","SENTINEL","MUSE","unauthorized actions rejected","least privilege, secrets never in repo/chat"],
-].map(([id, accountable, oversight, kpi, hard_gate]) => ({ id, accountable, oversight, kpi, hard_gate, phase: "authored" as Phase }));
+] as Array<[string, string, string, string, string]>).map(([id, accountable, oversight, kpi, hard_gate]) => ({ id, accountable, oversight, kpi, hard_gate, phase: "authored" as Phase }));
 
 export interface BusinessContract {
   id: string; status: "active" | "paused" | "walled"; phase: Phase; next_gate: string; owner_department: string;

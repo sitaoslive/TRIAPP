@@ -260,7 +260,7 @@ describe("perfect structure registry (phase 2)", () => {
   });
 
   it("producer cannot score own pack; critical overrides score", () => {
-    const pack = registry.agents[0];
+    const pack = registry.agents[0] as AgentPack;
     expect(evaluatePack(pack, pack.id).verdict).toBe("reject");
     expect(evaluatePack(pack, "sentinel").verdict).toBe("pass");
   });
