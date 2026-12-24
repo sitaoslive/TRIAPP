@@ -195,7 +195,8 @@ export class EnterpriseNativeService {
   // --- requirements registry, computed dashboard, requirement -> mission
   public async upsertRequirement(input: {
     id: string; business: string; type: string; title: string; source: string;
-    status?: string; parentId?: string; dependencies?: string[]; evidence?: unknown[];
+    status?: string | undefined; parentId?: string | undefined;
+    dependencies?: string[] | undefined; evidence?: unknown[] | undefined;
   }): Promise<number> {
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
@@ -262,7 +263,8 @@ export class EnterpriseNativeService {
   // --- missions: idempotent create, leased claim + fencing, DLQ, budget
   public async createMission(input: {
     idempotencyKey: string; business: string; title: string;
-    priority?: number; budgetCents?: number; requirementId?: string; maxAttempts?: number;
+    priority?: number | undefined; budgetCents?: number | undefined;
+    requirementId?: string | undefined; maxAttempts?: number | undefined;
   }): Promise<Row> {
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
