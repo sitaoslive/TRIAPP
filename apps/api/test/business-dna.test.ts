@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  DNA_FILES, allocateResources, checkChannelAdaptations, creativeGate,
-  financeDistinctions, nextCreativeStage, socialIntelligence,
+  DNA_FILES, dnaAllocateResources, dnaCheckChannelAdaptations, dnaCreativeGate,
+  dnaFinanceDistinctions, dnaNextCreativeStage, dnaSocialIntelligence,
   validateBusinessDna, type CreativeJob, type DnaDocument, type DnaFile,
 } from '../src/modules/business-dna/business-dna.js';
 
@@ -37,15 +37,15 @@ describe('Business DNA configs', () => {
 
 describe('finance distinctions', () => {
   it('booked profit cannot mask cash consumption; synthetic is never real', () => {
-    const f = financeDistinctions({ bookedCents: 100_000, collectedCents: 20_000,
+    const f = dnaFinanceDistinctions({ bookedCents: 100_000, collectedCents: 20_000,
       settledCents: 15_000, operatingCostsCents: 18_000, reservesCents: 2_000 });
     expect(f.operatingProfitCents).toBe(-3_000);
     expect(f.distributableProfitCents).toBe(-5_000);
     expect(f.cashConsumingDespiteBookings).toBe(true);
-    const s = financeDistinctions({ bookedCents: 6100, collectedCents: 6100,
+    const s = dnaFinanceDistinctions({ bookedCents: 6100, collectedCents: 6100,
       settledCents: 6100, operatingCostsCents: 0, reservesCents: 0, synthetic: true });
     expect(s.distributableProfitCents).toBe(0);
-    expect(() => financeDistinctions({ bookedCents: 1, collectedCents: 1,
+    expect(() => dnaFinanceDistinctions({ bookedCents: 1, collectedCents: 1,
       settledCents: 2, operatingCostsCents: 0, reservesCents: 0 })).toThrow(/settled/);
   });
 });
@@ -56,14 +56,14 @@ describe('resource allocation', () => {
   it('profitable scales within limit; stop-loss pauses; unvalidated gets validation budget only', () => {
     const profit = { bookedCents: 50_000, collectedCents: 50_000, settledCents: 48_000,
       operatingCostsCents: 20_000, reservesCents: 3_000 };
-    expect(allocateResources({ ...base, finance: profit, demandValidated: true }))
+    expect(dnaAllocateResources({ ...base, finance: profit, demandValidated: true }))
       .toMatchObject({ action: 'scale_within_limit', additionalResourceCents: 10_000 });
     const loss = { ...profit, settledCents: 10_000 };
-    expect(allocateResources({ ...base, finance: loss, demandValidated: true }).action)
+    expect(dnaAllocateResources({ ...base, finance: loss, demandValidated: true }).action)
       .toBe('pause_stop_loss');
-    expect(allocateResources({ ...base, finance: profit, demandValidated: false }))
+    expect(dnaAllocateResources({ ...base, finance: profit, demandValidated: false }))
       .toMatchObject({ action: 'continue_validation', additionalResourceCents: 4000 });
-    expect(allocateResources({ ...base, finance: profit, demandValidated: false,
+    expect(dnaAllocateResources({ ...base, finance: profit, demandValidated: false,
       validationSpentCents: 5000 }).action).toBe('hold_no_demand');
   });
 });
@@ -73,29 +73,29 @@ describe('Creative Studio pipeline', () => {
     stage: 'production', producer: 'creative', flagship: true, criticalDefects: 0,
     exactBatchApproved: false, storyBriefComplete: true, ...p });
   it('story-first, flagship QA >=95 independent, exact batch before publish', () => {
-    expect(creativeGate(job({ storyBriefComplete: false })).allowed).toBe(false);
-    expect(creativeGate(job({ stage: 'publish', qaScore: 94, qaScorer: 'qa',
+    expect(dnaCreativeGate(job({ storyBriefComplete: false })).allowed).toBe(false);
+    expect(dnaCreativeGate(job({ stage: 'publish', qaScore: 94, qaScorer: 'qa',
       exactBatchApproved: true })).allowed).toBe(false);
-    expect(creativeGate(job({ stage: 'publish', qaScore: 96, qaScorer: 'creative',
+    expect(dnaCreativeGate(job({ stage: 'publish', qaScore: 96, qaScorer: 'creative',
       exactBatchApproved: true })).allowed).toBe(false);
-    expect(creativeGate(job({ stage: 'publish', qaScore: 96, qaScorer: 'qa' })).allowed).toBe(false);
+    expect(dnaCreativeGate(job({ stage: 'publish', qaScore: 96, qaScorer: 'qa' })).allowed).toBe(false);
     const ok = job({ stage: 'publish', qaScore: 96, qaScorer: 'qa', exactBatchApproved: true });
-    expect(creativeGate(ok).allowed).toBe(true);
-    expect(nextCreativeStage(ok)).toBe('measure');
+    expect(dnaCreativeGate(ok).allowed).toBe(true);
+    expect(dnaNextCreativeStage(ok)).toBe('measure');
   });
 });
 
 describe('channels and Social Intelligence', () => {
   it('identical content everywhere is rejected; adaptations pass', () => {
     const same = { hook: 'H', body: 'B', cta: 'MAP' };
-    expect(checkChannelAdaptations([
+    expect(dnaCheckChannelAdaptations([
       { channel: 'instagram', ...same }, { channel: 'tiktok', ...same }]).length).toBe(1);
-    expect(checkChannelAdaptations([
+    expect(dnaCheckChannelAdaptations([
       { channel: 'instagram', hook: 'H1', body: 'B1', cta: 'MAP' },
       { channel: 'pinterest', hook: 'H2', body: 'B2', cta: 'Save' }])).toEqual([]);
   });
   it('monitors retention, hooks, comments, search, attribution, restrictions', () => {
-    const [good, bad] = socialIntelligence([
+    const [good, bad] = dnaSocialIntelligence([
       { channel: 'tiktok', businessId: 'trinity-to-start', views: 5000, retentionPct: 20,
         hookHold3sPct: 30, comments: 100, negativeComments: 50, shares: 1, saves: 1,
         searchDemandIndex: 40, attributedConversions: 0, platformRestriction: 'reach limit' },

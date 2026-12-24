@@ -11,19 +11,19 @@ data stay isolated (`permissions.yaml` excluded worlds, fail-closed).
 
 ## Money rules
 Booked revenue, collected cash, settled cash, operating profit and
-distributable profit are distinct (`financeDistinctions`). Scaling decisions
+distributable profit are distinct (`dnaFinanceDistinctions`). Scaling decisions
 use distributable profit only — never bookings — so the system cannot scale a
 business that looks profitable while consuming cash. Synthetic/test money is
 never real. Profitable businesses receive additional resources within
 approved limits; unprofitable experiments pause at their stop-loss threshold;
 new opportunities receive limited validation budgets. Automation potential
 does not guarantee profitability: actual demand validation is required
-(`allocateResources`).
+(`dnaAllocateResources`).
 
 ## Creative Studio
 Internal premium production department with agency stages: story brief →
 concept → script/copy → storyboard frames → production → independent QA →
-exact-batch approval → publish → measure (`creativeGate`). Story-first,
+exact-batch approval → publish → measure (`dnaCreativeGate`). Story-first,
 flagship QA >= 95 / validation >= 92, producer never scores own work,
 critical defects override score, publish only on exact-batch approval.
 
@@ -33,7 +33,7 @@ destination (Pinterest evergreen discovery, email owned/repeat, WhatsApp
 consented conversations, website conversion, Telegram community/retention,
 plus social discovery/authority). Identical content everywhere is rejected;
 each channel gets an adaptation. The Social Intelligence Engine
-(`socialIntelligence`) monitors performance, retention, hooks, comments,
+(`dnaSocialIntelligence`) monitors performance, retention, hooks, comments,
 search demand, conversion attribution and platform restrictions, and
 recommends scale / iterate hook / fix restriction / hold.
 

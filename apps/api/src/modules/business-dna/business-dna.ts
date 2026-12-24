@@ -49,7 +49,7 @@ export function validateBusinessDna(businessId: string, docs: Partial<Record<Dna
     if (budget.auto_top_up !== false) errors.push(`${businessId}: auto_top_up must be false without explicit authorization`);
   }
   const channels = (docs['channels.yaml'] as { channels?: ChannelContract[] } | undefined)?.channels ?? [];
-  for (const c of channels) errors.push(...validateChannelContract(businessId, c));
+  for (const c of channels) errors.push(...dnaValidateChannelContract(businessId, c));
   return errors;
 }
 
@@ -67,7 +67,7 @@ export interface FinanceDistinctions {
   operatingProfitCents: number; distributableProfitCents: number;
   cashConsumingDespiteBookings: boolean;
 }
-export function financeDistinctions(f: FinanceSnapshot): FinanceDistinctions {
+export function dnaFinanceDistinctions(f: FinanceSnapshot): FinanceDistinctions {
   if (f.synthetic) {
     return { bookedCents: 0, collectedCents: 0, settledCents: 0,
       operatingProfitCents: 0, distributableProfitCents: 0, cashConsumingDespiteBookings: false };
@@ -103,8 +103,8 @@ export interface AllocationDecision {
   additionalResourceCents: number;
   reason: string;
 }
-export function allocateResources(input: AllocationInput): AllocationDecision {
-  const fin = financeDistinctions(input.finance);
+export function dnaAllocateResources(input: AllocationInput): AllocationDecision {
+  const fin = dnaFinanceDistinctions(input.finance);
   if (fin.distributableProfitCents <= -Math.abs(input.stopLossCents) && input.stopLossCents > 0) {
     return { action: 'pause_stop_loss', additionalResourceCents: 0,
       reason: `distributable ${fin.distributableProfitCents}c hit stop-loss ${input.stopLossCents}c` };
@@ -139,7 +139,7 @@ export interface CreativeJob {
   flagship: boolean; criticalDefects: number;
   exactBatchApproved: boolean; storyBriefComplete: boolean;
 }
-export function creativeGate(job: CreativeJob): { allowed: boolean; reason: string } {
+export function dnaCreativeGate(job: CreativeJob): { allowed: boolean; reason: string } {
   if (!job.storyBriefComplete && job.stage !== 'story_brief') {
     return { allowed: false, reason: 'story-first: no production before a complete story brief' };
   }
@@ -158,8 +158,8 @@ export function creativeGate(job: CreativeJob): { allowed: boolean; reason: stri
   }
   return { allowed: true, reason: 'gate passed' };
 }
-export function nextCreativeStage(job: CreativeJob): CreativeStage | 'done' {
-  const gate = creativeGate(job);
+export function dnaNextCreativeStage(job: CreativeJob): CreativeStage | 'done' {
+  const gate = dnaCreativeGate(job);
   if (!gate.allowed) return job.stage;
   const idx = CREATIVE_STAGES.indexOf(job.stage);
   return idx === CREATIVE_STAGES.length - 1 ? 'done' : (CREATIVE_STAGES[idx + 1] as CreativeStage);
@@ -170,7 +170,7 @@ export interface ChannelContract {
   channel: string; purpose: string; audience: string;
   objective: string; conversionDestination: string; consentRequired?: boolean;
 }
-export function validateChannelContract(businessId: string, c: ChannelContract): string[] {
+export function dnaValidateChannelContract(businessId: string, c: ChannelContract): string[] {
   const errors: string[] = [];
   for (const field of ['channel', 'purpose', 'audience', 'objective', 'conversionDestination'] as const) {
     if (!c[field]?.trim()) errors.push(`${businessId}: channel ${c.channel || '?'} missing ${field}`);
@@ -181,7 +181,7 @@ export function validateChannelContract(businessId: string, c: ChannelContract):
   return errors;
 }
 /** Identical content everywhere is a defect; each channel gets an adaptation. */
-export function checkChannelAdaptations(
+export function dnaCheckChannelAdaptations(
   adaptations: { channel: string; hook: string; body: string; cta: string }[],
 ): string[] {
   const errors: string[] = [];
@@ -211,7 +211,7 @@ export interface SocialInsight {
   channel: string; score: number; alerts: string[];
   recommendation: 'scale' | 'iterate_hook' | 'fix_restriction' | 'hold';
 }
-export function socialIntelligence(signals: SocialSignal[]): SocialInsight[] {
+export function dnaSocialIntelligence(signals: SocialSignal[]): SocialInsight[] {
   return signals.map((s) => {
     const alerts: string[] = [];
     if (s.platformRestriction) alerts.push(`platform restriction: ${s.platformRestriction}`);
