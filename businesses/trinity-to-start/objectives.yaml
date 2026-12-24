@@ -1,0 +1,12 @@
+{
+  "business_id": "trinity-to-start",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "map submit rate",
+    "landing to checkout",
+    "refund rate",
+    "activation rate"
+  ],
+  "buyer_proven": false,
+  "objective": "verified distributable profit, not booked revenue"
+}

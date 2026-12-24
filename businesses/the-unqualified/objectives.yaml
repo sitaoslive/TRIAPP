@@ -1,0 +1,11 @@
+{
+  "business_id": "the-unqualified",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "retention",
+    "subscribers",
+    "list submits"
+  ],
+  "buyer_proven": false,
+  "objective": "verified distributable profit, not booked revenue"
+}

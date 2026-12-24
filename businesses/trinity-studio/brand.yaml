@@ -1,0 +1,21 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "brand.yaml",
+  "handles": {
+    "instagram": "@trinityaibrand",
+    "facebook_page": "Trinity Ad",
+    "tiktok": "@trinityaibrand",
+    "youtube": "@trinityaibrand",
+    "linkedin": "danielawildalpha"
+  },
+  "website": "https://trinityai.studio",
+  "uvp": "Ordinary is expensive - cinematic AI creative plus automation that replies, follows up and sells, at prices a small business can pay",
+  "visual_identity": "black/orange luxury, story-first, flagship stills gate >=95",
+  "channel_jobs": {
+    "linkedin": "high-ticket only, never low-ticket store offers",
+    "instagram": "portfolio and desire",
+    "facebook": "reach and community",
+    "youtube": "authority",
+    "tiktok": "discovery"
+  }
+}

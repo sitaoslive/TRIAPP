@@ -1,0 +1,9 @@
+{
+  "business_id": "telegram-course",
+  "dna_file": "audience.yaml",
+  "primary": "Telegram community builders",
+  "languages": [
+    "en",
+    "es"
+  ]
+}

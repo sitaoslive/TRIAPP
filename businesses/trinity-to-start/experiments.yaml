@@ -1,0 +1,7 @@
+{
+  "business_id": "trinity-to-start",
+  "dna_file": "experiments.yaml",
+  "kill_scale": "kill/fix if MAP submit <15% or 0 checkouts per >=100 visits; pause if refunds >5%",
+  "validation": "limited budget, demand evidence required",
+  "stop_loss_pause": true
+}

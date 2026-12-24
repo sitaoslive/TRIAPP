@@ -1,0 +1,12 @@
+{
+  "business_id": "affiliate-highlevel",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "clicks",
+    "signups",
+    "commission",
+    "EPC"
+  ],
+  "buyer_proven": false,
+  "objective": "verified distributable profit, not booked revenue"
+}

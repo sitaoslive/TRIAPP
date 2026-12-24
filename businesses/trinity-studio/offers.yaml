@@ -1,0 +1,51 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "offers.yaml",
+  "products": [
+    {
+      "id": "wow-reel",
+      "name": "WOW Reel",
+      "price_usd": 497,
+      "billing": "one-time"
+    },
+    {
+      "id": "campaign-pack",
+      "name": "Campaign Pack",
+      "price_usd": 1490,
+      "billing": "one-time"
+    },
+    {
+      "id": "content-engine",
+      "name": "Content Engine",
+      "price_usd": 1190,
+      "billing": "monthly"
+    },
+    {
+      "id": "brand",
+      "name": "Brand",
+      "price_usd_from": 1490,
+      "billing": "one-time"
+    },
+    {
+      "id": "cinematic-website",
+      "name": "Cinematic Website",
+      "price_usd_from": 2900,
+      "billing": "one-time"
+    },
+    {
+      "id": "ai-agent",
+      "name": "AI Agent",
+      "price_usd_from": 1900,
+      "billing": "one-time"
+    }
+  ],
+  "offers": [
+    {
+      "id": "kickoff-30m",
+      "name": "Trinity Kickoff 30m",
+      "price_usd": 0,
+      "booking_url": "https://api.leadconnectorhq.com/widget/bookings/trinity-kickoff",
+      "availability": "Mon-Fri 9-5 America/Bogota"
+    }
+  ]
+}

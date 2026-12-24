@@ -1,0 +1,15 @@
+{
+  "business_id": "affiliate-beehiiv",
+  "dna_file": "offers.yaml",
+  "products": [
+    {
+      "id": "beehiiv",
+      "name": "beehiiv",
+      "price_usd": null,
+      "billing": "vendor pricing",
+      "commission": "50% for 12 months",
+      "affiliate_url": "https://www.beehiiv.com/?via=daniela-wild"
+    }
+  ],
+  "offers": []
+}

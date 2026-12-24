@@ -1,0 +1,7 @@
+{
+  "business_id": "affiliate-beehiiv",
+  "dna_file": "experiments.yaml",
+  "kill_scale": "park vendor after 90d, 0 paid, >=500 clicks",
+  "validation": "limited budget, demand evidence required",
+  "stop_loss_pause": true
+}

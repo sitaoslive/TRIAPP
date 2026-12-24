@@ -1,0 +1,30 @@
+{
+  "business_id": "the-unqualified",
+  "dna_file": "permissions.yaml",
+  "excluded_worlds": [
+    "personal",
+    "atome",
+    "lex"
+  ],
+  "isolation": {
+    "biz_tag": "biz:the-unqualified",
+    "pnl_tag": "pnl:the-unqualified",
+    "customer_namespace": "biz:the-unqualified:",
+    "keyword": null,
+    "knowledge_pack": "businesses/the-unqualified",
+    "blended_pnl": false,
+    "cross_business_bridge": "named owner approval naming source, destination, audience, asset and data",
+    "excluded_worlds": [
+      "personal",
+      "atome",
+      "lex"
+    ]
+  },
+  "owner_gates": [
+    "spend above cap",
+    "bank/tax/identity",
+    "live payment changes"
+  ],
+  "publication": "exact batch approval",
+  "outbound": "consent and suppression only"
+}

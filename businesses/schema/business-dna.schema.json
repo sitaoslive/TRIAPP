@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Business DNA document (JSON-compatible YAML subset)",
+  "type": "object",
+  "required": ["business_id", "dna_file"],
+  "properties": {
+    "business_id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "dna_file": {"enum": ["business.yaml","strategy.yaml","economics.yaml","brand.yaml","audience.yaml","offers.yaml","channels.yaml","customer-journey.yaml","workforce.yaml","integrations.yaml","permissions.yaml","budget.yaml","objectives.yaml","experiments.yaml","quality-standards.yaml","operating-procedures.yaml","lifecycle.yaml"]}
+  },
+  "additionalProperties": true
+}

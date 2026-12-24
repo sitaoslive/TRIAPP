@@ -1,0 +1,8 @@
+{
+  "business_id": "the-unqualified",
+  "dna_file": "lifecycle.yaml",
+  "status": "paused",
+  "resource_rule": "profitable businesses receive additional resources within approved limits",
+  "unprofitable_rule": "pause at stop-loss threshold",
+  "new_opportunity_rule": "limited validation budget"
+}

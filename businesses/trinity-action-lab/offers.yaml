@@ -1,0 +1,19 @@
+{
+  "business_id": "trinity-action-lab",
+  "dna_file": "offers.yaml",
+  "products": [
+    {
+      "id": "action-lab",
+      "name": "TRINITY ACTION LAB",
+      "price_usd": 29,
+      "billing": "one-time upsell"
+    }
+  ],
+  "offers": [
+    {
+      "id": "guarantee",
+      "name": "30-day money-back guarantee",
+      "price_usd": null
+    }
+  ]
+}

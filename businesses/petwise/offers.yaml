@@ -1,0 +1,28 @@
+{
+  "business_id": "petwise",
+  "dna_file": "offers.yaml",
+  "products": [
+    {
+      "id": "academy",
+      "name": "PETWISE Academy",
+      "price_usd": 47,
+      "billing": "one-time",
+      "status": "hidden/paused"
+    },
+    {
+      "id": "life-pro",
+      "name": "PETWISE Life Pro",
+      "price_usd": 9,
+      "billing": null,
+      "status": "hidden/paused"
+    },
+    {
+      "id": "flagship",
+      "name": "PETWISE Flagship",
+      "price_usd": 19,
+      "billing": null,
+      "status": "hidden/paused"
+    }
+  ],
+  "offers": []
+}

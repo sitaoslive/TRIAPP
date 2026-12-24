@@ -1,0 +1,7 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "experiments.yaml",
+  "kill_scale": "fix proposal-to-paid if below 10% after 20 proposals",
+  "validation": "limited budget, demand evidence required",
+  "stop_loss_pause": true
+}

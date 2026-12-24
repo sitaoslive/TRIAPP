@@ -1,0 +1,13 @@
+{
+  "business_id": "telegram-course",
+  "dna_file": "integrations.yaml",
+  "automations": [
+    {
+      "id": "telegram-bot",
+      "status": "parked"
+    }
+  ],
+  "provider_router": "quality, latency, privacy, credits, cost, rate limits, historical performance",
+  "prepaid_first": true,
+  "auto_top_up": false
+}

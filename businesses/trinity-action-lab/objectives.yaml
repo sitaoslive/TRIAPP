@@ -1,0 +1,11 @@
+{
+  "business_id": "trinity-action-lab",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "upsell take rate",
+    "completion rate",
+    "refund rate"
+  ],
+  "buyer_proven": false,
+  "objective": "verified distributable profit, not booked revenue"
+}

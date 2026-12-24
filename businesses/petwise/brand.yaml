@@ -1,0 +1,6 @@
+{
+  "business_id": "petwise",
+  "dna_file": "brand.yaml",
+  "scope": "own accounts only; hidden from Trinity store",
+  "handles_claimed": null
+}
