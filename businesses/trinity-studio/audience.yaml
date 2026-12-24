@@ -1,0 +1,10 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "audience.yaml",
+  "primary": "small business owners needing content, automation and follow-up",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "geography": "worldwide, remote"
+}

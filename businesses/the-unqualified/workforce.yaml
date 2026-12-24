@@ -1,0 +1,22 @@
+{
+  "business_id": "the-unqualified",
+  "dna_file": "workforce.yaml",
+  "departments": [
+    "executive",
+    "sales",
+    "customer",
+    "financial",
+    "engineering",
+    "knowledge",
+    "innovation",
+    "quality",
+    "risk",
+    "creative",
+    "marketing",
+    "product",
+    "market_intelligence",
+    "portfolio"
+  ],
+  "selection": "historical success, capability, tools, expected cost, suitability",
+  "delegation": "within authorization and resource limits"
+}

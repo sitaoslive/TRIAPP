@@ -1,0 +1,12 @@
+{
+  "business_id": "affiliate-beehiiv",
+  "dna_file": "customer-journey.yaml",
+  "stages": [
+    "content",
+    "disclosed click",
+    "vendor signup",
+    "commission reconciliation"
+  ],
+  "consent_required": true,
+  "suppression_required": true
+}

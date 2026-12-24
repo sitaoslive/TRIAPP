@@ -1,0 +1,27 @@
+{
+  "business_id": "affiliate-beehiiv",
+  "dna_file": "operating-procedures.yaml",
+  "sales_method": "review and tutorial content; no income claims; no vendor proof claims",
+  "content_pillars": [
+    "honest review",
+    "tutorial",
+    "comparison"
+  ],
+  "social_intelligence": [
+    "performance",
+    "retention",
+    "hooks",
+    "comments",
+    "search demand",
+    "conversion attribution",
+    "platform restrictions"
+  ],
+  "capability_gap_flow": [
+    "assess safety",
+    "evaluate external options",
+    "test in isolation",
+    "register verified capability",
+    "resume mission",
+    "escalate to owner only after options fail"
+  ]
+}

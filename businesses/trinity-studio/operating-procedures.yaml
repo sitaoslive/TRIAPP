@@ -1,0 +1,28 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "operating-procedures.yaml",
+  "sales_method": "Challenger teaching -> SPIN-lite -> Sandler up-front contract -> MEDDPICC-lite at >=1490 -> advance close",
+  "content_pillars": [
+    "transformation proof",
+    "buyer-moment hooks",
+    "behind the system",
+    "offers"
+  ],
+  "social_intelligence": [
+    "performance",
+    "retention",
+    "hooks",
+    "comments",
+    "search demand",
+    "conversion attribution",
+    "platform restrictions"
+  ],
+  "capability_gap_flow": [
+    "assess safety",
+    "evaluate external options",
+    "test in isolation",
+    "register verified capability",
+    "resume mission",
+    "escalate to owner only after options fail"
+  ]
+}

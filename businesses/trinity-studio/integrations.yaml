@@ -1,0 +1,19 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "integrations.yaml",
+  "automations": [
+    {
+      "id": "booking",
+      "status": "live",
+      "system": "HighLevel native calendar"
+    },
+    {
+      "id": "order-watch",
+      "status": "live",
+      "cadence": "every 2h"
+    }
+  ],
+  "provider_router": "quality, latency, privacy, credits, cost, rate limits, historical performance",
+  "prepaid_first": true,
+  "auto_top_up": false
+}

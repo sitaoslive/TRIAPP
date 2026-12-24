@@ -1,0 +1,10 @@
+{
+  "business_id": "affiliate-beehiiv",
+  "dna_file": "quality-standards.yaml",
+  "creative_pipeline": "Creative Studio agency stages",
+  "flagship_gate": 95,
+  "validation_gate": 92,
+  "producer_never_scorer": true,
+  "story_first": true,
+  "critical_defects_override_score": true
+}

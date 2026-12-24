@@ -1,0 +1,11 @@
+{
+  "business_id": "telegram-course",
+  "dna_file": "customer-journey.yaml",
+  "stages": [
+    "discover (paused)",
+    "purchase (paused)",
+    "delivery (paused)"
+  ],
+  "consent_required": true,
+  "suppression_required": true
+}

@@ -1,0 +1,12 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "bookings",
+    "show rate",
+    "proposal to paid",
+    "verified profit"
+  ],
+  "buyer_proven": false,
+  "objective": "verified distributable profit, not booked revenue"
+}

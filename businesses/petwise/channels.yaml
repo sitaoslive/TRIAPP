@@ -1,0 +1,44 @@
+{
+  "business_id": "petwise",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "instagram",
+      "purpose": "Warm premium pet routine discovery",
+      "audience": "pet owners",
+      "objective": "keyword ROUTINE comment",
+      "conversionDestination": "consent landing",
+      "consentRequired": false,
+      "status": "planned_paused"
+    },
+    {
+      "channel": "pinterest",
+      "purpose": "Evergreen visual discovery",
+      "audience": "pet owners searching routines",
+      "objective": "saves and outbound clicks",
+      "conversionDestination": "website",
+      "consentRequired": false,
+      "status": "planned_paused"
+    },
+    {
+      "channel": "email",
+      "purpose": "Owned audience and repeat sales",
+      "audience": "consented subscribers",
+      "objective": "repeat purchase",
+      "conversionDestination": "checkout",
+      "consentRequired": true,
+      "status": "planned_paused"
+    },
+    {
+      "channel": "website",
+      "purpose": "Conversion and owned commercial experience",
+      "audience": "intent visitors",
+      "objective": "conversion",
+      "conversionDestination": "checkout",
+      "consentRequired": false,
+      "status": "planned_paused"
+    }
+  ],
+  "identical_content_everywhere": false,
+  "adaptation_required": true
+}

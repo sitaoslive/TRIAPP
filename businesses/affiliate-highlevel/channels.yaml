@@ -1,0 +1,56 @@
+{
+  "business_id": "affiliate-highlevel",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "email",
+      "purpose": "Owned audience and repeat sales",
+      "audience": "consented subscribers",
+      "objective": "repeat purchase and retention",
+      "conversionDestination": "checkout or booking",
+      "consentRequired": true
+    },
+    {
+      "channel": "facebook",
+      "purpose": "Reach and community",
+      "audience": "community members",
+      "objective": "keyword comment",
+      "conversionDestination": "consent landing",
+      "consentRequired": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "Portfolio, desire and discovery",
+      "audience": "visual browsers",
+      "objective": "keyword DM or profile visit",
+      "conversionDestination": "consent landing",
+      "consentRequired": false
+    },
+    {
+      "channel": "pinterest",
+      "purpose": "Evergreen visual discovery",
+      "audience": "visual searchers",
+      "objective": "saves and outbound clicks",
+      "conversionDestination": "website or lead magnet",
+      "consentRequired": false
+    },
+    {
+      "channel": "website",
+      "purpose": "Conversion and owned commercial experience",
+      "audience": "intent visitors",
+      "objective": "conversion",
+      "conversionDestination": "checkout or booking",
+      "consentRequired": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "Authority and evergreen search",
+      "audience": "searchers and subscribers",
+      "objective": "watch time and click",
+      "conversionDestination": "website or lead magnet",
+      "consentRequired": false
+    }
+  ],
+  "identical_content_everywhere": false,
+  "adaptation_required": true
+}

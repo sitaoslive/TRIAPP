@@ -1,0 +1,8 @@
+{
+  "business_id": "petwise",
+  "dna_file": "audience.yaml",
+  "primary": "pet owners",
+  "languages": [
+    "en"
+  ]
+}

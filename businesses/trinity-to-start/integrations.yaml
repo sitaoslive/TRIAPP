@@ -1,0 +1,28 @@
+{
+  "business_id": "trinity-to-start",
+  "dna_file": "integrations.yaml",
+  "automations": [
+    {
+      "id": "map-keyword-dm",
+      "status": "published, test-proven",
+      "note": "triggers bound to specific posts; update per new post; suppression via DND"
+    },
+    {
+      "id": "order-grant-tiered",
+      "status": "published, test-proven"
+    },
+    {
+      "id": "power-bump-grant",
+      "status": "published, test-proven",
+      "note": "separate workflow required"
+    },
+    {
+      "id": "refund-revoke",
+      "status": "published, test-proven",
+      "note": "amount-based routing 13/19/29; combined stack refund unmatched - manual runbook"
+    }
+  ],
+  "provider_router": "quality, latency, privacy, credits, cost, rate limits, historical performance",
+  "prepaid_first": true,
+  "auto_top_up": false
+}
