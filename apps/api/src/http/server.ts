@@ -308,7 +308,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
 
       let rateLimitScope: string = rateLimitStore.scope;
       const jarvisStatic = method === "GET" && (path === "/jarvis" || path.startsWith("/jarvis/"));
-      if (path !== "/health/live" && path !== "/healthz" && !jarvisStatic) {
+      if (path !== "/health" && path !== "/health/live" && path !== "/healthz" && !jarvisStatic) {
         // C-023/A-019: separate buckets so one client, preflights, or UI
         // traffic cannot starve signed webhooks (and vice versa).
         // GET /v1/workspaces is session bootstrap: the app fetches it
@@ -384,7 +384,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         return;
       }
 
-      if (method === "GET" && path === "/healthz") {
+      if (method === "GET" && (path === "/healthz" || path === "/health")) {
         // Alias of /health/live for platform probes; bypasses the shared
         // rate-limit store so a store outage cannot mask liveness.
         sendJson(res, 200, {

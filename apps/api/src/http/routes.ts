@@ -85,6 +85,7 @@ import { CANONICAL_AUTONOMOUS_SCHEDULES } from "../modules/workflows/autonomous-
 import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engine.js";
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import { routeJarvisMessage, moneyDashboard, batchQuestions, CONNECTED_FUNCTIONS, JARVIS_WORKFORCE, dailyBriefing } from "../modules/jarvis/command-center.js";
+import { advisoryReply, frontAppPayload, intakePushSubscription } from "../modules/jarvis/front-app.js";
 import { heartbeat, updateCheck, sanitizeTelemetry, remoteConfig, healthDashboard, autoFixGate } from "../modules/jarvis/connection.js";
 import { BRAND, BRAND_TYPE, DESIGN_V4, SURFACE_RULES, evaluateWowGate } from "@triapp/contracts";
 import { orchestraStatus, validateOrchestraHandoff } from "../modules/agents/orchestra.js";
@@ -5276,6 +5277,42 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
         sendJson(ctx.res, 200, { safe: autoFixGate("restart_staging_service"),
           risky: autoFixGate("deploy_production") });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/front-app",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        const period = ctx.url.searchParams.get("period") === "evening" ? "evening" : "morning";
+        sendJson(ctx.res, 200, { frontApp: frontAppPayload(period) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/advisory",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(JarvisCommandBodySchema, await readJsonBody(ctx.req));
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        // Governed deterministic conversation: advisory only, never executes
+        // side effects, never invents revenue. Free-model conversation stays
+        // behind explicit externalConsent on /v1/jarvis/command.
+        sendJson(ctx.res, 200, { result: advisoryReply(body.command) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/push-subscription",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = await readJsonBody(ctx.req) as { workspaceId?: string; subscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } };
+        if (!body.workspaceId) throw new ValidationError("workspaceId is required");
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        sendJson(ctx.res, 202, { push: intakePushSubscription(body.subscription ?? {}) });
       },
     },
     {
