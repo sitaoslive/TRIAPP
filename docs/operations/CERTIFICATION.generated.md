@@ -9,7 +9,7 @@ Regenerate: `node scripts/docs-truth.mjs --write`
 | Schema tables (TS/migrations/Python parity) | 128 |
 | Migrations | 34 |
 | Migration indexes | 125 |
-| API vitest files | 148 |
+| API vitest files | 149 |
 | Web vitest files | 7 |
 | Contracts vitest files | 2 |
 | Android JVM unit-test files | 4 |
