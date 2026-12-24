@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "id": "trinity-to-start",
+  "display_name": "TRINITY TO START",
+  "status": "active",
+  "verified_as_of": "2026-12-24",
+  "dependencies": [],
+  "brand": {
+    "funnel": "https://start.trinityai.studio/trinity-start",
+    "store": "https://start.trinityai.studio/store",
+    "lead_magnet": "https://start.trinityai.studio/trinity-map",
+    "design_source_of_truth": "existing GHL Trinity Start funnel (black/cream/gold); never edit funnel down to product",
+    "promise": "AI workspace with START_HERE, ACTIVATE, BRAIN, 108 commands, calculators, 10-language UI"
+  },
+  "audience": {
+    "primary": "solopreneurs and small business owners starting with AI",
+    "languages": [
+      "en",
+      "es"
+    ]
+  },
+  "products": [
+    {
+      "id": "to-start",
+      "name": "TRINITY TO START",
+      "price_usd": 13,
+      "billing": "one-time"
+    },
+    {
+      "id": "power-pack",
+      "name": "TRINITY POWER PACK",
+      "price_usd": 19,
+      "billing": "one-time order bump"
+    }
+  ],
+  "offers": [
+    {
+      "id": "map",
+      "name": "AI Automation Map (free lead magnet)",
+      "price_usd": 0,
+      "url": "https://start.trinityai.studio/trinity-map"
+    },
+    {
+      "id": "guarantee",
+      "name": "30-day money-back guarantee",
+      "price_usd": null
+    }
+  ],
+  "sales": {
+    "consent_required": true,
+    "suppression_required": true,
+    "exact_batch_approval_required": true,
+    "ai_disclosure_required": true,
+    "fake_proof_prohibited": true,
+    "unconsented_outreach_prohibited": true,
+    "enabled": true,
+    "method": "low-ticket volume, competitive pricing, Hormozi packaging plus inbound MAP keyword DM",
+    "cta": "comment MAP or buy $13"
+  },
+  "marketing": {
+    "keyword": "MAP",
+    "utm_convention": "utm_campaign per batch, utm_content per asset",
+    "languages": [
+      "en"
+    ],
+    "spanish_scope": "facebook groups and direct hispanic clients only"
+  },
+  "content": {
+    "pillars": [
+      "missed clients while you sleep",
+      "automation replies",
+      "7-day starter system"
+    ],
+    "flagship_gate": 95,
+    "validation_batch_min_score": 85,
+    "heroes_max_verified_score": 89,
+    "flagship_assets_verified": 0
+  },
+  "acquisition": {
+    "channels": [
+      "facebook",
+      "instagram",
+      "tiktok",
+      "youtube shorts",
+      "facebook groups (rules-checked)",
+      "partner workshop"
+    ],
+    "paid_ads": "cold ads lose at $13 until conversion proof"
+  },
+  "customer_journey": [
+    "post",
+    "MAP keyword DM",
+    "lead magnet PDF",
+    "nurture",
+    "checkout $13",
+    "bump $19",
+    "auto-grant course",
+    "activation"
+  ],
+  "financial_policy": {
+    "currency": "USD",
+    "spend_cap_usd_per_day": 5,
+    "prepaid_only": true,
+    "auto_top_up": false,
+    "revenue_verified_usd": 0,
+    "pnl_reporting": "per-business only, never blended",
+    "owner_gates": [
+      "spend above cap",
+      "bank/tax/identity",
+      "live payment changes"
+    ]
+  },
+  "automations": [
+    {
+      "id": "map-keyword-dm",
+      "status": "published, test-proven",
+      "note": "triggers bound to specific posts; update per new post; suppression via DND"
+    },
+    {
+      "id": "order-grant-tiered",
+      "status": "published, test-proven"
+    },
+    {
+      "id": "power-bump-grant",
+      "status": "published, test-proven",
+      "note": "separate workflow required"
+    },
+    {
+      "id": "refund-revoke",
+      "status": "published, test-proven",
+      "note": "amount-based routing 13/19/29; combined stack refund unmatched - manual runbook"
+    }
+  ],
+  "evaluations": {
+    "kpis": [
+      "map submit rate",
+      "landing to checkout",
+      "refund rate",
+      "activation rate"
+    ],
+    "kill_scale": "kill/fix if MAP submit <15% or 0 checkouts per >=100 visits; pause if refunds >5%",
+    "product_alignment_score": 31,
+    "certified": false,
+    "buyer_proven": false
+  },
+  "isolation": {
+    "biz_tag": "biz:trinity-to-start",
+    "pnl_tag": "pnl:trinity-to-start",
+    "customer_namespace": "biz:trinity-to-start:",
+    "keyword": "MAP",
+    "knowledge_pack": "businesses/trinity-to-start",
+    "blended_pnl": false,
+    "cross_business_bridge": "named owner approval naming source, destination, audience, asset and data",
+    "excluded_worlds": [
+      "personal",
+      "atome",
+      "lex"
+    ]
+  },
+  "evidence": [
+    "store and funnel Stripe Live verified, no TEST MODE (2026-12-23)",
+    "automation grant/refund/MAP test proof (2026-12-23)",
+    "P0: delivered ZIPs do not match funnel promise, alignment 31/100 (2026-12-24)"
+  ],
+  "unknowns": [
+    "actual GHL attached file bytes (browser readback pending)",
+    "rebuilt product certification",
+    "traffic pause decision until proof passes"
+  ]
+}

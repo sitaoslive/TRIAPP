@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "id": "petwise",
+  "display_name": "PETWISE",
+  "status": "paused",
+  "verified_as_of": "2026-12-24",
+  "dependencies": [],
+  "brand": {
+    "scope": "own accounts only; hidden from Trinity store",
+    "handles_claimed": null
+  },
+  "audience": {
+    "primary": "pet owners",
+    "languages": [
+      "en"
+    ]
+  },
+  "products": [
+    {
+      "id": "academy",
+      "name": "PETWISE Academy",
+      "price_usd": 47,
+      "billing": "one-time",
+      "status": "hidden/paused"
+    },
+    {
+      "id": "life-pro",
+      "name": "PETWISE Life Pro",
+      "price_usd": 9,
+      "billing": null,
+      "status": "hidden/paused"
+    },
+    {
+      "id": "flagship",
+      "name": "PETWISE Flagship",
+      "price_usd": 19,
+      "billing": null,
+      "status": "hidden/paused"
+    }
+  ],
+  "offers": [],
+  "sales": {
+    "consent_required": true,
+    "suppression_required": true,
+    "exact_batch_approval_required": true,
+    "ai_disclosure_required": true,
+    "fake_proof_prohibited": true,
+    "unconsented_outreach_prohibited": true,
+    "enabled": false,
+    "method": "dormant until pause lift",
+    "cta": null
+  },
+  "marketing": {
+    "keyword": "ROUTINE",
+    "scope": "own account only"
+  },
+  "content": {
+    "pillars": [
+      "pet routines"
+    ],
+    "publish_status": "paused"
+  },
+  "acquisition": {
+    "channels": [],
+    "paid_ads": "none"
+  },
+  "customer_journey": [
+    "discover",
+    "routine lead magnet (planned)",
+    "purchase (paused)"
+  ],
+  "financial_policy": {
+    "currency": "USD",
+    "spend_cap_usd_per_day": 5,
+    "prepaid_only": true,
+    "auto_top_up": false,
+    "revenue_verified_usd": 0,
+    "pnl_reporting": "per-business only, never blended",
+    "owner_gates": [
+      "spend above cap",
+      "bank/tax/identity",
+      "live payment changes"
+    ]
+  },
+  "automations": [
+    {
+      "id": "publishing",
+      "status": "disabled - paused"
+    },
+    {
+      "id": "store-visibility",
+      "status": "hidden in Trinity store settings"
+    }
+  ],
+  "evaluations": {
+    "kpis": [],
+    "buyer_proven": false
+  },
+  "isolation": {
+    "biz_tag": "biz:petwise",
+    "pnl_tag": "pnl:petwise",
+    "customer_namespace": "biz:petwise:",
+    "keyword": "ROUTINE",
+    "knowledge_pack": "businesses/petwise",
+    "blended_pnl": false,
+    "cross_business_bridge": "named owner approval naming source, destination, audience, asset and data",
+    "excluded_worlds": [
+      "personal",
+      "atome",
+      "lex"
+    ]
+  },
+  "evidence": [
+    "TITAN pause until first verified Trinity sale (2026-12-23)",
+    "products hidden from store, no deletions (2026-12-23)"
+  ],
+  "unknowns": [
+    "pause lift",
+    "own account handles",
+    "product certification"
+  ]
+}

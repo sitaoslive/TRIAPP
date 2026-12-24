@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "id": "affiliate-highlevel",
+  "display_name": "Affiliate: HighLevel",
+  "status": "active",
+  "verified_as_of": "2026-12-24",
+  "dependencies": [],
+  "brand": {
+    "vendor": "HighLevel",
+    "disclosure": "FTC affiliate disclosure on every asset"
+  },
+  "audience": {
+    "primary": "operators evaluating CRM and automation platforms",
+    "languages": [
+      "en",
+      "es"
+    ]
+  },
+  "products": [
+    {
+      "id": "highlevel",
+      "name": "HighLevel",
+      "price_usd": null,
+      "billing": "vendor pricing",
+      "commission": "40% recurrent",
+      "affiliate_url": "https://www.gohighlevel.com/?fp_ref=alpha-a6f8eb"
+    }
+  ],
+  "offers": [],
+  "sales": {
+    "consent_required": true,
+    "suppression_required": true,
+    "exact_batch_approval_required": true,
+    "ai_disclosure_required": true,
+    "fake_proof_prohibited": true,
+    "unconsented_outreach_prohibited": true,
+    "enabled": true,
+    "method": "review and tutorial content; no income claims; no vendor proof claims",
+    "cta": "vendor link with disclosure"
+  },
+  "marketing": {
+    "keyword": null,
+    "scope": "per-vendor sub-lane, never blended with other vendors"
+  },
+  "content": {
+    "pillars": [
+      "honest review",
+      "tutorial",
+      "comparison"
+    ],
+    "flagship_gate": 95
+  },
+  "acquisition": {
+    "channels": [
+      "youtube",
+      "instagram",
+      "facebook",
+      "newsletter (planned)"
+    ],
+    "paid_ads": "none until EPC proven"
+  },
+  "customer_journey": [
+    "content",
+    "disclosed click",
+    "vendor signup",
+    "commission reconciliation"
+  ],
+  "financial_policy": {
+    "currency": "USD",
+    "spend_cap_usd_per_day": 5,
+    "prepaid_only": true,
+    "auto_top_up": false,
+    "revenue_verified_usd": 0,
+    "pnl_reporting": "per-business only, never blended",
+    "owner_gates": [
+      "spend above cap",
+      "bank/tax/identity",
+      "live payment changes"
+    ]
+  },
+  "automations": [
+    {
+      "id": "epc-tracking",
+      "status": "planned"
+    }
+  ],
+  "evaluations": {
+    "kpis": [
+      "clicks",
+      "signups",
+      "commission",
+      "EPC"
+    ],
+    "kill_scale": "park vendor after 90d, 0 paid, >=500 clicks",
+    "buyer_proven": false
+  },
+  "isolation": {
+    "biz_tag": "biz:affiliate-highlevel",
+    "pnl_tag": "pnl:affiliate-highlevel",
+    "customer_namespace": "biz:affiliate-highlevel:",
+    "keyword": null,
+    "knowledge_pack": "businesses/affiliate-highlevel",
+    "blended_pnl": false,
+    "cross_business_bridge": "named owner approval naming source, destination, audience, asset and data",
+    "excluded_worlds": [
+      "personal",
+      "atome",
+      "lex"
+    ]
+  },
+  "evidence": [
+    "affiliate active, 40% recurrent, payout configured; revenue USD 0 (2026-12-22)"
+  ],
+  "unknowns": [
+    "first commission",
+    "content batch approval"
+  ]
+}
