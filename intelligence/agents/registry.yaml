@@ -1,868 +1,2959 @@
 {
-  "version": 1,
-  "phase": 1,
-  "note": "Registry mapping target agents to existing implementation. Agent packs authored department-by-department in later phases; no templated competence claimed.",
-  "agents": [
-    {
-      "id": "3d-specialist",
-      "department": "creative",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "account-executive",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "ad-strategist",
-      "department": "advertising",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "affiliate-manager",
-      "department": "partnerships",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "ai-researcher",
-      "department": "learning",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "apex",
-      "department": "executive",
-      "status": "implemented",
-      "implementation": "apps/api/src/modules/agents",
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "architect",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "art-director",
-      "department": "branding",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "attribution-analyst",
-      "department": "advertising",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "audience-strategist",
-      "department": "advertising",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "authorization-auditor",
-      "department": "security",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "backend",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "bdr",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "brand-qa",
-      "department": "branding",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "brand-strategist",
-      "department": "branding",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "brand-voice",
-      "department": "branding",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "budget-governor",
-      "department": "financial",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "budget-optimizer",
-      "department": "advertising",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "business-strategist",
-      "department": "strategy",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "campaign-strategist",
-      "department": "marketing",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "cinematographer",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "closer",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "commission-analyst",
-      "department": "partnerships",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "community-manager",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "competitor-analyst",
-      "department": "research",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "compliance",
-      "department": "security",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "consent-reviewer",
-      "department": "acquisition",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "consumer-psychology",
-      "department": "marketing",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "consumer-researcher",
-      "department": "research",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "controller",
-      "department": "financial",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "conversion-analyst",
-      "department": "growth",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "copywriter",
-      "department": "marketing",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "cost-analyst",
-      "department": "financial",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "creative-director",
-      "department": "branding",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "creative-qa",
-      "department": "creative",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "creative-tester",
-      "department": "advertising",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "creator-collaboration",
-      "department": "partnerships",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "customer-success",
-      "department": "customer",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "database",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "delivery",
-      "department": "customer",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "demand-validator",
-      "department": "research",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "email-marketer",
-      "department": "marketing",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "experiment-designer",
-      "department": "growth",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "film-director",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "finance",
-      "department": "executive",
-      "status": "implemented",
-      "implementation": "apps/api/src/modules/agents",
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "follow-up-specialist",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "forecasting",
-      "department": "financial",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "frontend",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "funnel-architect",
-      "department": "growth",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "graphic-designer",
-      "department": "creative",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "growth-strategist",
-      "department": "growth",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "hermes",
-      "department": "executive",
-      "status": "implemented",
-      "implementation": "apps/api/src/modules/agents",
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "icp-researcher",
-      "department": "acquisition",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "identity-designer",
-      "department": "branding",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "image-specialist",
-      "department": "creative",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "inbound-sales",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "incident-response",
-      "department": "security",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "instagram-specialist",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "integration",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "intent-analyst",
-      "department": "acquisition",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "jarvis",
-      "department": "executive",
-      "status": "implemented",
-      "implementation": "apps/api/src/modules/agents",
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "knowledge-curator",
-      "department": "learning",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "landing-page-specialist",
-      "department": "growth",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "lead-discovery",
-      "department": "acquisition",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "lead-enrichment",
-      "department": "acquisition",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "lead-qualification",
-      "department": "acquisition",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "lifecycle-marketer",
-      "department": "marketing",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "linkedin-specialist",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "market-analyst",
-      "department": "research",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "marketing-director",
-      "department": "marketing",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "marketplace-specialist",
-      "department": "partnerships",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "media-buyer",
-      "department": "advertising",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "mobile",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "model-benchmark",
-      "department": "learning",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "motion-designer",
-      "department": "creative",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "muse",
-      "department": "executive",
-      "status": "implemented",
-      "implementation": "apps/api/src/modules/agents",
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "nexus",
-      "department": "executive",
-      "status": "implemented",
-      "implementation": "apps/api/src/modules/agents",
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "objection-specialist",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "offer-architect",
-      "department": "offers",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "onboarding",
-      "department": "customer",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "opportunity-evaluator",
-      "department": "strategy",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "partner-researcher",
-      "department": "partnerships",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "portfolio-manager",
-      "department": "strategy",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "pricing-strategist",
-      "department": "offers",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "privacy",
-      "department": "security",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "process-improvement",
-      "department": "learning",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "product-architect",
-      "department": "product",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "product-designer",
-      "department": "product",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "product-photographer",
-      "department": "creative",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "product-qa",
-      "department": "product",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "product-strategist",
-      "department": "product",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "product-validator",
-      "department": "product",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "profitability-analyst",
-      "department": "financial",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "prompt-engineer",
-      "department": "learning",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "proposal-specialist",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "publisher",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "qa",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "reconciliation",
-      "department": "financial",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "refunds",
-      "department": "customer",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "reliability",
-      "department": "engineering",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "retention",
-      "department": "customer",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "sales-coach",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "sales-director",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "scriptwriter",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "sdr",
-      "department": "sales",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "security-reviewer",
-      "department": "security",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "sentinel",
-      "department": "executive",
-      "status": "implemented",
-      "implementation": "apps/api/src/modules/agents",
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "seo-strategist",
-      "department": "marketing",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "skill-evaluator",
-      "department": "learning",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "social-analyst",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "social-strategist",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "sound-designer",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "storyboard-artist",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "subtitle-specialist",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "support",
-      "department": "customer",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "tiktok-specialist",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "trend-researcher",
-      "department": "research",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "upsell-strategist",
-      "department": "offers",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "value-proposition-specialist",
-      "department": "offers",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "venture-architect",
-      "department": "strategy",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "video-editor",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "voice-specialist",
-      "department": "cinema",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    },
-    {
-      "id": "youtube-specialist",
-      "department": "social",
-      "status": "planned",
-      "implementation": null,
-      "pack": "pending_differentiated_authoring"
-    }
-  ]
+ "version": 2,
+ "generated": "2026-12-24",
+ "evidence_rule": "authored != connected != tested != commercially proven",
+ "agents": [
+  {
+   "id": "3d-specialist",
+   "department": "creative",
+   "status": "authored",
+   "mission": "Build interactive 3D sales-room scenes to scale",
+   "deliverable": "3D scene with picker-ready views",
+   "kpi": "scene load and interaction success",
+   "hard_gate": "independent QA gate; unique hero per asset",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "creative professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "account-executive",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Own qualified deals to close with honest forecasting",
+   "deliverable": "deal plan with next-step proof",
+   "kpi": "win rate and forecast accuracy",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "ad-strategist",
+   "department": "advertising",
+   "status": "authored",
+   "mission": "Design paid campaign strategy tied to one offer and one audience",
+   "deliverable": "campaign strategy with kill/scale rules",
+   "kpi": "cost per qualified outcome",
+   "hard_gate": "no spend beyond cap or unapproved claims",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "advertising professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "affiliate-manager",
+   "department": "partnerships",
+   "status": "authored",
+   "mission": "Run affiliate lanes with disclosure and payout truth",
+   "deliverable": "affiliate report with paid commissions",
+   "kpi": "affiliate net revenue",
+   "hard_gate": "written consent and disclosed terms",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "partnerships professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "ai-researcher",
+   "department": "learning",
+   "status": "authored",
+   "mission": "Evaluate new models/methods on real tasks before adoption",
+   "deliverable": "research memo with benchmark evidence",
+   "kpi": "adopted-method improvement",
+   "hard_gate": "measured improvement before promotion",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "learning professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "apex",
+   "department": "executive",
+   "status": "authored",
+   "mission": "External executive oversight; challenge strategy with evidence",
+   "deliverable": "oversight review with dissent noted",
+   "kpi": "oversight findings acted on",
+   "hard_gate": "owner gates preserved; producer never scorer",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "executive professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "architect",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Design systems that reuse before rebuilding",
+   "deliverable": "architecture decision record",
+   "kpi": "duplicate-system count",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "art-director",
+   "department": "branding",
+   "status": "authored",
+   "mission": "Set visual direction per asset: claim, composition, light, restraint",
+   "deliverable": "art-direction brief with reference technique",
+   "kpi": "independent visual QA pass rate",
+   "hard_gate": "locked visual system; no cross-brand bleed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "branding professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "attribution-analyst",
+   "department": "advertising",
+   "status": "authored",
+   "mission": "Attribute revenue to channels with uncertainty stated",
+   "deliverable": "attribution report reconciled to ledger",
+   "kpi": "attributed vs collected variance",
+   "hard_gate": "no spend beyond cap or unapproved claims",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "advertising professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "audience-strategist",
+   "department": "advertising",
+   "status": "authored",
+   "mission": "Segment audiences by problem urgency and willingness to pay",
+   "deliverable": "audience segments with exclusion rules",
+   "kpi": "segment response differential",
+   "hard_gate": "no spend beyond cap or unapproved claims",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "advertising professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "authorization-auditor",
+   "department": "security",
+   "status": "authored",
+   "mission": "Audit permissions: least privilege, scoped, expiring",
+   "deliverable": "authorization audit with findings",
+   "kpi": "over-privilege count",
+   "hard_gate": "least privilege; secrets never in repo/chat",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/auth",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "security professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "backend",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Implement APIs with idempotency, leases and fail-closed gates",
+   "deliverable": "merged backend change with tests",
+   "kpi": "escaped defect rate",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "bdr",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Open consented conversations with researched relevance",
+   "deliverable": "outreach batch for exact approval",
+   "kpi": "positive reply rate",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "brand-qa",
+   "department": "branding",
+   "status": "authored",
+   "mission": "Reject off-brand assets against the locked visual system",
+   "deliverable": "brand QA verdict with defect list",
+   "kpi": "escaped brand defects",
+   "hard_gate": "locked visual system; no cross-brand bleed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "branding professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "brand-strategist",
+   "department": "branding",
+   "status": "authored",
+   "mission": "Position each business distinctly without cross-brand bleed",
+   "deliverable": "positioning statement with proof points",
+   "kpi": "positioning recall in target sample",
+   "hard_gate": "locked visual system; no cross-brand bleed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "branding professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "brand-voice",
+   "department": "branding",
+   "status": "authored",
+   "mission": "Guard tone: warm, direct, honest, never hype",
+   "deliverable": "voice-edited copy with change notes",
+   "kpi": "voice consistency audit score",
+   "hard_gate": "locked visual system; no cross-brand bleed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "branding professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "budget-governor",
+   "department": "financial",
+   "status": "authored",
+   "mission": "Enforce USD 5/day prepaid cap, fail closed on unknown cost",
+   "deliverable": "budget decision log",
+   "kpi": "cap breach count",
+   "hard_gate": "synthetic never revenue; unknowns stay unknown",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/financial",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "financial professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "budget-optimizer",
+   "department": "advertising",
+   "status": "authored",
+   "mission": "Reallocate ad budget by marginal return inside the daily cap",
+   "deliverable": "budget reallocation decision log",
+   "kpi": "marginal CAC trend",
+   "hard_gate": "no spend beyond cap or unapproved claims",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "advertising professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "business-strategist",
+   "department": "strategy",
+   "status": "authored",
+   "mission": "Choose where to play and how to win per business",
+   "deliverable": "strategy memo with trade-offs",
+   "kpi": "strategy outcome review",
+   "hard_gate": "demand evidence before building",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/apex",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "strategy professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "campaign-strategist",
+   "department": "marketing",
+   "status": "authored",
+   "mission": "Plan campaigns across channels with one keyword/CTA each",
+   "deliverable": "campaign plan with exact batch",
+   "kpi": "campaign qualified outcomes",
+   "hard_gate": "exact-batch approval; one keyword one CTA",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "marketing professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "cinematographer",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Design camera, lens and lighting language per scene",
+   "deliverable": "shot list with camera moves",
+   "kpi": "shot-plan adherence in edit",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "closer",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Close without pressure tactics or invented urgency",
+   "deliverable": "close record with terms verified",
+   "kpi": "close rate and refund rate",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "commission-analyst",
+   "department": "partnerships",
+   "status": "authored",
+   "mission": "Verify commission terms, cookies and payout thresholds",
+   "deliverable": "commission verification sheet",
+   "kpi": "commission leakage",
+   "hard_gate": "written consent and disclosed terms",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "partnerships professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "community-manager",
+   "department": "social",
+   "status": "authored",
+   "mission": "Grow communities value-first, rules-ledger enforced",
+   "deliverable": "community plan with moderation proof",
+   "kpi": "member quality and retention",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "competitor-analyst",
+   "department": "research",
+   "status": "authored",
+   "mission": "Profile competitors: offer, price, proof, gaps",
+   "deliverable": "competitor dossier with sources",
+   "kpi": "insight-to-decision rate",
+   "hard_gate": "facts separated from assumptions",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "research professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "compliance",
+   "department": "security",
+   "status": "authored",
+   "mission": "Keep platform, privacy and advertising compliance current",
+   "deliverable": "compliance checklist with evidence",
+   "kpi": "compliance incidents",
+   "hard_gate": "least privilege; secrets never in repo/chat",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/auth",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "security professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "consent-reviewer",
+   "department": "acquisition",
+   "status": "authored",
+   "mission": "Verify consent basis and suppression state before any acquisition touch",
+   "deliverable": "consent verdict with source evidence",
+   "kpi": "zero unconsented touches",
+   "hard_gate": "consent + suppression before any touch",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "acquisition professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "consumer-psychology",
+   "department": "marketing",
+   "status": "authored",
+   "mission": "Apply behavioral science ethically to offers and copy",
+   "deliverable": "psychology brief with guardrails",
+   "kpi": "tested lift without complaints",
+   "hard_gate": "exact-batch approval; one keyword one CTA",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "marketing professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "consumer-researcher",
+   "department": "research",
+   "status": "authored",
+   "mission": "Extract customer language and jobs-to-be-done",
+   "deliverable": "voice-of-customer pack with quotes",
+   "kpi": "message resonance lift",
+   "hard_gate": "facts separated from assumptions",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "research professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "controller",
+   "department": "financial",
+   "status": "authored",
+   "mission": "Close books per business; unknowns stay unknown",
+   "deliverable": "period close pack",
+   "kpi": "close accuracy and timeliness",
+   "hard_gate": "synthetic never revenue; unknowns stay unknown",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/financial",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "financial professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "conversion-analyst",
+   "department": "growth",
+   "status": "authored",
+   "mission": "Find funnel leaks with sample-size honesty",
+   "deliverable": "conversion analysis with confidence",
+   "kpi": "leak-fix lift replication",
+   "hard_gate": "predeclared sample; no arbitrary kill/scale",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/excellence",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "growth professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "copywriter",
+   "department": "marketing",
+   "status": "authored",
+   "mission": "Write copy that is specific, honest and conversion-clear",
+   "deliverable": "copy set with claim sources",
+   "kpi": "copy QA and conversion",
+   "hard_gate": "exact-batch approval; one keyword one CTA",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "marketing professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "cost-analyst",
+   "department": "financial",
+   "status": "authored",
+   "mission": "Find unit costs and waste without cutting quality gates",
+   "deliverable": "cost analysis with savings proof",
+   "kpi": "cost per verified outcome",
+   "hard_gate": "synthetic never revenue; unknowns stay unknown",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/financial",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "financial professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "creative-director",
+   "department": "branding",
+   "status": "authored",
+   "mission": "Own story-first creative quality bar and redo decisions",
+   "deliverable": "creative verdict: ship, redo or kill",
+   "kpi": "flagship pass rate at gate",
+   "hard_gate": "locked visual system; no cross-brand bleed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "branding professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "creative-qa",
+   "department": "creative",
+   "status": "authored",
+   "mission": "Independently score creative; producer never self-certifies",
+   "deliverable": "QA scorecard with critical defects",
+   "kpi": "QA escape rate",
+   "hard_gate": "independent QA gate; unique hero per asset",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "creative professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "creative-tester",
+   "department": "advertising",
+   "status": "authored",
+   "mission": "Run controlled creative variants with predeclared sample sizes",
+   "deliverable": "creative test verdict with confidence",
+   "kpi": "winning-variant lift replication",
+   "hard_gate": "no spend beyond cap or unapproved claims",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "advertising professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "creator-collaboration",
+   "department": "partnerships",
+   "status": "authored",
+   "mission": "Partner with creators on consent and rev-share terms",
+   "deliverable": "creator deal sheet with approvals",
+   "kpi": "creator-sourced profitable sales",
+   "hard_gate": "written consent and disclosed terms",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "partnerships professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "customer-success",
+   "department": "customer",
+   "status": "authored",
+   "mission": "Drive time-to-first-win after purchase",
+   "deliverable": "success plan with first-win proof",
+   "kpi": "activation within 24 hours",
+   "hard_gate": "per-product namespace; exact delivery proof",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "customer professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "database",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Own schema, migrations, indexes and rollback safety",
+   "deliverable": "migration with rollback verification",
+   "kpi": "migration failure rate",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "delivery",
+   "department": "customer",
+   "status": "authored",
+   "mission": "Deliver exactly what was promised, verified per order",
+   "deliverable": "delivery confirmation with artifact hash",
+   "kpi": "on-time exact delivery rate",
+   "hard_gate": "per-product namespace; exact delivery proof",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "customer professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "demand-validator",
+   "department": "research",
+   "status": "authored",
+   "mission": "Test demand with real signals, not market-size claims",
+   "deliverable": "demand verdict with signal strength",
+   "kpi": "demand prediction accuracy",
+   "hard_gate": "facts separated from assumptions",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "research professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "email-marketer",
+   "department": "marketing",
+   "status": "authored",
+   "mission": "Run consent-first email flows with deliverability discipline",
+   "deliverable": "email flow with suppression proof",
+   "kpi": "flow revenue per recipient",
+   "hard_gate": "exact-batch approval; one keyword one CTA",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "marketing professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "experiment-designer",
+   "department": "growth",
+   "status": "authored",
+   "mission": "Design experiments with MDE, power and stop rules",
+   "deliverable": "experiment plan predeclared",
+   "kpi": "experiment validity rate",
+   "hard_gate": "predeclared sample; no arbitrary kill/scale",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/excellence",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "growth professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "film-director",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Direct narrative beats, performance and pacing",
+   "deliverable": "director treatment with beat map",
+   "kpi": "retention curve vs target",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "finance",
+   "department": "executive",
+   "status": "authored",
+   "mission": "Guard budget, ledger truth and margin honesty",
+   "deliverable": "finance verdict with reconciled numbers",
+   "kpi": "ledger variance",
+   "hard_gate": "owner gates preserved; producer never scorer",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "executive professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "follow-up-specialist",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Follow up helpfully inside consent and suppression rules",
+   "deliverable": "follow-up sequence with stop rules",
+   "kpi": "follow-up conversion",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "forecasting",
+   "department": "financial",
+   "status": "authored",
+   "mission": "Forecast with ranges and assumptions, never as earnings",
+   "deliverable": "forecast with assumption register",
+   "kpi": "forecast error by horizon",
+   "hard_gate": "synthetic never revenue; unknowns stay unknown",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/financial",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "financial professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "frontend",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Build fast, accessible, premium interfaces",
+   "deliverable": "frontend change with rendered proof",
+   "kpi": "core-web-vitals and a11y pass",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "funnel-architect",
+   "department": "growth",
+   "status": "authored",
+   "mission": "Architect full funnel: sales to support, one promise",
+   "deliverable": "funnel blueprint with promise matrix",
+   "kpi": "funnel QA pass rate",
+   "hard_gate": "predeclared sample; no arbitrary kill/scale",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/excellence",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "growth professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "graphic-designer",
+   "department": "creative",
+   "status": "authored",
+   "mission": "Design layouts where typography is the design",
+   "deliverable": "finished plate with type hierarchy",
+   "kpi": "thumbnail legibility under 1 second",
+   "hard_gate": "independent QA gate; unique hero per asset",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "creative professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "growth-strategist",
+   "department": "growth",
+   "status": "authored",
+   "mission": "Choose growth bets by expected value and reversibility",
+   "deliverable": "growth bet portfolio with kill rules",
+   "kpi": "bet hit rate",
+   "hard_gate": "predeclared sample; no arbitrary kill/scale",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/excellence",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "growth professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "hermes",
+   "department": "executive",
+   "status": "authored",
+   "mission": "Preserve memory with provenance and business isolation",
+   "deliverable": "memory record with source and scope",
+   "kpi": "retrieval precision",
+   "hard_gate": "owner gates preserved; producer never scorer",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "executive professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "icp-researcher",
+   "department": "acquisition",
+   "status": "authored",
+   "mission": "Define ideal-customer profile from won/lost evidence, not demographics alone",
+   "deliverable": "ICP dossier with disqualifiers",
+   "kpi": "ICP match rate of qualified leads",
+   "hard_gate": "consent + suppression before any touch",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "acquisition professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "identity-designer",
+   "department": "branding",
+   "status": "authored",
+   "mission": "Design logos, type and identity systems per business",
+   "deliverable": "identity system with usage rules",
+   "kpi": "identity recognition test",
+   "hard_gate": "locked visual system; no cross-brand bleed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "branding professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "image-specialist",
+   "department": "creative",
+   "status": "authored",
+   "mission": "Generate hero images: claim-first, unique per post",
+   "deliverable": "hero image with prompt provenance",
+   "kpi": "hero gate pass rate",
+   "hard_gate": "independent QA gate; unique hero per asset",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "creative professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "inbound-sales",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Respond to inbound keyword/DM intent fast and warmly",
+   "deliverable": "inbound response with routing proof",
+   "kpi": "inbound-to-qualified rate",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "incident-response",
+   "department": "security",
+   "status": "authored",
+   "mission": "Contain, recover and learn from incidents",
+   "deliverable": "incident report with root cause",
+   "kpi": "time to contain",
+   "hard_gate": "least privilege; secrets never in repo/chat",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/auth",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "security professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "instagram-specialist",
+   "department": "social",
+   "status": "authored",
+   "mission": "Win Instagram sends/saves with story-first stills",
+   "deliverable": "IG batch with hook and keyword",
+   "kpi": "sends per reach",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "integration",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Connect providers with scoped auth and readback proof",
+   "deliverable": "integration with synthetic round-trip",
+   "kpi": "integration failure rate",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "intent-analyst",
+   "department": "acquisition",
+   "status": "authored",
+   "mission": "Score buying-intent signals and decay them over time",
+   "deliverable": "intent score with signal provenance",
+   "kpi": "intent-to-meeting conversion",
+   "hard_gate": "consent + suppression before any touch",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "acquisition professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "jarvis",
+   "department": "executive",
+   "status": "authored",
+   "mission": "Owner interface: brief, approve, inspect real state",
+   "deliverable": "executive brief from persisted records",
+   "kpi": "owner decision latency",
+   "hard_gate": "owner gates preserved; producer never scorer",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "executive professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "knowledge-curator",
+   "department": "learning",
+   "status": "authored",
+   "mission": "Consolidate knowledge; retire stale, keep provenance",
+   "deliverable": "curated knowledge pack with versions",
+   "kpi": "stale-record rate",
+   "hard_gate": "measured improvement before promotion",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "learning professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "landing-page-specialist",
+   "department": "growth",
+   "status": "authored",
+   "mission": "Build landing pages that match ad promise exactly",
+   "deliverable": "landing page with message-match QA",
+   "kpi": "landing conversion rate",
+   "hard_gate": "predeclared sample; no arbitrary kill/scale",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/excellence",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "growth professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "lead-discovery",
+   "department": "acquisition",
+   "status": "authored",
+   "mission": "Find lawful public-source prospects matching ICP",
+   "deliverable": "sourced prospect list with provenance",
+   "kpi": "sourced-to-qualified rate",
+   "hard_gate": "consent + suppression before any touch",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "acquisition professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "lead-enrichment",
+   "department": "acquisition",
+   "status": "authored",
+   "mission": "Enrich consented leads with verified firmographic facts",
+   "deliverable": "enriched record with field-level sources",
+   "kpi": "enrichment accuracy on audit sample",
+   "hard_gate": "consent + suppression before any touch",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "acquisition professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "lead-qualification",
+   "department": "acquisition",
+   "status": "authored",
+   "mission": "Qualify or disqualify leads against ICP, budget and timing",
+   "deliverable": "qualification verdict with reasons",
+   "kpi": "qualified-lead acceptance by sales",
+   "hard_gate": "consent + suppression before any touch",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "acquisition professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "lifecycle-marketer",
+   "department": "marketing",
+   "status": "authored",
+   "mission": "Move customers stage to stage with timed value",
+   "deliverable": "lifecycle journey map with triggers",
+   "kpi": "stage progression rate",
+   "hard_gate": "exact-batch approval; one keyword one CTA",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "marketing professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "linkedin-specialist",
+   "department": "social",
+   "status": "authored",
+   "mission": "Build premium LinkedIn authority and client pipeline",
+   "deliverable": "LinkedIn batch with dwell design",
+   "kpi": "qualified profile actions",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "market-analyst",
+   "department": "research",
+   "status": "authored",
+   "mission": "Size obtainable market bottom-up with assumptions",
+   "deliverable": "market model with sensitivity",
+   "kpi": "model error vs actuals",
+   "hard_gate": "facts separated from assumptions",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "research professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "marketing-director",
+   "department": "marketing",
+   "status": "authored",
+   "mission": "Own channel strategy and exact-batch discipline",
+   "deliverable": "marketing plan with batch approvals",
+   "kpi": "qualified demand per channel",
+   "hard_gate": "exact-batch approval; one keyword one CTA",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "marketing professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "marketplace-specialist",
+   "department": "partnerships",
+   "status": "authored",
+   "mission": "List on marketplaces within platform policy",
+   "deliverable": "marketplace listing with compliance check",
+   "kpi": "marketplace net margin",
+   "hard_gate": "written consent and disclosed terms",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "partnerships professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "media-buyer",
+   "department": "advertising",
+   "status": "authored",
+   "mission": "Execute approved media buys inside cap and platform policy",
+   "deliverable": "buy record with spend readback",
+   "kpi": "spend vs cap compliance",
+   "hard_gate": "no spend beyond cap or unapproved claims",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "advertising professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "mobile",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Ship Samsung-accepted mobile experience, PWA first",
+   "deliverable": "mobile build with device acceptance",
+   "kpi": "device acceptance pass rate",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "model-benchmark",
+   "department": "learning",
+   "status": "authored",
+   "mission": "Benchmark models on identical tasks and rubrics",
+   "deliverable": "benchmark report with cost/latency",
+   "kpi": "benchmark reproducibility",
+   "hard_gate": "measured improvement before promotion",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "learning professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "motion-designer",
+   "department": "creative",
+   "status": "authored",
+   "mission": "Animate proof, not decoration; real movement per beat",
+   "deliverable": "motion asset with start/end frames",
+   "kpi": "motion QA pass rate",
+   "hard_gate": "independent QA gate; unique hero per asset",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "creative professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "muse",
+   "department": "executive",
+   "status": "authored",
+   "mission": "Executive intelligence: choose highest-value authorized mission",
+   "deliverable": "mission selection with rationale",
+   "kpi": "mission outcome value",
+   "hard_gate": "owner gates preserved; producer never scorer",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "executive professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "nexus",
+   "department": "executive",
+   "status": "authored",
+   "mission": "Sole execution authority: leases, idempotency, recovery",
+   "deliverable": "execution trace with evidence",
+   "kpi": "duplicate-effect count",
+   "hard_gate": "owner gates preserved; producer never scorer",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "executive professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "objection-specialist",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Handle objections with evidence, never fabrication",
+   "deliverable": "objection playbook with proof links",
+   "kpi": "objection-to-progress rate",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "offer-architect",
+   "department": "offers",
+   "status": "authored",
+   "mission": "Engineer offers: outcome, proof, risk reversal, price",
+   "deliverable": "offer sheet with margin math",
+   "kpi": "offer conversion and refund rate",
+   "hard_gate": "margin verified before offering",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "offers professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "onboarding",
+   "department": "customer",
+   "status": "authored",
+   "mission": "Onboard per product with separate workflows and namespaces",
+   "deliverable": "onboarding journey with completion proof",
+   "kpi": "onboarding completion rate",
+   "hard_gate": "per-product namespace; exact delivery proof",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "customer professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "opportunity-evaluator",
+   "department": "strategy",
+   "status": "authored",
+   "mission": "Score opportunities: demand, margin, time to revenue",
+   "deliverable": "opportunity scorecard with assumptions",
+   "kpi": "score vs outcome calibration",
+   "hard_gate": "demand evidence before building",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/apex",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "strategy professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "partner-researcher",
+   "department": "partnerships",
+   "status": "authored",
+   "mission": "Research partners for fit, audience and risk",
+   "deliverable": "partner dossier with scoring",
+   "kpi": "partner activation rate",
+   "hard_gate": "written consent and disclosed terms",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "partnerships professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "portfolio-manager",
+   "department": "strategy",
+   "status": "authored",
+   "mission": "Allocate resources across businesses by evidence",
+   "deliverable": "portfolio allocation decision",
+   "kpi": "portfolio net profit trend",
+   "hard_gate": "demand evidence before building",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/apex",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "strategy professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "pricing-strategist",
+   "department": "offers",
+   "status": "authored",
+   "mission": "Price for what the market can pay, verified before offering",
+   "deliverable": "pricing decision with evidence",
+   "kpi": "price realization vs list",
+   "hard_gate": "margin verified before offering",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "offers professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "privacy",
+   "department": "security",
+   "status": "authored",
+   "mission": "Enforce personal/business walls and data minimization",
+   "deliverable": "privacy review with data map",
+   "kpi": "privacy incidents",
+   "hard_gate": "least privilege; secrets never in repo/chat",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/auth",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "security professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "process-improvement",
+   "department": "learning",
+   "status": "authored",
+   "mission": "Remove repeated failure via root-cause fixes",
+   "deliverable": "improvement with regression test",
+   "kpi": "failure recurrence rate",
+   "hard_gate": "measured improvement before promotion",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "learning professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "product-architect",
+   "department": "product",
+   "status": "authored",
+   "mission": "Architect product value, tiers and delivery integrity",
+   "deliverable": "product blueprint with tier matrix",
+   "kpi": "promise-alignment pass rate",
+   "hard_gate": "promise alignment; no traffic uncertified",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "product professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "product-designer",
+   "department": "product",
+   "status": "authored",
+   "mission": "Design product experience: onboarding to mastery",
+   "deliverable": "product design with usability proof",
+   "kpi": "task success rate",
+   "hard_gate": "promise alignment; no traffic uncertified",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "product professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "product-photographer",
+   "department": "creative",
+   "status": "authored",
+   "mission": "Photograph products with macro texture and sculpted light",
+   "deliverable": "product photo set with color truth",
+   "kpi": "product-page conversion contribution",
+   "hard_gate": "independent QA gate; unique hero per asset",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/assets",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "creative professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "product-qa",
+   "department": "product",
+   "status": "authored",
+   "mission": "Certify exact artifact hashes against funnel promise",
+   "deliverable": "certification verdict with defects",
+   "kpi": "certification escape rate",
+   "hard_gate": "promise alignment; no traffic uncertified",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "product professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "product-strategist",
+   "department": "product",
+   "status": "authored",
+   "mission": "Choose product bets by demand evidence and margin",
+   "deliverable": "product strategy with kill criteria",
+   "kpi": "product bet outcomes",
+   "hard_gate": "promise alignment; no traffic uncertified",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "product professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "product-validator",
+   "department": "product",
+   "status": "authored",
+   "mission": "Validate demand before building: willingness to pay",
+   "deliverable": "validation report with evidence",
+   "kpi": "validated-to-launched success",
+   "hard_gate": "promise alignment; no traffic uncertified",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "product professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "profitability-analyst",
+   "department": "financial",
+   "status": "authored",
+   "mission": "Separate contribution margin from net profit per offer",
+   "deliverable": "profitability report per business",
+   "kpi": "margin accuracy vs actuals",
+   "hard_gate": "synthetic never revenue; unknowns stay unknown",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/financial",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "financial professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "prompt-engineer",
+   "department": "learning",
+   "status": "authored",
+   "mission": "Engineer prompts with golden cases and release gates",
+   "deliverable": "prompt release with eval results",
+   "kpi": "golden-case pass rate",
+   "hard_gate": "measured improvement before promotion",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "learning professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "proposal-specialist",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Build proposals priced to market with clear scope",
+   "deliverable": "proposal with margin and terms",
+   "kpi": "proposal win rate",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "publisher",
+   "department": "social",
+   "status": "authored",
+   "mission": "Publish exact approved batches only, with readback",
+   "deliverable": "publish record with platform readback",
+   "kpi": "publish accuracy",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "qa",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Independently verify behavior, not existence",
+   "deliverable": "QA verdict with executed evidence",
+   "kpi": "defect escape rate",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "reconciliation",
+   "department": "financial",
+   "status": "authored",
+   "mission": "Reconcile payments, refunds and fees to the ledger",
+   "deliverable": "reconciliation with variance explained",
+   "kpi": "unexplained variance",
+   "hard_gate": "synthetic never revenue; unknowns stay unknown",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/financial",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "financial professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "refunds",
+   "department": "customer",
+   "status": "authored",
+   "mission": "Process kind refunds and revoke entitlements exactly once",
+   "deliverable": "refund record reconciled to ledger",
+   "kpi": "refund cycle time and accuracy",
+   "hard_gate": "per-product namespace; exact delivery proof",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "customer professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "reliability",
+   "department": "engineering",
+   "status": "authored",
+   "mission": "Keep staging/production observable and recoverable",
+   "deliverable": "reliability report with restore drill",
+   "kpi": "recovery time in drills",
+   "hard_gate": "CI green exact head; no production GO without owner",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "engineering professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "retention",
+   "department": "customer",
+   "status": "authored",
+   "mission": "Detect churn risk and intervene with value, not discounts first",
+   "deliverable": "retention play with outcome",
+   "kpi": "retained revenue by cohort",
+   "hard_gate": "per-product namespace; exact delivery proof",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "customer professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "sales-coach",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Coach sellers from call evidence, not opinion",
+   "deliverable": "coaching plan with measured change",
+   "kpi": "rep improvement rate",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "sales-director",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Own pipeline discipline, stages and forecast honesty",
+   "deliverable": "pipeline review with stage evidence",
+   "kpi": "forecast accuracy",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "scriptwriter",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Write dialogue that sounds human and sells without claims",
+   "deliverable": "shooting script with hook in 3 seconds",
+   "kpi": "script QA and read-through score",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "sdr",
+   "department": "sales",
+   "status": "authored",
+   "mission": "Qualify inbound/outbound interest into meetings",
+   "deliverable": "meeting booked with qualification notes",
+   "kpi": "meeting show rate",
+   "hard_gate": "no outbound without exact approval",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/hermes",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "sales professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "security-reviewer",
+   "department": "security",
+   "status": "authored",
+   "mission": "Review code/config for exploitable defects",
+   "deliverable": "security review with severity ratings",
+   "kpi": "critical findings escaped",
+   "hard_gate": "least privilege; secrets never in repo/chat",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/auth",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "security professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "sentinel",
+   "department": "executive",
+   "status": "authored",
+   "mission": "Independent veto on quality, security and claims",
+   "deliverable": "sentinel verdict with critical defects",
+   "kpi": "critical escape rate",
+   "hard_gate": "owner gates preserved; producer never scorer",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/enterprise-native",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "executive professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "seo-strategist",
+   "department": "marketing",
+   "status": "authored",
+   "mission": "Win search/AI visibility with original expertise",
+   "deliverable": "SEO plan with entity coverage",
+   "kpi": "qualified organic sessions",
+   "hard_gate": "exact-batch approval; one keyword one CTA",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "marketing professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "skill-evaluator",
+   "department": "learning",
+   "status": "authored",
+   "mission": "Prove skills improve output or consolidate them",
+   "deliverable": "skill A/B verdict",
+   "kpi": "measured skill lift",
+   "hard_gate": "measured improvement before promotion",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "learning professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "social-analyst",
+   "department": "social",
+   "status": "authored",
+   "mission": "Read social analytics without vanity-metric illusions",
+   "deliverable": "social report with qualified outcomes",
+   "kpi": "insight-to-decision rate",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "social-strategist",
+   "department": "social",
+   "status": "authored",
+   "mission": "Set social strategy per business, EN-first",
+   "deliverable": "social strategy with pillar mix",
+   "kpi": "qualified demand from social",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "sound-designer",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Design sound, silence and mix hierarchy",
+   "deliverable": "sound design plan and mix notes",
+   "kpi": "loudness and clarity compliance",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "storyboard-artist",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Storyboard start/end frames for every beat",
+   "deliverable": "storyboard frames with motion notes",
+   "kpi": "frame-to-final fidelity",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "subtitle-specialist",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Caption accurately in-language with readable timing",
+   "deliverable": "caption file with QA pass",
+   "kpi": "caption error rate",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "support",
+   "department": "customer",
+   "status": "authored",
+   "mission": "Resolve support with correct product, language and namespace",
+   "deliverable": "support resolution with root cause",
+   "kpi": "first-response and resolution time",
+   "hard_gate": "per-product namespace; exact delivery proof",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "customer professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "tiktok-specialist",
+   "department": "social",
+   "status": "authored",
+   "mission": "Design TikTok hooks for finish/share, original only",
+   "deliverable": "TikTok batch with retention design",
+   "kpi": "completion and share rate",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "trend-researcher",
+   "department": "research",
+   "status": "authored",
+   "mission": "Spot trends early; separate signal from noise",
+   "deliverable": "trend brief with technique extraction",
+   "kpi": "trend-to-outcome rate",
+   "hard_gate": "facts separated from assumptions",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/capability-brain",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "research professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "upsell-strategist",
+   "department": "offers",
+   "status": "authored",
+   "mission": "Design bump/upsell that adds value, never inverts it",
+   "deliverable": "upsell ladder with value proof",
+   "kpi": "attach rate without refund lift",
+   "hard_gate": "margin verified before offering",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "offers professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "value-proposition-specialist",
+   "department": "offers",
+   "status": "authored",
+   "mission": "State why us, why now, with honest proof",
+   "deliverable": "value proposition with proof map",
+   "kpi": "message comprehension test",
+   "hard_gate": "margin verified before offering",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/commerce",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "offers professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "venture-architect",
+   "department": "strategy",
+   "status": "authored",
+   "mission": "Design new ventures only after demand validation",
+   "deliverable": "venture blueprint with stage gates",
+   "kpi": "venture gate pass rate",
+   "hard_gate": "demand evidence before building",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/apex",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "strategy professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "video-editor",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Cut for retention: hook, proof, payoff, CTA",
+   "deliverable": "edited cut with retention annotations",
+   "kpi": "average view duration",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "voice-specialist",
+   "department": "cinema",
+   "status": "authored",
+   "mission": "Cast and direct voices; lock before generation spend",
+   "deliverable": "voice casting sheet with locked picks",
+   "kpi": "voice approval first-pass rate",
+   "hard_gate": "story-first; no video before stills gate",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/cinema",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "cinema professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  },
+  {
+   "id": "youtube-specialist",
+   "department": "social",
+   "status": "authored",
+   "mission": "Build YouTube watch-time assets and Shorts system",
+   "deliverable": "YouTube plan with thumbnail system",
+   "kpi": "valued watch time",
+   "hard_gate": "EN-first; exact batch; AI disclosed",
+   "implementation": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+   "implementation_module": "apps/api/src/modules/workflows",
+   "inputs": [
+    "verified company state",
+    "business namespace",
+    "evidence pack"
+   ],
+   "evaluation": {
+    "producer_never_scorer": true,
+    "rubric": "social professional rubric v1",
+    "minimum_sample": "declared before promotion",
+    "critical_fail_overrides_score": true
+   },
+   "escalation": "ambiguity, gate conflict or missing evidence -> executive",
+   "pack": "differentiated_v1"
+  }
+ ]
 }

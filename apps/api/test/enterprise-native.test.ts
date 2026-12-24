@@ -210,3 +210,85 @@ if (pgUrl) {
     it("skipped honestly", () => { expect(true).toBe(true); });
   });
 }
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { existsSync } from "node:fs";
+const registryPath = [join(process.cwd(), "intelligence/agents/registry.yaml"), join(process.cwd(), "../../intelligence/agents/registry.yaml"), join(process.cwd(), "../intelligence/agents/registry.yaml")].find((c) => existsSync(c)) as string;
+import {
+  checkBusiness, evaluatePack, routeObjective, structureDashboard,
+  validateAgentRegistry, type AgentPack,
+} from "../src/modules/enterprise-native/structure-registry.js";
+
+describe("perfect structure registry (phase 2)", () => {
+  const registry = JSON.parse(
+    readFileSync(registryPath, "utf8"),
+  ) as { agents: AgentPack[] };
+
+  it("123 differentiated agent packs, no placeholders or templating", () => {
+    const v = validateAgentRegistry(registry.agents);
+    expect(v.errors).toEqual([]);
+    expect(v.agents).toBe(123);
+    expect(v.departments).toBe(20);
+    expect(v.uniqueMissions).toBe(123);
+    expect(v.uniqueDeliverables).toBe(123);
+  });
+
+  it("dashboard computed from records, commercial proof stays 0", () => {
+    const d = structureDashboard(registry.agents);
+    expect(d.valid).toBe(true);
+    expect(d.commerciallyProven).toBe(0);
+    expect(Object.values(d.byDepartment).reduce((a, b) => a + b, 0)).toBe(123);
+  });
+
+  it("business isolation fails closed: walled, paused, unknown", () => {
+    expect(checkBusiness("LEX").allowed).toBe(false);
+    expect(checkBusiness("personal").allowed).toBe(false);
+    expect(checkBusiness("petwise").allowed).toBe(false);
+    expect(checkBusiness("unknown-biz").allowed).toBe(false);
+    expect(checkBusiness("trinity-to-start").allowed).toBe(true);
+  });
+
+  it("smallest effective workflow; ambiguity and walled escalate", () => {
+    const booking = routeObjective("fix booking link bug in api", "trinity-studio");
+    expect(booking.departments).toContain("engineering");
+    expect(booking.departments.length).toBeLessThan(6);
+    const venture = routeObjective("launch new business venture", "trinity-studio");
+    expect(venture.departments.length).toBe(20);
+    expect(routeObjective("do stuff", "trinity-studio").escalate).toBe(true);
+    expect(routeObjective("fix bug", "LEX").escalate).toBe(true);
+  });
+
+  it("producer cannot score own pack; critical overrides score", () => {
+    const pack = registry.agents[0] as AgentPack;
+    expect(evaluatePack(pack, pack.id).verdict).toBe("reject");
+    expect(evaluatePack(pack, "sentinel").verdict).toBe("pass");
+  });
+});
+
+import { BUSINESSES, DEPARTMENTS, OWNERSHIP, promotePhase, validateCrossRegistry } from "../src/modules/enterprise-native/structure-registry.js";
+
+describe("cross-registry organization (phase 3)", () => {
+  const registry = JSON.parse(
+    readFileSync(registryPath, "utf8"),
+  ) as { agents: AgentPack[] };
+
+  it("20 department contracts, 11 businesses, ownership map all cross-valid", () => {
+    const v = validateCrossRegistry(registry.agents);
+    expect(v.errors).toEqual([]);
+    expect(v.departments).toBe(20);
+    expect(v.businesses).toBe(11);
+    expect(v.agentsCovered).toBe(123);
+    expect(Object.keys(OWNERSHIP).length).toBe(10);
+    for (const d of DEPARTMENTS) expect(d.accountable).not.toBe(d.oversight);
+    expect(BUSINESSES.filter((b) => b.status === "walled").length).toBe(3);
+  });
+
+  it("phase promotion is one rung, evidence-bound, never self-approved", () => {
+    expect(promotePhase("authored", "tested", "CI run evidence 123", "sentinel", "nexus").ok).toBe(false);
+    expect(promotePhase("authored", "connected", "", "sentinel", "nexus").ok).toBe(false);
+    expect(promotePhase("authored", "connected", "staging smoke evidence", "nexus", "nexus").ok).toBe(false);
+    expect(promotePhase("verified", "commercially_proven", "dashboard looks good", "sentinel", "nexus").ok).toBe(false);
+    expect(promotePhase("authored", "connected", "staging smoke evidence", "sentinel", "nexus").ok).toBe(true);
+  });
+});
