@@ -1,0 +1,272 @@
+{
+ "generated": "2026-12-24",
+ "repo": "sitaoslive/TRIAPP",
+ "main_after_pr94": "06aac090d65dd388aa55a9e2f3ceb1318b36860e",
+ "dec24_reports": [
+  {
+   "name": "AUTHORIZED_REPO_INTEGRATION_20261224.md",
+   "sha256": "51f266dc85d012687330a0a119984b8fe3bbd40d02baf802412c473ab54047ee",
+   "bytes": 4533,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "COMMERCIAL_ACTIVATION_FREEZE_20261224.md",
+   "sha256": "8c16089df7c36273551ce3b2146b397345f61d6092eb217b9c65c3a10a6de5c7",
+   "bytes": 5397,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "COMMERCIAL_ACTIVATION_PRODUCTION_CERT_20261224.md",
+   "sha256": "ebc3345db52642479a015bbd31dc0990e762cdf923d2537dfd16cd201df0b25d",
+   "bytes": 6115,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "DIGITAL_PRODUCTS_JOURNEY_20261224.md",
+   "sha256": "6ea41a774fb783ada3b40d3dbb14447cf6dcf40031d48cd1c11327a8aca55869",
+   "bytes": 11633,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "DYNAMIC_WORKFLOW_SELECTION_20261224.md",
+   "sha256": "8f295432edce58ee1c67df82193bbcdb14c7286840d63bc07aa1e933b680541a",
+   "bytes": 4229,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "ENTERPRISE_HARDENING_20261224.md",
+   "sha256": "c73681eb220bbc2dd6307bad5bb6cdbb2fa40411be0c883029cd49630c1286e8",
+   "bytes": 4561,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "EXECUTIVE_REALITY_RESET_AUDIT_20261224.md",
+   "sha256": "e3eb465eb49aae602483201e1132292f88795aa40235bf62c116b749f3b0c7dc",
+   "bytes": 6084,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "FLAGSHIP_V3_PRODUCT_20261224.md",
+   "sha256": "2aaacbf2d2909f7ecc53e9ba06fb4c23e4ebc9e39dcdd8f07f4fda6030ca5dbb",
+   "bytes": 3646,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "FULL_ADVANCED_AUDIT_20261224.md",
+   "sha256": "c6f97f3e439a1d30cb52e5abf7f2a7ad1d399099ca3dfadc9c2e77328d457c55",
+   "bytes": 3324,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "FUNNEL_ALIGNMENT_AUDIT_20261224.md",
+   "sha256": "f63a44ec7b64bb5f70f3fb461b4f3b6309876131bd51554d1523634a27fb25d5",
+   "bytes": 9945,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "GITHUB_CONSOLIDATION_20261224.md",
+   "sha256": "4e9b03d2826daa5da0a5a7e1657dcd3d0c4f9edc739923d4ed50626b8a943012",
+   "bytes": 2537,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "IMPLEMENT_REAL_20261224.md",
+   "sha256": "3f30bd95387f9d8b6791d0f7a144d067bde4e3172e5c1803c06388d8631af292",
+   "bytes": 2422,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "INCOME_STREAMS_TOP_GRADE_20261224.md",
+   "sha256": "b52e748a7b4131b6df3ec84ae79d350a8bd83c393511d1cea23887dc55dac838",
+   "bytes": 11269,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "INCOME_STREAMS_WORLDWIDE_20261224.md",
+   "sha256": "10980847f058db0405e2c935d9424e54c5932dacb8080f824ad0f5e90a67958d",
+   "bytes": 14783,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "INTELLIGENCE_100_COMPLETE_20261224.md",
+   "sha256": "9a5820524460e8c5f4912e6b7a8d4b512ea3cf772f0543dfcd1b508d23d1b0a0",
+   "bytes": 6685,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "INTELLIGENCE_CERTIFICATION_20261224.md",
+   "sha256": "7aeb973e469ea11938222665e937c57289fb8356d2436109713c2246fb23860f",
+   "bytes": 8401,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "KNOWLEDGE_RECONSTRUCTION_BATCH1_20261224.md",
+   "sha256": "fd6b56c7c5641683770ac5cbaccd7140531a4af7a362b1a71ef43b280940151c",
+   "bytes": 95941,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "MANAGEMENT_14_CROSS_DEPARTMENT_20261224.md",
+   "sha256": "ab5b5d57d4c8cd3da602b8513596c6e8424df05d4f3b8b2c11f5b35f7963e774",
+   "bytes": 5630,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "MANAGEMENT_RESPONSIBILITIES_20261224.md",
+   "sha256": "cbeeedf366c7a4440a42aafc6af73e2315e41ebe2c2df60d326070387267079f",
+   "bytes": 4169,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "OFFER_EASE_AUTOMATION_20261224.md",
+   "sha256": "b712f54555f5816aa68f726d74e06b8cc5309ca3ab77d7c9458148a8762f4a39",
+   "bytes": 5258,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "ONBOARDING_SEPARATION_20261224.md",
+   "sha256": "589ed7d2b21ea2db94be777ec5bb4caef9be7ee6f3f8f054a23e2a93af2f9d79",
+   "bytes": 13380,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "P0_PRODUCT_RECOVERY_20261224.md",
+   "sha256": "c353ca1009417ade2eb8908fac7147d43c5ca04c9d440b8cb1bd7365cac0abb0",
+   "bytes": 5153,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "PHASE2_VERIFIED_COMMERCIAL_OPERATIONS_20261224.md",
+   "sha256": "eee7062e20b6620b5bb2b9ac5c36695874c7415f317f7a63853317ba890ebc35",
+   "bytes": 5762,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "PHASE3_MISSION1_2_EVIDENCE_20261224.md",
+   "sha256": "4c29abdef208ea425018f6a016e881cb2c03225c3dd7ac7994914306d93720f3",
+   "bytes": 3511,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "SELLING_DEPT_TO_100_20261224.md",
+   "sha256": "489f89e4a8d177c8b534a4628f6a43276544ff632b72970b8686232d17c77b8c",
+   "bytes": 5345,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "SPECIALIST_IMPLEMENT_EVERYTHING_20261224.md",
+   "sha256": "058e8649c9fd073d7965312197ed3d2e663e7f1248af1478f528593d74487dba",
+   "bytes": 4905,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "SPECIALIST_INTELLIGENCE_CERT_20261224.md",
+   "sha256": "ce585fd7c09aca9c7793894cc7903b40f132c033daf9ac2a0eb7336615dab2b6",
+   "bytes": 13593,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "STAGE3_CORRECTION_IMPLEMENTED_20261224.md",
+   "sha256": "f4b34fb18c423203ac9d906bf09ebbffcb5460a245eaf311b70e547b3f1efa32",
+   "bytes": 2550,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "STAGE4_INTEGRATION_EXECUTED_20261224.md",
+   "sha256": "584e604c2721caaed2634284976c823e41711450d7e34c553ae5c6da8c97242a",
+   "bytes": 6367,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "STAGE4_NATIVE_INTEGRATION_20261224.md",
+   "sha256": "58255852bde359d275bce3c7d12f87b5b05715e1691bc9e79c19b19af69924f2",
+   "bytes": 3032,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "TOP_MONETIZATION_CHALLENGE_20261224.md",
+   "sha256": "622f852ea4e77d15a33fd4c4dd3d91022a88cb0327120505a4f6e7b7270e6f36",
+   "bytes": 4324,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "TOTAL_HISTORICAL_AUDIT_STAGE1_20261224.md",
+   "sha256": "36fc0c477783f5489e9bcf384a1842a46fa1630bc6003384ffc4db09ad32c719",
+   "bytes": 14900,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "TOTAL_HISTORICAL_STAGE2_20261224.md",
+   "sha256": "d99d129c88c1c47f3e72a6af970eee8ed431afbfef8122653726625abdd90764",
+   "bytes": 8785,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "TOTAL_HISTORICAL_STAGE3_20261224.md",
+   "sha256": "28b76858bfc01ddf0e6fc9ae973074af9d9d4b4a385e11507fccb6aa00b021d4",
+   "bytes": 3423,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "TRIAPP_CLEANUP_INVENTORY_20261224.md",
+   "sha256": "1675a4960cd37f3cec114217fc9286d1193285fe0cf8e6998d30007b71f0d375",
+   "bytes": 5297,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  },
+  {
+   "name": "ULTIMATE_ENTERPRISE_LOOP_20261224.md",
+   "sha256": "ab157502304e4be27da3a522b05701c1d583144513234ead978ece8098628f32",
+   "bytes": 5481,
+   "pushed_content": false,
+   "reason": "report content may contain confidential business strategy; hash manifest only for public repo"
+  }
+ ],
+ "reference_code": [
+  "reference/enterprise-core/*.py",
+  "reference/authorized-integration/src/enterprise.ts",
+  "reference/authorized-integration/test/enterprise.test.ts"
+ ],
+ "excluded": [
+  "state JSON",
+  "evidence logs",
+  "pycache",
+  "custom skills none-stated license (134)",
+  "confidential/personal/independent-business/customer/credential assets",
+  "implementation report contents (hash only)"
+ ]
+}
