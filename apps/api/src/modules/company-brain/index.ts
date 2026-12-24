@@ -26,3 +26,4 @@ export * from './learning/outcome-recorder.js';
 export * from './learning/lesson-extractor.js';
 export * from './learning/contradiction-detector.js';
 export * from './learning/knowledge-promotion.js';
+export * from './failure-recovery.js';
