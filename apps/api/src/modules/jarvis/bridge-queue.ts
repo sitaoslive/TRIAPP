@@ -68,7 +68,7 @@ export function bridgeStatus() {
 }
 
 export function enqueueBridgeMessage(input: {
-  workspaceId: string; text: string; idempotencyKey?: string;
+  workspaceId: string; text: string; idempotencyKey?: string | undefined;
 }): { message: BridgeMessage; deduplicated: boolean } {
   prune();
   const text = input.text.trim();
@@ -133,7 +133,7 @@ export function claimBridgeMessage(id: string): BridgeMessage {
 }
 
 export function writeBackBridgeResult(input: {
-  id: string; result: string; evidence?: string; failed?: boolean;
+  id: string; result: string; evidence?: string | undefined; failed?: boolean | undefined;
 }): BridgeMessage {
   prune();
   const m = store.get(input.id);
