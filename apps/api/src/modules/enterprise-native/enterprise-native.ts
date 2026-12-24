@@ -237,7 +237,7 @@ export class EnterpriseNativeService {
   public async ensureMissionForRequirement(requirementId: string): Promise<Row | null> {
     await this.ensureSchema();
     const { rows } = await this.db.query(
-      `SELECT * FROM enterprise_requirements WHERE id = $1`, [requirementId]);
+      `SELECT id, parent_id, business, type, title, source, status, dependencies, evidence, superseded_by, version, updated_at FROM enterprise_requirements WHERE id = $1`, [requirementId]);
     const req = rows[0] as Row | undefined;
     if (!req) throw new EnterpriseGateError("unknown requirement", 404);
     if (["independently_verified", "commercially_proven", "superseded"].includes(String(req.status))) {
@@ -269,7 +269,7 @@ export class EnterpriseNativeService {
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const old = await tx.query(
-        `SELECT * FROM enterprise_missions WHERE idempotency_key = $1`, [input.idempotencyKey]);
+        `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE idempotency_key = $1`, [input.idempotencyKey]);
       if (old.rows[0]) return { ...(old.rows[0] as Row), duplicate: true };
       const id = randomUUID();
       const now = nowSec();
@@ -282,7 +282,7 @@ export class EnterpriseNativeService {
          input.priority ?? 50, input.budgetCents ?? 0, input.maxAttempts ?? 3, now, now],
       );
       const created = await tx.query(
-        `SELECT * FROM enterprise_missions WHERE idempotency_key = $1`, [input.idempotencyKey]);
+        `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE idempotency_key = $1`, [input.idempotencyKey]);
       const row = created.rows[0] as Row;
       if (String(row.id) === id) await this.event(tx, id, input.business, "created", input.title);
       return { ...row, duplicate: String(row.id) !== id };
@@ -302,7 +302,7 @@ export class EnterpriseNativeService {
                         OR (status = 'running' AND lease_expires_at < $3)
                      ORDER BY priority DESC, created_at ASC
                      FOR UPDATE SKIP LOCKED LIMIT 1)
-         RETURNING *`,
+         RETURNING id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at`,
         [worker, now + leaseSeconds, now],
       );
       const row = rows[0] as Row | undefined;
@@ -313,7 +313,7 @@ export class EnterpriseNativeService {
     }
     return this.db.withTransaction(async (tx) => {
       const { rows } = await tx.query(
-        `SELECT * FROM enterprise_missions
+        `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions
          WHERE status = 'queued' OR (status = 'running' AND lease_expires_at < $1)
          ORDER BY priority DESC, created_at ASC LIMIT 1`, [now]);
       const row = rows[0] as Row | undefined;
@@ -327,7 +327,7 @@ export class EnterpriseNativeService {
       await this.event(tx, String(row.id), String(row.business), "claimed",
                        `${worker} fence=${fence}`);
       const after = await tx.query(
-        `SELECT * FROM enterprise_missions WHERE id = $1`, [String(row.id)]);
+        `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE id = $1`, [String(row.id)]);
       return after.rows[0] as Row;
     });
   }
@@ -335,7 +335,7 @@ export class EnterpriseNativeService {
   private async leased(tx: QueryExecutor, missionId: string, worker: string,
                        fence: number): Promise<Row> {
     const { rows } = await tx.query(
-      `SELECT * FROM enterprise_missions WHERE id = $1`, [missionId]);
+      `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE id = $1`, [missionId]);
     const row = rows[0] as Row | undefined;
     if (!row) throw new EnterpriseGateError("unknown mission", 404);
     if (String(row.status) !== "running" || String(row.worker) !== worker
@@ -422,7 +422,7 @@ export class EnterpriseNativeService {
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const { rows } = await tx.query(
-        `SELECT * FROM enterprise_missions WHERE id = $1`, [missionId]);
+        `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE id = $1`, [missionId]);
       const row = rows[0] as Row | undefined;
       if (!row) throw new EnterpriseGateError("unknown mission", 404);
       await tx.query(
@@ -437,7 +437,7 @@ export class EnterpriseNativeService {
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const { rows } = await tx.query(
-        `SELECT * FROM enterprise_missions WHERE id = $1`, [missionId]);
+        `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE id = $1`, [missionId]);
       const row = rows[0] as Row | undefined;
       if (!row || !["cancelled", "dead_letter", "failed"].includes(String(row.status))) {
         throw new EnterpriseGateError("mission not resumable", 409);
@@ -453,7 +453,7 @@ export class EnterpriseNativeService {
   public async mission(missionId: string): Promise<Row | null> {
     await this.ensureSchema();
     const { rows } = await this.db.query(
-      `SELECT * FROM enterprise_missions WHERE id = $1`, [missionId]);
+      `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE id = $1`, [missionId]);
     return (rows[0] as Row | undefined) ?? null;
   }
 
@@ -476,7 +476,7 @@ export class EnterpriseNativeService {
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const { rows } = await tx.query(
-        `SELECT * FROM enterprise_approvals WHERE id = $1`, [id]);
+        `SELECT id, business, action_hash, nonce, expires_at, consumed_at, created_at FROM enterprise_approvals WHERE id = $1`, [id]);
       const row = rows[0] as Row | undefined;
       if (!row) throw new EnterpriseGateError("unknown approval", 404);
       if (row.consumed_at !== null && row.consumed_at !== undefined) {
@@ -518,7 +518,7 @@ export class EnterpriseNativeService {
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const old = await tx.query(
-        `SELECT * FROM enterprise_outbox WHERE idempotency_key = $1`, [idempotencyKey]);
+        `SELECT id, idempotency_key, business, effect, status, result, created_at FROM enterprise_outbox WHERE idempotency_key = $1`, [idempotencyKey]);
       if (old.rows[0]) return { ...(old.rows[0] as Row), duplicate: true };
       const id = randomUUID();
       await tx.query(
@@ -528,7 +528,7 @@ export class EnterpriseNativeService {
         [id, idempotencyKey, business, canon(effect), nowSec()],
       );
       const created = await tx.query(
-        `SELECT * FROM enterprise_outbox WHERE idempotency_key = $1`, [idempotencyKey]);
+        `SELECT id, idempotency_key, business, effect, status, result, created_at FROM enterprise_outbox WHERE idempotency_key = $1`, [idempotencyKey]);
       const row = created.rows[0] as Row;
       return { ...row, duplicate: String(row.id) !== id };
     });
@@ -588,7 +588,7 @@ export class EnterpriseNativeService {
   public async recall(topic: string): Promise<Row[]> {
     await this.ensureSchema();
     const { rows } = await this.db.query(
-      `SELECT * FROM enterprise_learning WHERE topic LIKE $1`, [`%${topic}%`]);
+      `SELECT id, topic, failure, correction, regression, ts FROM enterprise_learning WHERE topic LIKE $1`, [`%${topic}%`]);
     return rows as Row[];
   }
 
@@ -643,7 +643,7 @@ export class EnterpriseNativeService {
         return this.ensureMissionForRequirement(String(params.requirement_id ?? ""));
       case "evidence": {
         const { rows } = await this.db.query(
-          `SELECT * FROM enterprise_mission_events WHERE mission_id = $1 ORDER BY ts ASC`,
+          `SELECT id, mission_id, business, kind, detail, cost_cents, ts FROM enterprise_mission_events WHERE mission_id = $1 ORDER BY ts ASC`,
           [String(params.mission_id ?? "")]);
         return rows;
       }
@@ -658,7 +658,7 @@ export class EnterpriseNativeService {
       }
       case "jarvis.activity": {
         const { rows } = await this.db.query(
-          `SELECT * FROM enterprise_mission_events ORDER BY ts DESC LIMIT 50`);
+          `SELECT id, mission_id, business, kind, detail, cost_cents, ts FROM enterprise_mission_events ORDER BY ts DESC LIMIT 50`);
         return rows;
       }
       case "jarvis.approvals": {

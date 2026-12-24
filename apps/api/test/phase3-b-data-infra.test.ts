@@ -268,7 +268,7 @@ describe("D-010/D-011 drill + rollback guards", () => {
     expect(revenueQuant?.primary).toBe("expand");
     expect(revenueQuant?.annotated).toBe(true);
     const latest = plan[plan.length - 1]!;
-    expect(latest.file).toContain("nexus_durable_fabric_checkout");
+    expect(latest.file).toContain("enterprise_native");
     expect(latest.primary).toBe("expand");
     expect(latest.annotated).toBe(true);
     const guard = execFileSync("node", ["scripts/migration-guard.mjs"], {

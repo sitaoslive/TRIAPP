@@ -1,3 +1,5 @@
+-- expand-contract: expand
+-- rollback: keep new enterprise_* tables when rolling back application code; removing them requires a later reviewed migration.
 -- Stage 4 native enterprise integration (RC 80dd670 ported into TRIAPP).
 -- Additive enterprise_-prefixed tables only; no existing table is altered.
 -- Apply to staging after review; production remains NO-GO until
@@ -53,7 +55,4 @@ CREATE TABLE IF NOT EXISTS enterprise_learning (
   id TEXT PRIMARY KEY, topic TEXT, failure TEXT, correction TEXT,
   regression TEXT, ts DOUBLE PRECISION);
 COMMIT;
--- Rollback:
--- DROP TABLE enterprise_learning, enterprise_ledger, enterprise_outbox,
---   enterprise_inbox, enterprise_approvals, enterprise_mission_events,
---   enterprise_missions, enterprise_requirements, enterprise_principals;
+-- Rollback: redeploy previous app version; enterprise_* tables are ignored by old code.
