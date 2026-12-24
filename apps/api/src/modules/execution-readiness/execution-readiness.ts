@@ -91,11 +91,11 @@ export function assessReadiness(gaps: CapabilityGap[], nowMs: number): Readiness
   const closedSet = new Set(closed);
   const open = gaps.filter((g) => !closedSet.has(g.id));
   const openBySeverity: Record<Severity, string[]> = { P0: [], P1: [], P2: [], P3: [] };
-  for (const g of open) openBySeverity[g.severity].push(g.id);
+  for (const g of open) (openBySeverity[g.severity] ?? []).push(g.id);
   const sevRank: Record<Severity, number> = { P0: 0, P1: 1, P2: 2, P3: 3 };
   const nextQueue = open
     .filter((g) => g.dependsOn.every((d) => closedSet.has(d)))
-    .sort((a, b) => sevRank[a.severity] - sevRank[b.severity] || a.id.localeCompare(b.id))
+    .sort((a, b) => (sevRank[a.severity] ?? 9) - (sevRank[b.severity] ?? 9) || a.id.localeCompare(b.id))
     .map((g) => ({ id: g.id, severity: g.severity, ...(g.ownerGate ? { ownerGate: g.ownerGate } : {}), departments: g.departments }));
   return {
     closed,
