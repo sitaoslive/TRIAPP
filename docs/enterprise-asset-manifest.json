@@ -1,0 +1,1223 @@
+{
+ "generated": "2026-12-24",
+ "repo": "sitaoslive/TRIAPP",
+ "repo_visibility": "public (per owner decision, re-verify before confidential push)",
+ "main_sha": "80d0188793aa5b02c31176359e0388eda324520c",
+ "remote_plugin_skills": [
+  "agent-intelligence",
+  "commercial-lifecycle",
+  "creative-distribution",
+  "data-security",
+  "engineering",
+  "gohighlevel",
+  "integration-wiring",
+  "master-audit",
+  "mobile-office",
+  "model-optimizer",
+  "resume",
+  "sandbox-certify",
+  "workflow-recovery"
+ ],
+ "custom_skills_local": [
+  {
+   "name": "2d-character-rig-animation",
+   "files": 1,
+   "sha256": "d92fc57f6a5e24e5de6f6efa2df932afe74b218ff368a46ec55b78ede435be1a",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ab-testing",
+   "files": 3,
+   "sha256": "e4af7bd70fe3dd43532c9d62a616c37def3824e19fa036336fe4b290883e97b0",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ad-creative",
+   "files": 12,
+   "sha256": "2e9a66d1168578e609fec3e73f30ad33245585ed8b23b4cd1d9ff61cef1c2901",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ads",
+   "files": 17,
+   "sha256": "dd133c4c0206c9c8440c34f3e14ca88e876c570809265f652d36a7c958300c38",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "agent-architecture-patterns",
+   "files": 1,
+   "sha256": "92c8d6897239b0209d8fda2a400d18a271f02e1c0b1dfb1cd6a3a1d5cead1fe0",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "agent-evaluation-harness",
+   "files": 1,
+   "sha256": "14d78611f4f1b3967126654ba36604b937d7070449f8e4f505900d8d0956a547",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "agent-memory-patterns",
+   "files": 1,
+   "sha256": "c9d459b0940603a538bff6cc94d4e3efeeadbe03b8e416a387994a7cab2829cb",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "agent-persona",
+   "files": 14,
+   "sha256": "b2f39a4b652517cfb721f6e9932cbe92b024065223b32571565740cbd11bf8d0",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "agent-task-coordinator",
+   "files": 1,
+   "sha256": "d4cef1c04292f6d7db8efb57f2c2e7a65d5efd359beb5e3d6b2e2774160579bf",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "analytics",
+   "files": 4,
+   "sha256": "75bc6e1e5f41686d24ef090ee02c0d3f31136b1e817972397d5815f4675b2f2b",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "anti-fictional-frame",
+   "files": 1,
+   "sha256": "136292362c13998cc8862a484e692d8283149d8e82f36f817b3fe8c92d2fdd34",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "aso",
+   "files": 6,
+   "sha256": "fc31a3dc91f2fd18c18dc40b787d26ff17ca26cbfba69c85bd02d1359a779236",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "attribution",
+   "files": 5,
+   "sha256": "d7bfd35e974478008f2938a8230c9cf30c312561c1391d853179a2e8fe7af542",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "audio-mixing-mastering",
+   "files": 1,
+   "sha256": "19654e9eeb8166d2abe3d7450d1f4ffe9478ce9b27b5bdc11ccd4909db57a838",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "audiobook-production",
+   "files": 1,
+   "sha256": "2e8c2f78c29ab1918516d78a8388fea5e911411bf63d92ae6c9690cb844d2218",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "baoyu-infographic",
+   "files": 46,
+   "sha256": "b90b2faab8016aeb04545686230ed19a8f7c511af9d9fba3cc2cff71a12af990",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "candid-photography-direction",
+   "files": 5,
+   "sha256": "a2800f12fbe0f72c4c1de1a2a3f76df09dce5a90f625d8cdcbfb29a493cbb7ec",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "character-design-continuity",
+   "files": 1,
+   "sha256": "45d0ca9d692f492b08cff3c49fe0c5b0141d0c9f380eb0e2a6a9636ae8bb0cbb",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "churn-prevention",
+   "files": 3,
+   "sha256": "63180c2deff6b969deffcc4b78d69a32e5bcbec807a850229f4059678e373396",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "cinematic-shot-direction",
+   "files": 1,
+   "sha256": "b30003fa245e4440a773f043f0d85c225e372ec89c0bbc43f903eef7f2bab2b4",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "cionejr",
+   "files": 9,
+   "sha256": "74ac5fc36dfc2f7f242e4a11f4f21d5d9a155f3f55adfe960cc789b6073777ae",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "claude_chatgpt_connection_path",
+   "files": 1,
+   "sha256": "d2c5a91432111591562076b863ad7b3e89f7ecfe460540e39d8cc3c22fc20b2e",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "client_acquisition_intelligence",
+   "files": 2,
+   "sha256": "bc5a3f1aea4066e69a4079daf89c5f58895ab130e8d7b6dba0d27a9c7ffaf5d1",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "co-marketing",
+   "files": 2,
+   "sha256": "681926fc0605038b1d8215c600a6eb2ba40b861cd452af815e9eed7a93535054",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "cold-email",
+   "files": 11,
+   "sha256": "c7df30298660e848e510248102cb0ad6e602eacd0ee907f47936ffc31269cf75",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "community-building",
+   "files": 1,
+   "sha256": "8a6d92bf733db442a4201b4a860b7ded9f9c648abab74d30fe616b7792e32643",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "community-marketing",
+   "files": 2,
+   "sha256": "7ede175efcffee18ff088d9cb00cc2eac8daa00f2ff1c6ae40b70f24e1aa0b6e",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "competitor-profiling",
+   "files": 3,
+   "sha256": "cb48d3b3736190b75c9b762774415d053bce47842c17b674772dbef5b9e34292",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "competitors",
+   "files": 3,
+   "sha256": "0554047e62cb5b08d0b8bc22751b594739b299316fba46201623bcb4db6dda6c",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "connection_operator_delegation",
+   "files": 2,
+   "sha256": "27de8961477dc29fd23de0ef095ee5b9064272f396ecddba707de6a2c40b1bc6",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "consent_first_selling_automation",
+   "files": 2,
+   "sha256": "1f7b8e4bc455531d10349070498e22c817976d03b70b17d521bc8f9442c32550",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "content-recycling",
+   "files": 5,
+   "sha256": "fa22518fe8d1cb48e61d5217b54b10b2085c8105c75a11b3cfaa4dd61dd848b4",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "content-strategy",
+   "files": 3,
+   "sha256": "a361d1a0f5525bf0fe79dae2eea0820961f23234c23114e8649bddc0f88fd87c",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "conversion-tracking",
+   "files": 12,
+   "sha256": "7cc0184835833c1cbbc4ef4f4738d74d23b374fb17831b1f9a6147db4e29dd89",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "copy-editing",
+   "files": 4,
+   "sha256": "e25114d7e19324e1c17f951b73caf4efbb3bb0335bc69f557f88c09fbd7dae22",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "copywriting",
+   "files": 4,
+   "sha256": "bad00676d6d3beeaa8fefcc65c3a2f669633bed0bea170fa18de261d689101e2",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "creator-monetization",
+   "files": 5,
+   "sha256": "7c99641d59090a7126f15191c9fe2f0cd1c630a160a6eb1d5ad7cb28059bec62",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "crisis-and-moderation",
+   "files": 5,
+   "sha256": "c4e3a760f75f248808478b190067375529263c7dc16e0c249a8b75a9411d4985",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "cro_experimentation",
+   "files": 2,
+   "sha256": "a044a01bec12d09459887761aab0643a7e6564bf21e3d96b44a35c1285c44185",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "customer-research",
+   "files": 3,
+   "sha256": "273e78b7c8200c689fc17f4d85e10e7d25e3c04904ed48f7cc261087e641df01",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "emails",
+   "files": 4,
+   "sha256": "27caa8bc638bdc2edf22ae0bfb9ccc7902f990b38d46a8412cac2cd9133ac90f",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "events",
+   "files": 5,
+   "sha256": "cfb53e88b1838036df709fc558ec184ff6dbac1ec06b81fc0f465d1b55f0ca34",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "facebook-groups",
+   "files": 5,
+   "sha256": "12257f02c040ce68530eaba3e1b39b82b7e4d5b618d84d498051ecc0e7fb5305",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "free-tools",
+   "files": 3,
+   "sha256": "7162bdf1575a1b336b40a831233dfd3aaa666dcc82a66c509ba0b2e1d687cd89",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "gauntlet-loop",
+   "files": 13,
+   "sha256": "bd27d25a69cd84b488289b33fe0e69332cbc78176430b3a375e3aa8a35a9c63e",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "governed_automation_lanes",
+   "files": 3,
+   "sha256": "a368767e7d27ba504c8bf3544b62376d34a682e0b2b2c1dbb166f399d8cc55ad",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "guardrails-and-safety",
+   "files": 1,
+   "sha256": "d2e0502288150f49b3c33e4d591d43b0c51040ece6557579191972566879b15d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "highlevel_social_revenue_lane",
+   "files": 2,
+   "sha256": "d2f966f009f4611bb2535d10b0b586fc4ebd0deaf64c49a4e10750805a3472da",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ig-caption",
+   "files": 1,
+   "sha256": "874645b76bdfe3cbc2ee16017376bd9445500cd6ae63b4c6d3a149246485b474",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ig-hook-extractor",
+   "files": 3,
+   "sha256": "745742d88c8b8925c3d842b7c214e947a4067ffe424074d5f1a55585124fe111",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ig-profile",
+   "files": 2,
+   "sha256": "e74801c60524af9ecfd9a04cd82444893c8aa376d13f658e9d3dedda1c89658d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ig-reel",
+   "files": 2,
+   "sha256": "6196bb75c7563f4fc3354e6be61b427dc45af9da107cb71d50959f14507a0d26",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ig-story",
+   "files": 1,
+   "sha256": "42f18adebb862d0144d38eeee036d6dc5b9c5c188de69200b6112765fbc04656",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "ig-viral",
+   "files": 1,
+   "sha256": "1745c948a8704eeabe19d3cb7e96e372f6caef0a1793cdf59cffe559af16f015",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "image",
+   "files": 2,
+   "sha256": "ee160d6ce6dd0595b5e904b1ae968f1f089bb6ec0f050488805f8eea853b619a",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "influencer-marketing",
+   "files": 5,
+   "sha256": "9c34ae4a3fbe965789233f3283fe44145bf2c0877c54f0906d6e6cfbb29d4ca4",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "instagram-seo",
+   "files": 5,
+   "sha256": "7c3c6eb46107e4714ba3a1331a097b14f6ae25e7d20780bc02a14410429222e1",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "karpathy-autoresearch",
+   "files": 1,
+   "sha256": "c8409ec19f47e159d07e5435e89dafec99c2a788298f949ae3948057ce2f69a2",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "launch",
+   "files": 3,
+   "sha256": "8098871aaa304241be9bca1f32b492902a85558e392d28b728f57df8652e7749",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "lead-magnets",
+   "files": 6,
+   "sha256": "afd9228b9c8a55f975cb9a95590adf3b76d812ae8a6fb47b951818906240af2c",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "lighting-direction",
+   "files": 1,
+   "sha256": "fad702277518b55c020fa8973f9978d5c660d57daf320c564882d366394d0349",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "linkedin-employee-advocacy",
+   "files": 4,
+   "sha256": "ddeae91c40e89b71dfd4619eff7c7ff73be616153c553fddcdebe3ae2ccd88b7",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "linkedin-interviewer",
+   "files": 2,
+   "sha256": "f7865b8cef9466f910715ffbdca916f759f1d1675c39b6dc820820eeedef8559",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "livestream-and-realtime",
+   "files": 5,
+   "sha256": "4eda5ea2b941dae43f2b5f508e421125a63d2a39635b896aee517c486b4235a6",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "llm-as-judge",
+   "files": 1,
+   "sha256": "19056ca8b5338a621a2fb97c5da660f13551650e2b692ed531c3c161adae7965",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "longform-script",
+   "files": 2,
+   "sha256": "dfe77587004067d2f307400465c3d5ebf2ea0fb83223d7c74c62b12088a0f085",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "marketing-council",
+   "files": 14,
+   "sha256": "94dabf3998b7155ef94a87da01390004e94f24904c46909ed0357195b339e5d8",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "marketing-ideas",
+   "files": 3,
+   "sha256": "ad425af148285fb11e134b6940c60b1bb9f34a655793c68ec7506bd57c11d759",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "marketing-loops",
+   "files": 14,
+   "sha256": "da5507806e53ca9928eb59b78ad0a202113f59d1b3535e657a48de78d949f691",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "marketing-plan",
+   "files": 21,
+   "sha256": "3e493a7895a92d7301b713cf48fca8a985d442028f397e622b09feb11aca1007",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "marketing-psychology",
+   "files": 1,
+   "sha256": "b6c3963c7764079f7ea6c8004f2aff0bd1ecb8ffadb2473649109dfe072a4d93",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-counterpoint",
+   "files": 2,
+   "sha256": "bf9efe30ac3ddcbbfad1664db738430130c8c529447f3982f34291ddce92658c",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-form",
+   "files": 2,
+   "sha256": "4a60051551ee5d33f54edd0a88b4cc928d9792e127bf5e7bcb68b47ea586b6ff",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-harmony",
+   "files": 2,
+   "sha256": "afa1f77ecf9221c0999c554f5e02ba368aca679de55c25b6dfe279d0cc6e6443",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-melody",
+   "files": 2,
+   "sha256": "feb7d74c7a2c1720145cc0c52dff8dad385f3c65f4369e060f6772563432a163",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-orchestration",
+   "files": 9,
+   "sha256": "252edacb13801e69ca30fbc6a7f63cc4952dc3ea4f67bd860296547f51b3da55",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-progressions",
+   "files": 2,
+   "sha256": "c730920944d6559705d5fdfb150c7a627e4f835b27a2b00a20dd3256ddf2d459",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-rhythm-groove",
+   "files": 1,
+   "sha256": "859be176a7bf866f72a7de635077a5fbffcaeab02473d9b278a6537d9a380322",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-sound-design",
+   "files": 2,
+   "sha256": "27e1a4a4048509028ecff4d4008ae07231c7da3e8e316dfa32efd03d74d8dcc5",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "mc-texture-layering",
+   "files": 2,
+   "sha256": "9fee05c73093e430695083930633c2c7e2dae8d5bdefde036859a6ab19f42f60",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "meme-and-culture",
+   "files": 5,
+   "sha256": "2557bf09ce48d92e90412c5a588aae625797c53b4877268c5d501e547019cf18",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "memory-design",
+   "files": 1,
+   "sha256": "827288ed581ffe6f772704d70eb4bb184c92b77358d7394185374c6025bbc278",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "multi-agent-orchestration",
+   "files": 3,
+   "sha256": "2ab7ba905b5b15c61ae92c285beee014a5c600a624e3e53ebb5fc402a8baea24",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "multi-agent-patterns",
+   "files": 1,
+   "sha256": "06a3b714ca441ef79f280005d35411f85552a74d13437eeaaed1f7590ce38dbb",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "multi-agent-supervisor",
+   "files": 1,
+   "sha256": "d0dfcbd686629888d7c9154bccc57ceaef8e1825ab1311f39a65a265e640acf6",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "music-video-production",
+   "files": 1,
+   "sha256": "e09036d66b68b029187a3f896b86b9b79d383ce4dfabe1e2b1a64c2d2db26af1",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "offer_positioning_copy",
+   "files": 2,
+   "sha256": "9036b8b2a7a6d46ebfbba2ca5208c6b92ba8ae991d9d1e1d9e25c1487a39921c",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "offers",
+   "files": 9,
+   "sha256": "f0654839f751d6d7d84d1f664b4dd7005a346f431e35b19e2ce39b36cc70e4c6",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "onboarding",
+   "files": 4,
+   "sha256": "6681c9e608fb1cd74f030393ca4a2ddf19b2a7b75e75aa65262008ccaf2c82f1",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "parallel-orchestration",
+   "files": 1,
+   "sha256": "cf42fb25cfc97b113402aa2b8d0c3eb6d67b0dc5e954dd71f21202f9b1f3d713",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "particle-system",
+   "files": 2,
+   "sha256": "251c8632f5322944f66c114d90a2fae44606ff4082141632b92acc5866bc2c7e",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "paywalls",
+   "files": 3,
+   "sha256": "51d22c45b3d3a34a20bc05a8ad7654f18e8176408d551967d78f2cc71ae136cb",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "persona",
+   "files": 1,
+   "sha256": "e6bcd926a222e2dd6c82c99b1a85eea64923d13174ee61b5c443e94bc4a52515",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "pinterest-growth",
+   "files": 5,
+   "sha256": "0d05a28dd6c177c09f5ff64d7f71d3e378fc635a5409a3e4e3c8f65f5979704d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "podcast-production",
+   "files": 1,
+   "sha256": "4d1f4e13eefa89e9e968fdc40d55dedd0c196d671ff8d0b825a589330426d70a",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "popups",
+   "files": 1,
+   "sha256": "141d0c29cf2d7de07af5c6697c635bfe9428b9b0b2d3f3480ef42651a75994a3",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "pretext",
+   "files": 2,
+   "sha256": "bfe69cb353f983f34cabe82cdac79a40b69645e402e5b0235952237718386b44",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "pricing",
+   "files": 5,
+   "sha256": "8959c8cb961aaaff798355fe070f87c353d303670e33eaa399fd2fd664584d98",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "product-marketing",
+   "files": 2,
+   "sha256": "cc9a6b15ba76223a960f5e1cbd3139067a7dcfc6dc9d3095c4322caa85243c7c",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "programmatic-seo",
+   "files": 3,
+   "sha256": "a426227d1ac1dd353079a5b5fbee9d6c732a713b44d0550b13dab1f3b52b5c9f",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "prompt-injection-defense",
+   "files": 1,
+   "sha256": "7d7b0ba321f221dbe3c644455586ea898f026a752969fe6a5deb60d120438dce",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "prompt_engineering_quality",
+   "files": 1,
+   "sha256": "c94325a6c06b21f4f7c59d9c4a6a82f10fbee73c1aa1ae1909773b5b8f5ad8e5",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "prospecting",
+   "files": 11,
+   "sha256": "fc9517fe6ce49b61dcc2706ab649445ac2f6f43bd8ba3859420aa2bc1cc4b490",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "public-relations",
+   "files": 10,
+   "sha256": "677da251952d2dd0400e55a351e3f08cd042bec570df96e686fe48298509494c",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "red-team",
+   "files": 2,
+   "sha256": "a57c7454361dd83b2042bb8924c2efdea47db36d02ba2e03184e549d9a59e1a3",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "red-teaming-analysis",
+   "files": 1,
+   "sha256": "f89c7c8f49cb6e10f6efc4c706b3a67e6b0ff4a5da1aed42eb5e6aeb3d4a0c4d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "reddit-marketing",
+   "files": 5,
+   "sha256": "a97d3c262f88d1f60aea37c90350f8cc87e4c18a2e12e41b2bdb8ccdac0a47bb",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "referrals",
+   "files": 8,
+   "sha256": "c31285a2b887348a82ff4f41f8c309bdf0b41a08699e4365d7e1a184dd0a4e31",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "reflection-and-self-critique-loops",
+   "files": 1,
+   "sha256": "c95a9d53f7517a9daf4929acad04b6a40e2a0055c8054a73388ba053b18feb90",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "repository_layer_delivery",
+   "files": 3,
+   "sha256": "939aeec7a115e7cd7a4563ae60852e9c5f45a819629055883fb4152e977df357",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "repurpose-content",
+   "files": 1,
+   "sha256": "6cd8cb3cd1ef97c454a90fb4a27a475813d7026d6922b69d07f17078dd4d14dc",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "reverse-engineer-marketing",
+   "files": 43,
+   "sha256": "aa7353a9157b80f97cb04625334a247cd8394294a19e3d8d1cd49187471f8434",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "revops",
+   "files": 6,
+   "sha256": "99b728911739bdeddb29a9ea6fd39e1fb2f7e2048aae8e645b9646a5ad660ae0",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "roleplay",
+   "files": 6,
+   "sha256": "1d385eb9e63dc74d111ec2ea2ffe034510e9410a800d73e7781c165fd4afc66f",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "sales-enablement",
+   "files": 7,
+   "sha256": "3299ae5e01551d23c8e978f41afbbdbfc5e71d07681b18d69fc7b9cae8f3c9ee",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "sales_qualification_intelligence",
+   "files": 2,
+   "sha256": "c4f9cb2a110c9493b9592e0f7a0cdb0400482888d3770e2582f89dee9440685d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "schema",
+   "files": 2,
+   "sha256": "c617f1819460f986b9ac4b1c6d60b1ebc5035cb5612b1277fd6682013d2a7453",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "self-improving",
+   "files": 1,
+   "sha256": "8e67c671d78fbff7cc436fbdb38f5f0d64e6295267c8da150d4a6f2a30e75f44",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "seo-audit",
+   "files": 8,
+   "sha256": "abdcd52dbc29566770cafcaf4eb3f8b27d5cfd9de882e322cbfe404bd6c86d4b",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "seo-local-business",
+   "files": 1,
+   "sha256": "ceafac39b1740b313cffe840147f8e2372f686c3e4dc3f0bd7769b120149bd8e",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "seo_ai_visibility",
+   "files": 2,
+   "sha256": "e6f7c3e0e2734a283c4607647e6dacdba8953af76be3edbe8c12aff50e4dcd6b",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "shader-glsl",
+   "files": 2,
+   "sha256": "653e0e890ae69c2c1fe83e03d2704ad748d054e326e047a51e9591b8a795566d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "signup",
+   "files": 1,
+   "sha256": "c9884322948b56f09d15a388f9bef567fcb1d1d4d05ad7ffa2e2b654398dd42f",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "site-architecture",
+   "files": 5,
+   "sha256": "cd088244e8bd4dc0d0f8ccfbe9dde96d20eac83fbf0e514be48d35cb2a56b15d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "sketch-concept",
+   "files": 1,
+   "sha256": "b44351dc7d96800fdba6cc4c77bb42259a7b6ded68416c44360a31dca7c0af87",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "skill_forge_evaluator",
+   "files": 2,
+   "sha256": "b00cfe52ed9c8595d8c41b4c999f21549211738b29dab8968e3e91da5d0483d8",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "social-captions",
+   "files": 1,
+   "sha256": "c144ef17d873da04dd891b906fea756407d5f46fb2c861b30355a8da19c13444",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "social-creative-builder",
+   "files": 1,
+   "sha256": "e59968de2e5ef51324925a98c500828ac1f1df652fff6efabfb93a10f99ce615",
+   "license": "Apache-2.0",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "social_publishing_story_first",
+   "files": 3,
+   "sha256": "4cc737da0d79a9e6085a4176c4b1ebf6ec0ff438b71401f82ef8e08185b6fcf9",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "songwriting-and-ai-music",
+   "files": 1,
+   "sha256": "162977df95da01ac8b38bc0b87d8bf183a19deb2e3799ce1465b7c713f78d1e0",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "sound-design-foley",
+   "files": 1,
+   "sha256": "c5d6c8d583447b1317c6a48e186b50f831e71b0adeb9cf59ad881963bec3c655",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "storyboard-previsualization",
+   "files": 1,
+   "sha256": "d69b1d2b596d5f7156b73b305f9dab46d5c6dbfa170a7d9258af6dd963f80d64",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "studio-script",
+   "files": 9,
+   "sha256": "cb4831c264cc934ca7d2c96d04c6e200511ee1f29427d27efc26fc69c27e5f1d",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "threads-growth",
+   "files": 5,
+   "sha256": "08a8ba7164c5cba3093522ca201ea48a95935f5a803b626c26b9fc9d1b2aa23a",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "threejs-animation",
+   "files": 3,
+   "sha256": "cc2cb85cea26bbb188b23b2147914744d7cde89bb44fe0f1c281fcf010370db8",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "thumbnail-design",
+   "files": 5,
+   "sha256": "20b3ad4f8819af662b476a922818dbd1a454593d89734ce4b3a83a1f6e7c85fe",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "tiktok-photo-mode",
+   "files": 5,
+   "sha256": "9da1aa28dc9b1d20df69d53c92728af5915c8275b2e7cc31dd7ad7b90347244b",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "tiktok-script",
+   "files": 1,
+   "sha256": "34bc96fad4a9960d9d4601cd8059d5b98b47df95632f29fa604504793e453bbb",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "triapp_agent_orchestra",
+   "files": 2,
+   "sha256": "e78b9c23bae550e7df99b61c7eee9ed015293a30a3d292a318c1522413a05db9",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "us-business-english",
+   "files": 1,
+   "sha256": "140e3dde0678bb833d56edc69584048986ccd61c0fc4f32a1a723a473fc2db99",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "verified_revenue_loop",
+   "files": 2,
+   "sha256": "d0ae4fbe3c168d305a751e193e735ce9d0dae57d7c66fcec80801bb7d0f3cc8f",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "video",
+   "files": 5,
+   "sha256": "9206b0905562fc09b1219320a5a8f1ab1f815b53e075050683c273874cff3f5a",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "viral-reverse-engineering",
+   "files": 6,
+   "sha256": "424b88942be1ea6318d38571efc2aef593dbb6eb8bd0ad20a80f3218f925a89e",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "webapp_verification",
+   "files": 2,
+   "sha256": "b20d2fe56f31382c47e9f201bfce8eaeb5a016483b06fbc1fc5b1e1214d81b10",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "wow_creative_gate",
+   "files": 2,
+   "sha256": "338381636c077177974dd497fffdd7a0fdb18c4a6e7139124ca51a5b2e69d42a",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  },
+  {
+   "name": "youtube-storytelling",
+   "files": 32,
+   "sha256": "bea714ce5d0b659e10e41c99144157c84f85a5d38067d8430baf0eacdc01d288",
+   "license": "MIT",
+   "status": "local-only-not-in-remote",
+   "redistribution": "licensed-check-terms"
+  },
+  {
+   "name": "yt-hook-scripter",
+   "files": 2,
+   "sha256": "823752debec9ba6407a280d4caa56b363851d34d3b6565fdad38c00ba21edbe5",
+   "license": "none-stated",
+   "status": "local-only-not-in-remote",
+   "redistribution": "verify-license-before-push"
+  }
+ ],
+ "counts": {
+  "custom_skill_dirs": 147,
+  "skill_md": 147,
+  "skill_yaml": 16
+ },
+ "excluded": [
+  "personal/family data",
+  "independent businesses (generic placeholders only)",
+  "credentials/secrets/tokens",
+  "customer records",
+  "raw memory dumps",
+  "upstream skills without redistribution license"
+ ],
+ "secret_scan": {
+  "custom_skills_pattern_files": 0,
+  "department_lanes_pattern_files": 0,
+  "enterprise_core_pattern_files": 0,
+  "note": "pattern scan only; 3 test-fixture pattern hits in local clone tests not pushed"
+ },
+ "reference_assets": [
+  "reference/department-lanes/lanes.py",
+  "reference/department-lanes/test_lanes.py"
+ ],
+ "native_authoritative": "Stage 4 enterprise integration merged PR #93; enterprise-core local reference not duplicated in repo"
+}
