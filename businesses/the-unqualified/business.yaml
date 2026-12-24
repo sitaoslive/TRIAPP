@@ -1,4 +1,6 @@
 {
+  "business_id": "the-unqualified",
+  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "the-unqualified",
   "display_name": "THE UNQUALIFIED",

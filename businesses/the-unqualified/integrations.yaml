@@ -1,0 +1,13 @@
+{
+  "business_id": "the-unqualified",
+  "dna_file": "integrations.yaml",
+  "automations": [
+    {
+      "id": "publishing",
+      "status": "disabled - paused"
+    }
+  ],
+  "provider_router": "quality, latency, privacy, credits, cost, rate limits, historical performance",
+  "prepaid_first": true,
+  "auto_top_up": false
+}

@@ -1,4 +1,6 @@
 {
+  "business_id": "affiliate-highlevel",
+  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "affiliate-highlevel",
   "display_name": "Affiliate: HighLevel",

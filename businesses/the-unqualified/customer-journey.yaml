@@ -1,0 +1,13 @@
+{
+  "business_id": "the-unqualified",
+  "dna_file": "customer-journey.yaml",
+  "stages": [
+    "discover short",
+    "subscribe",
+    "episode",
+    "own list opt-in",
+    "sponsor or product"
+  ],
+  "consent_required": true,
+  "suppression_required": true
+}

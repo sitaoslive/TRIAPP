@@ -1,0 +1,9 @@
+{
+  "business_id": "trinity-action-lab",
+  "dna_file": "audience.yaml",
+  "primary": "TRINITY TO START buyers only",
+  "languages": [
+    "en",
+    "es"
+  ]
+}

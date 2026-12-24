@@ -1,4 +1,6 @@
 {
+  "business_id": "petwise",
+  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "petwise",
   "display_name": "PETWISE",

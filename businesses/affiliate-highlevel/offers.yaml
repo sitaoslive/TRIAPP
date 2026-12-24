@@ -1,0 +1,15 @@
+{
+  "business_id": "affiliate-highlevel",
+  "dna_file": "offers.yaml",
+  "products": [
+    {
+      "id": "highlevel",
+      "name": "HighLevel",
+      "price_usd": null,
+      "billing": "vendor pricing",
+      "commission": "40% recurrent",
+      "affiliate_url": "https://www.gohighlevel.com/?fp_ref=alpha-a6f8eb"
+    }
+  ],
+  "offers": []
+}

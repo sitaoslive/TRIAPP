@@ -1,0 +1,31 @@
+{
+  "business_id": "trinity-to-start",
+  "dna_file": "offers.yaml",
+  "products": [
+    {
+      "id": "to-start",
+      "name": "TRINITY TO START",
+      "price_usd": 13,
+      "billing": "one-time"
+    },
+    {
+      "id": "power-pack",
+      "name": "TRINITY POWER PACK",
+      "price_usd": 19,
+      "billing": "one-time order bump"
+    }
+  ],
+  "offers": [
+    {
+      "id": "map",
+      "name": "AI Automation Map (free lead magnet)",
+      "price_usd": 0,
+      "url": "https://start.trinityai.studio/trinity-map"
+    },
+    {
+      "id": "guarantee",
+      "name": "30-day money-back guarantee",
+      "price_usd": null
+    }
+  ]
+}

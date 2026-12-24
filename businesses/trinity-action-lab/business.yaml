@@ -1,4 +1,6 @@
 {
+  "business_id": "trinity-action-lab",
+  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "trinity-action-lab",
   "display_name": "TRINITY ACTION LAB",

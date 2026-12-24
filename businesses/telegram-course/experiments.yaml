@@ -1,0 +1,7 @@
+{
+  "business_id": "telegram-course",
+  "dna_file": "experiments.yaml",
+  "kill_scale": null,
+  "validation": "limited budget, demand evidence required",
+  "stop_loss_pause": true
+}

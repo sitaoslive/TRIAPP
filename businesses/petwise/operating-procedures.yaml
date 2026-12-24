@@ -1,0 +1,25 @@
+{
+  "business_id": "petwise",
+  "dna_file": "operating-procedures.yaml",
+  "sales_method": "dormant until pause lift",
+  "content_pillars": [
+    "pet routines"
+  ],
+  "social_intelligence": [
+    "performance",
+    "retention",
+    "hooks",
+    "comments",
+    "search demand",
+    "conversion attribution",
+    "platform restrictions"
+  ],
+  "capability_gap_flow": [
+    "assess safety",
+    "evaluate external options",
+    "test in isolation",
+    "register verified capability",
+    "resume mission",
+    "escalate to owner only after options fail"
+  ]
+}

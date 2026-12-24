@@ -1,0 +1,11 @@
+{
+  "business_id": "petwise",
+  "dna_file": "customer-journey.yaml",
+  "stages": [
+    "discover",
+    "routine lead magnet (planned)",
+    "purchase (paused)"
+  ],
+  "consent_required": true,
+  "suppression_required": true
+}

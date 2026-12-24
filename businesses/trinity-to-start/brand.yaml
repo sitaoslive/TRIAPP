@@ -1,0 +1,9 @@
+{
+  "business_id": "trinity-to-start",
+  "dna_file": "brand.yaml",
+  "funnel": "https://start.trinityai.studio/trinity-start",
+  "store": "https://start.trinityai.studio/store",
+  "lead_magnet": "https://start.trinityai.studio/trinity-map",
+  "design_source_of_truth": "existing GHL Trinity Start funnel (black/cream/gold); never edit funnel down to product",
+  "promise": "AI workspace with START_HERE, ACTIVATE, BRAIN, 108 commands, calculators, 10-language UI"
+}

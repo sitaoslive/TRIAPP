@@ -1,0 +1,18 @@
+{
+  "business_id": "trinity-action-lab",
+  "dna_file": "integrations.yaml",
+  "automations": [
+    {
+      "id": "order-grant-tiered",
+      "status": "published, test-proven"
+    },
+    {
+      "id": "refund-revoke",
+      "status": "published, test-proven",
+      "note": "amount-based routing"
+    }
+  ],
+  "provider_router": "quality, latency, privacy, credits, cost, rate limits, historical performance",
+  "prepaid_first": true,
+  "auto_top_up": false
+}

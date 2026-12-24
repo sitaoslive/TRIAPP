@@ -1,0 +1,16 @@
+{
+  "business_id": "trinity-to-start",
+  "dna_file": "customer-journey.yaml",
+  "stages": [
+    "post",
+    "MAP keyword DM",
+    "lead magnet PDF",
+    "nurture",
+    "checkout $13",
+    "bump $19",
+    "auto-grant course",
+    "activation"
+  ],
+  "consent_required": true,
+  "suppression_required": true
+}

@@ -1,4 +1,6 @@
 {
+  "business_id": "trinity-studio",
+  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "trinity-studio",
   "display_name": "Trinity Studio (Trinityaibrand services)",

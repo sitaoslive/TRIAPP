@@ -1,0 +1,24 @@
+{
+  "business_id": "the-unqualified",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "tiktok",
+      "purpose": "Discovery",
+      "audience": "short-form viewers",
+      "objective": "profile visit",
+      "conversionDestination": "consent landing",
+      "consentRequired": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "Authority and evergreen search",
+      "audience": "searchers and subscribers",
+      "objective": "watch time and click",
+      "conversionDestination": "website or lead magnet",
+      "consentRequired": false
+    }
+  ],
+  "identical_content_everywhere": false,
+  "adaptation_required": true
+}

@@ -1,0 +1,9 @@
+{
+  "business_id": "telegram-course",
+  "dna_file": "budget.yaml",
+  "spend_cap_usd_per_day": 5,
+  "prepaid_only": true,
+  "auto_top_up": false,
+  "validation_budget": "limited until demand validated",
+  "stop_loss": "pause experiment at threshold"
+}

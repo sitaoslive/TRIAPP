@@ -1,4 +1,6 @@
 {
+  "business_id": "affiliate-beehiiv",
+  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "affiliate-beehiiv",
   "display_name": "Affiliate: beehiiv",

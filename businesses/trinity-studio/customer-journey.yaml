@@ -1,0 +1,15 @@
+{
+  "business_id": "trinity-studio",
+  "dna_file": "customer-journey.yaml",
+  "stages": [
+    "discover",
+    "book kickoff",
+    "discovery",
+    "proposal",
+    "payment",
+    "delivery",
+    "retention"
+  ],
+  "consent_required": true,
+  "suppression_required": true
+}

@@ -1,0 +1,15 @@
+{
+  "business_id": "trinity-action-lab",
+  "dna_file": "economics.yaml",
+  "currency": "USD",
+  "revenue_verified_usd": 0,
+  "distinctions": [
+    "booked",
+    "collected",
+    "settled",
+    "operating_profit",
+    "distributable_profit"
+  ],
+  "scaling_basis": "distributable profit only, never bookings",
+  "pnl_reporting": "per-business only, never blended"
+}

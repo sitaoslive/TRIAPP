@@ -1,0 +1,17 @@
+{
+  "business_id": "petwise",
+  "dna_file": "integrations.yaml",
+  "automations": [
+    {
+      "id": "publishing",
+      "status": "disabled - paused"
+    },
+    {
+      "id": "store-visibility",
+      "status": "hidden in Trinity store settings"
+    }
+  ],
+  "provider_router": "quality, latency, privacy, credits, cost, rate limits, historical performance",
+  "prepaid_first": true,
+  "auto_top_up": false
+}

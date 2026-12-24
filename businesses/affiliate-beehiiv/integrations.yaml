@@ -1,0 +1,13 @@
+{
+  "business_id": "affiliate-beehiiv",
+  "dna_file": "integrations.yaml",
+  "automations": [
+    {
+      "id": "epc-tracking",
+      "status": "planned"
+    }
+  ],
+  "provider_router": "quality, latency, privacy, credits, cost, rate limits, historical performance",
+  "prepaid_first": true,
+  "auto_top_up": false
+}

@@ -1,0 +1,27 @@
+{
+  "business_id": "trinity-action-lab",
+  "dna_file": "operating-procedures.yaml",
+  "sales_method": "honest ascension at checkout and in buyer lane only",
+  "content_pillars": [
+    "weekly execution",
+    "check-ins",
+    "completion"
+  ],
+  "social_intelligence": [
+    "performance",
+    "retention",
+    "hooks",
+    "comments",
+    "search demand",
+    "conversion attribution",
+    "platform restrictions"
+  ],
+  "capability_gap_flow": [
+    "assess safety",
+    "evaluate external options",
+    "test in isolation",
+    "register verified capability",
+    "resume mission",
+    "escalate to owner only after options fail"
+  ]
+}

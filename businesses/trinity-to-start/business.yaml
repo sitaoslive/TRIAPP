@@ -1,4 +1,6 @@
 {
+  "business_id": "trinity-to-start",
+  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "trinity-to-start",
   "display_name": "TRINITY TO START",

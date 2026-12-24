@@ -1,0 +1,13 @@
+{
+  "business_id": "trinity-action-lab",
+  "dna_file": "customer-journey.yaml",
+  "stages": [
+    "upsell accept",
+    "auto-grant course",
+    "guided execution",
+    "completion",
+    "referral ask with permission"
+  ],
+  "consent_required": true,
+  "suppression_required": true
+}
