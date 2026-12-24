@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T01:21:24.185Z",
-  "headSha": "6e12ada",
-  "nodeCount": 250,
-  "edgeCount": 851,
+  "generatedAt": "2026-12-24T01:47:28.417Z",
+  "headSha": "e6c6731",
+  "nodeCount": 251,
+  "edgeCount": 854,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -110,6 +110,7 @@
     "apps/api/src/modules/jarvis/command-center.ts",
     "apps/api/src/modules/jarvis/command-router.ts",
     "apps/api/src/modules/jarvis/connection.ts",
+    "apps/api/src/modules/jarvis/front-app.ts",
     "apps/api/src/modules/knowledge/document-ingestion.ts",
     "apps/api/src/modules/learning/learning-engine.ts",
     "apps/api/src/modules/mcp/mcp-registry.ts",
@@ -896,6 +897,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/jarvis/command-center.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/jarvis/front-app.ts",
       "relation": "imports"
     },
     {
@@ -2471,6 +2477,16 @@
     {
       "from": "apps/api/src/modules/jarvis/command-router.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/front-app.ts",
+      "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/jarvis/front-app.ts",
+      "to": "apps/api/src/modules/jarvis/command-center.ts",
       "relation": "imports"
     },
     {

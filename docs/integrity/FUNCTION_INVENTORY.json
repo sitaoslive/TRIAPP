@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-24T01:21:24.185Z",
-  "headSha": "6e12ada",
+  "generatedAt": "2026-12-24T01:47:28.417Z",
+  "headSha": "e6c6731",
   "totals": {
-    "exportedSymbols": 1046,
-    "httpRoutes": 428,
+    "exportedSymbols": 1051,
+    "httpRoutes": 431,
     "duplicateRoutes": 0,
     "databaseTables": 127,
     "registeredUiActions": 128
@@ -828,6 +828,18 @@
     {
       "method": "GET",
       "path": "/v1/jarvis/autofix"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/front-app"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/advisory"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/push-subscription"
     },
     {
       "method": "GET",
@@ -4668,6 +4680,41 @@
       "file": "apps/api/src/modules/jarvis/connection.ts",
       "kind": "function",
       "symbol": "autoFixGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/front-app.ts",
+      "kind": "function",
+      "symbol": "proactiveCards",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/front-app.ts",
+      "kind": "function",
+      "symbol": "advisoryReply",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/front-app.ts",
+      "kind": "function",
+      "symbol": "intakePushSubscription",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/front-app.ts",
+      "kind": "function",
+      "symbol": "jarvisScore",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/front-app.ts",
+      "kind": "function",
+      "symbol": "frontAppPayload",
       "classification": "verified"
     },
     {

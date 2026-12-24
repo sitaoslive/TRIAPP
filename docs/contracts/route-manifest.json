@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 428,
+  "routeCount": 431,
   "routes": [
     {
       "method": "GET",
@@ -2446,6 +2446,20 @@
       "haltGateReferenced": false
     },
     {
+      "method": "POST",
+      "path": "/v1/jarvis/advisory",
+      "auth": "authenticated",
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
       "method": "GET",
       "path": "/v1/jarvis/autofix",
       "auth": "authenticated",
@@ -2517,6 +2531,20 @@
     },
     {
       "method": "GET",
+      "path": "/v1/jarvis/front-app",
+      "auth": "authenticated",
+      "requiredRole": "viewer",
+      "rolesDetected": [
+        "viewer"
+      ],
+      "workspaceSource": "handler_referenced",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
       "path": "/v1/jarvis/functions",
       "auth": "authenticated",
       "requiredRole": "viewer",
@@ -2532,6 +2560,20 @@
     {
       "method": "POST",
       "path": "/v1/jarvis/messages",
+      "auth": "authenticated",
+      "requiredRole": "owner",
+      "rolesDetected": [
+        "owner"
+      ],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/push-subscription",
       "auth": "authenticated",
       "requiredRole": "owner",
       "rolesDetected": [

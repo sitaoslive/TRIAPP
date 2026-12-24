@@ -101,5 +101,9 @@ describe("Jarvis installable PWA front app", () => {
     const healthz = await fetch(`${base}/healthz`);
     expect(healthz.status).toBe(200);
     expect((await healthz.json()).status).toBe("ok");
+    // Plain /health keep-warm alias must also survive a dead store.
+    const health = await fetch(`${base}/health`);
+    expect(health.status).toBe(200);
+    expect((await health.json()).status).toBe("ok");
   });
 });

@@ -14,7 +14,7 @@
  * Service worker caches the shell only — never API/auth responses.
  */
 
-export const JARVIS_PWA_VERSION = "1.0.0";
+export const JARVIS_PWA_VERSION = "2.0.0";
 
 export const JARVIS_MANIFEST = {
   name: "Trinity — Jarvis",
@@ -40,6 +40,7 @@ export const JARVIS_MANIFEST = {
     { name: "Money", url: "/jarvis/#money" },
     { name: "Approvals", url: "/jarvis/#approvals" },
     { name: "Talk to Muse", url: "/jarvis/#talk" },
+    { name: "Show me", url: "/jarvis/#show" },
   ],
 } as const;
 
@@ -137,6 +138,22 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+self.addEventListener("push", (event) => {
+  let data = { title: "Trinity", body: "Something needs your tap." };
+  try { data = Object.assign(data, event.data ? event.data.json() : {}); } catch (e) { /* plain push */ }
+  event.waitUntil(self.registration.showNotification(data.title, {
+    body: data.body, icon: "/jarvis/icon-192.png", badge: "/jarvis/icon-192.png",
+    data: { url: data.url || "/jarvis/" }
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/jarvis/";
+  event.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ("focus" in c) { c.navigate(url); return c.focus(); } }
+    return clients.openWindow(url);
+  }));
+});
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   // Never cache API, auth or health: live truth only, fail visibly offline.
@@ -226,6 +243,17 @@ nav.tabs button[aria-selected="true"]{background:#1D1A15;color:var(--ivory);box-
 .hidden{display:none!important}
 .gold{color:var(--gold)}
 footer{color:var(--muted);font-size:12px;line-height:1.6;margin-top:26px}
+nav.tabs{grid-template-columns:repeat(5,1fr)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#1D1A15;color:var(--ivory);font-size:13px}
+.feed{display:grid;gap:14px}
+@media(min-width:760px){.feed{grid-template-columns:1fr 1fr}}
+.tag{display:inline-block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--gold)}
+.tag.live{color:var(--ok)}.tag.blocked{color:#FFB59D}
+.iconbtn{min-width:54px;min-height:54px;border-radius:14px;border:1px solid var(--line);background:#1D1A15;color:var(--ivory);font-size:20px}
+.iconbtn[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -237,7 +265,8 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;margin-top:26px}
     <span class="pill"><span class="dot" id="healthDot"></span><span id="healthText">Checking…</span></span>
   </header>
   <div class="hook"></div>
-  <div id="banner"></div>
+  <div id="banner" aria-live="polite"></div>
+  <div id="offlineBar" class="err hidden" role="status">You are offline. Showing the app shell; live money and approvals need connection — nothing is faked.</div>
 
   <section id="installCard" class="card hidden">
     <h2>Install Trinity as an app</h2>
@@ -261,6 +290,10 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;margin-top:26px}
     <section class="view" id="view-today">
       <h1 id="greeting">Today</h1>
       <div class="card"><h2>One next step</h2><p class="muted" id="nextStep">Loading…</p></div>
+      <div id="proactiveCards" aria-label="Proactive cards"></div>
+      <div class="card"><h2>Alerts</h2>
+        <p class="muted" id="pushNote">Enable alerts registers this device. Sending switches on when VAPID keys are commissioned — no fake rings.</p>
+        <button class="btn ghost" id="pushBtn">Enable alerts</button></div>
       <div class="grid">
         <div class="card"><h2>System</h2><div id="systemRows"><p class="muted">Checking staging…</p></div></div>
         <div class="card"><h2>Session</h2><div id="sessionRows"><p class="muted">—</p></div>
@@ -286,6 +319,13 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;margin-top:26px}
       </div>
     </section>
 
+    <section class="view" id="view-show">
+      <h1>Show me</h1>
+      <p class="muted">The work, with evidence named. Live means live; blocked says why.</p>
+      <div class="feed" id="workFeed"><div class="card"><p class="muted">Loading…</p></div></div>
+      <div class="card"><h2>Jarvis score — spec vs proven</h2><div id="scoreLines"><p class="muted">Loading…</p></div></div>
+    </section>
+
     <section class="view" id="view-approvals">
       <h1>Approvals</h1>
       <p class="muted">Only you approve. Nothing publishes, sends or spends without your tap here or in chat.</p>
@@ -298,10 +338,14 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;margin-top:26px}
       <div class="chat" id="chatLog">
         <div class="msg tri">Dani 🎮 I'm here. Ask me about money, today's next step, or what is blocked.</div>
       </div>
+      <div class="chips" id="suggestionChips"></div>
       <form class="composer" id="talkForm">
-        <textarea id="talkInput" rows="2" maxlength="2000" placeholder="What is our next step to first sale?" required></textarea>
+        <button class="iconbtn" type="button" id="micBtn" aria-label="Speak to Trinity" aria-pressed="false">🎙</button>
+        <textarea id="talkInput" rows="2" maxlength="2000" placeholder="What is our next step to first sale?" required aria-label="Message to Trinity"></textarea>
+        <button class="iconbtn" type="button" id="speakBtn" aria-label="Read replies aloud" aria-pressed="false">🔊</button>
         <button class="btn" type="submit">Send</button>
       </form>
+      <p class="muted" id="voiceNote">Voice uses your browser speech tools where supported.</p>
     </section>
   </main>
 
@@ -311,6 +355,7 @@ footer{color:var(--muted);font-size:12px;line-height:1.6;margin-top:26px}
 <nav class="tabs" role="tablist" aria-label="Trinity">
   <button role="tab" data-view="today" aria-selected="true"><span class="ic">◐</span>Today</button>
   <button role="tab" data-view="money" aria-selected="false"><span class="ic">$</span>Money</button>
+  <button role="tab" data-view="show" aria-selected="false"><span class="ic">◍</span>Show me</button>
   <button role="tab" data-view="approvals" aria-selected="false"><span class="ic">✓</span>Approvals</button>
   <button role="tab" data-view="talk" aria-selected="false"><span class="ic">✦</span>Talk to Muse</button>
 </nav>
@@ -521,13 +566,123 @@ $("talkForm").addEventListener("submit", async function(e){
       idempotencyKey: "jarvis-talk-" + Date.now()
     }) });
     var reply = (out.result && (out.result.summary || out.result.message)) || "Done — no summary returned.";
+    if (out.result && out.result.intent === "REQUIRES_LLM_PLANNING") {
+      var adv = await api("/v1/jarvis/advisory", { method: "POST", body: JSON.stringify({
+        workspaceId: state.workspaceId, command: text }) });
+      reply = adv.result.summary;
+      renderChips(adv.result.suggestions || []);
+    }
     pending.textContent = reply;
+    speak(reply);
     state.history.push({ role: "user", text: text }, { role: "assistant", text: String(reply).slice(0, 2000) });
     state.history = state.history.slice(-8);
   } catch (err) {
     pending.textContent = err.message;
   }
 });
+
+
+/* Front-app v2: Show-me feed, proactive cards, score, push, voice, offline */
+async function loadFrontApp(){
+  try {
+    var hour = new Date().getHours();
+    var out = await api("/v1/jarvis/front-app?workspaceId=" + encodeURIComponent(state.workspaceId) +
+      "&period=" + (hour < 17 ? "morning" : "evening"));
+    var fa = out.frontApp;
+    $("proactiveCards").innerHTML = fa.proactiveCards.map(function(c){
+      return '<div class="card"><span class="tag ' + (c.priority === "critical" ? "blocked" : "") + '">' +
+        esc(c.priority) + "</span><h2 style='margin-top:10px'>" + esc(c.title) + '</h2><p class="muted">' +
+        esc(c.detail) + '</p><button class="chip" data-goto="' + esc(c.action) + '">Open</button></div>';
+    }).join("");
+    $("proactiveCards").querySelectorAll("[data-goto]").forEach(function(b){
+      b.addEventListener("click", function(){ show(b.dataset.goto === "show_me" ? "show" : b.dataset.goto); });
+    });
+    $("workFeed").innerHTML = fa.workFeed.map(function(w){
+      return '<div class="card"><span class="tag ' + esc(w.status) + '">' + esc(w.status.replace(/_/g, " ")) +
+        "</span><h2 style='margin-top:10px'>" + esc(w.title) + '</h2><p class="muted">' + esc(w.detail) +
+        '</p><p class="muted">Evidence: ' + esc(w.evidence.replace(/_/g, " ")) + "</p>" +
+        (w.href ? '<a class="btn ghost" href="' + esc(w.href) + '" target="_blank" rel="noopener">Open</a>' : "") + "</div>";
+    }).join("");
+    rows($("scoreLines"), fa.score.lines.map(function(l){
+      return [l.area.replace(/_/g, " "), l.proven + "/" + l.spec];
+    }).concat([["Total proven / spec", fa.score.proven + "/" + fa.score.spec],
+      ["Samsung proof", "yours to close NC-02"]]));
+  } catch (err) {
+    $("workFeed").innerHTML = '<div class="card"><p class="muted">' + esc(err.message) + "</p></div>";
+  }
+}
+function renderChips(list){
+  $("suggestionChips").innerHTML = list.map(function(c){
+    return '<button class="chip" type="button">' + esc(c) + "</button>";
+  }).join("");
+  $("suggestionChips").querySelectorAll(".chip").forEach(function(b){
+    b.addEventListener("click", function(){
+      $("talkInput").value = b.textContent;
+      $("talkForm").requestSubmit();
+    });
+  });
+}
+renderChips(["Money status", "Show me the work", "What is blocked?", "Next step to first sale"]);
+var speakOn = false;
+function speak(text){
+  if (!speakOn || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(String(text).slice(0, 600));
+  u.lang = "en-US"; u.rate = 1.02;
+  window.speechSynthesis.speak(u);
+}
+$("speakBtn").addEventListener("click", function(){
+  speakOn = !speakOn;
+  this.setAttribute("aria-pressed", String(speakOn));
+  $("voiceNote").textContent = speakOn ? "Replies will be read aloud." : "Voice replies off.";
+  if (!speakOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+});
+$("micBtn").addEventListener("click", function(){
+  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec) {
+    $("voiceNote").textContent = "Speech recognition is not supported in this browser — type instead, nothing is faked.";
+    return;
+  }
+  var rec = new Rec();
+  rec.lang = "en-US"; rec.interimResults = false;
+  this.setAttribute("aria-pressed", "true");
+  $("voiceNote").textContent = "Listening… speak now.";
+  var btn = this;
+  rec.onresult = function(e){
+    $("talkInput").value = e.results[0][0].transcript;
+    $("talkForm").requestSubmit();
+  };
+  rec.onerror = function(e){ $("voiceNote").textContent = "Mic error: " + e.error + ". Type instead."; };
+  rec.onend = function(){ btn.setAttribute("aria-pressed", "false"); };
+  rec.start();
+});
+$("pushBtn").addEventListener("click", async function(){
+  try {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      $("pushNote").textContent = "Push is not supported in this browser. Install the app from Chrome on your Samsung, then retry.";
+      return;
+    }
+    var perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      $("pushNote").textContent = "Notification permission: " + perm + ". Enable it in Chrome site settings to register alerts.";
+      return;
+    }
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      $("pushNote").textContent = "Permission granted. Subscription activates when VAPID keys are commissioned — sender is honestly still off.";
+      return;
+    }
+    var out = await api("/v1/jarvis/push-subscription", { method: "POST", body: JSON.stringify({
+      workspaceId: state.workspaceId, subscription: sub.toJSON() }) });
+    $("pushNote").textContent = "Device registered (" + out.push.status.replace(/_/g, " ") +
+      "). Sending switches on with VAPID commissioning.";
+  } catch (err) { $("pushNote").textContent = err.message; }
+});
+function netState(){ $("offlineBar").classList.toggle("hidden", navigator.onLine); }
+window.addEventListener("online", netState);
+window.addEventListener("offline", netState);
+netState();
 
 function showLogin(){
   state.workspaceId = null;
@@ -538,8 +693,8 @@ async function enterApp(){
   $("loginCard").classList.add("hidden");
   $("app").classList.remove("hidden");
   var start = (location.hash || "#today").slice(1);
-  show(["today", "money", "approvals", "talk"].includes(start) ? start : "today");
-  await Promise.allSettled([loadHealth(), loadSession(), loadToday(), loadMoney(), loadApprovals()]);
+  show(["today", "money", "show", "approvals", "talk"].includes(start) ? start : "today");
+  await Promise.allSettled([loadHealth(), loadSession(), loadToday(), loadMoney(), loadApprovals(), loadFrontApp()]);
 }
 $("loginForm").addEventListener("submit", async function(e){
   e.preventDefault();
