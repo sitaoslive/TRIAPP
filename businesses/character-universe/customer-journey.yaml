@@ -1,0 +1,16 @@
+{
+  "business_id": "character-universe",
+  "dna_file": "customer-journey.yaml",
+  "journey": [
+    "topic",
+    "continuity",
+    "script",
+    "voice rights",
+    "render",
+    "QA",
+    "publish",
+    "fan funnel"
+  ],
+  "consent_required": true,
+  "delivery_evidence_required": true
+}

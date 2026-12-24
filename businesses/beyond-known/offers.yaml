@@ -1,0 +1,128 @@
+{
+  "business_id": "beyond-known",
+  "dna_file": "offers.yaml",
+  "products": [],
+  "offers": [],
+  "draft_products": [
+    {
+      "sku": "beyond-known:hidden-history-digital-guides",
+      "name": "Hidden History Digital Guides",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 2900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:science-discovery-collections",
+      "name": "Science Discovery Collections",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 2900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:ai-and-technology-explained",
+      "name": "AI and Technology Explained",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1900,
+      "proposed_price_max_minor": 4900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:human-behavior-workbook",
+      "name": "Human Behavior Workbook",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 1900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:habit-reflection-journal",
+      "name": "Habit Reflection Journal",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 1900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:extraordinary-earth-digital-atlas",
+      "name": "Extraordinary Earth Digital Atlas",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1900,
+      "proposed_price_max_minor": 3900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:business-case-study-library",
+      "name": "Business Case Study Library",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1900,
+      "proposed_price_max_minor": 4900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:educational-presentation-packs",
+      "name": "Educational Presentation Packs",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1900,
+      "proposed_price_max_minor": 4900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:original-educational-video-licensing",
+      "name": "Original Educational Video Licensing",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": null,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "beyond-known:beyond-known-premium-membership",
+      "name": "Beyond Known Premium Membership",
+      "product_type": "membership",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 1900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    }
+  ]
+}

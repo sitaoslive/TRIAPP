@@ -1,0 +1,23 @@
+{
+  "business_id": "beyond-known",
+  "dna_file": "operating-procedures.yaml",
+  "content_pillars": [
+    "hidden worlds",
+    "tomorrow explained",
+    "human behavior",
+    "extraordinary earth",
+    "business uncovered"
+  ],
+  "lifecycle": [
+    "research",
+    "citations",
+    "script",
+    "fact check",
+    "render",
+    "publish",
+    "newsletter",
+    "product"
+  ],
+  "support": "scoped ticket; resolve or escalate; refunds through canonical commerce",
+  "recovery": "pause scope, reconcile uncertain effects before retry, retain evidence"
+}

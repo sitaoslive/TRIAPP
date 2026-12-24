@@ -1,0 +1,12 @@
+{
+  "business_id": "trinity-market",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "conversion",
+    "order value",
+    "repeat purchases",
+    "support burden"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}

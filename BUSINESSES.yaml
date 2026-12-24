@@ -6,19 +6,34 @@
       "target_id": "studio",
       "existing_id": "trinity-studio",
       "status": "active",
-      "config": "businesses/trinity-studio/business.yaml"
+      "config": "businesses/trinity-studio/business.yaml",
+      "public_brand": "TRINITY AD",
+      "launch_wave": 1,
+      "channel_group": "professional",
+      "illustrative_profit_target_usd": 100000,
+      "public_brand_id": "trinity-high-ticket"
     },
     {
       "target_id": "tostart",
       "existing_id": "trinity-to-start",
       "status": "active",
-      "config": "businesses/trinity-to-start/business.yaml"
+      "config": "businesses/trinity-to-start/business.yaml",
+      "public_brand": "TRINITY TO START",
+      "launch_wave": 1,
+      "channel_group": "education",
+      "illustrative_profit_target_usd": 15000,
+      "public_brand_id": "trinity-to-start"
     },
     {
       "target_id": "actionlab",
       "existing_id": "trinity-action-lab",
       "status": "active",
-      "config": "businesses/trinity-action-lab/business.yaml"
+      "config": "businesses/trinity-action-lab/business.yaml",
+      "public_brand": "TRINITY ACTION LAB",
+      "launch_wave": 1,
+      "channel_group": "education",
+      "illustrative_profit_target_usd": 35000,
+      "public_brand_id": "trinity-action-lab"
     },
     {
       "target_id": "affiliate-highlevel",
@@ -42,19 +57,113 @@
       "target_id": "petwise",
       "existing_id": "petwise",
       "status": "paused",
-      "config": "businesses/petwise/business.yaml"
+      "config": "businesses/petwise/business.yaml",
+      "public_brand": "PETWISE",
+      "launch_wave": 4,
+      "channel_group": "petwise",
+      "illustrative_profit_target_usd": 10000,
+      "public_brand_id": "petwise"
     },
     {
       "target_id": "telegram",
       "existing_id": "telegram-course",
       "status": "paused",
-      "config": "businesses/telegram-course/business.yaml"
+      "config": "businesses/telegram-course/business.yaml",
+      "commercial_owner": "trinity-action-lab"
     },
     {
       "target_id": "client-template",
       "existing_id": null,
       "status": "template",
       "config": "businesses/templates/business.template.yaml"
+    },
+    {
+      "target_id": "trinity-ai",
+      "existing_id": "trinity-ai",
+      "public_brand_id": "trinity-ai",
+      "public_brand": "TRINITY AI",
+      "status": "paused",
+      "config": "businesses/trinity-ai/business.yaml",
+      "launch_wave": 1,
+      "channel_group": "professional",
+      "illustrative_profit_target_usd": 100000
+    },
+    {
+      "target_id": "trinity-market",
+      "existing_id": "trinity-market",
+      "public_brand_id": "trinity-market",
+      "public_brand": "TRINITY MARKET",
+      "status": "paused",
+      "config": "businesses/trinity-market/business.yaml",
+      "launch_wave": 2,
+      "channel_group": "tools",
+      "illustrative_profit_target_usd": 40000
+    },
+    {
+      "target_id": "trinity-os",
+      "existing_id": "trinity-os",
+      "public_brand_id": "trinity-os",
+      "public_brand": "TRINITY OS",
+      "status": "paused",
+      "config": "businesses/trinity-os/business.yaml",
+      "launch_wave": 3,
+      "channel_group": "professional",
+      "illustrative_profit_target_usd": 80000
+    },
+    {
+      "target_id": "trinity-intelligence",
+      "existing_id": "trinity-intelligence",
+      "public_brand_id": "trinity-intelligence",
+      "public_brand": "TRINITY INTELLIGENCE",
+      "status": "paused",
+      "config": "businesses/trinity-intelligence/business.yaml",
+      "launch_wave": 3,
+      "channel_group": "intelligence",
+      "illustrative_profit_target_usd": 30000
+    },
+    {
+      "target_id": "trinity-creator",
+      "existing_id": "trinity-creator",
+      "public_brand_id": "trinity-creator",
+      "public_brand": "TRINITY CREATOR",
+      "status": "paused",
+      "config": "businesses/trinity-creator/business.yaml",
+      "launch_wave": 2,
+      "channel_group": "tools",
+      "illustrative_profit_target_usd": 40000
+    },
+    {
+      "target_id": "character-universe",
+      "existing_id": "character-universe",
+      "public_brand_id": "character-universe",
+      "public_brand": "THE CHARACTER UNIVERSE",
+      "status": "paused",
+      "config": "businesses/character-universe/business.yaml",
+      "launch_wave": 4,
+      "channel_group": "character-universe",
+      "illustrative_profit_target_usd": 20000
+    },
+    {
+      "target_id": "future-and-form",
+      "existing_id": "future-and-form",
+      "public_brand_id": "future-and-form",
+      "public_brand": "FUTURE & FORM",
+      "status": "paused",
+      "config": "businesses/future-and-form/business.yaml",
+      "launch_wave": 5,
+      "channel_group": "future-and-form",
+      "illustrative_profit_target_usd": 10000
+    },
+    {
+      "target_id": "beyond-known",
+      "existing_id": "beyond-known",
+      "public_brand_id": "beyond-known",
+      "public_brand": "BEYOND KNOWN",
+      "status": "paused",
+      "config": "businesses/beyond-known/business.yaml",
+      "launch_wave": 5,
+      "channel_group": "beyond-known",
+      "illustrative_profit_target_usd": 20000
     }
   ],
   "excluded_worlds": [
@@ -62,5 +171,12 @@
     "LEX",
     "Atome"
   ],
-  "isolation": "unique tags, keyword ownership, P&L never blended"
+  "isolation": "unique tags, keyword ownership, P&L never blended",
+  "portfolio_policy": {
+    "live_activation": "not authorized by registry",
+    "draft_skus": "businesses/*/offers.yaml draft_products",
+    "existing_ids_preserved": true,
+    "excluded_physical_products": true,
+    "legacy_character_identity": "the-unqualified remains separate until owner confirms migration; no duplicate provider accounts"
+  }
 }

@@ -1,0 +1,19 @@
+{
+  "business_id": "character-universe",
+  "dna_file": "lifecycle.yaml",
+  "status": "paused",
+  "wave": 4,
+  "commercially_proven": false,
+  "launch_gates": [
+    "original IP",
+    "character continuity",
+    "voice rights",
+    "disclosures",
+    "no degrading stereotypes",
+    "authorized provider account",
+    "sandbox payment and delivery",
+    "support and reconciliation",
+    "owner authorization"
+  ],
+  "autonomy_level": 1
+}

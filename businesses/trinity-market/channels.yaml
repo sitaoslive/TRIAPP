@@ -1,0 +1,78 @@
+{
+  "business_id": "trinity-market",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "pinterest",
+      "purpose": "evergreen visual discovery",
+      "audience": "entrepreneurs, agencies and technical operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY MARKET landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "entrepreneurs, agencies and technical operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY MARKET landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "tiktok",
+      "purpose": "short-form discovery",
+      "audience": "entrepreneurs, agencies and technical operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY MARKET landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "entrepreneurs, agencies and technical operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY MARKET landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "linkedin",
+      "purpose": "decision-maker insight",
+      "audience": "entrepreneurs, agencies and technical operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY MARKET landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "seo",
+      "purpose": "evergreen demand",
+      "audience": "entrepreneurs, agencies and technical operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY MARKET landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "entrepreneurs, agencies and technical operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY MARKET landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "Shared Trinity Tools production; no automatic account grant",
+  "adaptation_required": true
+}

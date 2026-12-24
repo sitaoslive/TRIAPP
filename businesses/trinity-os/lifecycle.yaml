@@ -1,0 +1,18 @@
+{
+  "business_id": "trinity-os",
+  "dna_file": "lifecycle.yaml",
+  "status": "paused",
+  "wave": 3,
+  "commercially_proven": false,
+  "launch_gates": [
+    "tenant isolation",
+    "billing",
+    "API compatibility",
+    "health data safeguards",
+    "authorized provider account",
+    "sandbox payment and delivery",
+    "support and reconciliation",
+    "owner authorization"
+  ],
+  "autonomy_level": 1
+}

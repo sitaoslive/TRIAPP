@@ -1,0 +1,19 @@
+{
+  "business_id": "trinity-market",
+  "dna_file": "operating-procedures.yaml",
+  "content_pillars": [
+    "workflow demos",
+    "installation tutorials",
+    "asset previews"
+  ],
+  "lifecycle": [
+    "search",
+    "preview",
+    "checkout",
+    "license",
+    "download",
+    "version update"
+  ],
+  "support": "scoped ticket; resolve or escalate; refunds through canonical commerce",
+  "recovery": "pause scope, reconcile uncertain effects before retry, retain evidence"
+}

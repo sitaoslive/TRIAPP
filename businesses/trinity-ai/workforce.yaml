@@ -1,0 +1,21 @@
+{
+  "business_id": "trinity-ai",
+  "dna_file": "workforce.yaml",
+  "requested_roles": [
+    "sales agent engineer",
+    "customer success"
+  ],
+  "allocation": "existing NEXUS registered agents only; no grant from configuration",
+  "departments": [
+    "executive",
+    "research",
+    "product",
+    "creative",
+    "growth",
+    "sales",
+    "customer",
+    "financial",
+    "learning",
+    "security"
+  ]
+}

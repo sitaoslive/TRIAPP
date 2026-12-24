@@ -1,0 +1,92 @@
+# OMNI native portfolio — phase 0/1 checkpoint
+
+Base: main e13c7e586d13b4af8e9c46c9e38878fbde462cc4.
+Branch: feat/omni-native-brand-portfolio. This is a bounded configuration and
+owner-readback increment, not a release certification. Production NO-GO.
+
+## Changes
+- Preserve all eight business directories, provider links, product IDs and
+  original approved prices. Extend the existing 17-document DNA validator
+  and runtime business gate with eight additional paused business lanes.
+- Map TRINITY AD to trinity-studio; leave the Telegram operational lane separate
+  with Action Lab commercial ownership. Do not assume the existing THE
+  UNQUALIFIED podcast is the same asset as THE CHARACTER UNIVERSE.
+- Registry identifies twelve public identities and launch waves. New draft
+  SKU candidates remain outside the canonical products/order tables and have
+  no provider, artifact or activation binding. No outbound, paid ads or
+  new provider spending. Proposed price ranges are not price approvals.
+- Owner-scoped existing revenue catalogue exposes authored portfolio separately
+  from persisted commercial businesses and products. This is not a live scorecard.
+- No migrations: existing revenue_businesses, products, orders, entitlements,
+  digital_product_variants, financial_transactions and event_outbox remain the
+  native owners. The code has not yet persisted brand configurations or
+  mapped real database IDs. Never use a guessed ID to seed a tenant.
+
+## Native responsibility map (code inventory, not operational proof)
+
+| Directive domain | Native owner / existing evidence | Disposition |
+|---|---|---|
+| Executive prioritization | apps/api/src/modules/apex, enterprise-native | Existing under different path; runtime/portfolio binding not certified |
+| NEXUS execution | apps/api/src/modules/nexus, missions, workflows | Existing under different path; reuse only |
+| Governance / budgets | governance, financial, control, security | Existing under different path; owner and provider grants still required |
+| Company Brain / learning | company-brain, knowledge, memory, learning | Existing under different path; per-brand records not provisioned |
+| Agents / skills | agents, agent-manager, agent-fabric, skills, intelligence/agents, departments | Existing under different path; explicit scoped role binding pending |
+| Business / Product Factory | ventures, revenue-engine, autonomous-os | Existing under different path; immutable version activation and draft-SKU migration incomplete |
+| Growth / Sales | growth, revenue-engine | Existing under different path; account grants and attribution pending |
+| Creative Studio | cinema, assets, growth, business-dna | Existing under different path; authorized asset and license binding pending |
+| Commerce / customer delivery | commerce, revenue-engine/durable-catalogue.ts, revenue-engine customer journey | Existing under different path; real product/price/delivery IDs pending |
+| Finance | financial, commerce ledger, revenue-engine | Existing under different path; provider-settlement reconciliation pending |
+| JARVIS | jarvis, existing owner revenue catalogue | Authored portfolio readback added; real per-brand status pending |
+| Web / mobile | apps/web, apps/android, apps/mobile-expo | Existing under different path; owner UI portfolio and device acceptance pending |
+| Provider adapters | apps/api/src/modules/integrations, providers, webhooks | Blocked by external credentials/authorization for live evidence |
+| Database | supabase/migrations, apps/api/src/db | Existing schemas; live DB inspection and scoped composite constraints pending |
+
+The private local blueprint path-index (4,708 rows) is a mechanical first pass: exact tracked
+paths are directly observed; alternative native owners are **candidates**, not
+proof of file-equivalence. Unmapped items need semantic review before any
+implementation. Do not create proposed files merely because their paths differ.
+
+## First revenue route: preserve existing commercial assets
+
+1. Reconcile the existing TO START $13, POWER PACK $19, ACTION LAB $29,
+   Telegram course $27, WOW Reel $497, Campaign Pack $1,490, Content Engine
+   $1,190/month and current agent offer against the actual GHL and Stripe
+   catalog. Do not create new provider products or alter prices. The recorded
+   Studio AI Agent from $1,900 and directive $1,500 + $149/month require
+   authoritative ID/terms reconciliation; do not overwrite either.
+2. Verify TO START claim alignment (existing lane reports uncertified),
+   correct actual delivery attachment, checkout bump/upsell wiring, owner
+   authorization, signed payment and refund events, entitlement and support.
+3. Execute existing sandbox scenarios with no real money. Verify actual
+   customer purchase only from trusted payment provider records; independently
+   confirm delivery, ledger reconciliation, support and recovery.
+4. Then select the next launch wave after independent readiness checks.
+
+## Blockers and owner controls
+Live Supabase, Stripe, GHL, social accounts, customer delivery artifacts,
+merchant and provider eligibility, and customer acquisition authorization
+were not accessible in this repository-only work. Live revenue and settled
+cash are unverified, not inferred from proposed prices or tests. Existing
+active config means configured, not commercially proven. New lanes remain
+paused. Owner confirmation is required before binding any ambiguous legacy
+product or media identity, opening paid campaigns, changing live checkout,
+or publishing. Future & Form, Beyond Known and Character Universe must retain
+separate identities; no new social accounts have been created.
+
+## Rollback
+Revert this branch/PR; no schema migrations, external writes, or provider
+state changes occurred. Existing lane configs and product IDs remain in the
+previous revision. The owner readback is additive. Back up before migration
+or any subsequent authorized deployment. No production deployment performed.
+
+## Automated verification
+Repository validators: sixteen isolated business lanes and complete 17-file
+DNA, master structure 20 departments / 123 agent definitions, docs-truth and
+existing blueprint conformance: pass. Integrity audit: 0 circular dependencies,
+0 fitness violations. Typecheck: pass. Vitest: 160 files passed, 1,626 tests
+passed, 3 skipped (PostgreSQL integration without TEST_DATABASE_URL, physical
+Samsung acceptance, and live provider round trip). These are tests of the
+code/sandbox contracts, not genuine settlement or delivery evidence.
+JARVIS intent-specific readback and full detailed path index remain in the private local checkpoint; public branch exposes the owner-scoped catalogue only. The connector rejected publication of a large legacy document payload, so the public branch intentionally excludes those large edits.
+Open adjacent provider/learning PRs #112 and #110 and older overlapping PRs
+remain separate; no opportunistic merge or closure occurred.

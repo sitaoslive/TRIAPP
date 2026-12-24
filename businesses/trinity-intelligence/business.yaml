@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "id": "trinity-intelligence",
+  "display_name": "TRINITY INTELLIGENCE",
+  "status": "paused",
+  "verified_as_of": "2026-12-24",
+  "dependencies": [],
+  "brand": {
+    "positioning": "Sourced actionable commercial research and intelligence",
+    "voice": "clear, evidence-based, original and audience-specific",
+    "account_group": "intelligence",
+    "visual_identity": "Trinity identity, approved asset binding pending"
+  },
+  "audience": {
+    "primary": "founders, entrepreneurs and business operators",
+    "languages": [
+      "en",
+      "es"
+    ]
+  },
+  "products": [],
+  "offers": [],
+  "sales": {
+    "consent_required": true,
+    "suppression_required": true,
+    "exact_batch_approval_required": true,
+    "ai_disclosure_required": true,
+    "fake_proof_prohibited": true,
+    "unconsented_outreach_prohibited": true,
+    "enabled": false,
+    "method": "Validate demand and obtain approved commercial gate; no live outreach",
+    "cta": null
+  },
+  "marketing": {
+    "keyword": null,
+    "channel_group": "intelligence",
+    "publication": "disabled"
+  },
+  "content": {
+    "pillars": [
+      "market insights",
+      "opportunities",
+      "competitor analysis"
+    ],
+    "flagship_gate": 95
+  },
+  "acquisition": {
+    "channels": [
+      "linkedin",
+      "x",
+      "youtube",
+      "instagram",
+      "email",
+      "seo"
+    ],
+    "paid_ads": "disabled"
+  },
+  "customer_journey": [
+    "research question",
+    "sources",
+    "verification",
+    "report",
+    "checkout",
+    "delivery",
+    "update"
+  ],
+  "financial_policy": {
+    "currency": "USD",
+    "spend_cap_usd_per_day": 0,
+    "prepaid_only": true,
+    "auto_top_up": false,
+    "revenue_verified_usd": 0,
+    "pnl_reporting": "per-business only, never blended",
+    "owner_gates": [
+      "any incremental spending",
+      "live activation",
+      "provider and account binding",
+      "publication",
+      "commercial terms"
+    ]
+  },
+  "automations": [],
+  "evaluations": {
+    "kpis": [
+      "subscribers",
+      "research accuracy",
+      "retention",
+      "cost per report"
+    ],
+    "buyer_proven": false
+  },
+  "isolation": {
+    "biz_tag": "biz:trinity-intelligence",
+    "pnl_tag": "pnl:trinity-intelligence",
+    "customer_namespace": "biz:trinity-intelligence:",
+    "keyword": null,
+    "knowledge_pack": "businesses/trinity-intelligence",
+    "blended_pnl": false,
+    "cross_business_bridge": "named owner approval naming source, destination, audience, asset and data",
+    "excluded_worlds": [
+      "personal",
+      "atome",
+      "lex"
+    ]
+  },
+  "evidence": [
+    "2026-12-24 owner directive proposes this commercial identity; no operational evidence asserted"
+  ],
+  "unknowns": [
+    "provider account bindings",
+    "authoritative product associations",
+    "delivery and commercial readiness evidence"
+  ]
+}

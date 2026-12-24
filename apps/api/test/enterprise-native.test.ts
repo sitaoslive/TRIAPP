@@ -273,11 +273,11 @@ describe("cross-registry organization (phase 3)", () => {
     readFileSync(registryPath, "utf8"),
   ) as { agents: AgentPack[] };
 
-  it("20 department contracts, 11 businesses, ownership map all cross-valid", () => {
+  it("20 department contracts, 19 businesses, ownership map all cross-valid", () => {
     const v = validateCrossRegistry(registry.agents);
     expect(v.errors).toEqual([]);
     expect(v.departments).toBe(20);
-    expect(v.businesses).toBe(11);
+    expect(v.businesses).toBe(19);
     expect(v.agentsCovered).toBe(123);
     expect(Object.keys(OWNERSHIP).length).toBe(10);
     for (const d of DEPARTMENTS) expect(d.accountable).not.toBe(d.oversight);

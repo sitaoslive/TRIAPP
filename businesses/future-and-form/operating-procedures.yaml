@@ -1,0 +1,20 @@
+{
+  "business_id": "future-and-form",
+  "dna_file": "operating-procedures.yaml",
+  "content_pillars": [
+    "future living",
+    "automotive obsession",
+    "design obsession"
+  ],
+  "lifecycle": [
+    "topic",
+    "research",
+    "visual concept",
+    "disclosure",
+    "publish",
+    "newsletter",
+    "product"
+  ],
+  "support": "scoped ticket; resolve or escalate; refunds through canonical commerce",
+  "recovery": "pause scope, reconcile uncertain effects before retry, retain evidence"
+}

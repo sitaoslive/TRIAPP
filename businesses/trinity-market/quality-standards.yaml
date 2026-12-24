@@ -1,0 +1,13 @@
+{
+  "business_id": "trinity-market",
+  "dna_file": "quality-standards.yaml",
+  "flagship_gate": 95,
+  "validation_gate": 92,
+  "producer_never_scorer": true,
+  "critical_defects_override_score": true,
+  "specific_gates": [
+    "installation test",
+    "license scope",
+    "secure download"
+  ]
+}

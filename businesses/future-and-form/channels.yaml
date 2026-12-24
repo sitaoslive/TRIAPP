@@ -1,0 +1,58 @@
+{
+  "business_id": "future-and-form",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "design, architecture and automotive enthusiasts",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved FUTURE & FORM landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "pinterest",
+      "purpose": "evergreen visual discovery",
+      "audience": "design, architecture and automotive enthusiasts",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved FUTURE & FORM landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "tiktok",
+      "purpose": "short-form discovery",
+      "audience": "design, architecture and automotive enthusiasts",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved FUTURE & FORM landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "design, architecture and automotive enthusiasts",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved FUTURE & FORM landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "design, architecture and automotive enthusiasts",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved FUTURE & FORM landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "independent brand accounts only",
+  "adaptation_required": true
+}

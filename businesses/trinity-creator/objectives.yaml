@@ -1,0 +1,12 @@
+{
+  "business_id": "trinity-creator",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "activation",
+    "first generation",
+    "generation cost",
+    "retention"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}

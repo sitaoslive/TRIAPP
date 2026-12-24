@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  DNA_FILES, dnaAllocateResources, dnaCheckChannelAdaptations, dnaCreativeGate,
+  DNA_FILES, dnaReadAuthoredPortfolio, dnaAllocateResources, dnaCheckChannelAdaptations, dnaCreativeGate,
   dnaFinanceDistinctions, dnaNextCreativeStage, dnaSocialIntelligence,
   validateBusinessDna, type CreativeJob, type DnaDocument, type DnaFile,
 } from '../src/modules/business-dna/business-dna.js';
@@ -18,10 +18,11 @@ function businessesDir(): string {
   throw new Error('businesses/ not found from cwd');
 }
 const IDS = ['trinity-studio', 'trinity-to-start', 'trinity-action-lab',
-  'affiliate-highlevel', 'affiliate-beehiiv', 'the-unqualified', 'petwise', 'telegram-course'];
+  'affiliate-highlevel', 'affiliate-beehiiv', 'the-unqualified', 'petwise', 'telegram-course',
+  "trinity-ai", "trinity-market", "trinity-os", "trinity-intelligence", "trinity-creator", "character-universe", "future-and-form", "beyond-known"];
 
 describe('Business DNA configs', () => {
-  it('all 8 businesses carry the full 17-file DNA, isolation and budget valid', () => {
+  it('all 16 businesses carry the full 17-file DNA, isolation and budget valid', () => {
     const base = businessesDir();
     for (const id of IDS) {
       const docs: Partial<Record<DnaFile, DnaDocument>> = {};
@@ -35,7 +36,19 @@ describe('Business DNA configs', () => {
   });
 });
 
-describe('finance distinctions', () => {
+describe('OMNI authored portfolio', () => {
+  it('preserves canonical IDs, keeps new lanes paused, and separates proposed targets from actual data', () => {
+    const brands = dnaReadAuthoredPortfolio();
+    expect(brands).toHaveLength(12);
+    expect(brands.find(b => b.brandId === 'trinity-high-ticket')?.businessId).toBe('trinity-studio');
+    expect(brands.filter(b => b.configuredStatus === 'active')).toHaveLength(3);
+    expect(brands.every(b => b.liveVerification === 'not_performed')).toBe(true);
+    expect(brands.reduce((sum, b) => sum + b.illustrativeMonthlyProfitTargetUsd, 0)).toBe(500000);
+    expect(brands.reduce((sum, b) => sum + b.draftSkuCount, 0)).toBe(354);
+  });
+});
+
+describe('finance distinctions' , () => {
   it('booked profit cannot mask cash consumption; synthetic is never real', () => {
     const f = dnaFinanceDistinctions({ bookedCents: 100_000, collectedCents: 20_000,
       settledCents: 15_000, operatingCostsCents: 18_000, reservesCents: 2_000 });
@@ -56,6 +69,9 @@ describe('resource allocation', () => {
   it('profitable scales within limit; stop-loss pauses; unvalidated gets validation budget only', () => {
     const profit = { bookedCents: 50_000, collectedCents: 50_000, settledCents: 48_000,
       operatingCostsCents: 20_000, reservesCents: 3_000 };
+    expect(dnaAllocateResources({ ...base, phase: 'paused', finance: profit, demandValidated: true }).additionalResourceCents).toBe(0);
+    expect(dnaAllocateResources({ ...base, finance: { ...profit, synthetic: true }, demandValidated: true }).additionalResourceCents).toBe(0);
+    expect(dnaAllocateResources({ ...base, finance: profit, demandValidated: false, approvedLimitCents: 0 }).additionalResourceCents).toBe(0);
     expect(dnaAllocateResources({ ...base, finance: profit, demandValidated: true }))
       .toMatchObject({ action: 'scale_within_limit', additionalResourceCents: 10_000 });
     const loss = { ...profit, settledCents: 10_000 };

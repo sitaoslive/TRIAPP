@@ -1,0 +1,15 @@
+{
+  "business_id": "trinity-os",
+  "dna_file": "customer-journey.yaml",
+  "journey": [
+    "diagnosis",
+    "demo",
+    "subscription",
+    "tenant setup",
+    "integration tests",
+    "activation",
+    "renewal"
+  ],
+  "consent_required": true,
+  "delivery_evidence_required": true
+}

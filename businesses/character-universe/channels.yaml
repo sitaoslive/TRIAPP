@@ -1,0 +1,58 @@
+{
+  "business_id": "character-universe",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "tiktok",
+      "purpose": "short-form discovery",
+      "audience": "comedy and original IP audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved THE CHARACTER UNIVERSE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "comedy and original IP audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved THE CHARACTER UNIVERSE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "comedy and original IP audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved THE CHARACTER UNIVERSE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "facebook",
+      "purpose": "community education",
+      "audience": "comedy and original IP audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved THE CHARACTER UNIVERSE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "comedy and original IP audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved THE CHARACTER UNIVERSE landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "independent brand accounts only",
+  "adaptation_required": true
+}

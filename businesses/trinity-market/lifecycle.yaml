@@ -1,0 +1,17 @@
+{
+  "business_id": "trinity-market",
+  "dna_file": "lifecycle.yaml",
+  "status": "paused",
+  "wave": 2,
+  "commercially_proven": false,
+  "launch_gates": [
+    "installation test",
+    "license scope",
+    "secure download",
+    "authorized provider account",
+    "sandbox payment and delivery",
+    "support and reconciliation",
+    "owner authorization"
+  ],
+  "autonomy_level": 1
+}

@@ -1,0 +1,16 @@
+{
+  "business_id": "character-universe",
+  "dna_file": "economics.yaml",
+  "currency": "USD",
+  "revenue_model": "digital fan products, memberships and approved sponsorships",
+  "revenue_verified_usd": 0,
+  "illustrative_monthly_operating_profit_target_usd": 20000,
+  "distinctions": [
+    "booked",
+    "collected",
+    "settled",
+    "operating_profit",
+    "distributable_profit"
+  ],
+  "scaling_basis": "verified distributable profit only"
+}

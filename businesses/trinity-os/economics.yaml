@@ -1,0 +1,16 @@
+{
+  "business_id": "trinity-os",
+  "dna_file": "economics.yaml",
+  "currency": "USD",
+  "revenue_model": "subscriptions and digital industry kits",
+  "revenue_verified_usd": 0,
+  "illustrative_monthly_operating_profit_target_usd": 80000,
+  "distinctions": [
+    "booked",
+    "collected",
+    "settled",
+    "operating_profit",
+    "distributable_profit"
+  ],
+  "scaling_basis": "verified distributable profit only"
+}

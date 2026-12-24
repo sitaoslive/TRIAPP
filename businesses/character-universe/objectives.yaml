@@ -1,0 +1,13 @@
+{
+  "business_id": "character-universe",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "retention",
+    "returning viewers",
+    "shares",
+    "fan sales",
+    "episode cost"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}

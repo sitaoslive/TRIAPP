@@ -1,0 +1,14 @@
+{
+  "business_id": "trinity-creator",
+  "dna_file": "quality-standards.yaml",
+  "flagship_gate": 95,
+  "validation_gate": 92,
+  "producer_never_scorer": true,
+  "critical_defects_override_score": true,
+  "specific_gates": [
+    "credit caps",
+    "rights",
+    "product fidelity",
+    "failed job compensation"
+  ]
+}

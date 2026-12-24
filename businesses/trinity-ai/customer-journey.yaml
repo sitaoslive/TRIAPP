@@ -1,0 +1,16 @@
+{
+  "business_id": "trinity-ai",
+  "dna_file": "customer-journey.yaml",
+  "journey": [
+    "demo",
+    "diagnosis",
+    "checkout",
+    "knowledge ingestion",
+    "scenario tests",
+    "approval",
+    "activation",
+    "renewal"
+  ],
+  "consent_required": true,
+  "delivery_evidence_required": true
+}

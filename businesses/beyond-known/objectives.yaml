@@ -1,0 +1,12 @@
+{
+  "business_id": "beyond-known",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "watch time",
+    "returning viewers",
+    "research accuracy",
+    "product profit"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}

@@ -1,0 +1,13 @@
+{
+  "business_id": "trinity-creator",
+  "dna_file": "experiments.yaml",
+  "hypothesis": "Self-service AI creative technology through the shared Creative Studio has paying demand",
+  "validation": "organic research and consented interviews only",
+  "budget_minor": 0,
+  "success": "independent demand, margin and delivery evidence prior to owner launch review",
+  "stop_conditions": [
+    "budget exhaustion",
+    "rights or policy failure",
+    "no demand evidence"
+  ]
+}

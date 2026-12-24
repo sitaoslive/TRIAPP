@@ -115,6 +115,8 @@ describe("durable commercial journey (synthetic provider transport)",()=>{
   expect(await cat().assessMarketplace({workspaceId,actorUserId:"owner",businessId:b.id,marketplaceId:"own_store"})).toMatchObject({liveVerified:false});
   const inventory=await cat().list(workspaceId,"owner");
   expect(inventory.businesses).toHaveLength(1);expect(inventory.products).toHaveLength(1);expect(inventory.marketplaces).toHaveLength(1);
+  expect(inventory.authoredPortfolio).toHaveLength(12);
+  expect(inventory.authoredPortfolio.every(b=>b.liveVerification==="not_performed")).toBe(true);
   await expect(cat().list(workspaceId,"stranger")).rejects.toThrow();
  });
  it("never invokes real ports from synthetic journey, nor advances a missing live payment verifier",async()=>{

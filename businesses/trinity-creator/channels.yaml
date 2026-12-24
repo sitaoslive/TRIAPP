@@ -1,0 +1,68 @@
+{
+  "business_id": "trinity-creator",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "tiktok",
+      "purpose": "short-form discovery",
+      "audience": "creators, marketers, entrepreneurs and agencies",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY CREATOR landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "creators, marketers, entrepreneurs and agencies",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY CREATOR landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "creators, marketers, entrepreneurs and agencies",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY CREATOR landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "pinterest",
+      "purpose": "evergreen visual discovery",
+      "audience": "creators, marketers, entrepreneurs and agencies",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY CREATOR landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "linkedin",
+      "purpose": "decision-maker insight",
+      "audience": "creators, marketers, entrepreneurs and agencies",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY CREATOR landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "creators, marketers, entrepreneurs and agencies",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY CREATOR landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "Shared Trinity Tools production; no automatic account grant",
+  "adaptation_required": true
+}

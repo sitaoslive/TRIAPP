@@ -1,0 +1,17 @@
+{
+  "business_id": "trinity-intelligence",
+  "dna_file": "lifecycle.yaml",
+  "status": "paused",
+  "wave": 3,
+  "commercially_proven": false,
+  "launch_gates": [
+    "date sources",
+    "validate claims",
+    "record uncertainty",
+    "authorized provider account",
+    "sandbox payment and delivery",
+    "support and reconciliation",
+    "owner authorization"
+  ],
+  "autonomy_level": 1
+}

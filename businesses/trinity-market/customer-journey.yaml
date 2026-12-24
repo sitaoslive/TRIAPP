@@ -1,0 +1,14 @@
+{
+  "business_id": "trinity-market",
+  "dna_file": "customer-journey.yaml",
+  "journey": [
+    "search",
+    "preview",
+    "checkout",
+    "license",
+    "download",
+    "version update"
+  ],
+  "consent_required": true,
+  "delivery_evidence_required": true
+}

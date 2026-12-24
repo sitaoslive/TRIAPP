@@ -1,0 +1,15 @@
+{
+  "business_id": "future-and-form",
+  "dna_file": "customer-journey.yaml",
+  "journey": [
+    "topic",
+    "research",
+    "visual concept",
+    "disclosure",
+    "publish",
+    "newsletter",
+    "product"
+  ],
+  "consent_required": true,
+  "delivery_evidence_required": true
+}

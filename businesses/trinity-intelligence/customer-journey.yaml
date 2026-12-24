@@ -1,0 +1,15 @@
+{
+  "business_id": "trinity-intelligence",
+  "dna_file": "customer-journey.yaml",
+  "journey": [
+    "research question",
+    "sources",
+    "verification",
+    "report",
+    "checkout",
+    "delivery",
+    "update"
+  ],
+  "consent_required": true,
+  "delivery_evidence_required": true
+}

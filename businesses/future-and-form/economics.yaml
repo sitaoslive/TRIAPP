@@ -1,0 +1,16 @@
+{
+  "business_id": "future-and-form",
+  "dna_file": "economics.yaml",
+  "currency": "USD",
+  "revenue_model": "digital assets, newsletter and disclosed affiliates",
+  "revenue_verified_usd": 0,
+  "illustrative_monthly_operating_profit_target_usd": 10000,
+  "distinctions": [
+    "booked",
+    "collected",
+    "settled",
+    "operating_profit",
+    "distributable_profit"
+  ],
+  "scaling_basis": "verified distributable profit only"
+}

@@ -1,0 +1,68 @@
+{
+  "business_id": "trinity-os",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "linkedin",
+      "purpose": "decision-maker insight",
+      "audience": "industry business owners and operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY OS landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "industry business owners and operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY OS landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "industry business owners and operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY OS landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "facebook",
+      "purpose": "community education",
+      "audience": "industry business owners and operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY OS landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "seo",
+      "purpose": "evergreen demand",
+      "audience": "industry business owners and operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY OS landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "industry business owners and operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY OS landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "Shared Trinity Professional; existing accounts need explicit brand grants",
+  "adaptation_required": true
+}

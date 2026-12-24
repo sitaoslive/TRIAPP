@@ -1,0 +1,10 @@
+{
+  "business_id": "future-and-form",
+  "dna_file": "budget.yaml",
+  "spend_cap_usd_per_day": 0,
+  "prepaid_only": true,
+  "auto_top_up": false,
+  "validation_budget_minor": 0,
+  "monthly_budget_minor": 0,
+  "stop_loss": "pause before unapproved spending"
+}

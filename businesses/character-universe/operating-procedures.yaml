@@ -1,0 +1,21 @@
+{
+  "business_id": "character-universe",
+  "dna_file": "operating-procedures.yaml",
+  "content_pillars": [
+    "character debates",
+    "relatable moments",
+    "episodic storytelling"
+  ],
+  "lifecycle": [
+    "topic",
+    "continuity",
+    "script",
+    "voice rights",
+    "render",
+    "QA",
+    "publish",
+    "fan funnel"
+  ],
+  "support": "scoped ticket; resolve or escalate; refunds through canonical commerce",
+  "recovery": "pause scope, reconcile uncertain effects before retry, retain evidence"
+}

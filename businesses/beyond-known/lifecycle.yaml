@@ -1,0 +1,18 @@
+{
+  "business_id": "beyond-known",
+  "dna_file": "lifecycle.yaml",
+  "status": "paused",
+  "wave": 5,
+  "commercially_proven": false,
+  "launch_gates": [
+    "factual review",
+    "source provenance",
+    "reconstruction disclosure",
+    "rights",
+    "authorized provider account",
+    "sandbox payment and delivery",
+    "support and reconciliation",
+    "owner authorization"
+  ],
+  "autonomy_level": 1
+}

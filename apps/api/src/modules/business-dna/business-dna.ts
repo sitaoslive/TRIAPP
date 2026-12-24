@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { z } from "zod";
 // Business DNA + resource allocation + finance distinctions + Creative Studio
 // pipeline + channel contracts + Social Intelligence monitoring.
 // Automation potential never guarantees profitability: every opportunity needs
@@ -42,7 +44,7 @@ export function validateBusinessDna(businessId: string, docs: Partial<Record<Dna
   const budget = docs['budget.yaml'] as unknown as
     { spend_cap_usd_per_day?: number; prepaid_only?: boolean; auto_top_up?: boolean } | undefined;
   if (budget) {
-    if (!(typeof budget.spend_cap_usd_per_day === 'number' && budget.spend_cap_usd_per_day > 0 && budget.spend_cap_usd_per_day <= 5)) {
+    if (!(typeof budget.spend_cap_usd_per_day === 'number' && budget.spend_cap_usd_per_day >= 0 && budget.spend_cap_usd_per_day <= 5)) {
       errors.push(`${businessId}: budget cap must be within USD 5/day`);
     }
     if (budget.prepaid_only !== true) errors.push(`${businessId}: budget must be prepaid_only`);
@@ -104,13 +106,22 @@ export interface AllocationDecision {
   reason: string;
 }
 export function dnaAllocateResources(input: AllocationInput): AllocationDecision {
+  for (const limit of [input.validationBudgetCents, input.validationSpentCents, input.stopLossCents, input.approvedLimitCents]) {
+    if (!Number.isSafeInteger(limit) || limit < 0) throw new Error("Invalid resource allocation limit");
+  }
+  if (input.phase === 'paused') {
+    return { action: 'hold_no_demand', additionalResourceCents: 0, reason: 'business paused; no resource allocation' };
+  }
+  if (input.finance.synthetic) {
+    return { action: 'hold_no_demand', additionalResourceCents: 0, reason: 'synthetic evidence cannot authorize resource allocation' };
+  }
   const fin = dnaFinanceDistinctions(input.finance);
   if (fin.distributableProfitCents <= -Math.abs(input.stopLossCents) && input.stopLossCents > 0) {
     return { action: 'pause_stop_loss', additionalResourceCents: 0,
       reason: `distributable ${fin.distributableProfitCents}c hit stop-loss ${input.stopLossCents}c` };
   }
   if (!input.demandValidated) {
-    const remaining = Math.max(0, input.validationBudgetCents - input.validationSpentCents);
+    const remaining = Math.min(input.approvedLimitCents, Math.max(0, input.validationBudgetCents - input.validationSpentCents));
     if (remaining === 0) {
       return { action: 'hold_no_demand', additionalResourceCents: 0,
         reason: 'validation budget exhausted without demand validation' };
@@ -229,4 +240,71 @@ export function dnaSocialIntelligence(signals: SocialSignal[]): SocialInsight[] 
       : s.hookHold3sPct < 40 ? 'iterate_hook' : 'hold';
     return { channel: s.channel, score, alerts, recommendation };
   }).sort((a, b) => b.score - a.score);
+}
+
+// Repository-authored portfolio is deliberately distinct from operational
+// database state. No config file can authorize spending, checkout or publishing.
+export interface AuthoredPortfolioBrand {
+  brandId: string;
+  businessId: string;
+  name: string;
+  configuredStatus: 'active' | 'paused';
+  launchWave: number;
+  channelGroup: string;
+  illustrativeMonthlyProfitTargetUsd: number;
+  draftSkuCount: number;
+  liveVerification: 'not_performed';
+}
+
+const portfolioRegistrySchema = z.object({
+  businesses: z.array(z.object({
+    existing_id: z.string().nullable(),
+    public_brand_id: z.string().optional(),
+    public_brand: z.string().optional(),
+    status: z.enum(["active", "paused", "template"]),
+    launch_wave: z.number().int().min(1).max(6).optional(),
+    channel_group: z.string().optional(),
+    illustrative_profit_target_usd: z.number().int().nonnegative().optional(),
+  })),
+});
+const authoredOffersSchema = z.object({
+  business_id: z.string(),
+  draft_products: z.array(z.object({
+    sku: z.string(), status: z.literal("draft"),
+    activation_allowed: z.literal(false), provider_product_ref: z.null(),
+    delivery_artifact_ref: z.null(),
+  })).default([]),
+});
+
+/** Owner readback only: no database binding or commercial verification inferred.
+ * Resolve files relative to source/build module, never from a request path. */
+export function dnaReadAuthoredPortfolio(): AuthoredPortfolioBrand[] {
+  const root = new URL("../../../../../", import.meta.url);
+  const registry = portfolioRegistrySchema.parse(JSON.parse(readFileSync(new URL("BUSINESSES.yaml", root), "utf8")));
+  const seen = new Set<string>();
+  const result: AuthoredPortfolioBrand[] = [];
+  for (const b of registry.businesses) {
+    if (!b.public_brand_id) continue;
+    if (!b.existing_id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.existing_id) ||
+        !b.public_brand || !b.launch_wave || !b.channel_group ||
+        b.illustrative_profit_target_usd === undefined || b.status === "template" ||
+        seen.has(b.public_brand_id)) throw new Error("Invalid authored portfolio brand");
+    seen.add(b.public_brand_id);
+    const offers = authoredOffersSchema.parse(JSON.parse(readFileSync(
+      new URL(`businesses/${b.existing_id}/offers.yaml`, root), "utf8")));
+    if (offers.business_id !== b.existing_id ||
+        offers.draft_products.some(p => !p.sku.startsWith(b.existing_id + ":"))) {
+      throw new Error("Authored portfolio SKU scope mismatch");
+    }
+    result.push({
+      brandId: b.public_brand_id, businessId: b.existing_id, name: b.public_brand,
+      configuredStatus: b.status, launchWave: b.launch_wave, channelGroup: b.channel_group,
+      illustrativeMonthlyProfitTargetUsd: b.illustrative_profit_target_usd,
+      draftSkuCount: offers.draft_products.length, liveVerification: "not_performed",
+    });
+  }
+  if (result.length !== 12 || new Set(result.map(b => b.businessId)).size !== result.length) {
+    throw new Error("Authored portfolio must map twelve unique canonical businesses");
+  }
+  return result.sort((a,b) => a.launchWave - b.launchWave || a.brandId.localeCompare(b.brandId));
 }

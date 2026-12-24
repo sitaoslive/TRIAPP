@@ -4,10 +4,12 @@ import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 export const DNA_FILES = ["business.yaml","strategy.yaml","economics.yaml","brand.yaml","audience.yaml","offers.yaml","channels.yaml","customer-journey.yaml","workforce.yaml","integrations.yaml","permissions.yaml","budget.yaml","objectives.yaml","experiments.yaml","quality-standards.yaml","operating-procedures.yaml","lifecycle.yaml"];
-export const BUSINESS_IDS = ["trinity-studio","trinity-to-start","trinity-action-lab","affiliate-highlevel","affiliate-beehiiv","the-unqualified","petwise","telegram-course"];
+import { EXPECTED_IDS } from "./validate.mjs";
+export const BUSINESS_IDS = EXPECTED_IDS;
 const SECRET_RE = /(api[_-]?key|secret|password|passwd|bearer\s|private[_-]?key|access[_-]?token)\s*[:=]\s*\S+/i;
 export function validateDna(dir) {
   const errors = [];
+  const seenSkus = new Set();
   for (const id of BUSINESS_IDS) {
     const docs = {};
     for (const file of DNA_FILES) {
@@ -23,12 +25,37 @@ export function validateDna(dir) {
         if (docs[file].dna_file !== file) errors.push(`${id}: ${file} dna_file mismatch`);
       }
     }
+    const draftProducts = docs["offers.yaml"]?.draft_products ?? [];
+    if (!Array.isArray(draftProducts)) errors.push(`${id}: draft_products must be an array`);
+    else for (const p of draftProducts) {
+      if (!p || typeof p.sku !== "string" || !p.sku.startsWith(id + ":") || seenSkus.has(p.sku)) {
+        errors.push(`${id}: invalid or duplicate draft SKU`); continue;
+      }
+      seenSkus.add(p.sku);
+      if (!p.name?.trim() || !p.product_type || p.currency !== "USD" ||
+          p.status !== "draft" || p.activation_allowed !== false ||
+          p.provider_product_ref !== null || p.delivery_artifact_ref !== null) {
+        errors.push(`${id}: ${p.sku} draft cannot grant live activation or provider binding`);
+      }
+      for (const amount of [p.proposed_price_minor, p.proposed_price_max_minor]) {
+        if (amount !== null && (!Number.isSafeInteger(amount) || amount < 0)) {
+          errors.push(`${id}: ${p.sku} invalid proposed price`);
+        }
+      }
+      if (p.proposed_price_max_minor !== null &&
+          (p.proposed_price_minor === null || p.proposed_price_max_minor < p.proposed_price_minor)) {
+        errors.push(`${id}: ${p.sku} invalid price range`);
+      }
+      if (p.attribution_brand && !BUSINESS_IDS.includes(p.attribution_brand)) {
+        errors.push(`${id}: ${p.sku} unknown attribution brand`);
+      }
+    }
     const perms = docs["permissions.yaml"];
     for (const w of ["personal","atome","lex"]) {
       if (!perms?.excluded_worlds?.includes(w)) errors.push(`${id}: permissions must exclude ${w}`);
     }
     const budget = docs["budget.yaml"];
-    if (budget && (budget.spend_cap_usd_per_day > 5 || budget.prepaid_only !== true || budget.auto_top_up !== false)) {
+    if (budget && (!Number.isFinite(budget.spend_cap_usd_per_day) || budget.spend_cap_usd_per_day < 0 || budget.spend_cap_usd_per_day > 5 || budget.prepaid_only !== true || budget.auto_top_up !== false)) {
       errors.push(`${id}: budget violates USD 5/day prepaid no-auto-topup`);
     }
     const channels = docs["channels.yaml"]?.channels ?? [];

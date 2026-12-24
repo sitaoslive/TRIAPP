@@ -27,5 +27,139 @@
       "name": "30-day money-back guarantee",
       "price_usd": null
     }
+  ],
+  "draft_products": [
+    {
+      "sku": "trinity-to-start:business-idea-discovery-workbook",
+      "name": "Business Idea Discovery Workbook",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:first-customer-roadmap",
+      "name": "First Customer Roadmap",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:ai-beginner-starter-kit",
+      "name": "AI Beginner Starter Kit",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1300,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:business-validation-checklist",
+      "name": "Business Validation Checklist",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 700,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:first-offer-builder",
+      "name": "First Offer Builder",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1300,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:entrepreneur-productivity-kit",
+      "name": "Entrepreneur Productivity Kit",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:first-website-planner",
+      "name": "First Website Planner",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1300,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:first-sales-script-kit",
+      "name": "First Sales Script Kit",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:social-media-launch-kit",
+      "name": "Social Media Launch Kit",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 1300,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:business-budget-planner",
+      "name": "Business Budget Planner",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "trinity-to-start:complete-beginner-bundle",
+      "name": "Complete Beginner Bundle",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 3900,
+      "proposed_price_max_minor": null,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    }
   ]
 }

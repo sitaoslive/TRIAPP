@@ -1,0 +1,15 @@
+{
+  "business_id": "trinity-creator",
+  "dna_file": "customer-journey.yaml",
+  "journey": [
+    "trial",
+    "brand onboarding",
+    "reserve credits",
+    "generation",
+    "QA",
+    "export",
+    "settle usage"
+  ],
+  "consent_required": true,
+  "delivery_evidence_required": true
+}

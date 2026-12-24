@@ -1,0 +1,21 @@
+{
+  "business_id": "trinity-ai",
+  "dna_file": "operating-procedures.yaml",
+  "content_pillars": [
+    "ai employee demonstrations",
+    "operational workflows",
+    "automation ROI"
+  ],
+  "lifecycle": [
+    "demo",
+    "diagnosis",
+    "checkout",
+    "knowledge ingestion",
+    "scenario tests",
+    "approval",
+    "activation",
+    "renewal"
+  ],
+  "support": "scoped ticket; resolve or escalate; refunds through canonical commerce",
+  "recovery": "pause scope, reconcile uncertain effects before retry, retain evidence"
+}

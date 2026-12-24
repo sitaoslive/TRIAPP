@@ -1,3 +1,4 @@
+import { dnaReadAuthoredPortfolio } from "../business-dna/business-dna.js";
 import { createHash } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../errors/app-error.js";
@@ -65,6 +66,6 @@ export class DurableRevenueCatalogue {
       this.db.query("SELECT id,business_id,product_id,sku,format,price_minor,currency,file_sha256 FROM digital_product_variants WHERE workspace_id=$1 ORDER BY id",[workspaceId]),
       this.db.query("SELECT id,business_id,marketplace,state FROM marketplace_connections WHERE workspace_id=$1 ORDER BY id",[workspaceId]),
     ]);
-    return {businesses:b.rows,products:v.rows,marketplaces:m.rows,liveVerification:"not_performed"};
+    return {businesses:b.rows,products:v.rows,marketplaces:m.rows,authoredPortfolio:dnaReadAuthoredPortfolio(),liveVerification:"not_performed"};
   }
 }

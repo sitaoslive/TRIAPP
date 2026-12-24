@@ -1,0 +1,8 @@
+{
+  "business_id": "trinity-intelligence",
+  "dna_file": "integrations.yaml",
+  "account_bindings": [],
+  "provider_router": "approved free-first and prepaid providers only",
+  "auto_top_up": false,
+  "readiness": "unverified; deny external side effects"
+}

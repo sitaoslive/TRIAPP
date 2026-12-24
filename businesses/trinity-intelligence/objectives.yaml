@@ -1,0 +1,12 @@
+{
+  "business_id": "trinity-intelligence",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "subscribers",
+    "research accuracy",
+    "retention",
+    "cost per report"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}

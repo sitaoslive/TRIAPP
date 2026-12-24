@@ -1,0 +1,20 @@
+{
+  "business_id": "trinity-creator",
+  "dna_file": "operating-procedures.yaml",
+  "content_pillars": [
+    "creative transformations",
+    "tool demos",
+    "tutorials"
+  ],
+  "lifecycle": [
+    "trial",
+    "brand onboarding",
+    "reserve credits",
+    "generation",
+    "QA",
+    "export",
+    "settle usage"
+  ],
+  "support": "scoped ticket; resolve or escalate; refunds through canonical commerce",
+  "recovery": "pause scope, reconcile uncertain effects before retry, retain evidence"
+}

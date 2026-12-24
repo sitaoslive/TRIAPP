@@ -1,0 +1,68 @@
+{
+  "business_id": "trinity-intelligence",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "linkedin",
+      "purpose": "decision-maker insight",
+      "audience": "founders, entrepreneurs and business operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY INTELLIGENCE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "x",
+      "purpose": "research observations",
+      "audience": "founders, entrepreneurs and business operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY INTELLIGENCE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "founders, entrepreneurs and business operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY INTELLIGENCE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "founders, entrepreneurs and business operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY INTELLIGENCE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "founders, entrepreneurs and business operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY INTELLIGENCE landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "seo",
+      "purpose": "evergreen demand",
+      "audience": "founders, entrepreneurs and business operators",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY INTELLIGENCE landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "Professional accounts only after explicit authorization",
+  "adaptation_required": true
+}

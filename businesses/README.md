@@ -37,3 +37,19 @@ validation is dependency-free (`node businesses/validate.mjs`).
 Schema: `schema/business.schema.json`. New lane: copy
 `templates/business.template.yaml`, fill verified facts, add the id to
 `EXPECTED_IDS` in `validate.mjs` in the same change.
+
+## OMNI brand portfolio
+
+`BUSINESSES.yaml` maps twelve public identities to canonical business lane IDs.
+TRINITY AD continues to use `trinity-studio`; Telegram remains a separate
+operational lane with Action Lab commercial ownership, and `the-unqualified`
+remains untouched pending an explicit identity reconciliation. Affiliate lanes
+are retained and excluded from the twelve-brand count.
+
+The eight new lanes use the existing 17-file DNA contract. Their status is
+paused, spending is zero, and no channel grants exist. Proposed SKU records in
+`offers.yaml:draft_products` are intentionally not canonical checkout products;
+the CI validator rejects live activation, provider bindings and duplicate SKUs.
+Existing `products` and `offers` are preserved. USD price ranges are proposed
+tests, not validated prices. No live commercial evidence is implied by any
+manifest or by its readback in the owner revenue catalogue.

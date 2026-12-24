@@ -1,0 +1,13 @@
+{
+  "business_id": "trinity-intelligence",
+  "dna_file": "experiments.yaml",
+  "hypothesis": "Sourced actionable commercial research and intelligence has paying demand",
+  "validation": "organic research and consented interviews only",
+  "budget_minor": 0,
+  "success": "independent demand, margin and delivery evidence prior to owner launch review",
+  "stop_conditions": [
+    "budget exhaustion",
+    "rights or policy failure",
+    "no demand evidence"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "business_id": "trinity-ai",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "activation",
+    "MRR",
+    "churn",
+    "usage margin",
+    "successful interactions"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}

@@ -1,0 +1,68 @@
+{
+  "business_id": "trinity-ai",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "linkedin",
+      "purpose": "decision-maker insight",
+      "audience": "business owners and operations managers",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY AI landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "business owners and operations managers",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY AI landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "business owners and operations managers",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY AI landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "facebook",
+      "purpose": "community education",
+      "audience": "business owners and operations managers",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY AI landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "whatsapp",
+      "purpose": "consented customer conversation",
+      "audience": "business owners and operations managers",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY AI landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "business owners and operations managers",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved TRINITY AI landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "Shared Trinity Professional; existing accounts need explicit brand grants",
+  "adaptation_required": true
+}

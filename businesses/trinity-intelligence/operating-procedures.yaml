@@ -1,0 +1,20 @@
+{
+  "business_id": "trinity-intelligence",
+  "dna_file": "operating-procedures.yaml",
+  "content_pillars": [
+    "market insights",
+    "opportunities",
+    "competitor analysis"
+  ],
+  "lifecycle": [
+    "research question",
+    "sources",
+    "verification",
+    "report",
+    "checkout",
+    "delivery",
+    "update"
+  ],
+  "support": "scoped ticket; resolve or escalate; refunds through canonical commerce",
+  "recovery": "pause scope, reconcile uncertain effects before retry, retain evidence"
+}

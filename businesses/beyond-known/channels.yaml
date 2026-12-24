@@ -1,0 +1,68 @@
+{
+  "business_id": "beyond-known",
+  "dna_file": "channels.yaml",
+  "channels": [
+    {
+      "channel": "youtube",
+      "purpose": "tutorials and storytelling",
+      "audience": "curious learners and documentary audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved BEYOND KNOWN landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "tiktok",
+      "purpose": "short-form discovery",
+      "audience": "curious learners and documentary audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved BEYOND KNOWN landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "instagram",
+      "purpose": "visual discovery",
+      "audience": "curious learners and documentary audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved BEYOND KNOWN landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "facebook",
+      "purpose": "community education",
+      "audience": "curious learners and documentary audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved BEYOND KNOWN landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "pinterest",
+      "purpose": "evergreen visual discovery",
+      "audience": "curious learners and documentary audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved BEYOND KNOWN landing destination (unbound)",
+      "consentRequired": false,
+      "account_ref": null,
+      "publication_enabled": false
+    },
+    {
+      "channel": "email",
+      "purpose": "owned audience nurture",
+      "audience": "curious learners and documentary audiences",
+      "objective": "qualified engagement and attributable conversion",
+      "conversionDestination": "approved BEYOND KNOWN landing destination (unbound)",
+      "consentRequired": true,
+      "account_ref": null,
+      "publication_enabled": false
+    }
+  ],
+  "channel_group_policy": "independent brand accounts only",
+  "adaptation_required": true
+}

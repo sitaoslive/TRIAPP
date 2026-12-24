@@ -1,0 +1,128 @@
+{
+  "business_id": "character-universe",
+  "dna_file": "offers.yaml",
+  "products": [],
+  "offers": [],
+  "draft_products": [
+    {
+      "sku": "character-universe:character-sticker-packs",
+      "name": "Character Sticker Packs",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 300,
+      "proposed_price_max_minor": 900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:digital-wallpaper-collections",
+      "name": "Digital Wallpaper Collections",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 500,
+      "proposed_price_max_minor": 900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:character-quote-collections",
+      "name": "Character Quote Collections",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 700,
+      "proposed_price_max_minor": 1300,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:digital-comic-episodes",
+      "name": "Digital Comic Episodes",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 500,
+      "proposed_price_max_minor": 1500,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:interactive-character-stories",
+      "name": "Interactive Character Stories",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 1900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:original-character-audio-packs",
+      "name": "Original Character Audio Packs",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 500,
+      "proposed_price_max_minor": 1500,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:premium-digital-episode-collections",
+      "name": "Premium Digital Episode Collections",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 2900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:relatable-productivity-journals",
+      "name": "Relatable Productivity Journals",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 1900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:character-themed-digital-planners",
+      "name": "Character-Themed Digital Planners",
+      "product_type": "digital_download",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 900,
+      "proposed_price_max_minor": 1900,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    },
+    {
+      "sku": "character-universe:fan-membership",
+      "name": "Fan Membership",
+      "product_type": "membership",
+      "status": "draft",
+      "currency": "USD",
+      "proposed_price_minor": 500,
+      "proposed_price_max_minor": 1500,
+      "provider_product_ref": null,
+      "delivery_artifact_ref": null,
+      "activation_allowed": false
+    }
+  ]
+}

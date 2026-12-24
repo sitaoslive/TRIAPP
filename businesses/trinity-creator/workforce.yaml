@@ -1,0 +1,22 @@
+{
+  "business_id": "trinity-creator",
+  "dna_file": "workforce.yaml",
+  "requested_roles": [
+    "creative engineer",
+    "art director",
+    "cost analyst"
+  ],
+  "allocation": "existing NEXUS registered agents only; no grant from configuration",
+  "departments": [
+    "executive",
+    "research",
+    "product",
+    "creative",
+    "growth",
+    "sales",
+    "customer",
+    "financial",
+    "learning",
+    "security"
+  ]
+}

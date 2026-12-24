@@ -1,0 +1,12 @@
+{
+  "business_id": "future-and-form",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "retention",
+    "email subscribers",
+    "digital sales",
+    "production cost"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}

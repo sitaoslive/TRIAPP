@@ -1,0 +1,18 @@
+{
+  "business_id": "trinity-ai",
+  "dna_file": "lifecycle.yaml",
+  "status": "paused",
+  "wave": 1,
+  "commercially_proven": false,
+  "launch_gates": [
+    "agent provisioning",
+    "voice and tool permissions",
+    "usage limits",
+    "escalation",
+    "authorized provider account",
+    "sandbox payment and delivery",
+    "support and reconciliation",
+    "owner authorization"
+  ],
+  "autonomy_level": 1
+}

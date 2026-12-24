@@ -355,11 +355,11 @@ import {
 } from "../../../businesses/validate.mjs";
 
 describe("businesses/ configs", () => {
-  it("has exactly the eight isolated lanes, all valid", () => {
+  it("has exactly the sixteen isolated lanes, all valid", () => {
     const { errors, count } = validateBusinesses(join(process.cwd(), "businesses"));
     expect(errors).toEqual([]);
-    expect(count).toBe(8);
-    expect(EXPECTED_IDS).toHaveLength(8);
+    expect(count).toBe(16);
+    expect(EXPECTED_IDS).toHaveLength(16);
   });
 
   it("keeps paused lanes dormant and keywords uniquely owned", () => {

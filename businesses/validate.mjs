@@ -9,6 +9,7 @@ export const EXPECTED_IDS = [
   "trinity-studio", "trinity-to-start", "trinity-action-lab",
   "affiliate-highlevel", "affiliate-beehiiv", "the-unqualified",
   "petwise", "telegram-course",
+  "trinity-ai", "trinity-market", "trinity-os", "trinity-intelligence", "trinity-creator", "character-universe", "future-and-form", "beyond-known",
 ];
 const REQUIRED = ["schema_version","id","display_name","status","verified_as_of",
   "dependencies","brand","audience","products","offers","sales","marketing",

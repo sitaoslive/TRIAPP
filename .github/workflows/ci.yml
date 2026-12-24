@@ -22,6 +22,7 @@ jobs:
       - run: npm ci
       - run: npm run render:validate
       - run: npm run lint:guards
+      - run: node businesses/validate-dna.mjs
       - run: npm run integrity:audit
       - run: npm run build
       - run: npm run typecheck

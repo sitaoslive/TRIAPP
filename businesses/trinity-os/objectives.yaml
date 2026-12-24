@@ -1,0 +1,13 @@
+{
+  "business_id": "trinity-os",
+  "dna_file": "objectives.yaml",
+  "kpis": [
+    "MRR",
+    "activation",
+    "churn",
+    "margin",
+    "integration reliability"
+  ],
+  "buyer_proven": false,
+  "objective": "verified operating profit rather than projected revenue"
+}
