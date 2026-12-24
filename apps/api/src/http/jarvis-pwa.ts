@@ -15,7 +15,7 @@
  * Service worker caches the shell only — never API/auth responses.
  */
 
-export const JARVIS_PWA_VERSION = "5.0.0";
+export const JARVIS_PWA_VERSION = "5.1.0";
 
 export const JARVIS_MANIFEST = {
   name: "Trinity — Jarvis",
@@ -333,10 +333,16 @@ footer{color:var(--muted2)}
         <div class="card"><h2>Session</h2><div id="sessionRows"><p class="muted">—</p></div>
           <p style="margin-top:14px"><button class="btn ghost" id="logoutBtn">Sign out</button></p></div>
       </div>
+      <div class="card"><h2>Products — funnel ladder</h2>
+        <p class="muted">Existing Trinity Start funnel is source of truth. AI business workspace: paste one activation text into ChatGPT or Claude, Commercial DNA, 108 commands, offline workspace.</p>
+        <div class="row"><span class="muted">TRINITY TO START</span><b>$13</b></div>
+        <div class="row"><span class="muted">TRINITY POWER PACK (checkout bump)</span><b>$19</b></div>
+        <div class="row"><span class="muted">TRINITY ACTION LAB · 7-day companion</span><b>$29</b></div>
+        <p class="muted">Support: support@trinityai.studio · Traffic goes to the funnel, store is delivery infrastructure.</p></div>
       <div class="card"><h2>Quick lanes</h2>
         <p class="muted">Live selling lanes, one tap away.</p>
         <p style="display:flex;gap:10px;flex-wrap:wrap">
-          <a class="btn ghost" href="https://start.trinityai.studio/store" target="_blank" rel="noopener">Store $13</a>
+          <a class="btn ghost" href="https://start.trinityai.studio/trinity-start" target="_blank" rel="noopener">TRINITY TO START $13</a>
           <a class="btn ghost" href="https://start.trinityai.studio/trinity-map" target="_blank" rel="noopener">Free MAP</a>
           <a class="btn ghost" href="https://trinityai.studio" target="_blank" rel="noopener">Studio $497</a>
         </p></div>
@@ -565,6 +571,7 @@ async function loadApprovals(){
   try {
     var out = await api("/v1/approvals?workspaceId=" + encodeURIComponent(state.workspaceId) + "&status=pending");
     var items = out.approvals || [];
+    if (out.degraded) banner("Approvals degraded — last-known list from " + esc(out.cachedAt || "earlier") + ". Decisions paused until database heals; nothing is faked empty.");
     if (!items.length) {
       list.innerHTML = '<div class="card"><h2>Nothing waiting</h2><p class="muted">No pending approvals. When Trinity needs your tap — publish, spend, go live — it appears here.</p></div>';
       return;
@@ -572,7 +579,7 @@ async function loadApprovals(){
     list.innerHTML = items.map(function(a){
       return '<div class="card"><h2>' + esc(a.summary || a.actionType || "Approval") + "</h2>" +
         '<p class="muted">' + esc(a.actionType || "") + (a.estimatedCostCents ? " · est. " + usd(a.estimatedCostCents) : "") + "</p>" +
-        '<p style="display:flex;gap:10px"><button class="btn" data-decide="approved" data-id="' + esc(a.id) + '">Approve</button>' +
+        '<p style="display:flex;gap:10px"><button class="btn" ' + (out.degraded ? 'disabled ' : '') + 'data-decide="approved" data-id="' + esc(a.id) + '">Approve</button>' +
         '<button class="btn ghost" data-decide="rejected" data-id="' + esc(a.id) + '">Reject</button></p></div>';
     }).join("");
     list.querySelectorAll("[data-decide]").forEach(function(btn){

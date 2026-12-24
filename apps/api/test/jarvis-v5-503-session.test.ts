@@ -46,12 +46,17 @@ describe("Jarvis V5: 503 fallback, remember-device, paper design", () => {
   });
 
   it("PWA V5 paper-first, remember checkbox, reconnect retry", () => {
-    expect(JARVIS_PWA_VERSION).toBe("5.0.0");
+    expect(JARVIS_PWA_VERSION).toBe("5.1.0");
     expect(JARVIS_PWA_HTML).toContain("V5 paper-first");
     expect(JARVIS_PWA_HTML).toContain("Remember this device for 30 days");
     expect(JARVIS_PWA_HTML).toContain("rememberDevice");
     expect(JARVIS_PWA_HTML).toContain("Reconnecting");
     expect(JARVIS_PWA_HTML).toContain("visibilitychange");
     expect(JARVIS_PWA_HTML).not.toContain("localStorage");
+    expect(JARVIS_PWA_HTML).toContain("Products — funnel ladder");
+    expect(JARVIS_PWA_HTML).toContain("start.trinityai.studio/trinity-start");
+    expect(JARVIS_PWA_HTML).not.toContain("start.trinityai.studio/store");
+    expect(JARVIS_PWA_HTML).toContain("support@trinityai.studio");
+    expect(JARVIS_PWA_HTML).toContain("nothing is faked empty");
   });
 });

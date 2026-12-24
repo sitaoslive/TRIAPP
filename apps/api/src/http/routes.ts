@@ -12,6 +12,7 @@ import {
   MissionContractSchema,
   QualityInspectionContractSchema,
 } from "@triapp/contracts";
+const approvalsCache = new Map<string, { approvals: unknown[]; cachedAt: string }>();
 import { AuthorizationError, NotFoundError, PolicyBlockedError, ServiceUnavailableError, ValidationError } from "../errors/app-error.js";
 import type { UniversalAgentManager } from "../modules/agent-manager/agent-manager.js";
 import type { SlashCommandEngine } from "../modules/agent-manager/slash-commands.js";
@@ -4685,12 +4686,25 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           statusParam === "expired"
             ? statusParam
             : undefined;
-        const approvals = await services.governance.listApprovals({
-          workspaceId,
-          actorUserId: principal.userId,
-          ...(validStatus !== undefined ? { status: validStatus } : {}),
-        });
-        sendJson(ctx.res, 200, { approvals });
+        // Degraded read: owner last-known cache only, labeled degraded.
+        // Never fake-empty; decide/mutations stay fail-closed elsewhere.
+        const cacheKey = `${principal.userId}:${workspaceId}:${validStatus ?? "all"}`;
+        try {
+          const approvals = await services.governance.listApprovals({
+            workspaceId,
+            actorUserId: principal.userId,
+            ...(validStatus !== undefined ? { status: validStatus } : {}),
+          });
+          if (approvalsCache.size >= 50) approvalsCache.delete(approvalsCache.keys().next().value as string);
+          approvalsCache.set(cacheKey, { approvals, cachedAt: new Date().toISOString() });
+          sendJson(ctx.res, 200, { approvals, degraded: false });
+        } catch (err) {
+          const hit = approvalsCache.get(cacheKey);
+          if (!hit) throw err;
+          sendJson(ctx.res, 200, { approvals: hit.approvals, degraded: true,
+            cachedAt: hit.cachedAt,
+            note: "Approvals database recovering; showing last-known list. Decisions are paused until it heals." });
+        }
       },
     },
     {
