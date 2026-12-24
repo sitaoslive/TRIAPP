@@ -213,6 +213,8 @@ if (pgUrl) {
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { existsSync } from "node:fs";
+const registryPath = [join(process.cwd(), "intelligence/agents/registry.yaml"), join(process.cwd(), "../../intelligence/agents/registry.yaml"), join(process.cwd(), "../intelligence/agents/registry.yaml")].find((c) => existsSync(c)) as string;
 import {
   checkBusiness, evaluatePack, routeObjective, structureDashboard,
   validateAgentRegistry, type AgentPack,
@@ -220,7 +222,7 @@ import {
 
 describe("perfect structure registry (phase 2)", () => {
   const registry = JSON.parse(
-    readFileSync(join(process.cwd(), "intelligence/agents/registry.yaml"), "utf8"),
+    readFileSync(registryPath, "utf8"),
   ) as { agents: AgentPack[] };
 
   it("123 differentiated agent packs, no placeholders or templating", () => {
@@ -261,5 +263,32 @@ describe("perfect structure registry (phase 2)", () => {
     const pack = registry.agents[0];
     expect(evaluatePack(pack, pack.id).verdict).toBe("reject");
     expect(evaluatePack(pack, "sentinel").verdict).toBe("pass");
+  });
+});
+
+import { BUSINESSES, DEPARTMENTS, OWNERSHIP, promotePhase, validateCrossRegistry } from "../src/modules/enterprise-native/structure-registry.js";
+
+describe("cross-registry organization (phase 3)", () => {
+  const registry = JSON.parse(
+    readFileSync(registryPath, "utf8"),
+  ) as { agents: AgentPack[] };
+
+  it("20 department contracts, 11 businesses, ownership map all cross-valid", () => {
+    const v = validateCrossRegistry(registry.agents);
+    expect(v.errors).toEqual([]);
+    expect(v.departments).toBe(20);
+    expect(v.businesses).toBe(11);
+    expect(v.agentsCovered).toBe(123);
+    expect(Object.keys(OWNERSHIP).length).toBe(10);
+    for (const d of DEPARTMENTS) expect(d.accountable).not.toBe(d.oversight);
+    expect(BUSINESSES.filter((b) => b.status === "walled").length).toBe(3);
+  });
+
+  it("phase promotion is one rung, evidence-bound, never self-approved", () => {
+    expect(promotePhase("authored", "tested", "CI run evidence 123", "sentinel", "nexus").ok).toBe(false);
+    expect(promotePhase("authored", "connected", "", "sentinel", "nexus").ok).toBe(false);
+    expect(promotePhase("authored", "connected", "staging smoke evidence", "nexus", "nexus").ok).toBe(false);
+    expect(promotePhase("verified", "commercially_proven", "dashboard looks good", "sentinel", "nexus").ok).toBe(false);
+    expect(promotePhase("authored", "connected", "staging smoke evidence", "sentinel", "nexus").ok).toBe(true);
   });
 });
