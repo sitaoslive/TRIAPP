@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-24T06:13:52.669Z",
-  "headSha": "14c4dda",
-  "variableCount": 150,
+  "generatedAt": "2026-12-24T12:47:49.245Z",
+  "headSha": "78bed0c",
+  "variableCount": 153,
   "variables": [
     {
       "name": "NODE_ENV",
@@ -428,6 +428,27 @@
       "hasDefault": false,
       "secret": true,
       "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_VAPID_PUBLIC_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_VAPID_PRIVATE_KEY",
+      "hasDefault": false,
+      "secret": true,
+      "failClosedWhenMissing": true,
+      "layer": "backend_api"
+    },
+    {
+      "name": "TRINITY_VAPID_SUBJECT",
+      "hasDefault": false,
+      "secret": false,
+      "failClosedWhenMissing": false,
       "layer": "backend_api"
     },
     {

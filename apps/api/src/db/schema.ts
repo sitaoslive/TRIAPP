@@ -1359,6 +1359,20 @@ CREATE TABLE IF NOT EXISTS device_push_tokens (
   UNIQUE (user_id, token_hash)
 );
 
+CREATE TABLE IF NOT EXISTS jarvis_bridge_messages (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  text TEXT NOT NULL,
+  route TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'claimed', 'completed', 'failed', 'approval_required')),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
+  claimed_at TEXT,
+  completed_at TEXT,
+  result TEXT,
+  evidence TEXT
+);
+
 CREATE TABLE IF NOT EXISTS rate_limit_buckets (
   bucket_key TEXT PRIMARY KEY,
   hit_count INTEGER NOT NULL DEFAULT 0 CHECK (hit_count >= 0),
@@ -1943,6 +1957,7 @@ CREATE INDEX IF NOT EXISTS idx_phone_upload_intents_ws_owner ON phone_upload_int
 CREATE INDEX IF NOT EXISTS idx_triapp_mission_agent_steps_mission ON mission_agent_steps (workspace_id, mission_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_mission_agent_dependencies_workspace ON mission_agent_dependencies (workspace_id, job_id);
 CREATE INDEX IF NOT EXISTS idx_triapp_commercial_checkout_bindings_workspace ON commercial_checkout_bindings (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_jarvis_bridge_messages_workspace_status ON jarvis_bridge_messages (workspace_id, status, created_at);
 -- END GENERATED INDEXES
 `;
 

@@ -7,7 +7,7 @@ import { createApiServer } from "../src/http/server.js";
 import { createLogger } from "../src/logging/logger.js";
 import { AuthTokenService, OWNER_REFRESH_TTL_SECONDS } from "../src/modules/auth/token-service.js";
 
-describe("Jarvis V5: 503 fallback, remember-device, paper design", () => {
+describe("Jarvis V5/V6: 503 fallback, remember-device, paper design", () => {
   const closers: Array<() => Promise<void>> = [];
   afterEach(async () => { while (closers.length) await closers.pop()?.(); });
 
@@ -47,9 +47,9 @@ describe("Jarvis V5: 503 fallback, remember-device, paper design", () => {
     expect(OWNER_REFRESH_TTL_SECONDS).toBe(30 * 24 * 3600);
   });
 
-  it("PWA V5 paper-first, remember checkbox, reconnect retry", () => {
-    expect(JARVIS_PWA_VERSION).toBe("5.1.0");
-    expect(JARVIS_PWA_HTML).toContain("V5 paper-first");
+  it("PWA V6 cinematic on V5 paper-first base, remember checkbox, reconnect retry", () => {
+    expect(JARVIS_PWA_VERSION).toBe("6.0.0");
+    expect(JARVIS_PWA_HTML).toContain("V6 cinematic");
     expect(JARVIS_PWA_HTML).toContain("Remember this device for 30 days");
     expect(JARVIS_PWA_HTML).toContain("rememberDevice");
     expect(JARVIS_PWA_HTML).toContain("Reconnecting");

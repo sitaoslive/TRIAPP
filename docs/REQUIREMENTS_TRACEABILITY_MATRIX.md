@@ -332,3 +332,14 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | MP-§29 | Checkpoint protocol | ledger/release record | checkpoint validator | `validateCheckpoint` | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
 | MP-§31 | Executive report | portfolio certification | honest report generator | `executiveReport` USD0/NO-GO | masterplan-gaps.test.ts | sandbox | SANDBOX_VERIFIED |
 | MP-live | Live commissioning/payment/Samsung/GO | fail-closed contracts | credentials, staging, device | none (owner gates) | n/a | none | BLOCKED_OWNER |
+
+## Jarvis cinematic V6 (2026-12-24, base main 80d0188)
+| Req | Requirement | Implementation | Test | Evidence | Release status |
+|---|---|---|---|---|---|
+| JV6-1 | Cinematic eclipse/route-thread hero, motion/depth/live cards, funnel tokens, orange hook only | http/jarvis-pwa.ts v6.0.0 | jarvis-cinematic-v6.test.ts | sandbox | SANDBOX_VERIFIED; Samsung verdict pending Dani |
+| JV6-2 | Enterprise rate-limit: no 503 before auth on reads; mutations fail-closed | http/server.ts enterpriseReadLane | jarvis-cinematic-v6.test.ts | sandbox | SANDBOX_VERIFIED |
+| JV6-3 | Durable DB bridge queue + migration, governed semantics kept | modules/jarvis/bridge-queue.ts DurableBridgeQueue; migration 20261224130000; 128-table parity | jarvis-cinematic-v6 + database-schema-parity | sandbox | SANDBOX_VERIFIED; live operator poll pending |
+| JV6-4 | Push VAPID-gated subscribe; sender honest off | front-app pushConfig; GET /v1/jarvis/push-config; TRINITY_VAPID_* env | jarvis-cinematic-v6.test.ts | sandbox | PARTIAL (owner keys + sender/encrypted store pending) |
+| JV6-5 | Voice existing kept | jarvis-pwa Web Speech in/out | jarvis-front-app + cinematic-v6 markers | sandbox | SANDBOX_VERIFIED; device-dependent |
+| JV6-6 | Live GHL read model, $0 placeholders labeled | modules/jarvis/ghl-read-model.ts; GET /v1/jarvis/ghl-read-model | jarvis-cinematic-v6.test.ts | sandbox (mock adapter) | SANDBOX_VERIFIED; live read pending staging deploy |
+| JV6-7 | Offline shell, API never cached | jarvis-pwa service worker SWR shell | jarvis-pwa + cinematic-v6 | sandbox | SANDBOX_VERIFIED |

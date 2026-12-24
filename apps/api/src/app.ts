@@ -57,6 +57,7 @@ import { McpServerRegistry } from "./modules/mcp/mcp-registry.js";
 import { ScopedMemoryService } from "./modules/memory/memory-service.js";
 import { MissionAndSentinelEngine } from "./modules/missions/mission-engine.js";
 import { EnterpriseNativeService } from "./modules/enterprise-native/enterprise-native.js";
+import { DurableBridgeQueue, type BridgeQueueStore } from "./modules/jarvis/bridge-queue.js";
 import { DurableAgentFabric } from "./modules/agent-fabric/durable-agent-fabric.js";
 import { AGENT_MISSION_JOB_TYPE, NexusOrchestrator } from "./modules/nexus/nexus-orchestrator.js";
 import { UniversalPlatformOpsService } from "./modules/platform/universal-platform-ops.js";
@@ -93,6 +94,7 @@ export interface BuiltApiApplication {
     memory: ScopedMemoryService;
     missions: MissionAndSentinelEngine;
     enterpriseNative: EnterpriseNativeService;
+    bridgeQueue: BridgeQueueStore | undefined;
     commerce: CommerceAndFinancialLedger;
     governance: GovernanceService;
     flags: FeatureFlagService;
@@ -215,6 +217,19 @@ export function buildApiApplication(deps: {
   const enterpriseNative = new EnterpriseNativeService(deps.db, {
     bootstrapToken: deps.config.INTERNAL_WORKER_SECRET,
   });
+  // Jarvis V6: durable bridge queue on the real DatabaseClient whenever
+  // an engine is configured; no engine = honestly-labeled memory fallback
+  // inside routes. VAPID keys gate push subscribe; sender stays off.
+  const bridgeQueue: BridgeQueueStore | undefined =
+    deps.db.engine === "none" ? undefined : new DurableBridgeQueue(deps.db);
+  const vapid = {
+    ...(deps.config.TRINITY_VAPID_PUBLIC_KEY
+      ? { publicKey: deps.config.TRINITY_VAPID_PUBLIC_KEY } : {}),
+    ...(deps.config.TRINITY_VAPID_PRIVATE_KEY
+      ? { privateKey: deps.config.TRINITY_VAPID_PRIVATE_KEY } : {}),
+    ...(deps.config.TRINITY_VAPID_SUBJECT
+      ? { subject: deps.config.TRINITY_VAPID_SUBJECT } : {}),
+  };
   const commerce = new CommerceAndFinancialLedger(deps.db, outbox);
   const flags = new FeatureFlagService(deps.db);
   const webhooks = new WebhookGateway(deps.db, outbox, {
@@ -574,6 +589,9 @@ export function buildApiApplication(deps: {
     memory,
     missions,
     enterpriseNative,
+    ...(bridgeQueue ? { bridgeQueue } : {}),
+    ghlReadAdapter: integrations.ghlAdapter,
+    vapid,
     commerce,
     governance,
     flags,
@@ -640,6 +658,7 @@ export function buildApiApplication(deps: {
       memory,
       missions,
       enterpriseNative,
+      bridgeQueue,
       commerce,
       governance,
       flags,

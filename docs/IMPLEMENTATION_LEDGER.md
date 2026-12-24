@@ -1323,3 +1323,24 @@ unblock layer reconciled onto main 8487472; 0 static-blocked handlers,
 403 routes, 127 tables, 32 migrations. Detail:
 docs/operations/NEXUS_RECONCILIATION_20261222.md. Sandbox-verified only;
 live-verified 0%, revenue USD 0, production NO-GO.
+
+## Entry — Jarvis cinematic V6 (2026-12-24, base main 80d0188 PR #93)
+
+Dani-approved scope, enhance-only, no competing orchestrator, no
+publish/send/spend/production. Implemented + sandbox-tested:
+cinematic eclipse/route-thread hero + motion/depth/live visual cards
+in jarvis-pwa v6.0.0 (funnel tokens black/orange #FF6A00/ivory, V5
+paper base, orange hook only, icons regenerated); enterprise GET
+reads get bounded rate-limit fallback so auth runs instead of
+503-before-auth (POST mutations stay fail-closed); durable DB bridge
+queue jarvis_bridge_messages (migration 20261224130000, 128-table
+3-way parity, atomic claim, memory fallback honestly labeled when no
+DB engine); push VAPID-gated subscribe (TRINITY_VAPID_* env, public
+key served owner-only when valid pair configured, sender still
+uncommissioned); voice existing kept; GHL live read model
+(/v1/jarvis/ghl-read-model, per-section live/not_configured/
+unavailable, revenue $0 placeholder labeled); offline shell
+stale-while-revalidate, API never cached. Routes 448 -> 450.
+Proven score 75/100 spec (front-app), Samsung V6 verdict pending
+Dani; live operator poll not yet run; verified revenue USD 0;
+production NO-GO. Parent deploys staging after merge.

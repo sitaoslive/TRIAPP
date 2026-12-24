@@ -37,10 +37,12 @@
     "20261222000000_triapp_revenue_quant.sql",
     "20261222010000_triapp_ghl_unique_bindings.sql",
     "20261222150000_triapp_phone_frontend_completion.sql",
-    "20261222180000_triapp_nexus_durable_fabric_checkout.sql"
+    "20261222180000_triapp_nexus_durable_fabric_checkout.sql",
+    "20261224120000_triapp_enterprise_native.sql",
+    "20261224130000_triapp_jarvis_bridge_messages.sql"
   ],
-  "tableCount": 127,
-  "indexCount": 110,
+  "tableCount": 128,
+  "indexCount": 111,
   "legacyPublicMirrors": [
     "budget_policies",
     "budget_reservations",
@@ -714,6 +716,19 @@
       "payload_checksum",
       "source_of_truth",
       "sync_status",
+      "workspace_id"
+    ],
+    "jarvis_bridge_messages": [
+      "claimed_at",
+      "completed_at",
+      "created_at",
+      "evidence",
+      "id",
+      "idempotency_key",
+      "result",
+      "route",
+      "status",
+      "text",
       "workspace_id"
     ],
     "journey_certifications": [

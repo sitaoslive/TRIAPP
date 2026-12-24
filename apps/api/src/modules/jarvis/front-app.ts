@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { ValidationError } from "../../errors/app-error.js";
 import { dailyBriefing, moneyDashboard, routeJarvisMessage } from "./command-center.js";
 import { wiringStatus } from "./wiring-registry.js";
-import { bridgeStatus } from "./bridge-queue.js";
+import { bridgeStatus, type BridgeQueueStatus } from "./bridge-queue.js";
 
 /**
  * Jarvis front-app v2 — Show-me work feed, proactive cards, governed
@@ -11,7 +11,10 @@ import { bridgeStatus } from "./bridge-queue.js";
  * orchestrator, no fake live data. Verified revenue stays USD 0 until
  * settled payments prove otherwise; push sending stays uncommissioned
  * until owner VAPID keys exist (subscription intake stores hash only,
- * mirroring the FCM push-token registry policy).
+ * mirroring the FCM push-token registry policy). V6: VAPID-gated
+ * subscribe path (public key served to the owner PWA only when a valid
+ * key pair is configured), durable bridge status passed through, and
+ * the cinematic eclipse/route-thread shell.
  */
 
 export interface WorkFeedItem {
@@ -127,7 +130,7 @@ export function advisoryReply(text: string): AdvisoryReply {
   }
   if (/push|notif|alert|ring/.test(t)) {
     return { ...base, intent: "push",
-      summary: "Tap Enable alerts on Today: the app registers your browser subscription (hash only stored). Sending stays off until VAPID keys are commissioned — I won't fake a ring.",
+      summary: "Tap Enable alerts on Today: with VAPID keys configured the app subscribes this device and registers it (hash only stored); without keys it says so plainly. Sending stays off until the encrypted endpoint store + sender are commissioned — I won't fake a ring.",
       suggestions: ["What is blocked?", "Show me the work"] };
   }
   return { ...base, intent: "advisory",
@@ -170,6 +173,53 @@ export function intakePushSubscription(input: {
   };
 }
 
+export interface VapidConfig {
+  publicKey?: string | undefined;
+  privateKey?: string | undefined;
+  subject?: string | undefined;
+}
+
+export interface PushConfig {
+  /** True only with a valid VAPID public key AND a private key present. */
+  configured: boolean;
+  /** Served to the authenticated owner PWA for pushManager.subscribe. */
+  publicKey: string | null;
+  subscribe: "ready" | "blocked";
+  senderCommissioned: false;
+  blocker: string;
+  nextStep: string;
+}
+
+/** VAPID gate: a public key must decode to a 65-byte uncompressed
+ *  P-256 point (0x04 prefix); anything else is rejected honestly
+ *  instead of failing obscurely in the browser subscribe call. */
+export function pushConfig(vapid: VapidConfig = {}): PushConfig {
+  const publicKey = vapid.publicKey?.trim() || undefined;
+  const hasPrivate = Boolean(vapid.privateKey?.trim());
+  let validPublic = false;
+  if (publicKey) {
+    try {
+      const raw = Buffer.from(publicKey, "base64url");
+      validPublic = raw.length === 65 && raw[0] === 0x04;
+    } catch { validPublic = false; }
+  }
+  const configured = validPublic && hasPrivate;
+  return {
+    configured,
+    publicKey: configured ? publicKey! : null,
+    subscribe: configured ? "ready" : "blocked",
+    senderCommissioned: false,
+    blocker: configured
+      ? "encrypted_endpoint_store_then_sender"
+      : publicKey && !validPublic
+        ? "invalid_vapid_public_key"
+        : "owner_vapid_keys",
+    nextStep: configured
+      ? "subscribe_device_then_encrypted_endpoint_store_and_sender"
+      : "owner_sets_trinity_vapid_public_private_subject",
+  };
+}
+
 export interface JarvisScoreLine {
   area: string; spec: number; proven: number; state: string;
 }
@@ -179,13 +229,13 @@ export interface JarvisScoreLine {
 export function jarvisScore(): { spec: number; proven: number; lines: JarvisScoreLine[] } {
   const lines: JarvisScoreLine[] = [
     { area: "installable_pwa_shell", spec: 10, proven: 9, state: "samsung_installed_v5_retest_pending" },
-    { area: "today_money_approvals_wired", spec: 15, proven: 14, state: "real_routes_503_fallback_remember_device" },
+    { area: "today_money_approvals_wired", spec: 15, proven: 14, state: "real_routes_503_fallback_ghl_read_model_remember_device" },
     { area: "show_me_work_feed", spec: 10, proven: 8, state: "evidence_named_cards" },
     { area: "conversational_advisory", spec: 15, proven: 9, state: "deterministic_fallback_free_model_uncommissioned" },
     { area: "voice_in_out_browser", spec: 10, proven: 7, state: "web_speech_apis_device_dependent" },
-    { area: "push_alerts", spec: 10, proven: 4, state: "subscription_intake_sender_vapid_blocked" },
+    { area: "push_alerts", spec: 10, proven: 5, state: "vapid_gated_subscribe_sender_still_blocked" },
     { area: "proactive_cards", spec: 10, proven: 8, state: "briefing_driven_no_fake_urgency" },
-    { area: "offline_accessibility_design", spec: 10, proven: 9, state: "v5_paper_shell_cache_aria_reconnect_retry" },
+    { area: "offline_accessibility_design", spec: 10, proven: 9, state: "v6_cinematic_eclipse_route_thread_samsung_verdict_pending" },
     { area: "health_keep_warm_24_7", spec: 10, proven: 6, state: "keep_warm_cron_free_tier_still_sleeps" },
   ];
   return {
@@ -195,20 +245,25 @@ export function jarvisScore(): { spec: number; proven: number; lines: JarvisScor
   };
 }
 
-export function frontAppPayload(period: "morning" | "evening" = "morning") {
+export function frontAppPayload(
+  period: "morning" | "evening" = "morning",
+  opts: { bridge?: BridgeQueueStatus; vapid?: VapidConfig } = {},
+) {
+  const push = pushConfig(opts.vapid);
   return {
-    version: "2.1.0",
+    version: "2.2.0",
     workFeed: WORK_FEED,
     proactiveCards: proactiveCards(period),
     money: { verifiedRevenueUsd: 0, countsOnly: "verified_settled",
-      leads: "awaiting_first_map_lead", orders: "awaiting_first_order" },
-    push: { senderCommissioned: false, intake: "/v1/jarvis/push-subscription",
-      blocker: "owner_vapid_keys" },
+      leads: "awaiting_first_map_lead", orders: "awaiting_first_order",
+      ghlReadModel: "/v1/jarvis/ghl-read-model" },
+    push: { ...push, intake: "/v1/jarvis/push-subscription",
+      config: "/v1/jarvis/push-config" },
     voice: { input: "web_speech_recognition_device_dependent",
       output: "speech_synthesis_toggle", wakeWord: "blocked_push_ringing" },
     score: jarvisScore(),
     wiring: wiringStatus(),
-    bridge: bridgeStatus(),
+    bridge: opts.bridge ?? bridgeStatus(),
     productionGo: false,
   };
 }

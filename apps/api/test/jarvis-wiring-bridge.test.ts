@@ -29,7 +29,7 @@ describe("wiring registry (Dani-approved patch, honest states)", () => {
 
   it("front-app payload carries wiring + bridge for Show-me", () => {
     const fa = frontAppPayload("morning");
-    expect(fa.version).toBe("2.1.0");
+    expect(fa.version).toBe("2.2.0");
     expect(fa.wiring.links.length).toBe(WIRING_LINKS.length);
     expect(fa.bridge.mode).toBe("governed_queue_poll_writeback");
     expect(fa.bridge.durableStore).toBe(false); // honest, not faked

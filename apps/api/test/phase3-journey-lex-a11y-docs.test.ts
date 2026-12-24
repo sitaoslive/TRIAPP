@@ -90,7 +90,7 @@ describe("PHASE3 journey: a11y/forms + docs truth (C-024/A-009/D-015/D-022)", ()
     const counts = JSON.parse(read("docs/operations/COUNTS.generated.json")) as {
       schemaTables: number; apiRoutes: number; androidUnitTestFiles: number;
     };
-    expect(counts.schemaTables).toBe(127);
+    expect(counts.schemaTables).toBe(128); // +1 jarvis_bridge_messages (V6)
     expect(counts.apiRoutes).toBeGreaterThan(235);
     expect(counts.androidUnitTestFiles).toBeGreaterThanOrEqual(3);
     const cert = read("docs/operations/CERTIFICATION.generated.md");
