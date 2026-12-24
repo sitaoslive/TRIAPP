@@ -3535,7 +3535,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
   // Always registered for the route manifest; handlers fail closed (503)
   // when the service is not injected.
   const enterpriseNative = services.enterpriseNative;
-  const enterpriseBearer = (ctx: { req: { headers: { authorization?: string | string[] } } }): string => {
+  const enterpriseBearer = (ctx: { req: { headers: { authorization?: unknown } } }): string => {
     const header = ctx.req.headers.authorization;
     return typeof header === "string" && header.startsWith("Bearer ")
       ? header.slice("Bearer ".length).trim() : "";
@@ -3546,7 +3546,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
     params: Record<string, unknown>,
   ): Promise<void> => {
     const c = ctx as unknown as {
-      req: { headers: { authorization?: string | string[] } };
+      req: { headers: { authorization?: unknown } };
       res: Parameters<typeof sendJson>[0];
     };
     if (!enterpriseNative) {
