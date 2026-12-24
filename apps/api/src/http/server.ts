@@ -11,6 +11,14 @@ import {
 import type { Logger } from "../logging/logger.js";
 import { OWNER_HASH_SETUP_HTML } from "./owner-hash-setup.js";
 import {
+  JARVIS_CSP,
+  JARVIS_ICON_SVG,
+  JARVIS_MANIFEST,
+  JARVIS_PWA_HTML,
+  JARVIS_SERVICE_WORKER,
+  jarvisIconPng,
+} from "./jarvis-pwa.js";
+import {
   InMemoryRateLimitStore,
   rateLimitStoreForEngine,
   type RateLimitStore,
@@ -215,6 +223,9 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   // the shared rate-limit store with a misleading 503 (observed live
   // on staging 2026-12-23). Still capped, never unlimited.
   const healthFallbackStore = new InMemoryRateLimitStore();
+  // Jarvis PWA shell: static, public, no data — capped in-memory so a
+  // shared-store outage never blocks installing/opening the front app.
+  const jarvisStaticStore = new InMemoryRateLimitStore();
   const trustProxyHops = deps.trustProxyHops ??
     (deps.config as unknown as Record<string, unknown>).TRINITY_TRUST_PROXY_HOPS as number ?? 0;
   const allowedOrigins = corsAllowedOrigins(
@@ -296,7 +307,8 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       const path = url.pathname;
 
       let rateLimitScope: string = rateLimitStore.scope;
-      if (path !== "/health/live") {
+      const jarvisStatic = method === "GET" && (path === "/jarvis" || path.startsWith("/jarvis/"));
+      if (path !== "/health/live" && path !== "/healthz" && !jarvisStatic) {
         // C-023/A-019: separate buckets so one client, preflights, or UI
         // traffic cannot starve signed webhooks (and vice versa).
         // GET /v1/workspaces is session bootstrap: the app fetches it
@@ -369,6 +381,74 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           timestamp: new Date().toISOString(),
         };
         sendJson(res, 200, payload);
+        return;
+      }
+
+      if (method === "GET" && path === "/healthz") {
+        // Alias of /health/live for platform probes; bypasses the shared
+        // rate-limit store so a store outage cannot mask liveness.
+        sendJson(res, 200, {
+          status: "ok", service: "triapp-api", version: deps.config.APP_VERSION,
+          uptimeSeconds: Math.round(((Date.now() - startedAtMs) / 1000) * 100) / 100,
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      if (jarvisStatic) {
+        const decision = await jarvisStaticStore.hit(
+          `jarvis:${rateLimitClientKey(req, trustProxyHops)}`, 240, 60_000);
+        if (!decision.allowed) {
+          res.setHeader("Retry-After", String(decision.retryAfterSeconds));
+          sendJson(res, 429, { error: { code: "RATE_LIMITED",
+            message: "Too many requests; retry after the indicated window.",
+            requestId, retryable: true } });
+          return;
+        }
+        // Installable Jarvis PWA (front app, not an APK), same-origin so
+        // the HttpOnly session cookie works with zero CORS. Shell only;
+        // every data call still goes through authenticated /v1 routes.
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        if (path === "/jarvis" || path === "/jarvis/" || path === "/jarvis/index.html") {
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.setHeader("Cache-Control", "no-cache");
+          res.setHeader("Content-Security-Policy", JARVIS_CSP);
+          res.end(JARVIS_PWA_HTML);
+          return;
+        }
+        if (path === "/jarvis/manifest.webmanifest") {
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+          res.setHeader("Cache-Control", "public, max-age=3600");
+          res.end(JSON.stringify(JARVIS_MANIFEST));
+          return;
+        }
+        if (path === "/jarvis/sw.js") {
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+          res.setHeader("Cache-Control", "no-cache");
+          res.setHeader("Service-Worker-Allowed", "/jarvis/");
+          res.end(JARVIS_SERVICE_WORKER);
+          return;
+        }
+        if (path === "/jarvis/icon.svg") {
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "image/svg+xml");
+          res.setHeader("Cache-Control", "public, max-age=86400");
+          res.end(JARVIS_ICON_SVG);
+          return;
+        }
+        if (path === "/jarvis/icon-192.png" || path === "/jarvis/icon-512.png") {
+          const png = jarvisIconPng(path.includes("192") ? 192 : 512);
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "image/png");
+          res.setHeader("Content-Length", png.length);
+          res.setHeader("Cache-Control", "public, max-age=86400");
+          res.end(png);
+          return;
+        }
+        sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Not found", requestId, retryable: false } });
         return;
       }
 

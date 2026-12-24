@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T00:02:10.645Z",
-  "headSha": "a1ebc6d",
+  "generatedAt": "2026-12-24T01:21:24.185Z",
+  "headSha": "6e12ada",
   "totals": {
-    "exportedSymbols": 1045,
+    "exportedSymbols": 1046,
     "httpRoutes": 428,
     "duplicateRoutes": 0,
     "databaseTables": 127,
@@ -2204,6 +2204,13 @@
       "file": "apps/api/src/errors/app-error.ts",
       "kind": "function",
       "symbol": "normalizeUnknownError",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/http/jarvis-pwa.ts",
+      "kind": "function",
+      "symbol": "jarvisIconPng",
       "classification": "verified"
     },
     {

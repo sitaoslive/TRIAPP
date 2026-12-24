@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T00:02:10.645Z",
-  "headSha": "a1ebc6d",
-  "nodeCount": 249,
-  "edgeCount": 850,
+  "generatedAt": "2026-12-24T01:21:24.185Z",
+  "headSha": "6e12ada",
+  "nodeCount": 250,
+  "edgeCount": 851,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -14,6 +14,7 @@
     "apps/api/src/db/sqlite.ts",
     "apps/api/src/db/types.ts",
     "apps/api/src/errors/app-error.ts",
+    "apps/api/src/http/jarvis-pwa.ts",
     "apps/api/src/http/owner-hash-setup.ts",
     "apps/api/src/http/routes.ts",
     "apps/api/src/http/server.ts",
@@ -1080,6 +1081,11 @@
     {
       "from": "apps/api/src/http/server.ts",
       "to": "apps/api/src/http/owner-hash-setup.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/server.ts",
+      "to": "apps/api/src/http/jarvis-pwa.ts",
       "relation": "imports"
     },
     {
