@@ -1,0 +1,1184 @@
+{
+  "date": "2026-12-24",
+  "total": 147,
+  "permitted_public": 21,
+  "manifest_only": 126,
+  "skills": [
+    {
+      "skill": "2d-character-rig-animation",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "44f59333af1b889936d742ebd1ffee25575f8d049cc252f6412079662eed7f47",
+      "bytes": 22478,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ab-testing",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "daaf87ea1e76f54033b5e95ac0d936571a64df3319ac4b21d55a88d64d4aecff",
+      "bytes": 15149,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ad-creative",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "d36ce9ea69aa2c2a6e5e16109f62105d84974098fe5c1d5c52f5ac00f0a98295",
+      "bytes": 29421,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ads",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "552eeefa5e1f03eb23bc3b72502dca3a370bf39730697eb4fc5571f2b2286a98",
+      "bytes": 33358,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "agent-architecture-patterns",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "a75995cc72b38134ebedf4a3fc3d773cb919b6909713b96fc240a7c74d1dcdd9",
+      "bytes": 8219,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "agent-evaluation-harness",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "bc99193561ccbe7b97c8e556090b8485afc6e452d7504c4b69f1925189d272a1",
+      "bytes": 7362,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "agent-memory-patterns",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "fa8237ab91a039b9b8c57fee189bbc13afdd500ae0e2613c4cc4b9225dc44ceb",
+      "bytes": 20277,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "agent-persona",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "0d2549a122b4971188e71351f42efdc4fe6e80b961e13f496884df46fbcee74a",
+      "bytes": 42612,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "agent-task-coordinator",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "0f09b02df4909a23131915ea6937fcbbe1feeb612c9fefd68135c28b702f3817",
+      "bytes": 11842,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "analytics",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "2dbfae66155f8904a8a172d7ea776cfa98a2f81db0f60ef0ea433bdb5f58b501",
+      "bytes": 16978,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "anti-fictional-frame",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "42a7abeba179eb7ba542115c3e802d150ff26821365b4c4d215ebbdde35814f8",
+      "bytes": 16272,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "aso",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "327fb8b72e8817690ec9a373e337b0fe7b6ae7c1df8d7a9995f20a8e2958640e",
+      "bytes": 18010,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "attribution",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "e618fbefebcb5d838aa7de85dd0d54c39517a1c2383d9bf1ea6dbc7856702c2a",
+      "bytes": 25190,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "audio-mixing-mastering",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "d3828270ed36f7e70837096f8a4939d71a899aef98cb9279683c945238f946e6",
+      "bytes": 30460,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "audiobook-production",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "20caf4e4c45b0afef0298a4474327f8563d82aa3dcc50fa36a1756652fa6ff7f",
+      "bytes": 35716,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "baoyu-infographic",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "c1299b42a0e27c8cf0872a68082504951f9e605f925c2985fa0bb13a75583aa5",
+      "bytes": 12879,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "candid-photography-direction",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "469f2e08d86aa84406cf964a156b1b7de804d91e4526c827027b2660525f1b56",
+      "bytes": 17881,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "character-design-continuity",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "221d2c45b5072adada06c096306ab9b0917e2eb0c74369945fe948f7b4927c33",
+      "bytes": 28232,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "churn-prevention",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "cd69616669d3e582c04b2265860158e2415f6db0e95079c0f3ebb628ece1df16",
+      "bytes": 21953,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "cinematic-shot-direction",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "a4f531bc679ec2bb10f6de24c3e6103cfd7b357e5ca5e6d6d9e3d1769cdfc929",
+      "bytes": 33614,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "cionejr",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "2eba2d15decbd09c2dbb813f38c612861cb1123e563e83c199dd39e65c79ce69",
+      "bytes": 12025,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "claude_chatgpt_connection_path",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "3b9689ed09224cfa39d7d303cd80da9fb75c0253c58ccc9b2da16928a72128c5",
+      "bytes": 2526,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "client_acquisition_intelligence",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "f6d64590a716ba915da6b3b3ff0838491791e8b7c48909da553ee69d91b67087",
+      "bytes": 5493,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "co-marketing",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "08aae71cd04204c80d530c8df11cc4d3c24301c4694dfddf09a413f161cd4a66",
+      "bytes": 14249,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "cold-email",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "1327bc2ba349708d6df3e7be172577478e81d35195636a353c9a930987a7fa5a",
+      "bytes": 14831,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "community-building",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "c104c9620f1edc0391dcfbc61b2679b630bd28d6fd6cd0a746c0e4ef479e9c95",
+      "bytes": 14619,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "community-marketing",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "fdcbd3fae0f8d3f8adc976ffbd852839ad36aa4bd592ecce7382554f9b9d16c5",
+      "bytes": 11843,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "competitor-profiling",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "455592b66e0a51be5efb0b2cb93f92a423581db49c4c4c1a5d6183041385b5b3",
+      "bytes": 19699,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "competitors",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "a52f523d034a5fa52cccb60511a642f95e2776333d675caa6eb367a0f1efa86a",
+      "bytes": 13804,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "connection_operator_delegation",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "b8f19466114f9cc08b4451ed7277794062c1e237c865faf037773a8343808f24",
+      "bytes": 5084,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "consent_first_selling_automation",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "5c19d71b5347750d070f347fbbe294ec616dcc3351195d943c3be8e629992407",
+      "bytes": 7261,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "content-recycling",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "78eb158d29ec13880a77a5dab212a12aff5b9b102254a72f650be33135420b23",
+      "bytes": 8021,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "content-strategy",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "fc07b6c12e58887b0e34163fd8e5b7cc92766f8008ff4835141a77f7040663c9",
+      "bytes": 21338,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "conversion-tracking",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "240f01fcb0564e3f925fbb23b8c8b7e74f0bf065363f8ffa2f59f73c11afa194",
+      "bytes": 32774,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "copy-editing",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "6c6f4aedf1b545b880cc48467db307264cdaa51328a78194553102c67fe3ee79",
+      "bytes": 20266,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "copywriting",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "714d552abf71ddc6557c0d98f801ebdd010aa5df471b3f657c3ecfdd6ef71dc9",
+      "bytes": 17538,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "creator-monetization",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "449d5f571f10591577337a90f50332ba3a41a76f8fcaf3e0ffd35a85dcf92126",
+      "bytes": 9821,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "crisis-and-moderation",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "3a05395c21eeb386b2095b96ddca836656ad60cfd6bd30b6b858e65af8b9afda",
+      "bytes": 9203,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "cro_experimentation",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "ebcdb0c29b6123d23f9897ae193e1f018789fb4b7bad886bc5afcf0fbd88127e",
+      "bytes": 6745,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "customer-research",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "a9f07ad1ff90fa1436eb1f13016f9c36d517df5e5390ca4bc43092bd066d066d",
+      "bytes": 16914,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "emails",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "ff604966cf4dd1f60f6288b54ab4a248eed1da78db76df6bfb268c8923fbfc4e",
+      "bytes": 14583,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "events",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "4ed793b264116054d3d43c2f7194efbd0e5a521e763f4b9014a4b914c9060e5e",
+      "bytes": 13971,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "facebook-groups",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "d89df0b89aade618b9e7da2f00163560d4c860c58cec28b0cc6459963254b510",
+      "bytes": 10650,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "free-tools",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "6934189929a160e0f4fc9026e9915f455398bf5c0f3b5e310058af6661ea54af",
+      "bytes": 9321,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "gauntlet-loop",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "ed5ca0c07a2aaeb926c2f112a74d04ff954be67314f9989ae98f6d8e3a230c42",
+      "bytes": 12024,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "governed_automation_lanes",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "5fc468c8a1b3c92015f7b293bd675953dbe73dce2a6b0b4d539cbd5d645ee3a4",
+      "bytes": 8967,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "guardrails-and-safety",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "89a7cd234c997a1fc1ea15dd20d66f5388d45395b398efb27456fd16fa64f489",
+      "bytes": 7967,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "highlevel_social_revenue_lane",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "53591ac2faf97c2836d6558adae7a0d2c125eb75a02eb99fbebe7b791c05aca9",
+      "bytes": 6820,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ig-caption",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "93affa728ed41f734d31f091b3e6812195f2a16eeeed355a458720949862d1ad",
+      "bytes": 7197,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ig-hook-extractor",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "bf5defd5eb3808a4e6ff0735615f9d79a650e3407a13b003646943181f310860",
+      "bytes": 7316,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ig-profile",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "a1e1df872e72cbfb319bf75860e063f6e9247a5895e233b04aa8856a72d38064",
+      "bytes": 5890,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ig-reel",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "9a3e124b9e6200ad68565883818df85425589a75a81fb14f879e5c3db282bfd6",
+      "bytes": 10122,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ig-story",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "e8ee5bfe0190d4212093fe0f2b3ce64f0043a24d183cbaf9cf7c05418151abe8",
+      "bytes": 6683,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "ig-viral",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "2fda5ce79bcec6478c7f5d57a5fbd714dd1a3e06504d5d8790ee18879dcc5986",
+      "bytes": 9715,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "image",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "4f59b42f59308ab89bfd324002f5d9d2ba6080bfeda3b23206ff581d31de19a2",
+      "bytes": 19297,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "influencer-marketing",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "2b99cb54ffda704b56f423af2f5374f47d991f187caffb553b42164507aabf58",
+      "bytes": 23145,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "instagram-seo",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "a0fca8e3eb68776b46c8259f59cc9167701201243ca7a802274159ab5696834a",
+      "bytes": 10510,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "karpathy-autoresearch",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "a743833b792baeea570dd1a50b7370a6bf6169492c4aecfc46af5fcd903b1efd",
+      "bytes": 8540,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "launch",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "2d84d2f96bf980cda3817fa3cb3d43f712ac1bfc5ad98db12bdd685d3ac73802",
+      "bytes": 17546,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "lead-magnets",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "fc3ad36af7d5b1590061ce4a0c14b163b9bcf32d6c370156495f610667dd5524",
+      "bytes": 13160,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "lighting-direction",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "86271fb8ab4024b65ec301b4802b96379c741340cd9f15a51f3947659344c1a5",
+      "bytes": 27242,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "linkedin-employee-advocacy",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "69b2ff87ac8f31b5922d567e558190f7e179a52930f7a8fbe6948258fa189667",
+      "bytes": 8510,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "linkedin-interviewer",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "c92f830843ac8b404bdf54764b78918768e346bfeb69dd38dcea5b7a61c18838",
+      "bytes": 10596,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "livestream-and-realtime",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "e4a6fec231a54d26e02305cbf03090f7fa3370519e66afe8cebcb8db2a86cc82",
+      "bytes": 9945,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "llm-as-judge",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "0f1c21115276e943740f6d5d127aee51a5ffe528e2b004b0ce6f3c215c37ace8",
+      "bytes": 9134,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "longform-script",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "ee3b19c4e5dd4aad74b1653336f809c3b025a6317050f555122065944a88689f",
+      "bytes": 10100,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "marketing-council",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "03c0cfa8798f40e3e2a6122379b6557cc35fa6b7105a4e2f8d5b7298fd4721a9",
+      "bytes": 14273,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "marketing-ideas",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "658af98add11f0274156de53999a3def088c5282e367fdf5aad0d7deb027173d",
+      "bytes": 7985,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "marketing-loops",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "7a42f26df0b0e4a0e9cceb55bc925b58782d7f22405e8b17fada7659f1755263",
+      "bytes": 11888,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "marketing-plan",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "143d244b4f751e714301a5eff8b47a6812188b73c1ea6f907716437e944a8f0e",
+      "bytes": 27425,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "marketing-psychology",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "aedcd14de72df5cb09b541c567be75faeb360fa2f4b1d5ba38b5ce8281343d51",
+      "bytes": 23941,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-counterpoint",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "5c0c8cd1ba8ede42fa5dd7a2ae04bef83cee8f6931e17f5c4366263c4e131f4a",
+      "bytes": 16170,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-form",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "236274c715535f54050197f67fc8a868d0dd45e15889e4b1a603e04b40e1b815",
+      "bytes": 20425,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-harmony",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "8045aae6270d4c736579f34d360655353c9e19463c373b716a103862935b5c9b",
+      "bytes": 18519,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-melody",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "73995712ba3be0bddc1a52ad08707d45b18d8f659fe7506b30ded17f23a5ee45",
+      "bytes": 25012,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-orchestration",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "c60119be06a6838bcdfe20eaf705294f082a2ee7f3350d4b76e98abd5d8891f4",
+      "bytes": 42407,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-progressions",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "6ac2e8a26198863dbf7f5122d57f5d8f1398c4690c99eb050aa64c33944bbaca",
+      "bytes": 13091,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-rhythm-groove",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "54935bb99ee398eac72bb4739d1ee6e6c964becbc9254e3b1c4657b9860db018",
+      "bytes": 14962,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-sound-design",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "742edccfdde32d51f0cb936bca55e2536424229fdbb4f3e47217a3737f9bdc2f",
+      "bytes": 16903,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "mc-texture-layering",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "149733245ff8b07880f6bc58936f29e3cf91906d5e547aef3a3ece8278350b19",
+      "bytes": 21503,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "meme-and-culture",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "7fc2b4dfa46098c51ad62e9a22b27868e06a3707ce5d2412c0844194fbf7f189",
+      "bytes": 9856,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "memory-design",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "9b39c461acb4fc45aab90e0ec70cdac5b949166e1c5bae9ba617894a9274ce9b",
+      "bytes": 8802,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "multi-agent-orchestration",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "cb7e973537a528b84d1ce275e5cba1a7b91735a1cecc84fb8835aa8880222396",
+      "bytes": 8858,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "multi-agent-patterns",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "6110fc4b13526da0046d4506ccaeb160f139767eccf588f20db174471484152f",
+      "bytes": 17265,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "multi-agent-supervisor",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "2f7d8fbf0f06f848ff23bdc5ba98e3549690859f1c9db58cee9d8d8ff6c1748b",
+      "bytes": 17351,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "music-video-production",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "dbbbc596fc5136acda1e0d60d559615f9ea6d9a73d17e711d98e101e41c82177",
+      "bytes": 29961,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "offer_positioning_copy",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "29a21755f0ce6639e53f5c9690a3108e0be8fb1d57d740ebaeef26bf2a34fc5c",
+      "bytes": 5642,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "offers",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "e0d27cd4fd1125b8eea8f4cb27352ad8007ad7710607023521a301f3e88cc31b",
+      "bytes": 13436,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "onboarding",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "0d46836c2a4b6127cf5a7d735c767d89e66c3c4974be12359a9b2d4e13f15710",
+      "bytes": 13546,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "parallel-orchestration",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "b1c7aff35a7c32c9238ac29342f1e3d05d241145571ad9486c92affc18291fde",
+      "bytes": 24582,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "particle-system",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "674745bd44fcb7b777978224b7f4912e548834b91047508b710ce925beb1b8e6",
+      "bytes": 13957,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "paywalls",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "cbec82325892977e6b1a4ca77c76608bbb7968a114068c10648f67900799bfd5",
+      "bytes": 8147,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "persona",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "b8bb48108e7684a18a0a420d39ae84cf8d95700a0aff69b66feca12bdd72e22a",
+      "bytes": 10185,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "pinterest-growth",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "fe5b23ad5ee92f0e80c7db98ad3bc6598c784889485e7296e038326fb8cac793",
+      "bytes": 9276,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "podcast-production",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "9c1facb4afde234fddb575287e8848d8d30f7ff7773a1cd5b3ea23019e993607",
+      "bytes": 36537,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "popups",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "7f2b98cce7ba17006b7eb323a2d20cbb4485685d4e212c67a967e278c0457f34",
+      "bytes": 13797,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "pretext",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "4873d3cba328cd8fdef178751fe8bb8128c859dfddfada6af98f5ab65f3220fb",
+      "bytes": 16316,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "pricing",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "b172e00ed2609d05c0a6fc449702ab377b227e846c07653b474de417c3c8f38a",
+      "bytes": 16951,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "product-marketing",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "97c4ce842f22b19133ca616c2741fbfaefe019b1f5582e5c7b6b5c0f297b66b7",
+      "bytes": 15872,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "programmatic-seo",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "131edf4c174e518900331d09668e9a5465e012c1826d5e1828a41c0eac50f175",
+      "bytes": 9656,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "prompt-injection-defense",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "e38b99ce25cd401f817b6a076473d8dbd4d7b614f7effb982548764bcc2f58ae",
+      "bytes": 9978,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "prompt_engineering_quality",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "4bff5d318b6c3ca3b89d8b52b41e406bf1441469ef7e9af11aa3a4089195a255",
+      "bytes": 3294,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "prospecting",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "9ee58f28e5f0ad24bf4688de9ecee69ed2f395813efd972ceaa73d007da9f1c9",
+      "bytes": 22262,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "public-relations",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "096b5a2af2eeec579871cda0b35b771dd03810000bb55666a302e4a88071fff8",
+      "bytes": 12093,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "red-team",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "10cd17b503170fab4853b4ab4c6c111e424de3856cdb95eca9f87196ca7261d6",
+      "bytes": 10726,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "red-teaming-analysis",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "c85c5af52797008cb84c3afedb0cee651359ebfc077e330fd158e5565b44c041",
+      "bytes": 15425,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "reddit-marketing",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "314b04add92d31b1cac627fe14ad6be9404e90468e29985d8fbcba0da86cb715",
+      "bytes": 7244,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "referrals",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "316657bbcc4a68afd0d0b590e4e96b0f4835ba867a9580d66fed720c6b050aff",
+      "bytes": 13168,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "reflection-and-self-critique-loops",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "0994362029b17d3577a87229f7b5fe14b58d0cd79d8b0b2112c432766a451c6f",
+      "bytes": 7189,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "repository_layer_delivery",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "44dfeb3bcb9aa82703293e6346a25969cd6e82a9b46d3c2ca82088081512ad61",
+      "bytes": 7156,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "repurpose-content",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "df300a43d1eb5217a629fc5dc567edfbc9ebfccaec6429d6baf79491c0d9c110",
+      "bytes": 8227,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "reverse-engineer-marketing",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "720d5ca58fda7abdad0a8da12208431029ce4de90a5c6392b28031b434ec28f6",
+      "bytes": 31413,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "revops",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "44a3124c9d8f5f4b056db7e13064e7354148fcbfeb00e906d8311fc9bcfd71c1",
+      "bytes": 18599,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "roleplay",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "e868a98e90e256bc3aec92794f84452c875e08d1cd547d56dc3103a6ee7cbb76",
+      "bytes": 4732,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "sales-enablement",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "694ca6d44cbee72de380b5feebbdd7e2477a75ad15437698a0ea883834b35225",
+      "bytes": 23247,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "sales_qualification_intelligence",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "114963a218ad54cbf7bbb3c82a705e7a672e00ec1f26980fd26003a6ec9c196d",
+      "bytes": 5427,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "schema",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "5775dc8811f89052147e352ccce3fc1637a491af8a36b8155b8408335561ecbb",
+      "bytes": 9184,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "self-improving",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "b7912a0e194b2261074b9b47e13f8a8973a7871258335e73a2e40d98fce7a047",
+      "bytes": 10200,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "seo-audit",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "18717abfb0a9fbbe6c387319e8ecd6419db56291369dcffbd05e1b1b50476b8c",
+      "bytes": 21527,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "seo-local-business",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "b80d65ac47ae2cf767a80004e98f87eca27a18a444a47b7c7701530c22febb62",
+      "bytes": 12505,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "seo_ai_visibility",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "5e0d57059b9795503512046fc6a842c94d44d5cdc1673d1f7df9cdb6107e52bc",
+      "bytes": 5677,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "shader-glsl",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "e12f27c9843e6d16dfd063a37b327254e5a096f0a851dd6e9f9f3bc0687bc8aa",
+      "bytes": 12766,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "signup",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "1ec9c29f91e3f2df7954b0065c1dca504af003c548087079c8e419440acfc2c7",
+      "bytes": 12740,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "site-architecture",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "4035f27eb7a5d9d15c285f842cb5716c34136e873cc3ef93a0731dac5e1f9bc7",
+      "bytes": 15861,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "sketch-concept",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "b7f6cf7ebcfcc257283f657e4f6e0ad46a35173a58d9b97a0db5fb2f79d50a3d",
+      "bytes": 8889,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "skill_forge_evaluator",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "8bf28e5b9eed2d9d6f71d0fa9a328c1b80e1bc289e9454f368d4b810de19ecb2",
+      "bytes": 5325,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "social-captions",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "1c19bc8473bbff86025c1c6dd70cae27f7bee051f57c5a7e5aa874df20e6ad19",
+      "bytes": 13386,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "social-creative-builder",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "Apache-2.0",
+      "sha256": "a3fef97461f23cdcc6f720b492b1cbd2b12d322d8598d89edef4706fe8cd0fb0",
+      "bytes": 13600,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "social_publishing_story_first",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "71ddefb02c9dc102d9b15cbd521b63dfa3b74c29faae438101870610533cc958",
+      "bytes": 7275,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "songwriting-and-ai-music",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "4dfafb021e22a09684f7639acc78f9bb120cb6d148ccb2d09354632b2b49819b",
+      "bytes": 13431,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "sound-design-foley",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "6dde429afd905356ad020f9047e8c59729bd4edfc8903a60fbf3007e6a48431e",
+      "bytes": 27008,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "storyboard-previsualization",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "957a5bf0bf32f529f85f8c038e2510a2f9d704ed4278a691272885271d61fcbe",
+      "bytes": 26413,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "studio-script",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "3933e1125a0dce8637537a49639e264d5d72052a15debf3679b19c50b366128d",
+      "bytes": 13821,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "threads-growth",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "2374d751bef18061106cc0731c007f24f2185360d3ac08074ff0dfebdbdc1f76",
+      "bytes": 9530,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "threejs-animation",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "2d3a6b1dc3bd558656feb253f0d062cecd87b0bc56744bccdd6edbdb007614c3",
+      "bytes": 15921,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "thumbnail-design",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "b0a49a9aebdb9dfe3a275b52e0c802fa37b40b817210cd7925151ff718f3312a",
+      "bytes": 9471,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "tiktok-photo-mode",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "30966bcc97bfc30c847446d4e5a25039ea61f15253563385090e83a117ca891b",
+      "bytes": 8671,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "tiktok-script",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "7c6153bd63e2a99058ee580565f64b2f95075ad605080b5e2fd8a336fb17bb92",
+      "bytes": 13505,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "triapp_agent_orchestra",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "3a4a2140d6374c7dde3d278f3111f7a258a2dfebb7fe6367517c7dc06898b9dc",
+      "bytes": 5620,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "us-business-english",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "6f65bd70175c7922bb3ac73492295b89cce63d7573d055de72d7a0c7daaff17b",
+      "bytes": 10605,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "verified_revenue_loop",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "5e9448586a1913197c55c066bbce5c5c13a9871dee6be8089e2655b44ce9db66",
+      "bytes": 6506,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "video",
+      "classification": "C-provenance-mention-license-unstated-HOLD-public",
+      "license": "",
+      "sha256": "4d815d1b59b046a349246ef70646cbfb1f9bdc28c03adcd8bfe5a3c162932840",
+      "bytes": 20915,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "viral-reverse-engineering",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "0f8b72f64c24799e3299d8e2e860072b0d1b73134d8f2208fe7a85a318438e06",
+      "bytes": 10024,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "webapp_verification",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "e20288bc30204f0030f7c7473ca3109e5cfadec21b8b7ca944db4aef27ee935e",
+      "bytes": 4817,
+      "public_push": "manifest-only"
+    },
+    {
+      "skill": "wow_creative_gate",
+      "classification": "B-trinity-native-no-external-claim",
+      "license": "",
+      "sha256": "f3c82447360e04212b8e1fc68a6e49e5a008f7d497ba011a113c287bfd84a60e",
+      "bytes": 12661,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "youtube-storytelling",
+      "classification": "A-license-in-frontmatter-verify-text",
+      "license": "MIT",
+      "sha256": "5bf0cec9ff1a05483b2a37157969f5c21c53a4ca3e6e949cde826989833dd05b",
+      "bytes": 16514,
+      "public_push": "enhanced-skill"
+    },
+    {
+      "skill": "yt-hook-scripter",
+      "classification": "D-no-provenance-HOLD-public",
+      "license": "",
+      "sha256": "1180c25a2ecc91ab5d16f41d26e2c05430efa7faed0e529797f98af7d9a21f4e",
+      "bytes": 9671,
+      "public_push": "manifest-only"
+    }
+  ]
+}
