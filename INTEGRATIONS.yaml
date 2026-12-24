@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "integrations": [
+    {
+      "id": "gohighlevel",
+      "status": "connected",
+      "path": "apps/api/src/modules/integrations/ghl-adapter.ts",
+      "gate": "exact batch publish/send"
+    },
+    {
+      "id": "stripe",
+      "status": "connected",
+      "path": "apps/api/src/modules/integrations/stripe-checkout.ts",
+      "gate": "live switch owner approval"
+    },
+    {
+      "id": "github",
+      "status": "connected",
+      "path": "sitaoslive/TRIAPP",
+      "gate": "merge only CI green exact head"
+    },
+    {
+      "id": "render-staging",
+      "status": "deployed_staging",
+      "path": "render.yaml",
+      "gate": "production GO owner only"
+    },
+    {
+      "id": "supabase",
+      "status": "connected",
+      "path": "supabase",
+      "gate": "schema parity tests"
+    },
+    {
+      "id": "telegram",
+      "status": "paused",
+      "path": "apps/api/src/modules/integrations/telegram-bot.ts",
+      "gate": "parked lane"
+    },
+    {
+      "id": "omniroute",
+      "status": "blocked_external",
+      "path": "apps/api/src/modules/providers",
+      "gate": "secure keys + free completion proof"
+    },
+    {
+      "id": "contabo",
+      "status": "blocked_external",
+      "path": "deploy",
+      "gate": "host-key verify out-of-band"
+    }
+  ]
+}

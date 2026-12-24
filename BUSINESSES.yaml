@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "source_of_truth": "businesses/*/business.yaml",
+  "businesses": [
+    {
+      "target_id": "studio",
+      "existing_id": "trinity-studio",
+      "status": "active",
+      "config": "businesses/trinity-studio/business.yaml"
+    },
+    {
+      "target_id": "tostart",
+      "existing_id": "trinity-to-start",
+      "status": "active",
+      "config": "businesses/trinity-to-start/business.yaml"
+    },
+    {
+      "target_id": "actionlab",
+      "existing_id": "trinity-action-lab",
+      "status": "active",
+      "config": "businesses/trinity-action-lab/business.yaml"
+    },
+    {
+      "target_id": "affiliate-highlevel",
+      "existing_id": "affiliate-highlevel",
+      "status": "active",
+      "config": "businesses/affiliate-highlevel/business.yaml"
+    },
+    {
+      "target_id": "affiliate-beehiiv",
+      "existing_id": "affiliate-beehiiv",
+      "status": "active",
+      "config": "businesses/affiliate-beehiiv/business.yaml"
+    },
+    {
+      "target_id": "unqualified",
+      "existing_id": "the-unqualified",
+      "status": "paused",
+      "config": "businesses/the-unqualified/business.yaml"
+    },
+    {
+      "target_id": "petwise",
+      "existing_id": "petwise",
+      "status": "paused",
+      "config": "businesses/petwise/business.yaml"
+    },
+    {
+      "target_id": "telegram",
+      "existing_id": "telegram-course",
+      "status": "paused",
+      "config": "businesses/telegram-course/business.yaml"
+    },
+    {
+      "target_id": "client-template",
+      "existing_id": null,
+      "status": "template",
+      "config": "businesses/templates/business.template.yaml"
+    }
+  ],
+  "excluded_worlds": [
+    "personal",
+    "LEX",
+    "Atome"
+  ],
+  "isolation": "unique tags, keyword ownership, P&L never blended"
+}

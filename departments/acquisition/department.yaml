@@ -1,0 +1,30 @@
+{
+  "id": "acquisition",
+  "mission": "Consented qualified demand, never scraped outreach lists",
+  "agents": [
+    "icp-researcher",
+    "lead-discovery",
+    "lead-enrichment",
+    "lead-qualification",
+    "intent-analyst",
+    "consent-reviewer"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/growth",
+    "apps/api/src/modules/hermes",
+    "apps/api/src/modules/integrations"
+  ],
+  "kpis": [
+    "consented leads",
+    "qualification precision",
+    "cost per qualified lead"
+  ],
+  "hard_gate": "consent + suppression always",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

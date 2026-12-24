@@ -1,0 +1,28 @@
+{
+  "id": "offers",
+  "mission": "Offer, price and upsell architecture customers can pay for",
+  "agents": [
+    "offer-architect",
+    "pricing-strategist",
+    "value-proposition-specialist",
+    "upsell-strategist"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/commerce",
+    "apps/api/src/modules/revenue",
+    "apps/api/src/modules/financial"
+  ],
+  "kpis": [
+    "conversion by step",
+    "average order value",
+    "refund rate"
+  ],
+  "hard_gate": "no fake scarcity or invented proof",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

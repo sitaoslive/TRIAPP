@@ -1,0 +1,30 @@
+{
+  "id": "branding",
+  "mission": "Distinct brand worlds per business, flagship quality bar",
+  "agents": [
+    "brand-strategist",
+    "creative-director",
+    "art-director",
+    "identity-designer",
+    "brand-voice",
+    "brand-qa"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/excellence",
+    "apps/api/src/modules/cinema",
+    "apps/api/src/modules/assets"
+  ],
+  "kpis": [
+    "brand QA pass rate",
+    "hero score >=92 count",
+    "identity consistency"
+  ],
+  "hard_gate": "flagship >=95, validation >=92",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

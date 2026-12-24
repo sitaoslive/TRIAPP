@@ -1,0 +1,30 @@
+{
+  "id": "learning",
+  "mission": "Skills and prompts improved by measured evaluation, rollback ready",
+  "agents": [
+    "ai-researcher",
+    "skill-evaluator",
+    "prompt-engineer",
+    "knowledge-curator",
+    "model-benchmark",
+    "process-improvement"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/skills",
+    "apps/api/src/modules/learning",
+    "apps/api/src/modules/capability-brain"
+  ],
+  "kpis": [
+    "skill exam pass rate",
+    "prompt regression rate",
+    "improvement adoption"
+  ],
+  "hard_gate": "producer never self-certifies",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

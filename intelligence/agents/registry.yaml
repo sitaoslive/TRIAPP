@@ -1,0 +1,868 @@
+{
+  "version": 1,
+  "phase": 1,
+  "note": "Registry mapping target agents to existing implementation. Agent packs authored department-by-department in later phases; no templated competence claimed.",
+  "agents": [
+    {
+      "id": "3d-specialist",
+      "department": "creative",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "account-executive",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "ad-strategist",
+      "department": "advertising",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "affiliate-manager",
+      "department": "partnerships",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "ai-researcher",
+      "department": "learning",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "apex",
+      "department": "executive",
+      "status": "implemented",
+      "implementation": "apps/api/src/modules/agents",
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "architect",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "art-director",
+      "department": "branding",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "attribution-analyst",
+      "department": "advertising",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "audience-strategist",
+      "department": "advertising",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "authorization-auditor",
+      "department": "security",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "backend",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "bdr",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "brand-qa",
+      "department": "branding",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "brand-strategist",
+      "department": "branding",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "brand-voice",
+      "department": "branding",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "budget-governor",
+      "department": "financial",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "budget-optimizer",
+      "department": "advertising",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "business-strategist",
+      "department": "strategy",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "campaign-strategist",
+      "department": "marketing",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "cinematographer",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "closer",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "commission-analyst",
+      "department": "partnerships",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "community-manager",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "competitor-analyst",
+      "department": "research",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "compliance",
+      "department": "security",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "consent-reviewer",
+      "department": "acquisition",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "consumer-psychology",
+      "department": "marketing",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "consumer-researcher",
+      "department": "research",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "controller",
+      "department": "financial",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "conversion-analyst",
+      "department": "growth",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "copywriter",
+      "department": "marketing",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "cost-analyst",
+      "department": "financial",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "creative-director",
+      "department": "branding",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "creative-qa",
+      "department": "creative",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "creative-tester",
+      "department": "advertising",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "creator-collaboration",
+      "department": "partnerships",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "customer-success",
+      "department": "customer",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "database",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "delivery",
+      "department": "customer",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "demand-validator",
+      "department": "research",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "email-marketer",
+      "department": "marketing",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "experiment-designer",
+      "department": "growth",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "film-director",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "finance",
+      "department": "executive",
+      "status": "implemented",
+      "implementation": "apps/api/src/modules/agents",
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "follow-up-specialist",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "forecasting",
+      "department": "financial",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "frontend",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "funnel-architect",
+      "department": "growth",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "graphic-designer",
+      "department": "creative",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "growth-strategist",
+      "department": "growth",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "hermes",
+      "department": "executive",
+      "status": "implemented",
+      "implementation": "apps/api/src/modules/agents",
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "icp-researcher",
+      "department": "acquisition",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "identity-designer",
+      "department": "branding",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "image-specialist",
+      "department": "creative",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "inbound-sales",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "incident-response",
+      "department": "security",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "instagram-specialist",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "integration",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "intent-analyst",
+      "department": "acquisition",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "jarvis",
+      "department": "executive",
+      "status": "implemented",
+      "implementation": "apps/api/src/modules/agents",
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "knowledge-curator",
+      "department": "learning",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "landing-page-specialist",
+      "department": "growth",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "lead-discovery",
+      "department": "acquisition",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "lead-enrichment",
+      "department": "acquisition",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "lead-qualification",
+      "department": "acquisition",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "lifecycle-marketer",
+      "department": "marketing",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "linkedin-specialist",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "market-analyst",
+      "department": "research",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "marketing-director",
+      "department": "marketing",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "marketplace-specialist",
+      "department": "partnerships",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "media-buyer",
+      "department": "advertising",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "mobile",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "model-benchmark",
+      "department": "learning",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "motion-designer",
+      "department": "creative",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "muse",
+      "department": "executive",
+      "status": "implemented",
+      "implementation": "apps/api/src/modules/agents",
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "nexus",
+      "department": "executive",
+      "status": "implemented",
+      "implementation": "apps/api/src/modules/agents",
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "objection-specialist",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "offer-architect",
+      "department": "offers",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "onboarding",
+      "department": "customer",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "opportunity-evaluator",
+      "department": "strategy",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "partner-researcher",
+      "department": "partnerships",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "portfolio-manager",
+      "department": "strategy",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "pricing-strategist",
+      "department": "offers",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "privacy",
+      "department": "security",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "process-improvement",
+      "department": "learning",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "product-architect",
+      "department": "product",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "product-designer",
+      "department": "product",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "product-photographer",
+      "department": "creative",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "product-qa",
+      "department": "product",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "product-strategist",
+      "department": "product",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "product-validator",
+      "department": "product",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "profitability-analyst",
+      "department": "financial",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "prompt-engineer",
+      "department": "learning",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "proposal-specialist",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "publisher",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "qa",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "reconciliation",
+      "department": "financial",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "refunds",
+      "department": "customer",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "reliability",
+      "department": "engineering",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "retention",
+      "department": "customer",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "sales-coach",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "sales-director",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "scriptwriter",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "sdr",
+      "department": "sales",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "security-reviewer",
+      "department": "security",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "sentinel",
+      "department": "executive",
+      "status": "implemented",
+      "implementation": "apps/api/src/modules/agents",
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "seo-strategist",
+      "department": "marketing",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "skill-evaluator",
+      "department": "learning",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "social-analyst",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "social-strategist",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "sound-designer",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "storyboard-artist",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "subtitle-specialist",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "support",
+      "department": "customer",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "tiktok-specialist",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "trend-researcher",
+      "department": "research",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "upsell-strategist",
+      "department": "offers",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "value-proposition-specialist",
+      "department": "offers",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "venture-architect",
+      "department": "strategy",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "video-editor",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "voice-specialist",
+      "department": "cinema",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    },
+    {
+      "id": "youtube-specialist",
+      "department": "social",
+      "status": "planned",
+      "implementation": null,
+      "pack": "pending_differentiated_authoring"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "executive",
+  "mission": "Owner intent to governed missions; one accountable decision path",
+  "agents": [
+    "muse",
+    "apex",
+    "nexus",
+    "sentinel",
+    "finance",
+    "hermes",
+    "jarvis"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/enterprise-native",
+    "apps/api/src/modules/missions",
+    "apps/api/src/modules/governance"
+  ],
+  "kpis": [
+    "mission completion with evidence",
+    "owner interventions per week",
+    "blocked-item age"
+  ],
+  "hard_gate": "publish/spend/production owner gates",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}

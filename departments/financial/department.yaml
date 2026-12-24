@@ -1,0 +1,30 @@
+{
+  "id": "financial",
+  "mission": "Verified money truth: settled revenue, margin, profit",
+  "agents": [
+    "controller",
+    "profitability-analyst",
+    "cost-analyst",
+    "reconciliation",
+    "budget-governor",
+    "forecasting"
+  ],
+  "implementation_modules": [
+    "apps/api/src/modules/financial",
+    "apps/api/src/modules/commerce",
+    "apps/api/src/modules/wealth"
+  ],
+  "kpis": [
+    "settled revenue",
+    "contribution margin",
+    "reconciliation breaks"
+  ],
+  "hard_gate": "test/synthetic excluded from balances",
+  "status": "registry_phase1",
+  "evidence_rule": "requested != implemented != connected != tested != commercially proven",
+  "evaluation": {
+    "producer_never_scorer": true,
+    "minimum_sample": "declared per KPI before promotion",
+    "rollback": "required for prompt/skill changes"
+  }
+}
