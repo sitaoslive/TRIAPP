@@ -20,7 +20,7 @@ describe("Jarvis V5: 503 fallback, remember-device, paper design", () => {
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     closers.push(async () => { await new Promise<void>((r) => server.close(() => r())); await db.close(); });
 
-    for (const path of ["/v1/jarvis/front-app", "/v1/commerce/pnl", "/v1/approvals", "/v1/jarvis/dashboard"]) {
+    for (const path of ["/v1/jarvis/front-app", "/v1/commerce/pnl", "/v1/approvals", "/v1/jarvis/dashboard", "/v1/enterprise/missions", "/v1/enterprise/requirements"]) {
       const res = await fetch(`${base}${path}`);
       expect(res.status, path).not.toBe(503);
       expect(res.headers.get("x-ratelimit-scope")).toBe("single_instance");
@@ -30,6 +30,8 @@ describe("Jarvis V5: 503 fallback, remember-device, paper design", () => {
     const decide = await fetch(`${base}/v1/approvals/decide`, { method: "POST", body: "{}" });
     expect(decide.status).toBe(503);
     expect((await decide.json()).error.code).toBe("RATE_LIMIT_STORE_UNAVAILABLE");
+    const enterpriseWrite = await fetch(`${base}/v1/enterprise/missions`, { method: "POST", body: "{}" });
+    expect(enterpriseWrite.status).toBe(503);
     const other = await fetch(`${base}/v1/anything`);
     expect(other.status).toBe(503);
   });
