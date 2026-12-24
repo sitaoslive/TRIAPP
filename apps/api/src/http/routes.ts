@@ -32,7 +32,8 @@ import type { CanonicalModelGateway } from "../modules/providers/model-gateway.j
 import type { ToolGateway } from "../modules/tools/tool-gateway.js";
 import type { PrivateAssetService } from "../modules/assets/asset-service.js";
 import {
-  buildClearSessionCookie, buildSessionCookie, OWNER_SESSION_TTL_SECONDS, type AuthTokenService,
+  buildClearRefreshCookie, buildClearSessionCookie, buildRefreshCookie, buildSessionCookie,
+  OWNER_REFRESH_TTL_SECONDS, OWNER_SESSION_TTL_SECONDS, type AuthTokenService,
 } from "../modules/auth/token-service.js";
 import type { PushTokenService } from "../modules/push/push-token-service.js";
 import type { PhoneReadService } from "../modules/phone/phone-read-service.js";
@@ -3532,6 +3533,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             .object({
               email: z.string().email().max(254),
               password: z.string().min(1).max(512),
+              rememberDevice: z.boolean().optional(),
             })
             .strict(),
           await readJsonBody(ctx.req),
@@ -3541,11 +3543,17 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         // C-021: HttpOnly cookie for web + bearer in body for Android/API.
         const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
           process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
-        ctx.res.setHeader("Set-Cookie", buildSessionCookie(token, OWNER_SESSION_TTL_SECONDS, secure));
+        const cookies = [buildSessionCookie(token, OWNER_SESSION_TTL_SECONDS, secure)];
+        if (body.rememberDevice) {
+          cookies.push(buildRefreshCookie(
+            services.auth.signRefreshToken(owner.userId), OWNER_REFRESH_TTL_SECONDS, secure));
+        }
+        ctx.res.setHeader("Set-Cookie", cookies);
         sendJson(ctx.res, 200, {
           token,
           tokenType: "Bearer",
           expiresInSeconds: OWNER_SESSION_TTL_SECONDS,
+          rememberDeviceDays: body.rememberDevice ? 30 : 0,
           userId: owner.userId,
           sessionCookie: "tri_session (HttpOnly, SameSite=Strict)",
         });
@@ -3570,18 +3578,30 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       path: "/v1/auth/refresh",
       handler: async (ctx) => {
         // C-021 refresh with rotation: old token revoked immediately.
-        const presented = services.auth.tokenFromRequest(ctx.req);
-        if (!presented) {
-          throw new AuthorizationError("Missing session token to refresh");
-        }
-        const refreshed = services.auth.refreshToken(presented, OWNER_SESSION_TTL_SECONDS);
         const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
           process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
+        const refreshPresented = services.auth.refreshTokenFromRequest(ctx.req);
+        if (refreshPresented) {
+          // Remember-device: works even after the 8h access session expired.
+          const rotated = services.auth.rotateRefreshToken(refreshPresented);
+          ctx.res.setHeader("Set-Cookie", [
+            buildSessionCookie(rotated.accessToken, OWNER_SESSION_TTL_SECONDS, secure),
+            buildRefreshCookie(rotated.refreshToken, OWNER_REFRESH_TTL_SECONDS, secure),
+          ]);
+          sendJson(ctx.res, 200, {
+            token: rotated.accessToken, tokenType: "Bearer",
+            expiresInSeconds: OWNER_SESSION_TTL_SECONDS, rememberDeviceDays: 30,
+            userId: rotated.principal.userId,
+          });
+          return;
+        }
+        const presented = services.auth.tokenFromRequest(ctx.req);
+        if (!presented) throw new AuthorizationError("Missing session token to refresh");
+        const refreshed = services.auth.refreshToken(presented, OWNER_SESSION_TTL_SECONDS);
         ctx.res.setHeader("Set-Cookie", buildSessionCookie(refreshed.token, OWNER_SESSION_TTL_SECONDS, secure));
         sendJson(ctx.res, 200, {
-          token: refreshed.token,
-          tokenType: "Bearer",
-          expiresInSeconds: refreshed.expiresInSeconds,
+          token: refreshed.token, tokenType: "Bearer",
+          expiresInSeconds: refreshed.expiresInSeconds, rememberDeviceDays: 0,
           userId: refreshed.principal.userId,
         });
       },
@@ -3598,9 +3618,13 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           services.auth.revokePrincipal(principal);
           revokedPushTokens = await services.pushTokens.revokeAllForUser(principal.userId);
         } catch { /* already logged out / expired: still clear cookie */ }
+        try {
+          const rt = services.auth.refreshTokenFromRequest(ctx.req);
+          if (rt) services.auth.revokePrincipal(services.auth.verifyRefreshToken(rt));
+        } catch { /* expired refresh: still clear */ }
         const secure = ctx.req.headers["x-forwarded-proto"] === "https" ||
           process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging";
-        ctx.res.setHeader("Set-Cookie", buildClearSessionCookie(secure));
+        ctx.res.setHeader("Set-Cookie", [buildClearSessionCookie(secure), buildClearRefreshCookie(secure)]);
         sendJson(ctx.res, 200, { loggedOut: true, revokedPushTokens });
       },
     },

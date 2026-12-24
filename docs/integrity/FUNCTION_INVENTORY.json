@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T01:56:42.071Z",
-  "headSha": "70be244",
+  "generatedAt": "2026-12-24T05:52:48.609Z",
+  "headSha": "55748c2",
   "totals": {
-    "exportedSymbols": 1059,
+    "exportedSymbols": 1062,
     "httpRoutes": 437,
     "duplicateRoutes": 0,
     "databaseTables": 127,
@@ -2723,6 +2723,27 @@
       "file": "apps/api/src/modules/auth/token-service.ts",
       "kind": "function",
       "symbol": "buildClearSessionCookie",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/token-service.ts",
+      "kind": "function",
+      "symbol": "buildRefreshCookie",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/token-service.ts",
+      "kind": "function",
+      "symbol": "buildClearRefreshCookie",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/auth/token-service.ts",
+      "kind": "function",
+      "symbol": "refreshCookieFromHeader",
       "classification": "verified"
     },
     {

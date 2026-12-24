@@ -8,13 +8,14 @@
  * /v1/auth/*, /v1/workspaces, /v1/jarvis/*, /v1/commerce/pnl,
  * /v1/approvals and /health/ready. No new orchestrator, no secrets.
  *
- * Design V4: obsidian #0A0A0A, ivory #F5EFE3, burnt orange #E86A17
- * hook-only (<=5%), gold micro-accent. Bottom nav on mobile with
+ * Design V5 paper-first (Dani Samsung verdict 2026-12-24: not wow):
+ * ivory paper canvas, obsidian ink, editorial serif, stacked paper
+ * sheets, floating dock, burnt orange route-thread only (<=5%).
  * safe-area insets (Samsung nav bar), side rail on desktop.
  * Service worker caches the shell only — never API/auth responses.
  */
 
-export const JARVIS_PWA_VERSION = "2.1.0";
+export const JARVIS_PWA_VERSION = "5.0.0";
 
 export const JARVIS_MANIFEST = {
   name: "Trinity — Jarvis",
@@ -26,8 +27,8 @@ export const JARVIS_MANIFEST = {
   scope: "/jarvis/",
   display: "standalone",
   orientation: "portrait-primary",
-  background_color: "#0A0A0A",
-  theme_color: "#0A0A0A",
+  background_color: "#F5EFE3",
+  theme_color: "#F5EFE3",
   lang: "en",
   categories: ["productivity", "business"],
   icons: [
@@ -182,7 +183,7 @@ export const JARVIS_PWA_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A0A0A">
+<meta name="theme-color" content="#F5EFE3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -253,6 +254,38 @@ nav.tabs{grid-template-columns:repeat(5,1fr)}
 .iconbtn{min-width:54px;min-height:54px;border-radius:14px;border:1px solid var(--line);background:#1D1A15;color:var(--ivory);font-size:20px}
 .iconbtn[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* ===== V5 paper-first wow ===== */
+:root{--paper:#F5EFE3;--sheet:#FFFCF4;--ink:#141210;--line2:#E3D9C4;--muted2:#6E6455}
+html,body{background:var(--paper);color:var(--ink)}
+body{background:radial-gradient(1000px 520px at 85% -10%,#FFF8E8 0,var(--paper) 58%),repeating-linear-gradient(0deg,transparent,transparent 31px,rgba(20,18,16,.025) 32px)}
+h1{font-size:clamp(38px,9vw,64px);line-height:.98;margin:22px 0 10px;letter-spacing:-.02em}
+h1::after{content:"";display:block;width:72px;height:3px;background:var(--orange);border-radius:2px;margin-top:14px}
+.brand{color:var(--ink);font-size:30px}.brand small{color:var(--muted2)}
+.eclipse circle:first-child{stroke:var(--ink)}
+.pill{border-color:var(--line2);color:var(--muted2);background:rgba(255,252,244,.8)}
+.card{background:var(--sheet);border:1px solid var(--line2);border-radius:8px 26px 8px 26px;padding:24px;box-shadow:0 1px 0 #fff inset,0 18px 38px rgba(60,45,20,.10),6px 6px 0 rgba(201,162,39,.14)}
+.card h2{font-size:26px;color:var(--ink)}
+.muted{color:var(--muted2)}
+.big{font-size:clamp(52px,14vw,84px);color:var(--ink)}
+.row{border-bottom:1px dashed var(--line2)}
+.btn{background:var(--ink);color:var(--paper);border-color:var(--ink);border-radius:999px;box-shadow:0 10px 22px rgba(20,18,16,.18)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line2);box-shadow:none}
+input,textarea{background:#FFFDF7;color:var(--ink);border-color:var(--line2);border-radius:16px}
+label{color:var(--muted2)}
+.err{background:#FFF1E8;border-color:#E8A17E;color:#7A2E0E}
+.okbox{background:#EEF6E9;color:#2E5A24}
+nav.tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border:1px solid var(--line2);border-radius:26px;background:rgba(20,18,16,.96);box-shadow:0 22px 44px rgba(20,18,16,.28);padding:8px}
+nav.tabs button{color:#B9AE99;border-radius:18px}
+nav.tabs button[aria-selected="true"]{background:var(--paper);color:var(--ink);box-shadow:none}
+@media(min-width:900px){nav.tabs{left:14px;right:auto;top:14px;bottom:14px;width:104px}}
+.msg.me{background:var(--ink);color:var(--paper)}
+.msg.tri{background:var(--sheet);border-color:var(--line2);color:var(--ink)}
+.chip,.iconbtn{background:var(--sheet);border-color:var(--line2);color:var(--ink)}
+.tag{border-color:var(--line2)}
+footer{color:var(--muted2)}
+.remember{display:flex;gap:12px;align-items:center;text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink);margin:10px 0}
+.remember input{width:26px;height:26px;min-height:26px;accent-color:var(--orange);margin:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -276,12 +309,13 @@ nav.tabs{grid-template-columns:repeat(5,1fr)}
 
   <section id="loginCard" class="card hidden">
     <h2>Welcome back, Dani</h2>
-    <p class="muted">Sign in once — your session lasts 8 hours and renews itself while you use the app. Type the password manually; autofill caused the old login failures.</p>
+    <p class="muted">Sign in once. Remember this device keeps you signed in for 30 days, renewing silently — no 8-hour kick-out. Type the password manually; autofill caused the old login failures.</p>
     <form id="loginForm">
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="username" required placeholder="daniela@trinityai.studio">
       <label for="password">Password</label>
       <input id="password" type="password" autocomplete="current-password" required>
+      <label class="remember"><input id="remember" type="checkbox" checked> Remember this device for 30 days</label>
       <button class="btn" type="submit" style="width:100%">Sign in</button>
     </form>
   </section>
@@ -374,16 +408,27 @@ function plainError(status, body){
 }
 async function api(path, options){
   options = options || {};
-  var res;
-  try {
-    res = await fetch(path, Object.assign({ credentials: "include", headers: { "Content-Type": "application/json" } }, options));
-  } catch (err) {
-    throw new Error("Network error reaching TRIAPP (" + (err && err.message ? err.message : err) + "). Staging may be waking up — wait 30 seconds and retry.");
+  var method = (options.method || "GET").toUpperCase();
+  var attempts = method === "GET" ? 3 : 1;
+  var lastErr = null;
+  for (var i = 0; i < attempts; i++) {
+    try {
+      var res = await fetch(path, Object.assign({ credentials: "include", headers: { "Content-Type": "application/json" } }, options));
+      var body = null;
+      try { body = await res.json(); } catch (e) { /* non-JSON */ }
+      if (res.ok) { if (i > 0) banner("Reconnected.", "ok"); return body; }
+      lastErr = new Error(plainError(res.status, body));
+      if (res.status !== 503 && res.status !== 429) throw lastErr;
+    } catch (err) {
+      if (err && /^HTTP (400|401|403|404|409|422)/.test(err.message)) throw err;
+      lastErr = new Error("Reconnecting to Trinity… (" + (err && err.message ? err.message : err) + ")");
+    }
+    if (i < attempts - 1) {
+      banner("Reconnecting… keeping your last view. Attempt " + (i + 2) + " of " + attempts + ".");
+      await new Promise(function(r){ setTimeout(r, 1200 * (i + 1)); });
+    }
   }
-  var body = null;
-  try { body = await res.json(); } catch (e) { /* non-JSON */ }
-  if (!res.ok) throw new Error(plainError(res.status, body));
-  return body;
+  throw lastErr || new Error("Request failed.");
 }
 function rows(el, pairs){
   el.innerHTML = pairs.map(function(p){ return '<div class="row"><span class="muted">' + esc(p[0]) + "</span><b>" + esc(p[1]) + "</b></div>"; }).join("");
@@ -454,7 +499,7 @@ async function loadSession(){
   rows($("sessionRows"), [
     ["Signed in", "yes"],
     ["Session left", mins >= 60 ? Math.floor(mins / 60) + "h " + (mins % 60) + "m" : mins + "m"],
-    ["Renews", "automatically while you use the app"]
+    ["Renews", "silently · remember-device 30 days"]
   ]);
   return s;
 }
@@ -689,6 +734,14 @@ function netState(){ $("offlineBar").classList.toggle("hidden", navigator.onLine
 window.addEventListener("online", netState);
 window.addEventListener("offline", netState);
 netState();
+document.addEventListener("visibilitychange", async function(){
+  if (document.visibilityState !== "visible" || !state.workspaceId) return;
+  try { await loadSession(); }
+  catch (e) {
+    try { await api("/v1/auth/refresh", { method: "POST", body: "{}" }); await loadSession(); }
+    catch (e2) { showLogin(); }
+  }
+});
 
 function showLogin(){
   state.workspaceId = null;
@@ -707,11 +760,12 @@ $("loginForm").addEventListener("submit", async function(e){
   banner("");
   try {
     await api("/v1/auth/login", { method: "POST", body: JSON.stringify({
-      email: $("email").value.trim(), password: $("password").value
+      email: $("email").value.trim(), password: $("password").value,
+      rememberDevice: $("remember").checked
     }) });
     $("password").value = "";
     await loadWorkspace();
-    banner("Signed in. Session lasts 8 hours and renews itself.", "ok");
+    banner("Signed in. This device is remembered for 30 days and renews silently.", "ok");
     await enterApp();
   } catch (err) { banner(esc(err.message)); }
 });
@@ -724,7 +778,8 @@ $("logoutBtn").addEventListener("click", async function(){
 (async function boot(){
   loadHealth().catch(function(){});
   try {
-    await loadSession();
+    try { await loadSession(); }
+    catch (e1) { await api("/v1/auth/refresh", { method: "POST", body: "{}" }); await loadSession(); }
     await loadWorkspace();
     await enterApp();
   } catch (err) {

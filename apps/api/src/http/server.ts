@@ -226,6 +226,10 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   // Jarvis PWA shell: static, public, no data — capped in-memory so a
   // shared-store outage never blocks installing/opening the front app.
   const jarvisStaticStore = new InMemoryRateLimitStore();
+  // Jarvis owner reads/advisory: bounded single-instance fallback so a
+  // shared-store outage does not 503 the whole front app (observed on
+  // Dani's Samsung 2026-12-24). Mutations/webhooks stay fail-closed.
+  const jarvisReadFallbackStore = new InMemoryRateLimitStore();
   const trustProxyHops = deps.trustProxyHops ??
     (deps.config as unknown as Record<string, unknown>).TRINITY_TRUST_PROXY_HOPS as number ?? 0;
   const allowedOrigins = corsAllowedOrigins(
@@ -317,6 +321,11 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         // instead of deadlocking on the shared store/DB outage.
         // POST /v1/workspaces and every other api route stay fail-closed.
         const sessionBootstrap = method === "GET" && path === "/v1/workspaces";
+        const jarvisOwnerLane =
+          (method === "GET" && (path.startsWith("/v1/jarvis/") ||
+            path === "/v1/commerce/pnl" || path === "/v1/approvals")) ||
+          (method === "POST" && (path === "/v1/jarvis/advisory" ||
+            path === "/v1/jarvis/command"));
         const healthProbe = method === "GET" && path === "/health/ready";
         const bucket = method === "OPTIONS" ? "preflight"
           : path.includes("/webhooks/") ? "webhook"
@@ -337,6 +346,10 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           } else if (bucket === "health") {
             decision = await healthFallbackStore.hit(key, rateLimitMax, rateLimitWindowMs);
             scope = healthFallbackStore.scope;
+          } else if (jarvisOwnerLane) {
+            decision = await jarvisReadFallbackStore.hit(key, 60, 60_000);
+            scope = jarvisReadFallbackStore.scope;
+            metrics.recordCounter("triapp_rate_limit_total", { outcome: "fallback_jarvis_read", scope });
           } else {
             metrics.recordCounter("triapp_rate_limit_total", { outcome: "store_unavailable", scope: rateLimitStore.scope });
             // Shared-store failure fails closed, never silently unlimited.

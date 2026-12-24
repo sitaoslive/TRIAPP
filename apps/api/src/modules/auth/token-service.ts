@@ -16,6 +16,7 @@ interface JwtHeader {
 
 interface JwtPayload {
   sub: string;
+  tokenUse?: "access" | "refresh";
   jti: string;
   iss: string;
   aud: string;
@@ -37,6 +38,9 @@ export const SESSION_COOKIE_NAME = "tri_session";
 
 /** Owner daily-use session: 8 hours; client auto-refreshes before expiry. */
 export const OWNER_SESSION_TTL_SECONDS = 8 * 60 * 60;
+/** Remember-this-device rotating refresh: 30 days, HttpOnly cookie only. */
+export const OWNER_REFRESH_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const REFRESH_COOKIE_NAME = "tri_refresh";
 
 export function buildSessionCookie(token: string, maxAgeSeconds: number, secure: boolean): string {
   const parts = [
@@ -49,6 +53,28 @@ export function buildSessionCookie(token: string, maxAgeSeconds: number, secure:
 
 export function buildClearSessionCookie(secure: boolean): string {
   return buildSessionCookie("", 0, secure);
+}
+export function buildRefreshCookie(token: string, maxAgeSeconds: number, secure: boolean): string {
+  const parts = [
+    `${REFRESH_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "HttpOnly", "SameSite=Strict", "Path=/v1/auth", `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
+  ];
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
+}
+export function buildClearRefreshCookie(secure: boolean): string {
+  return buildRefreshCookie("", 0, secure);
+}
+export function refreshCookieFromHeader(cookieHeader: string | undefined): string | null {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq > 0 && part.slice(0, eq).trim() === REFRESH_COOKIE_NAME) {
+      const value = decodeURIComponent(part.slice(eq + 1).trim());
+      return value || null;
+    }
+  }
+  return null;
 }
 
 export function sessionCookieFromHeader(cookieHeader: string | undefined): string | null {
@@ -91,18 +117,20 @@ export class AuthTokenService {
     return this.secret;
   }
 
-  public signToken(userId: string, ttlSeconds = OWNER_SESSION_TTL_SECONDS, nowEpochSec = Math.floor(Date.now() / 1000)): string {
+  public signToken(userId: string, ttlSeconds = OWNER_SESSION_TTL_SECONDS, nowEpochSec = Math.floor(Date.now() / 1000), tokenUse: "access" | "refresh" = "access"): string {
     if (!userId.trim()) {
       throw new ValidationError("userId is required to issue a token");
     }
-    if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0 || ttlSeconds > 86400) {
-      throw new ValidationError("ttlSeconds must be an integer between 1 and 86400");
+    const maxTtl = tokenUse === "refresh" ? OWNER_REFRESH_TTL_SECONDS : 86400;
+    if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0 || ttlSeconds > maxTtl) {
+      throw new ValidationError(`ttlSeconds must be an integer between 1 and ${maxTtl}`);
     }
 
     const secret = this.requireSecret();
     const header: JwtHeader = { alg: "HS256", typ: "JWT" };
     const payload: JwtPayload = {
       sub: userId.trim(),
+      tokenUse,
       jti: randomUUID(),
       iss: this.issuer,
       aud: this.audience,
@@ -118,6 +146,12 @@ export class AuthTokenService {
   }
 
   public verifyToken(token: string, nowEpochSec = Math.floor(Date.now() / 1000)): AuthPrincipal {
+    return this.verifyTyped(token, "access", nowEpochSec);
+  }
+  public verifyRefreshToken(token: string, nowEpochSec = Math.floor(Date.now() / 1000)): AuthPrincipal {
+    return this.verifyTyped(token, "refresh", nowEpochSec);
+  }
+  private verifyTyped(token: string, expectedUse: "access" | "refresh", nowEpochSec: number): AuthPrincipal {
     const secret = this.requireSecret();
     const parts = token.split(".");
     if (parts.length !== 3) {
@@ -153,6 +187,9 @@ export class AuthTokenService {
       throw new AuthenticationError("Invalid token signature", "AUTHENTICATION_INVALID");
     }
 
+    if ((payload.tokenUse ?? "access") !== expectedUse) {
+      throw new AuthenticationError("Token use mismatch", "AUTHENTICATION_INVALID");
+    }
     if (payload.iss !== this.issuer || payload.aud !== this.audience) {
       throw new AuthenticationError("Token issuer or audience mismatch", "AUTHENTICATION_INVALID");
     }
@@ -219,6 +256,20 @@ export class AuthTokenService {
   }
 
   /** Bearer first; HttpOnly session cookie as the web fallback (C-021). */
+  public signRefreshToken(userId: string, nowEpochSec = Math.floor(Date.now() / 1000)): string {
+    return this.signToken(userId, OWNER_REFRESH_TTL_SECONDS, nowEpochSec, "refresh");
+  }
+  public rotateRefreshToken(token: string, nowEpochSec = Math.floor(Date.now() / 1000)):
+    { accessToken: string; refreshToken: string; principal: AuthPrincipal } {
+    const principal = this.verifyRefreshToken(token, nowEpochSec);
+    this.revokePrincipal(principal);
+    const accessToken = this.signToken(principal.userId, OWNER_SESSION_TTL_SECONDS, nowEpochSec);
+    const refreshToken = this.signRefreshToken(principal.userId, nowEpochSec);
+    return { accessToken, refreshToken, principal: this.verifyToken(accessToken, nowEpochSec) };
+  }
+  public refreshTokenFromRequest(req: IncomingMessage): string | null {
+    return refreshCookieFromHeader(typeof req.headers.cookie === "string" ? req.headers.cookie : undefined);
+  }
   public tokenFromRequest(req: IncomingMessage): string | null {
     const authHeader = req.headers.authorization;
     if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
