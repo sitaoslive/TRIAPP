@@ -3,7 +3,8 @@ import {
   CREATIVE_DIRECTOR_CONTRACT, CompanyBrainSemanticMemory, CompanyBrainWorkingMemory, CompanyBrainAnswerTrinityColorQuestion,
   CompanyBrainBuildContext, CompanyBrainCanDelegate, CompanyBrainCanPromote, CompanyBrainExtractLesson, CompanyBrainGetTrinityColors, CompanyBrainHybridSearch,
   CompanyBrainNextGapStage, CompanyBrainRouteProvider, CompanyBrainSelectAgent, CompanyBrainShouldEscalateToOwner, CompanyBrainValidateContract,
-  CompanyBrainVerifyFact, type MemoryRecord,
+  CompanyBrainVerifyFact, CompanyBrainPlanRecovery, CompanyBrainPendingWorkQueue, CompanyBrainRollbackTarget,
+  CompanyBrainRescheduleAt, CompanyBrainRestoreArtifact, CompanyBrainPaidOperationAllowed, type MemoryRecord,
 } from '../src/modules/company-brain/index.js';
 
 const rec = (p: Partial<MemoryRecord>): MemoryRecord => ({
@@ -101,5 +102,34 @@ describe('capability gap + learning promotion', () => {
     expect(CompanyBrainCanPromote({ producer: 'a', verifier: 'a', evidence: ['e'], measuredImprovement: true }).ok).toBe(false);
     expect(CompanyBrainCanPromote({ producer: 'a', verifier: 'sentinel', evidence: ['e'], measuredImprovement: true }).ok).toBe(true);
     expect(CompanyBrainExtractLesson([1, 1, 1].map((i) => ({ missionId: `${i}`, business: 'trinity', success: true, costCents: 1, at: i })))).toContain('repeat');
+  });
+});
+
+describe('failure recovery rules', () => {
+  it('db/webhook/deploy/publication rules', async () => {
+    expect(CompanyBrainPlanRecovery('database-connection').actions[0]).toBe('preserve-pending-work');
+    expect(CompanyBrainPlanRecovery('webhook', { outcomeUncertain: true }).retryAllowed).toBe(false);
+    expect(CompanyBrainPlanRecovery('webhook').retryAllowed).toBe(true);
+    expect(CompanyBrainPlanRecovery('broken-deployment', { healthyVersion: 'v1' }).actions[0]).toContain('v1');
+    expect(CompanyBrainPlanRecovery('broken-deployment').escalateToOwner).toBe(true);
+    expect(CompanyBrainPlanRecovery('failed-publication', { alreadyPublished: true }).retryAllowed).toBe(false);
+    expect(CompanyBrainPlanRecovery('failed-publication').actions).toEqual(['diagnose-cause', 'fix-cause', 'reschedule']);
+    const q = new CompanyBrainPendingWorkQueue(); q.enqueue('a', 1); q.enqueue('a', 1); q.enqueue('b', 2);
+    expect(await q.drain(false, async () => undefined)).toBe(0); expect(q.size).toBe(2);
+    expect(await q.drain(true, async (i) => { if (i.idempotencyKey === 'b') throw new Error('db down'); })).toBe(1);
+    expect(q.size).toBe(1);
+    expect(CompanyBrainRollbackTarget([{ id: 'v2', healthy: false, deployedAt: 2 }, { id: 'v1', healthy: true, deployedAt: 1 }], 'v2')).toBe('v1');
+    expect(CompanyBrainRescheduleAt(0, 3)).toBeNull();
+  });
+  it('credential/artifact/budget/duplicate rules', () => {
+    expect(CompanyBrainPlanRecovery('expired-credential', { refreshSupported: true }).retryAllowed).toBe(true);
+    expect(CompanyBrainPlanRecovery('expired-credential', { refreshSupported: true, revoked: true }).escalateToOwner).toBe(true);
+    expect(CompanyBrainPlanRecovery('corrupted-artifact').escalateToOwner).toBe(true);
+    expect(CompanyBrainRestoreArtifact({ hash: 'bad' }, { f: 'good' }, 'f')).toBe('good');
+    expect(CompanyBrainPlanRecovery('budget-exhausted').actions[0]).toBe('pause-paid-operations');
+    expect(CompanyBrainPaidOperationAllowed(0, 1)).toBe(false);
+    expect(CompanyBrainPaidOperationAllowed(0, 0)).toBe(true);
+    expect(CompanyBrainPlanRecovery('duplicate-transaction-risk').retryAllowed).toBe(false);
+    expect(CompanyBrainPlanRecovery('duplicate-transaction-risk', { verifiedNotApplied: true }).retryAllowed).toBe(true);
   });
 });
