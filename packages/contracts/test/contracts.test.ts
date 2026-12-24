@@ -345,3 +345,30 @@ describe("Section 10: All 21 versioned domain contracts", () => {
     ).toThrow();
   });
 });
+
+// businesses/ lane configs: isolation walls enforced in CI (config only).
+import { join } from "node:path";
+import {
+  EXPECTED_IDS,
+  loadBusinesses,
+  validateBusinesses,
+} from "../../../businesses/validate.mjs";
+
+describe("businesses/ configs", () => {
+  it("has exactly the eight isolated lanes, all valid", () => {
+    const { errors, count } = validateBusinesses(join(process.cwd(), "businesses"));
+    expect(errors).toEqual([]);
+    expect(count).toBe(8);
+    expect(EXPECTED_IDS).toHaveLength(8);
+  });
+
+  it("keeps paused lanes dormant and keywords uniquely owned", () => {
+    const entries = loadBusinesses(join(process.cwd(), "businesses"));
+    const keywords = entries
+      .map((e) => e.cfg.isolation.keyword)
+      .filter((k): k is string => k !== null);
+    expect(new Set(keywords).size).toBe(keywords.length);
+    for (const e of entries)
+      if (e.cfg.status === "paused") expect(e.cfg.sales.enabled).toBe(false);
+  });
+});

@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "id": "trinity-studio",
+  "display_name": "Trinity Studio (Trinityaibrand services)",
+  "status": "active",
+  "verified_as_of": "2026-12-24",
+  "dependencies": [],
+  "brand": {
+    "handles": {
+      "instagram": "@trinityaibrand",
+      "facebook_page": "Trinity Ad",
+      "tiktok": "@trinityaibrand",
+      "youtube": "@trinityaibrand",
+      "linkedin": "danielawildalpha"
+    },
+    "website": "https://trinityai.studio",
+    "uvp": "Ordinary is expensive - cinematic AI creative plus automation that replies, follows up and sells, at prices a small business can pay",
+    "visual_identity": "black/orange luxury, story-first, flagship stills gate >=95",
+    "channel_jobs": {
+      "linkedin": "high-ticket only, never low-ticket store offers",
+      "instagram": "portfolio and desire",
+      "facebook": "reach and community",
+      "youtube": "authority",
+      "tiktok": "discovery"
+    }
+  },
+  "audience": {
+    "primary": "small business owners needing content, automation and follow-up",
+    "languages": [
+      "en",
+      "es"
+    ],
+    "geography": "worldwide, remote"
+  },
+  "products": [
+    {
+      "id": "wow-reel",
+      "name": "WOW Reel",
+      "price_usd": 497,
+      "billing": "one-time"
+    },
+    {
+      "id": "campaign-pack",
+      "name": "Campaign Pack",
+      "price_usd": 1490,
+      "billing": "one-time"
+    },
+    {
+      "id": "content-engine",
+      "name": "Content Engine",
+      "price_usd": 1190,
+      "billing": "monthly"
+    },
+    {
+      "id": "brand",
+      "name": "Brand",
+      "price_usd_from": 1490,
+      "billing": "one-time"
+    },
+    {
+      "id": "cinematic-website",
+      "name": "Cinematic Website",
+      "price_usd_from": 2900,
+      "billing": "one-time"
+    },
+    {
+      "id": "ai-agent",
+      "name": "AI Agent",
+      "price_usd_from": 1900,
+      "billing": "one-time"
+    }
+  ],
+  "offers": [
+    {
+      "id": "kickoff-30m",
+      "name": "Trinity Kickoff 30m",
+      "price_usd": 0,
+      "booking_url": "https://api.leadconnectorhq.com/widget/bookings/trinity-kickoff",
+      "availability": "Mon-Fri 9-5 America/Bogota"
+    }
+  ],
+  "sales": {
+    "consent_required": true,
+    "suppression_required": true,
+    "exact_batch_approval_required": true,
+    "ai_disclosure_required": true,
+    "fake_proof_prohibited": true,
+    "unconsented_outreach_prohibited": true,
+    "enabled": true,
+    "method": "Challenger teaching -> SPIN-lite -> Sandler up-front contract -> MEDDPICC-lite at >=1490 -> advance close",
+    "primary_channel": "linkedin",
+    "cta": "book kickoff"
+  },
+  "marketing": {
+    "keyword": "ICON",
+    "languages": [
+      "en"
+    ],
+    "spanish_scope": "facebook groups and direct hispanic clients only"
+  },
+  "content": {
+    "pillars": [
+      "transformation proof",
+      "buyer-moment hooks",
+      "behind the system",
+      "offers"
+    ],
+    "flagship_gate": 95,
+    "video_status": "paused until stills wow and owner lifts"
+  },
+  "acquisition": {
+    "channels": [
+      "linkedin",
+      "instagram",
+      "facebook",
+      "youtube",
+      "partner workshops",
+      "marketplaces (planned)"
+    ],
+    "paid_ads": "only after conversion proof, within spend cap"
+  },
+  "customer_journey": [
+    "discover",
+    "book kickoff",
+    "discovery",
+    "proposal",
+    "payment",
+    "delivery",
+    "retention"
+  ],
+  "financial_policy": {
+    "currency": "USD",
+    "spend_cap_usd_per_day": 5,
+    "prepaid_only": true,
+    "auto_top_up": false,
+    "revenue_verified_usd": 0,
+    "pnl_reporting": "per-business only, never blended",
+    "owner_gates": [
+      "spend above cap",
+      "bank/tax/identity",
+      "live payment changes"
+    ]
+  },
+  "automations": [
+    {
+      "id": "booking",
+      "status": "live",
+      "system": "HighLevel native calendar"
+    },
+    {
+      "id": "order-watch",
+      "status": "live",
+      "cadence": "every 2h"
+    }
+  ],
+  "evaluations": {
+    "kpis": [
+      "bookings",
+      "show rate",
+      "proposal to paid",
+      "verified profit"
+    ],
+    "kill_scale": "fix proposal-to-paid if below 10% after 20 proposals",
+    "buyer_proven": false
+  },
+  "isolation": {
+    "biz_tag": "biz:trinity-studio",
+    "pnl_tag": "pnl:trinity-studio",
+    "customer_namespace": "biz:trinity-studio:",
+    "keyword": "ICON",
+    "knowledge_pack": "businesses/trinity-studio",
+    "blended_pnl": false,
+    "cross_business_bridge": "named owner approval naming source, destination, audience, asset and data",
+    "excluded_worlds": [
+      "personal",
+      "atome",
+      "lex"
+    ]
+  },
+  "evidence": [
+    "trinityai.studio live with listed prices (2026-12-23)",
+    "LinkedIn profile updated high-ticket positioning (2026-12-23)",
+    "native booking calendar verified (2026-12-23)"
+  ],
+  "unknowns": [
+    "proposal terms: revisions, delivery times, payment split",
+    "capacity and floor-price authority",
+    "homepage media and /book repair status"
+  ]
+}

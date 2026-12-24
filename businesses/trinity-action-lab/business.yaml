@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "id": "trinity-action-lab",
+  "display_name": "TRINITY ACTION LAB",
+  "status": "active",
+  "verified_as_of": "2026-12-24",
+  "dependencies": [
+    "trinity-to-start"
+  ],
+  "brand": {
+    "positioning": "guided execution companion, buyer-lane ascension only",
+    "design_source_of_truth": "existing GHL Trinity Start funnel"
+  },
+  "audience": {
+    "primary": "TRINITY TO START buyers only",
+    "languages": [
+      "en",
+      "es"
+    ]
+  },
+  "products": [
+    {
+      "id": "action-lab",
+      "name": "TRINITY ACTION LAB",
+      "price_usd": 29,
+      "billing": "one-time upsell"
+    }
+  ],
+  "offers": [
+    {
+      "id": "guarantee",
+      "name": "30-day money-back guarantee",
+      "price_usd": null
+    }
+  ],
+  "sales": {
+    "consent_required": true,
+    "suppression_required": true,
+    "exact_batch_approval_required": true,
+    "ai_disclosure_required": true,
+    "fake_proof_prohibited": true,
+    "unconsented_outreach_prohibited": true,
+    "enabled": true,
+    "method": "honest ascension at checkout and in buyer lane only",
+    "cta": "add Action Lab $29"
+  },
+  "marketing": {
+    "keyword": null,
+    "scope": "checkout upsell and buyer communications only"
+  },
+  "content": {
+    "pillars": [
+      "weekly execution",
+      "check-ins",
+      "completion"
+    ],
+    "promise_note": "funnel promises 7-day companion plus calculator; delivered workbook was 14-day - rebuild required"
+  },
+  "acquisition": {
+    "channels": [
+      "funnel upsell"
+    ],
+    "paid_ads": "none"
+  },
+  "customer_journey": [
+    "upsell accept",
+    "auto-grant course",
+    "guided execution",
+    "completion",
+    "referral ask with permission"
+  ],
+  "financial_policy": {
+    "currency": "USD",
+    "spend_cap_usd_per_day": 5,
+    "prepaid_only": true,
+    "auto_top_up": false,
+    "revenue_verified_usd": 0,
+    "pnl_reporting": "per-business only, never blended",
+    "owner_gates": [
+      "spend above cap",
+      "bank/tax/identity",
+      "live payment changes"
+    ]
+  },
+  "automations": [
+    {
+      "id": "order-grant-tiered",
+      "status": "published, test-proven"
+    },
+    {
+      "id": "refund-revoke",
+      "status": "published, test-proven",
+      "note": "amount-based routing"
+    }
+  ],
+  "evaluations": {
+    "kpis": [
+      "upsell take rate",
+      "completion rate",
+      "refund rate"
+    ],
+    "certified": false,
+    "buyer_proven": false
+  },
+  "isolation": {
+    "biz_tag": "biz:trinity-action-lab",
+    "pnl_tag": "pnl:trinity-action-lab",
+    "customer_namespace": "biz:trinity-action-lab:",
+    "keyword": null,
+    "knowledge_pack": "businesses/trinity-action-lab",
+    "blended_pnl": false,
+    "cross_business_bridge": "named owner approval naming source, destination, audience, asset and data",
+    "excluded_worlds": [
+      "personal",
+      "atome",
+      "lex"
+    ]
+  },
+  "evidence": [
+    "$61 stack test grant proof (2026-12-23)",
+    "value inversion vs TO START flagged in P0 audit (2026-12-24)"
+  ],
+  "unknowns": [
+    "rebuilt 7-day companion certification",
+    "standalone demand beyond upsell"
+  ]
+}
