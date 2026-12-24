@@ -26,20 +26,20 @@ export function validateBusinessDna(businessId: string, docs: Partial<Record<Dna
     // business.yaml keeps its strict original schema (id, no extra fields);
     // the other 16 DNA files carry business_id/dna_file identity.
     if (file === 'business.yaml') {
-      if ((doc as { id?: string }).id !== businessId) errors.push(`${businessId}: business.yaml id mismatch`);
+      if ((doc as unknown as { id?: string }).id !== businessId) errors.push(`${businessId}: business.yaml id mismatch`);
     } else {
       if (doc.business_id !== businessId) errors.push(`${businessId}: ${file} business_id mismatch`);
       if (doc.dna_file !== file) errors.push(`${businessId}: ${file} dna_file mismatch`);
     }
     if (SECRET_RE.test(JSON.stringify(doc))) errors.push(`${businessId}: ${file} contains secret-like value`);
   }
-  const perms = docs['permissions.yaml'] as { excluded_worlds?: string[] } | undefined;
+  const perms = docs['permissions.yaml'] as unknown as { excluded_worlds?: string[] } | undefined;
   for (const world of EXCLUDED_WORLDS) {
     if (!perms?.excluded_worlds?.includes(world)) {
       errors.push(`${businessId}: permissions.yaml must exclude ${world}`);
     }
   }
-  const budget = docs['budget.yaml'] as
+  const budget = docs['budget.yaml'] as unknown as
     { spend_cap_usd_per_day?: number; prepaid_only?: boolean; auto_top_up?: boolean } | undefined;
   if (budget) {
     if (!(typeof budget.spend_cap_usd_per_day === 'number' && budget.spend_cap_usd_per_day > 0 && budget.spend_cap_usd_per_day <= 5)) {
@@ -48,7 +48,7 @@ export function validateBusinessDna(businessId: string, docs: Partial<Record<Dna
     if (budget.prepaid_only !== true) errors.push(`${businessId}: budget must be prepaid_only`);
     if (budget.auto_top_up !== false) errors.push(`${businessId}: auto_top_up must be false without explicit authorization`);
   }
-  const channels = (docs['channels.yaml'] as { channels?: ChannelContract[] } | undefined)?.channels ?? [];
+  const channels = (docs['channels.yaml'] as unknown as { channels?: ChannelContract[] } | undefined)?.channels ?? [];
   for (const c of channels) errors.push(...dnaValidateChannelContract(businessId, c));
   return errors;
 }
