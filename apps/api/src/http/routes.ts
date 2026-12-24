@@ -86,6 +86,8 @@ import type { SystemIntegrityEngine } from "../modules/integrity/integrity-engin
 import type { JarvisCommandRouter } from "../modules/jarvis/command-router.js";
 import { routeJarvisMessage, moneyDashboard, batchQuestions, CONNECTED_FUNCTIONS, JARVIS_WORKFORCE, dailyBriefing } from "../modules/jarvis/command-center.js";
 import { advisoryReply, frontAppPayload, intakePushSubscription } from "../modules/jarvis/front-app.js";
+import { wiringStatus } from "../modules/jarvis/wiring-registry.js";
+import { bridgeStatus, claimBridgeMessage, enqueueBridgeMessage, getBridgeMessage, pollBridgeQueue, writeBackBridgeResult } from "../modules/jarvis/bridge-queue.js";
 import { heartbeat, updateCheck, sanitizeTelemetry, remoteConfig, healthDashboard, autoFixGate } from "../modules/jarvis/connection.js";
 import { BRAND, BRAND_TYPE, DESIGN_V4, SURFACE_RULES, evaluateWowGate } from "@triapp/contracts";
 import { orchestraStatus, validateOrchestraHandoff } from "../modules/agents/orchestra.js";
@@ -5313,6 +5315,79 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         if (!body.workspaceId) throw new ValidationError("workspaceId is required");
         await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
         sendJson(ctx.res, 202, { push: intakePushSubscription(body.subscription ?? {}) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/wiring",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { wiring: wiringStatus(), bridge: bridgeStatus() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/bridge/messages",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = await readJsonBody(ctx.req) as { workspaceId?: string; text?: string; idempotencyKey?: string };
+        if (!body.workspaceId) throw new ValidationError("workspaceId is required");
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        const out = enqueueBridgeMessage({ workspaceId: body.workspaceId,
+          text: body.text ?? "", idempotencyKey: body.idempotencyKey });
+        sendJson(ctx.res, out.deduplicated ? 200 : 202,
+          { message: out.message, deduplicated: out.deduplicated, bridge: bridgeStatus() });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/bridge/queue",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        if (!workspaceId) throw new ValidationError("workspaceId query parameter is required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "owner");
+        const limit = Number(ctx.url.searchParams.get("limit") ?? "10") || 10;
+        sendJson(ctx.res, 200, { queue: pollBridgeQueue(workspaceId, limit), bridge: bridgeStatus() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/bridge/claim",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = await readJsonBody(ctx.req) as { workspaceId?: string; id?: string };
+        if (!body.workspaceId || !body.id) throw new ValidationError("workspaceId and id are required");
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        sendJson(ctx.res, 200, { message: claimBridgeMessage(body.id) });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/jarvis/bridge/write-back",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = await readJsonBody(ctx.req) as { workspaceId?: string; id?: string;
+          result?: string; evidence?: string; failed?: boolean };
+        if (!body.workspaceId || !body.id) throw new ValidationError("workspaceId and id are required");
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "owner");
+        sendJson(ctx.res, 200, { message: writeBackBridgeResult({ id: body.id,
+          result: body.result ?? "", evidence: body.evidence, failed: body.failed }) });
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/jarvis/bridge/message",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const workspaceId = ctx.url.searchParams.get("workspaceId")?.trim() ?? "";
+        const id = ctx.url.searchParams.get("id")?.trim() ?? "";
+        if (!workspaceId || !id) throw new ValidationError("workspaceId and id query parameters are required");
+        await services.workspaces.assertWorkspaceAccess(workspaceId, principal.userId, "viewer");
+        sendJson(ctx.res, 200, { message: getBridgeMessage(id) });
       },
     },
     {

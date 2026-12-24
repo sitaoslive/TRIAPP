@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { ValidationError } from "../../errors/app-error.js";
 import { dailyBriefing, moneyDashboard, routeJarvisMessage } from "./command-center.js";
+import { wiringStatus } from "./wiring-registry.js";
+import { bridgeStatus } from "./bridge-queue.js";
 
 /**
  * Jarvis front-app v2 — Show-me work feed, proactive cards, governed
@@ -195,7 +197,7 @@ export function jarvisScore(): { spec: number; proven: number; lines: JarvisScor
 
 export function frontAppPayload(period: "morning" | "evening" = "morning") {
   return {
-    version: "2.0.0",
+    version: "2.1.0",
     workFeed: WORK_FEED,
     proactiveCards: proactiveCards(period),
     money: { verifiedRevenueUsd: 0, countsOnly: "verified_settled",
@@ -205,6 +207,8 @@ export function frontAppPayload(period: "morning" | "evening" = "morning") {
     voice: { input: "web_speech_recognition_device_dependent",
       output: "speech_synthesis_toggle", wakeWord: "blocked_push_ringing" },
     score: jarvisScore(),
+    wiring: wiringStatus(),
+    bridge: bridgeStatus(),
     productionGo: false,
   };
 }

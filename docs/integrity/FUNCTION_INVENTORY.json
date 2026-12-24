@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-24T01:47:28.417Z",
-  "headSha": "e6c6731",
+  "generatedAt": "2026-12-24T01:56:42.071Z",
+  "headSha": "70be244",
   "totals": {
-    "exportedSymbols": 1051,
-    "httpRoutes": 431,
+    "exportedSymbols": 1059,
+    "httpRoutes": 437,
     "duplicateRoutes": 0,
     "databaseTables": 127,
     "registeredUiActions": 128
@@ -840,6 +840,30 @@
     {
       "method": "POST",
       "path": "/v1/jarvis/push-subscription"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/wiring"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/bridge/messages"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/bridge/queue"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/bridge/claim"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jarvis/bridge/write-back"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jarvis/bridge/message"
     },
     {
       "method": "GET",
@@ -4607,6 +4631,55 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "function",
+      "symbol": "bridgeStatus",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "function",
+      "symbol": "enqueueBridgeMessage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "function",
+      "symbol": "pollBridgeQueue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "function",
+      "symbol": "claimBridgeMessage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "function",
+      "symbol": "writeBackBridgeResult",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "function",
+      "symbol": "getBridgeMessage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/bridge-queue.ts",
+      "kind": "function",
+      "symbol": "resetBridgeQueueForTests",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/jarvis/command-center.ts",
       "kind": "function",
       "symbol": "routeJarvisMessage",
@@ -4715,6 +4788,13 @@
       "file": "apps/api/src/modules/jarvis/front-app.ts",
       "kind": "function",
       "symbol": "frontAppPayload",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/jarvis/wiring-registry.ts",
+      "kind": "function",
+      "symbol": "wiringStatus",
       "classification": "verified"
     },
     {
