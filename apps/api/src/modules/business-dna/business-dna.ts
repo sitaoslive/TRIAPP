@@ -23,8 +23,14 @@ export function validateBusinessDna(businessId: string, docs: Partial<Record<Dna
   for (const file of DNA_FILES) {
     const doc = docs[file];
     if (!doc) { errors.push(`${businessId}: missing ${file}`); continue; }
-    if (doc.business_id !== businessId) errors.push(`${businessId}: ${file} business_id mismatch`);
-    if (doc.dna_file !== file) errors.push(`${businessId}: ${file} dna_file mismatch`);
+    // business.yaml keeps its strict original schema (id, no extra fields);
+    // the other 16 DNA files carry business_id/dna_file identity.
+    if (file === 'business.yaml') {
+      if ((doc as { id?: string }).id !== businessId) errors.push(`${businessId}: business.yaml id mismatch`);
+    } else {
+      if (doc.business_id !== businessId) errors.push(`${businessId}: ${file} business_id mismatch`);
+      if (doc.dna_file !== file) errors.push(`${businessId}: ${file} dna_file mismatch`);
+    }
     if (SECRET_RE.test(JSON.stringify(doc))) errors.push(`${businessId}: ${file} contains secret-like value`);
   }
   const perms = docs['permissions.yaml'] as { excluded_worlds?: string[] } | undefined;

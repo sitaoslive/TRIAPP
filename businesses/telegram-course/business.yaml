@@ -1,6 +1,4 @@
 {
-  "business_id": "telegram-course",
-  "dna_file": "business.yaml",
   "schema_version": 1,
   "id": "telegram-course",
   "display_name": "Telegram Course",

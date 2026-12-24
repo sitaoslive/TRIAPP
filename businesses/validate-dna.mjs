@@ -16,8 +16,12 @@ export function validateDna(dir) {
       const raw = readFileSync(path, "utf8");
       if (SECRET_RE.test(raw)) errors.push(`${id}: ${file} secret-like value`);
       try { docs[file] = JSON.parse(raw); } catch { errors.push(`${id}: ${file} not JSON-compatible YAML`); continue; }
-      if (docs[file].business_id !== id) errors.push(`${id}: ${file} business_id mismatch`);
-      if (docs[file].dna_file !== file) errors.push(`${id}: ${file} dna_file mismatch`);
+      if (file === "business.yaml") {
+        if (docs[file].id !== id) errors.push(`${id}: business.yaml id mismatch`);
+      } else {
+        if (docs[file].business_id !== id) errors.push(`${id}: ${file} business_id mismatch`);
+        if (docs[file].dna_file !== file) errors.push(`${id}: ${file} dna_file mismatch`);
+      }
     }
     const perms = docs["permissions.yaml"];
     for (const w of ["personal","atome","lex"]) {
