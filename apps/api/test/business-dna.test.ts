@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  DNA_FILES, dnaReadAuthoredPortfolio, dnaAllocateResources, dnaCheckChannelAdaptations, dnaCreativeGate,
+  DNA_FILES, dnaReadAuthoredPortfolio, dnaReadBusinessRegistry, dnaResolvePortfolioBusiness, dnaAllocateResources, dnaCheckChannelAdaptations, dnaCreativeGate,
   dnaFinanceDistinctions, dnaNextCreativeStage, dnaSocialIntelligence,
   validateBusinessDna, type CreativeJob, type DnaDocument, type DnaFile,
 } from '../src/modules/business-dna/business-dna.js';
@@ -17,9 +17,7 @@ function businessesDir(): string {
   }
   throw new Error('businesses/ not found from cwd');
 }
-const IDS = ['trinity-studio', 'trinity-to-start', 'trinity-action-lab',
-  'affiliate-highlevel', 'affiliate-beehiiv', 'the-unqualified', 'petwise', 'telegram-course',
-  "trinity-ai", "trinity-market", "trinity-os", "trinity-intelligence", "trinity-creator", "character-universe", "future-and-form", "beyond-known"];
+const IDS = dnaReadBusinessRegistry().map(b => b.businessId);
 
 describe('Business DNA configs', () => {
   it('all 16 businesses carry the full 17-file DNA, isolation and budget valid', () => {
@@ -37,6 +35,15 @@ describe('Business DNA configs', () => {
 });
 
 describe('OMNI authored portfolio', () => {
+  it('canonical registry: identities and workforce resolved without duplicates', () => {
+    expect(IDS).toHaveLength(16);
+    expect(new Set(IDS).size).toBe(16);
+    expect(dnaResolvePortfolioBusiness('trinity_ad')?.businessId).toBe('trinity-studio');
+    expect(dnaResolvePortfolioBusiness('ai_agent_factory')?.businessId).toBe('trinity-ai');
+    expect(dnaResolvePortfolioBusiness('telegram-course')).toBeUndefined();
+    expect(dnaResolvePortfolioBusiness('authorized_test')).toBeUndefined();
+    expect(dnaReadBusinessRegistry().filter(b => b.status === 'paused').every(b => b.sandboxBudgetCapMinor === 0)).toBe(true);
+  });
   it('preserves canonical IDs, keeps new lanes paused, and separates proposed targets from actual data', () => {
     const brands = dnaReadAuthoredPortfolio();
     expect(brands).toHaveLength(12);

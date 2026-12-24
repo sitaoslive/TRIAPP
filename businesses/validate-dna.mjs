@@ -10,6 +10,8 @@ const SECRET_RE = /(api[_-]?key|secret|password|passwd|bearer\s|private[_-]?key|
 export function validateDna(dir) {
   const errors = [];
   const seenSkus = new Set();
+  const productNames = new Map();
+  const normalizedName = name => name.normalize("NFKC").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
   for (const id of BUSINESS_IDS) {
     const docs = {};
     for (const file of DNA_FILES) {
@@ -58,7 +60,29 @@ export function validateDna(dir) {
     if (budget && (!Number.isFinite(budget.spend_cap_usd_per_day) || budget.spend_cap_usd_per_day < 0 || budget.spend_cap_usd_per_day > 5 || budget.prepaid_only !== true || budget.auto_top_up !== false)) {
       errors.push(`${id}: budget violates USD 5/day prepaid no-auto-topup`);
     }
+    const manifest = docs["business.yaml"];
+    const offers = docs["offers.yaml"];
+    const checkName = p => {
+      if (typeof p.name !== "string" || !p.name.trim()) return;
+      const key = normalizedName(p.name);
+      if (productNames.has(key)) errors.push(`${id}: duplicate normalized product name ${p.name} (already registered under ${productNames.get(key)})`);
+      productNames.set(key, id);
+    };
+    for (const p of [...(manifest?.products ?? []), ...(Array.isArray(draftProducts) ? draftProducts : [])]) checkName(p);
+    for (const field of ["products", "offers"]) {
+      if (JSON.stringify(manifest?.[field]) !== JSON.stringify(offers?.[field])) errors.push(`${id}: existing ${field} mirror differs from business.yaml`);
+    }
+    if (manifest?.status !== docs["lifecycle.yaml"]?.status) errors.push(`${id}: lifecycle status mismatch`);
+    if (budget?.spend_cap_usd_per_day !== manifest?.financial_policy?.spend_cap_usd_per_day) errors.push(`${id}: budget cap mismatch`);
+    const workforce = docs["workforce.yaml"]?.departments;
+    if (!Array.isArray(workforce) || workforce.length === 0 || new Set(workforce).size !== workforce.length) {
+      errors.push(`${id}: workforce must reference unique departments`);
+    } else for (const dept of workforce) {
+      if (typeof dept !== "string" || !/^[a-z0-9-]+$/.test(dept) ||
+          !existsSync(join(dir, "..", "departments", dept, "department.yaml"))) errors.push(`${id}: unknown workforce department ${dept}`);
+    }
     const channels = docs["channels.yaml"]?.channels ?? [];
+    if (new Set(channels.map(c => c.channel)).size !== channels.length) errors.push(`${id}: duplicate channel contract`);
     if (channels.length === 0) errors.push(`${id}: no channel contracts`);
     for (const c of channels) {
       for (const f of ["channel","purpose","audience","objective","conversionDestination"]) {

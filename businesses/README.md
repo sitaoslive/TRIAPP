@@ -35,8 +35,8 @@ Rules enforced by `validate.mjs` (run in CI via
 Format: `business.yaml` uses the JSON-compatible subset of YAML so
 validation is dependency-free (`node businesses/validate.mjs`).
 Schema: `schema/business.schema.json`. New lane: copy
-`templates/business.template.yaml`, fill verified facts, add the id to
-`EXPECTED_IDS` in `validate.mjs` in the same change.
+`templates/business.template.yaml`, fill verified facts, register the id and native owner in root
+`BUSINESSES.yaml` in the same change. The validator derives its IDs from that registry.
 
 ## OMNI brand portfolio
 
@@ -53,3 +53,20 @@ the CI validator rejects live activation, provider bindings and duplicate SKUs.
 Existing `products` and `offers` are preserved. USD price ranges are proposed
 tests, not validated prices. No live commercial evidence is implied by any
 manifest or by its readback in the owner revenue catalogue.
+
+
+## Identity and structure guard
+
+The root registry is authoritative for business identity, owner department,
+registered unambiguous legacy aliases and next readiness gate; per-lane
+`business.yaml` defines the stable business status and existing product terms.
+Lifecycle and budget mirrors must agree with it. `offers.yaml` retains its
+existing product/offer mirrors for compatibility; CI rejects drift, normalized
+duplicate product names, duplicate SKUs, unknown/duplicate workforce departments
+and duplicate channel contracts. Shared capabilities remain in their native modules.
+
+Legacy sandbox workspace creation normalizes Trinity Ad and AI Agent Factory to
+the registered business IDs. Generic legacy keys such as digital_products,
+comedy_media, youtube and software_ventures cannot identify a single business
+and must be replaced by the intended canonical business ID. A registry identity
+never grants live access, spending, distribution or payment authority.

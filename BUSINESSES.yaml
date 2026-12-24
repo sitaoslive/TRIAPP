@@ -11,7 +11,12 @@
       "launch_wave": 1,
       "channel_group": "professional",
       "illustrative_profit_target_usd": 100000,
-      "public_brand_id": "trinity-high-ticket"
+      "public_brand_id": "trinity-high-ticket",
+      "next_gate": "repair /book and certify premium delivery",
+      "owner_department": "sales",
+      "legacy_aliases": [
+        "trinity_ad"
+      ]
     },
     {
       "target_id": "tostart",
@@ -22,7 +27,9 @@
       "launch_wave": 1,
       "channel_group": "education",
       "illustrative_profit_target_usd": 15000,
-      "public_brand_id": "trinity-to-start"
+      "public_brand_id": "trinity-to-start",
+      "next_gate": "GHL attachment readback + claim alignment + independent QA",
+      "owner_department": "product"
     },
     {
       "target_id": "actionlab",
@@ -33,25 +40,33 @@
       "launch_wave": 1,
       "channel_group": "education",
       "illustrative_profit_target_usd": 35000,
-      "public_brand_id": "trinity-action-lab"
+      "public_brand_id": "trinity-action-lab",
+      "next_gate": "tier differentiation proof vs TO START",
+      "owner_department": "product"
     },
     {
       "target_id": "affiliate-highlevel",
       "existing_id": "affiliate-highlevel",
       "status": "active",
-      "config": "businesses/affiliate-highlevel/business.yaml"
+      "config": "businesses/affiliate-highlevel/business.yaml",
+      "next_gate": "disclosed placement in exact approved batch",
+      "owner_department": "partnerships"
     },
     {
       "target_id": "affiliate-beehiiv",
       "existing_id": "affiliate-beehiiv",
       "status": "active",
-      "config": "businesses/affiliate-beehiiv/business.yaml"
+      "config": "businesses/affiliate-beehiiv/business.yaml",
+      "next_gate": "owner payout onboarding then disclosed placement",
+      "owner_department": "partnerships"
     },
     {
       "target_id": "unqualified",
       "existing_id": "the-unqualified",
       "status": "paused",
-      "config": "businesses/the-unqualified/business.yaml"
+      "config": "businesses/the-unqualified/business.yaml",
+      "next_gate": "owner unpause + flagship proof >=95",
+      "owner_department": "cinema"
     },
     {
       "target_id": "petwise",
@@ -62,14 +77,18 @@
       "launch_wave": 4,
       "channel_group": "petwise",
       "illustrative_profit_target_usd": 10000,
-      "public_brand_id": "petwise"
+      "public_brand_id": "petwise",
+      "next_gate": "owner unpause after first verified sale",
+      "owner_department": "product"
     },
     {
       "target_id": "telegram",
       "existing_id": "telegram-course",
       "status": "paused",
       "config": "businesses/telegram-course/business.yaml",
-      "commercial_owner": "trinity-action-lab"
+      "commercial_owner": "trinity-action-lab",
+      "next_gate": "owner unpause after first verified sale",
+      "owner_department": "product"
     },
     {
       "target_id": "client-template",
@@ -86,7 +105,12 @@
       "config": "businesses/trinity-ai/business.yaml",
       "launch_wave": 1,
       "channel_group": "professional",
-      "illustrative_profit_target_usd": 100000
+      "illustrative_profit_target_usd": 100000,
+      "next_gate": "verify existing AI agent offer and sandbox provisioning",
+      "owner_department": "product",
+      "legacy_aliases": [
+        "ai_agent_factory"
+      ]
     },
     {
       "target_id": "trinity-market",
@@ -97,7 +121,9 @@
       "config": "businesses/trinity-market/business.yaml",
       "launch_wave": 2,
       "channel_group": "tools",
-      "illustrative_profit_target_usd": 40000
+      "illustrative_profit_target_usd": 40000,
+      "next_gate": "validate first-party product rights and delivery",
+      "owner_department": "product"
     },
     {
       "target_id": "trinity-os",
@@ -108,7 +134,9 @@
       "config": "businesses/trinity-os/business.yaml",
       "launch_wave": 3,
       "channel_group": "professional",
-      "illustrative_profit_target_usd": 80000
+      "illustrative_profit_target_usd": 80000,
+      "next_gate": "verify industry tenant isolation and onboarding",
+      "owner_department": "engineering"
     },
     {
       "target_id": "trinity-intelligence",
@@ -119,7 +147,9 @@
       "config": "businesses/trinity-intelligence/business.yaml",
       "launch_wave": 3,
       "channel_group": "intelligence",
-      "illustrative_profit_target_usd": 30000
+      "illustrative_profit_target_usd": 30000,
+      "next_gate": "verify source provenance and research delivery",
+      "owner_department": "research"
     },
     {
       "target_id": "trinity-creator",
@@ -130,7 +160,9 @@
       "config": "businesses/trinity-creator/business.yaml",
       "launch_wave": 2,
       "channel_group": "tools",
-      "illustrative_profit_target_usd": 40000
+      "illustrative_profit_target_usd": 40000,
+      "next_gate": "verify metered generation and credit reconciliation",
+      "owner_department": "creative"
     },
     {
       "target_id": "character-universe",
@@ -141,7 +173,9 @@
       "config": "businesses/character-universe/business.yaml",
       "launch_wave": 4,
       "channel_group": "character-universe",
-      "illustrative_profit_target_usd": 20000
+      "illustrative_profit_target_usd": 20000,
+      "next_gate": "verify original character continuity and voice rights",
+      "owner_department": "cinema"
     },
     {
       "target_id": "future-and-form",
@@ -152,7 +186,9 @@
       "config": "businesses/future-and-form/business.yaml",
       "launch_wave": 5,
       "channel_group": "future-and-form",
-      "illustrative_profit_target_usd": 10000
+      "illustrative_profit_target_usd": 10000,
+      "next_gate": "verify rights and factual concept disclosures",
+      "owner_department": "creative"
     },
     {
       "target_id": "beyond-known",
@@ -163,7 +199,9 @@
       "config": "businesses/beyond-known/business.yaml",
       "launch_wave": 5,
       "channel_group": "beyond-known",
-      "illustrative_profit_target_usd": 20000
+      "illustrative_profit_target_usd": 20000,
+      "next_gate": "verify documentary sourcing and rights",
+      "owner_department": "research"
     }
   ],
   "excluded_worlds": [

@@ -50,6 +50,16 @@ export function validateBusinessDna(businessId: string, docs: Partial<Record<Dna
     if (budget.prepaid_only !== true) errors.push(`${businessId}: budget must be prepaid_only`);
     if (budget.auto_top_up !== false) errors.push(`${businessId}: auto_top_up must be false without explicit authorization`);
   }
+  const departments = docs['workforce.yaml']?.departments;
+  if (!Array.isArray(departments) || departments.length === 0 || new Set(departments).size !== departments.length) {
+    errors.push(`${businessId}: workforce must reference unique departments`);
+  } else for (const department of departments) {
+    try {
+      canonicalBusinessId.parse(department);
+      const record = JSON.parse(readFileSync(new URL(`../../../../../departments/${department}/department.yaml`, import.meta.url), "utf8"));
+      if (record.id !== department) throw new Error("department mismatch");
+    } catch { errors.push(`${businessId}: unknown workforce department ${department}`); }
+  }
   const channels = (docs['channels.yaml'] as unknown as { channels?: ChannelContract[] } | undefined)?.channels ?? [];
   for (const c of channels) errors.push(...dnaValidateChannelContract(businessId, c));
   return errors;
@@ -256,9 +266,16 @@ export interface AuthoredPortfolioBrand {
   liveVerification: 'not_performed';
 }
 
+const canonicalBusinessId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const portfolioRegistrySchema = z.object({
   businesses: z.array(z.object({
-    existing_id: z.string().nullable(),
+    target_id: canonicalBusinessId,
+    existing_id: canonicalBusinessId.nullable(),
+    config: z.string(),
+    owner_department: canonicalBusinessId.optional(),
+    next_gate: z.string().min(1).optional(),
+    legacy_aliases: z.array(z.string().regex(/^[a-z0-9_-]+$/)).default([]),
+    commercial_owner: canonicalBusinessId.optional(),
     public_brand_id: z.string().optional(),
     public_brand: z.string().optional(),
     status: z.enum(["active", "paused", "template"]),
@@ -267,6 +284,74 @@ const portfolioRegistrySchema = z.object({
     illustrative_profit_target_usd: z.number().int().nonnegative().optional(),
   })),
 });
+export interface RegisteredBusiness {
+  businessId: string;
+  status: "active" | "paused";
+  ownerDepartment: string;
+  nextGate: string;
+  brandId?: string;
+  aliases: string[];
+  sandboxBudgetCapMinor: number;
+}
+
+/** One identity directory for the legacy structure and the public portfolio.
+ * Registry metadata is configuration, never an authorization or live evidence. */
+export function dnaReadBusinessRegistry(root = new URL("../../../../../", import.meta.url)): RegisteredBusiness[] {
+  const registry = portfolioRegistrySchema.parse(JSON.parse(readFileSync(new URL("BUSINESSES.yaml", root), "utf8")));
+  const ids = new Set<string>();
+  const targets = new Set<string>();
+  const identities = new Map<string, string>();
+  const entries: RegisteredBusiness[] = [];
+  for (const b of registry.businesses) {
+    if (targets.has(b.target_id)) throw new Error("Duplicate registry target");
+    targets.add(b.target_id);
+    if (b.status === "template") {
+      if (b.existing_id !== null || b.public_brand_id || b.legacy_aliases.length ||
+          b.config !== "businesses/templates/business.template.yaml") throw new Error("Invalid business template");
+      continue;
+    }
+    const id = b.existing_id;
+    if (!id || ids.has(id) || b.config !== `businesses/${id}/business.yaml` ||
+        !b.owner_department || !b.next_gate) throw new Error("Invalid or duplicate business registry entry");
+    ids.add(id);
+    const manifest = z.object({ id: canonicalBusinessId, status: z.enum(["active", "paused"]),
+      financial_policy: z.object({ spend_cap_usd_per_day: z.number().min(0).max(5) }) })
+      .parse(JSON.parse(readFileSync(new URL(b.config, root), "utf8")));
+    const budget = z.object({ business_id: canonicalBusinessId, spend_cap_usd_per_day: z.number().min(0).max(5),
+      prepaid_only: z.literal(true), auto_top_up: z.literal(false) })
+      .parse(JSON.parse(readFileSync(new URL(`businesses/${id}/budget.yaml`, root), "utf8")));
+    const lifecycle = z.object({ business_id: canonicalBusinessId, status: z.enum(["active", "paused"]) })
+      .parse(JSON.parse(readFileSync(new URL(`businesses/${id}/lifecycle.yaml`, root), "utf8")));
+    const dept = z.object({ id: canonicalBusinessId }).parse(JSON.parse(readFileSync(
+      new URL(`departments/${b.owner_department}/department.yaml`, root), "utf8")));
+    if (manifest.id !== id || budget.business_id !== id || lifecycle.business_id !== id ||
+        manifest.status !== b.status || lifecycle.status !== b.status || dept.id !== b.owner_department ||
+        budget.spend_cap_usd_per_day !== manifest.financial_policy.spend_cap_usd_per_day) {
+      throw new Error(`Business configuration drift: ${id}`);
+    }
+    if (b.public_brand_id) canonicalBusinessId.parse(b.public_brand_id);
+    const aliases = [...new Set([...(b.public_brand_id ? [b.public_brand_id] : []), ...b.legacy_aliases])].filter(a => a !== id);
+    for (const alias of [id, ...aliases]) {
+      if (identities.has(alias)) throw new Error(`Duplicate business identity: ${alias}`);
+      identities.set(alias, id);
+    }
+    entries.push({ businessId: id, status: b.status, nextGate: b.next_gate, ownerDepartment: b.owner_department,
+      ...(b.public_brand_id ? { brandId: b.public_brand_id } : {}), aliases,
+      sandboxBudgetCapMinor: b.status === "paused" ? 0 : Math.round(budget.spend_cap_usd_per_day * 100) });
+  }
+  for (const b of registry.businesses) {
+    if (b.commercial_owner && !ids.has(b.commercial_owner)) throw new Error("Unknown commercial owner");
+  }
+  return entries;
+}
+
+/** Alias resolution only; callers must still enforce workspace membership and policy. */
+export function dnaResolvePortfolioBusiness(key: string): RegisteredBusiness | undefined {
+  const normalized = key.trim().toLowerCase();
+  return dnaReadBusinessRegistry().find(b => b.brandId !== undefined &&
+    (b.businessId === normalized || b.aliases.includes(normalized)));
+}
+
 const authoredOffersSchema = z.object({
   business_id: z.string(),
   draft_products: z.array(z.object({
@@ -281,6 +366,7 @@ const authoredOffersSchema = z.object({
 export function dnaReadAuthoredPortfolio(): AuthoredPortfolioBrand[] {
   const root = new URL("../../../../../", import.meta.url);
   const registry = portfolioRegistrySchema.parse(JSON.parse(readFileSync(new URL("BUSINESSES.yaml", root), "utf8")));
+  dnaReadBusinessRegistry(root);
   const seen = new Set<string>();
   const result: AuthoredPortfolioBrand[] = [];
   for (const b of registry.businesses) {

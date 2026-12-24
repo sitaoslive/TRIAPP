@@ -14,6 +14,8 @@
  * independently verified != commercially proven. Production NO-GO.
  */
 
+import { dnaReadBusinessRegistry } from "../business-dna/business-dna.js";
+
 export interface AgentPack {
   id: string;
   department: string;
@@ -87,11 +89,9 @@ export function validateAgentRegistry(agents: AgentPack[]): StructureValidation 
 }
 
 export const WALLED_WORLDS = ["personal", "lex", "atome", "atomé"] as const;
-export const PAUSED_BUSINESSES = ["petwise", "telegram-course", "the-unqualified", "trinity-ai", "trinity-market", "trinity-os", "trinity-intelligence", "trinity-creator", "character-universe", "future-and-form", "beyond-known"] as const;
-export const ACTIVE_BUSINESSES = [
-  "trinity-studio", "trinity-to-start", "trinity-action-lab",
-  "affiliate-highlevel", "affiliate-beehiiv",
-] as const;
+const registeredBusinesses = dnaReadBusinessRegistry();
+export const PAUSED_BUSINESSES = registeredBusinesses.filter(b => b.status === "paused").map(b => b.businessId);
+export const ACTIVE_BUSINESSES = registeredBusinesses.filter(b => b.status === "active").map(b => b.businessId);
 
 export type BusinessVerdict =
   | { allowed: true; status: "active" }
@@ -260,22 +260,10 @@ export interface BusinessContract {
   id: string; status: "active" | "paused" | "walled"; phase: Phase; next_gate: string; owner_department: string;
 }
 export const BUSINESSES: BusinessContract[] = [
-  { id: "trinity-studio", status: "active", phase: "authored", next_gate: "repair /book and certify premium delivery", owner_department: "sales" },
-  { id: "trinity-to-start", status: "active", phase: "authored", next_gate: "GHL attachment readback + claim alignment + independent QA", owner_department: "product" },
-  { id: "trinity-action-lab", status: "active", phase: "authored", next_gate: "tier differentiation proof vs TO START", owner_department: "product" },
-  { id: "affiliate-highlevel", status: "active", phase: "authored", next_gate: "disclosed placement in exact approved batch", owner_department: "partnerships" },
-  { id: "affiliate-beehiiv", status: "active", phase: "authored", next_gate: "owner payout onboarding then disclosed placement", owner_department: "partnerships" },
-  { id: "petwise", status: "paused", phase: "authored", next_gate: "owner unpause after first verified sale", owner_department: "product" },
-  { id: "telegram-course", status: "paused", phase: "authored", next_gate: "owner unpause after first verified sale", owner_department: "product" },
-  { id: "the-unqualified", status: "paused", phase: "authored", next_gate: "owner unpause + flagship proof >=95", owner_department: "cinema" },
-  { id: "trinity-ai", status: "paused", phase: "authored", next_gate: "verify existing AI agent offer and sandbox provisioning", owner_department: "product" },
-  { id: "trinity-market", status: "paused", phase: "authored", next_gate: "validate first-party product rights and delivery", owner_department: "product" },
-  { id: "trinity-os", status: "paused", phase: "authored", next_gate: "verify industry tenant isolation and onboarding", owner_department: "engineering" },
-  { id: "trinity-intelligence", status: "paused", phase: "authored", next_gate: "verify source provenance and research delivery", owner_department: "research" },
-  { id: "trinity-creator", status: "paused", phase: "authored", next_gate: "verify metered generation and credit reconciliation", owner_department: "creative" },
-  { id: "character-universe", status: "paused", phase: "authored", next_gate: "verify original character continuity and voice rights", owner_department: "cinema" },
-  { id: "future-and-form", status: "paused", phase: "authored", next_gate: "verify rights and factual concept disclosures", owner_department: "creative" },
-  { id: "beyond-known", status: "paused", phase: "authored", next_gate: "verify documentary sourcing and rights", owner_department: "research" },
+  ...registeredBusinesses.map(b => ({
+    id: b.businessId, status: b.status, phase: "authored" as const,
+    next_gate: b.nextGate, owner_department: b.ownerDepartment,
+  })),
   { id: "personal", status: "walled", phase: "authored", next_gate: "never enters business workflows", owner_department: "executive" },
   { id: "lex", status: "walled", phase: "authored", next_gate: "independent; sanitized authorized summaries only", owner_department: "executive" },
   { id: "atome", status: "walled", phase: "authored", next_gate: "independent; owner exact approval only", owner_department: "executive" },
