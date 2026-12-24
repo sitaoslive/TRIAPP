@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "blueprint": "TRIAPP-V5 9150 lines sha256 aa310627",
+  "rule": "logical paths map to native equivalents; no empty scaffolding/duplicates",
+  "excluded": [
+    "atome",
+    "lex",
+    "personal"
+  ],
+  "areas": [
+    {
+      "id": "constitution-scope",
+      "disposition": "retain",
+      "nativePaths": [
+        "docs/enterprise/STRUCTURE.md",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "id": "authority-connections",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/governance",
+        "apps/api/src/modules/control"
+      ]
+    },
+    {
+      "id": "mission-event-contracts",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/missions",
+        "apps/api/src/modules/events",
+        "apps/api/src/modules/enterprise-native"
+      ]
+    },
+    {
+      "id": "persistent-data-ownership",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/memory",
+        "apps/api/src/modules/knowledge"
+      ]
+    },
+    {
+      "id": "portfolio-business-isolation",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/workspaces"
+      ]
+    },
+    {
+      "id": "venture-lifecycle",
+      "disposition": "partial",
+      "nativePaths": [
+        "apps/api/src/modules/ventures",
+        "apps/api/src/modules/autonomous-os"
+      ]
+    },
+    {
+      "id": "commercial-engine",
+      "disposition": "partial",
+      "nativePaths": [
+        "apps/api/src/modules/commerce",
+        "apps/api/src/modules/revenue-engine",
+        "apps/api/src/modules/financial"
+      ]
+    },
+    {
+      "id": "marketing-distribution",
+      "disposition": "partial",
+      "nativePaths": [
+        "apps/api/src/modules/growth",
+        "apps/api/src/modules/youtube"
+      ]
+    },
+    {
+      "id": "design-production",
+      "disposition": "partial",
+      "nativePaths": [
+        "apps/api/src/modules/cinema",
+        "apps/api/src/modules/assets"
+      ]
+    },
+    {
+      "id": "skill-university-model-routing",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/skills",
+        "apps/api/src/modules/providers"
+      ]
+    },
+    {
+      "id": "department-intelligence-quality",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/excellence",
+        "apps/api/src/modules/integrity"
+      ]
+    },
+    {
+      "id": "jarvis-experience",
+      "disposition": "partial",
+      "nativePaths": [
+        "apps/api/src/modules/jarvis",
+        "apps/api/src/modules/voice",
+        "apps/api/src/modules/push"
+      ]
+    },
+    {
+      "id": "provider-infrastructure",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/providers",
+        "apps/api/src/modules/integrations",
+        "render.yaml"
+      ]
+    },
+    {
+      "id": "security-recovery",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/security",
+        "apps/api/src/modules/auth",
+        "SECURITY.md"
+      ]
+    },
+    {
+      "id": "github-audit-protocol",
+      "disposition": "retain",
+      "nativePaths": [
+        ".github/workflows/ci.yml",
+        "scripts/ci-guards.mjs"
+      ]
+    },
+    {
+      "id": "release-gates-roadmap",
+      "disposition": "partial",
+      "nativePaths": [
+        "scripts/deployment-readiness.mjs",
+        "scripts/release-check.mjs"
+      ]
+    },
+    {
+      "id": "specialist-registry-123",
+      "disposition": "external-lane-pr103",
+      "nativePaths": [
+        "apps/api/src/modules/agents",
+        "apps/api/src/modules/agent-fabric"
+      ]
+    },
+    {
+      "id": "upstream-candidates-45",
+      "disposition": "register-only",
+      "nativePaths": [
+        "scripts/license-scan.mjs",
+        "scripts/license-allowlist.json"
+      ]
+    },
+    {
+      "id": "claude-tool-proposal-boundary",
+      "disposition": "external-lane-blueprint",
+      "nativePaths": [
+        "apps/api/src/modules/providers",
+        "apps/api/src/modules/tools"
+      ]
+    },
+    {
+      "id": "nexus-execution",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/nexus",
+        "apps/api/src/modules/workflows"
+      ]
+    },
+    {
+      "id": "sentinel-finance-hermes",
+      "disposition": "retain",
+      "nativePaths": [
+        "apps/api/src/modules/financial",
+        "apps/api/src/modules/hermes",
+        "apps/api/src/modules/learning"
+      ]
+    }
+  ]
+}
