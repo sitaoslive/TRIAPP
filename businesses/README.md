@@ -16,7 +16,7 @@ creative pipeline, department lanes) is referenced, never reimplemented here.
 | telegram-course | paused | — | Bot parked |
 
 Rules enforced by `validate.mjs` (run in CI via
-`packages/contracts/test/business-configs.test.ts`):
+`packages/contracts/test/contracts.test.ts`):
 
 - Verified facts only, dated under `evidence`; unknowns are explicit
   `null`s listed under `unknowns`. Never invent prices, proof or metrics.
