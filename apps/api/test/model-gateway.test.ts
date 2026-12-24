@@ -9,6 +9,15 @@ import {
   type ModelProviderAdapter,
 } from "../src/modules/providers/model-gateway.js";
 import { WorkspaceService } from "../src/modules/workspaces/workspace-service.js";
+import {
+  buildScopedContext,
+  classifyCommissioning,
+  parseToolProposals,
+  selectProvider,
+  validateToolProposal,
+  type ProviderCandidate,
+  type ToolPolicy,
+} from "../src/modules/providers/claude-contract.js";
 
 describe("WP-4C: CanonicalModelGateway (Sections 22 & 32)", () => {
   const clients: SqliteDatabaseClient[] = [];
@@ -136,5 +145,68 @@ describe("WP-4C: CanonicalModelGateway (Sections 22 & 32)", () => {
         prepaidWalletVerified: true,
       }),
     ).rejects.toThrow(PolicyBlockedError);
+  });
+});
+
+describe("Blueprint V5: Muse replaceable-provider contract", () => {
+  const claude: ProviderCandidate = {
+    provider: "claude", secretRef: "ANTHROPIC_API_KEY", configured: true, healthy: true,
+    catalogVerified: true, costVerified: true, verifiedFree: false, maxCostCentsPerCall: 50,
+  };
+  const freeLocal: ProviderCandidate = {
+    provider: "local", secretRef: "LOCAL_MODEL_ENDPOINT", configured: true, healthy: true,
+    catalogVerified: true, costVerified: true, verifiedFree: true, maxCostCentsPerCall: 0,
+  };
+  const policy: ToolPolicy = {
+    businessId: "trinity-studio",
+    allowedTools: ["crm.read", "email.send"],
+    irreversibleTools: ["email.send"],
+    remainingBudgetCents: 500,
+  };
+
+  it("classifies commissioning from evidence, fail-closed", () => {
+    expect(classifyCommissioning(claude)).toBe("commissioned");
+    expect(classifyCommissioning({ ...claude, configured: false })).toBe("blocked_not_configured");
+    expect(classifyCommissioning({ ...claude, secretRef: undefined })).toBe("blocked_not_configured");
+    expect(classifyCommissioning({ ...claude, healthy: false })).toBe("blocked_unhealthy");
+    expect(classifyCommissioning({ ...claude, costVerified: false })).toBe("sandbox_unverified");
+  });
+
+  it("keeps Claude replaceable and free-first; never selects uncommissioned", () => {
+    expect(selectProvider([claude, freeLocal], { prefer: "claude", maxCostCents: 500 })?.provider).toBe("local");
+    expect(selectProvider([claude], { prefer: "claude", maxCostCents: 500 })?.provider).toBe("claude");
+    expect(selectProvider([{ ...claude, catalogVerified: false }], { maxCostCents: 500 })).toBeNull();
+    expect(selectProvider([claude], { maxCostCents: 10 })).toBeNull();
+  });
+
+  it("validates typed tool proposals against scope, approval, budget, secrets", () => {
+    const base = { tool: "crm.read", businessId: "trinity-studio", args: {}, idempotencyKey: "k1", reservationCents: 5 };
+    expect(validateToolProposal(base, policy)).toEqual({ allowed: true });
+    expect(validateToolProposal({ ...base, businessId: "petwise" }, policy).allowed).toBe(false);
+    expect(validateToolProposal({ ...base, businessId: "lex" }, policy)).toEqual({ allowed: false, reason: "excluded_business" });
+    expect(validateToolProposal({ ...base, tool: "shell.exec" }, policy).allowed).toBe(false);
+    expect(validateToolProposal({ ...base, tool: "email.send" }, policy)).toEqual({ allowed: false, reason: "approval_required" });
+    expect(validateToolProposal({ ...base, tool: "email.send", approvalRef: "appr-1" }, policy).allowed).toBe(true);
+    expect(validateToolProposal({ ...base, reservationCents: 501 }, policy).allowed).toBe(false);
+    expect(validateToolProposal({ ...base, idempotencyKey: "" }, policy).allowed).toBe(false);
+    expect(validateToolProposal({ ...base, args: { note: "api_key=abc123" } }, policy)).toEqual({ allowed: false, reason: "secret_in_args" });
+  });
+
+  it("parses proposals strictly and scopes context by business + budget", () => {
+    const parsed = parseToolProposals(JSON.stringify([
+      { tool: "crm.read", businessId: "trinity-studio", args: {}, idempotencyKey: "k2", reservationCents: 1 },
+    ]));
+    expect(parsed).toHaveLength(1);
+    expect(() => parseToolProposals("not json")).toThrow();
+    expect(() => parseToolProposals(JSON.stringify([{ tool: "crm.read" }]))).toThrow();
+
+    const ctx = buildScopedContext([
+      { businessId: "trinity-studio", source: "crm", text: "verified fact", trust: "verified" },
+      { businessId: "petwise", source: "crm", text: "other business", trust: "verified" },
+      { businessId: "trinity-studio", source: "web", text: "x".repeat(400), trust: "untrusted" },
+    ], "trinity-studio", 20);
+    expect(ctx.items).toHaveLength(1);
+    expect(ctx.droppedCrossBusiness).toBe(1);
+    expect(ctx.droppedOverBudget).toBe(1);
   });
 });
