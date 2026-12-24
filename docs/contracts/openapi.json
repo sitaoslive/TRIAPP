@@ -2343,7 +2343,7 @@
         "x-triapp-required-role": null,
         "x-triapp-workspace-source": "none_detected",
         "x-triapp-idempotency-key-referenced": false,
-        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "x-triapp-side-effect-policy": "session_mutation",
         "responses": {
           "2XX": {
             "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",

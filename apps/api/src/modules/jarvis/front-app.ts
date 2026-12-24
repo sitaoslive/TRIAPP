@@ -178,15 +178,15 @@ export interface JarvisScoreLine {
  * proven only counts sandbox/staging evidence, never Samsung/live claims. */
 export function jarvisScore(): { spec: number; proven: number; lines: JarvisScoreLine[] } {
   const lines: JarvisScoreLine[] = [
-    { area: "installable_pwa_shell", spec: 10, proven: 9, state: "staging_live_samsung_install_pending" },
-    { area: "today_money_approvals_wired", spec: 15, proven: 13, state: "real_routes_honest_zero" },
+    { area: "installable_pwa_shell", spec: 10, proven: 9, state: "samsung_installed_v5_retest_pending" },
+    { area: "today_money_approvals_wired", spec: 15, proven: 14, state: "real_routes_503_fallback_remember_device" },
     { area: "show_me_work_feed", spec: 10, proven: 8, state: "evidence_named_cards" },
     { area: "conversational_advisory", spec: 15, proven: 9, state: "deterministic_fallback_free_model_uncommissioned" },
     { area: "voice_in_out_browser", spec: 10, proven: 7, state: "web_speech_apis_device_dependent" },
     { area: "push_alerts", spec: 10, proven: 4, state: "subscription_intake_sender_vapid_blocked" },
     { area: "proactive_cards", spec: 10, proven: 8, state: "briefing_driven_no_fake_urgency" },
-    { area: "offline_accessibility_design", spec: 10, proven: 8, state: "shell_cache_aria_reduced_motion" },
-    { area: "health_keep_warm_24_7", spec: 10, proven: 5, state: "health_aliases_fixed_free_tier_sleeps" },
+    { area: "offline_accessibility_design", spec: 10, proven: 9, state: "v5_paper_shell_cache_aria_reconnect_retry" },
+    { area: "health_keep_warm_24_7", spec: 10, proven: 6, state: "keep_warm_cron_free_tier_still_sleeps" },
   ];
   return {
     spec: lines.reduce((a, l) => a + l.spec, 0),

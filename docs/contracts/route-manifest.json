@@ -897,7 +897,7 @@
       "rolesDetected": [],
       "workspaceSource": "none_detected",
       "idempotencyKeyReferenced": false,
-      "sideEffectPolicy": "authenticated_mutation",
+      "sideEffectPolicy": "session_mutation",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },
