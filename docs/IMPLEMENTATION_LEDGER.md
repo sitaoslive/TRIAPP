@@ -1344,3 +1344,29 @@ stale-while-revalidate, API never cached. Routes 448 -> 450.
 Proven score 75/100 spec (front-app), Samsung V6 verdict pending
 Dani; live operator poll not yet run; verified revenue USD 0;
 production NO-GO. Parent deploys staging after merge.
+
+## Entry — Emergency controls slice (2026-12-25, base main d9b369a)
+
+Dani-approved: mission pause/cancel/recover, supply-chain vulnerability
+scan, consolidated negative tests. Implemented + sandbox-tested:
+owner-only CAS mission transitions in NexusOrchestrator
+(pause approved|running->paused with lease clearing; resume
+paused->running|approved honouring canonical emergency halt scopes,
+423 while halted; cancel ->cancelled cancelling steps and releasing
+held budget reservations atomically; recover failed|cancelled->paused
+resetting non-completed steps without resurrecting released holds, or
+running->running reclaiming expired leases; recovery never
+auto-executes), routes POST /v1/missions/{pause,resume,cancel,recover}
+(routes 450 -> 454, manifest/OpenAPI regenerated), outbox events
+mission.paused/resumed/cancelled/recovered + audit records.
+scripts/supply-chain-scan.mjs + supply-chain:scan: offline lockfile
+sha512 integrity, registry allowlist (registry.npmjs.org), no
+git/file/link dependency specs; npm audit high/critical gate failing
+closed when the audit endpoint is unavailable; wired into
+release:check. CI workflow step is owner-applied (automation GitHub
+App has no workflows permission; workflows untouched).
+apps/api/test/emergency-controls-negative.test.ts: 7 consolidated
+negative tests (approval bypass missing/expired, unpaid Stripe,
+unauthorized/unleased worker, paused execution + halt resume,
+cancel hold release, owner-only recovery, supply-chain fixtures).
+Production NO-GO; verified revenue USD 0; parent deploys staging.
