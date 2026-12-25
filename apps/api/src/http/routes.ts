@@ -41,6 +41,11 @@ import type { PhoneReadService } from "../modules/phone/phone-read-service.js";
 import { assertPlatformAdmin, verifyOwnerLogin } from "../modules/auth/platform.js";
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
+import {
+  apexHermesDispatchGate, businessIntegrationGate, certificationGate,
+  creativeSocialGate, nexusRecoveryGate, prioritiesSummary,
+  providerChargeGate, sentinelSettlementGate,
+} from "../modules/execution-readiness/priorities-6-15.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
 import {
   SHOWROOM_CONCEPTS,
@@ -3685,6 +3690,42 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         await enterpriseNative?.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "jarvis.approvals", enterpriseQuery(ctx.url));
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/enterprise/priorities-6-15",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        sendJson(ctx.res, 200, { priorities: prioritiesSummary() });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/enterprise/priorities-6-15/evaluate",
+      handler: async (ctx) => {
+        const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read",
+          typeof body.business === "string" ? body.business : undefined);
+        const input = (body.input ?? {}) as never;
+        const gates: Record<string, (i: never) => unknown> = {
+          provider_charge: providerChargeGate,
+          sentinel_settlement: sentinelSettlementGate,
+          nexus_recovery: nexusRecoveryGate,
+          apex_hermes_dispatch: apexHermesDispatchGate,
+          creative_social: creativeSocialGate,
+          business_integration: businessIntegrationGate,
+          certification: certificationGate,
+        };
+        const gate = gates[String(body.gate ?? "")];
+        if (!gate) {
+          sendJson(ctx.res, 400, { error: { code: "VALIDATION_ERROR",
+            message: `unknown gate; expected one of ${Object.keys(gates).join(", ")}` } });
+          return;
+        }
+        sendJson(ctx.res, 200, { gate: String(body.gate), verdict: gate(input) });
       },
     },
     {
