@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T20:11:56.019Z",
-  "headSha": "7b20932",
+  "generatedAt": "2026-12-25T20:30:24.573Z",
+  "headSha": "75a8141",
   "totals": {
-    "exportedSymbols": 1169,
+    "exportedSymbols": 1175,
     "httpRoutes": 454,
     "duplicateRoutes": 0,
     "databaseTables": 128,
@@ -3100,6 +3100,48 @@
       "file": "apps/api/src/modules/cinema/cinema-service.ts",
       "kind": "class",
       "symbol": "CinemaService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-production.ts",
+      "kind": "function",
+      "symbol": "validateBrandDnaAsset",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-production.ts",
+      "kind": "function",
+      "symbol": "selectConcept",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-production.ts",
+      "kind": "function",
+      "symbol": "compileImagePrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-production.ts",
+      "kind": "function",
+      "symbol": "compileVideoPrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-production.ts",
+      "kind": "function",
+      "symbol": "validateCarousel",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/creative-production.ts",
+      "kind": "function",
+      "symbol": "assertTransition",
       "classification": "verified"
     },
     {

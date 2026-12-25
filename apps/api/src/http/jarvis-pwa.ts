@@ -22,7 +22,7 @@
  * Samsung verdict on V7 is Dani's to give; nothing here claims wow.
  */
 
-export const JARVIS_PWA_VERSION = "7.0.0";
+export const JARVIS_PWA_VERSION = "7.1.0";
 
 export const JARVIS_MANIFEST = {
   name: "Trinity — Jarvis",
@@ -626,6 +626,11 @@ footer{padding-bottom:env(safe-area-inset-bottom)}
       <div class="feed" id="workFeed"><div class="card"><p class="muted">Loading…</p></div></div>
       <div class="card"><h2>Jarvis score — spec vs proven</h2><div id="scoreLines"><p class="muted">Loading…</p></div></div>
       <div class="card"><h2>Wiring — Muse ↔ TRIAPP ↔ Jarvis</h2><div id="wiringLines"><p class="muted">Loading…</p></div></div>
+      <div class="card"><h2>Creative production — million-dollar quality, review mode</h2>
+        <p class="muted">Brand DNA v1 validator · 7 editorial franchises (Futures, Intelligence Briefing, AI Workforce, Creative Intelligence, Trinity Method, Originals, Solutions) · 3-concept campaigns · image/video prompt compilers · deterministic 1080×1350 carousels.</p>
+        <p class="muted">Gates: validation ≥92, flagship ≥95, producer ≠ scorer, orange ≤5% hook only, MAP/ICON keyword law. Heroes max 89, flagship 0 — honest. Video paused until stills wow and you lift the stop. Nothing publishes or spends without your exact batch tap.</p>
+        <p class="muted">Providers: ChatGPT image lane, LTX video (paused, fail-closed), ElevenLabs voice (listen-lock), Canva design — wired in code, not live-commissioned. Publishing lane: HighLevel Social Planner, approval-gated.</p>
+      </div>
     </section>
 
     <section class="view" id="view-approvals">
@@ -651,7 +656,7 @@ footer{padding-bottom:env(safe-area-inset-bottom)}
     </section>
   </main>
 
-  <footer>Trinity Jarvis PWA v${JARVIS_PWA_VERSION} cinematic · staging · production NO-GO until you say GO · verified revenue counts settled payments only · Samsung verdict on V7 is yours.</footer>
+  <footer>Trinity Jarvis PWA v${JARVIS_PWA_VERSION} cinematic · staging · production NO-GO until you say GO · verified revenue counts settled payments only · Samsung verdict on V7.1 is yours.</footer>
 </div>
 
 <nav class="tabs" role="tablist" aria-label="Trinity">

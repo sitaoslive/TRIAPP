@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T20:11:56.019Z",
-  "headSha": "7b20932",
-  "nodeCount": 297,
-  "edgeCount": 932,
+  "generatedAt": "2026-12-25T20:30:24.573Z",
+  "headSha": "75a8141",
+  "nodeCount": 298,
+  "edgeCount": 933,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -54,6 +54,7 @@
     "apps/api/src/modules/capability-brain/planner.ts",
     "apps/api/src/modules/cinema/brand-tokens.ts",
     "apps/api/src/modules/cinema/cinema-service.ts",
+    "apps/api/src/modules/cinema/creative-production.ts",
     "apps/api/src/modules/cinema/creative-qa.ts",
     "apps/api/src/modules/cinema/creative-sandbox.ts",
     "apps/api/src/modules/cinema/creative-store.ts",
@@ -1843,6 +1844,11 @@
     {
       "from": "apps/api/src/modules/cinema/cinema-service.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/creative-production.ts",
+      "to": "apps/api/src/modules/cinema/brand-tokens.ts",
       "relation": "imports"
     },
     {
