@@ -5,8 +5,6 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Any, Iterator, Protocol, Sequence
 
-from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
 
 _PG_PLACEHOLDER_RE = re.compile(r"\$(\d+)")
 
@@ -65,6 +63,7 @@ class _PostgresTxExecutor:
 
     def fetchone(self, sql: str, params: Sequence[Any] = ()) -> dict[str, Any] | None:
         query, bound = _to_psycopg_sql(sql, params)
+        from psycopg.rows import dict_row
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(query, bound)
             row = cur.fetchone()
@@ -72,6 +71,7 @@ class _PostgresTxExecutor:
 
     def fetchall(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         query, bound = _to_psycopg_sql(sql, params)
+        from psycopg.rows import dict_row
         with self._conn.cursor(row_factory=dict_row) as cur:
             cur.execute(query, bound)
             return [dict(row) for row in cur.fetchall()]
@@ -97,6 +97,7 @@ class PostgresDatabase:
     ) -> None:
         if not re.fullmatch(r"[a-z_][a-z0-9_]*", schema):
             raise ValueError(f"Invalid PostgreSQL schema identifier: {schema}")
+        from psycopg_pool import ConnectionPool
         self._schema = schema
         self._pool = ConnectionPool(
             conninfo=dsn,
@@ -115,6 +116,7 @@ class PostgresDatabase:
 
     def fetchone(self, sql: str, params: Sequence[Any] = ()) -> dict[str, Any] | None:
         query, bound = _to_psycopg_sql(sql, params)
+        from psycopg.rows import dict_row
         with self._pool.connection() as conn:
             with conn.cursor(row_factory=dict_row) as cur:
                 cur.execute(query, bound)
@@ -123,6 +125,7 @@ class PostgresDatabase:
 
     def fetchall(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         query, bound = _to_psycopg_sql(sql, params)
+        from psycopg.rows import dict_row
         with self._pool.connection() as conn:
             with conn.cursor(row_factory=dict_row) as cur:
                 cur.execute(query, bound)

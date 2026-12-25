@@ -298,7 +298,7 @@ def test_nexus_worker_heartbeat_and_job_lifecycle_with_budget_commit() -> None:
         db.close()
 
 
-def test_nexus_worker_failure_releases_budget_and_expired_lease_takeover() -> None:
+def test_nexus_worker_blocks_ambiguous_paid_expired_lease_takeover() -> None:
     db = _make_seeded_db()
     try:
         t0 = datetime(2026, 12, 18, 12, 0, 0, tzinfo=timezone.utc)
@@ -329,13 +329,12 @@ def test_nexus_worker_failure_releases_budget_and_expired_lease_takeover() -> No
 
         runtime = NexusWorkerRuntime(db, worker_id="recovery-worker")
         outcome = runtime.process_next_job("ws-1", {"broken.job": exploding_handler}, now=t0)
-        assert outcome["outcome"] == "retry_scheduled"
-        assert outcome["reason"] == "HANDLER_ERROR"
+        assert outcome["outcome"] == "blocked"
+        assert outcome["reason"] == "RECONCILIATION_REQUIRED"
         job_row = db.fetchone("SELECT status, leased_by, last_error FROM nexus_jobs WHERE id = $1", ("job-fail",))
         assert job_row is not None
-        assert job_row["status"] == "pending"
-        assert job_row["leased_by"] is None
-        assert "Upstream timeout" in str(job_row["last_error"])
+        assert job_row["status"] == "failed"
+        assert "RECONCILIATION_REQUIRED" in str(job_row["last_error"])
         res_row = db.fetchone("SELECT status FROM budget_reservations WHERE id = $1", ("res-fail",))
         assert res_row is not None
         assert res_row["status"] == "held"  # retained across retry; released only at DLQ
@@ -929,3 +928,4 @@ def test_worker_all_remaining_handlers_positive_and_negative_paths() -> None:
         assert "verified_published" in str(pub_row["result_json"])
     finally:
         db.close()
+
