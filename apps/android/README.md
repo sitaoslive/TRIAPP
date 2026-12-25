@@ -41,11 +41,20 @@ Implements Directive Sections 57–60:
 
 ## Build & Certification Status (Section 83)
 
-- **Current State:** `implemented` (code-side). Compilation is gated by CI job
-  `android-integrity` (`assembleDebug` + `testDebugUnitTest`); see
-  `docs/ANDROID_CI_PROPOSAL.md` for wrapper/lint/release proposals and the
-  owner actions needed to close C-015 fully.
-- **Host Requirement:** JDK 17 + Android SDK 35 + Gradle 8.9+ (no wrapper committed yet).
+- **Current State:** `implemented` (code-side). There is no Android CI job
+  yet (`.github/workflows/ci.yml` is TypeScript + Python only; workflow files
+  are owner-applied). Verified locally 2026-12-25 (PR #129): `assembleDebug`
+  + `lintDebug` (0 errors) + `testDebugUnitTest` green with AGP 9.5.3
+  (built-in Kotlin; `org.jetbrains.kotlin.android` plugin removed), Kotlin
+  Compose plugin 2.5.0, Compose BOM 2026.12.00, firebase-messaging 26.0.3.
+  See `docs/ANDROID_CI_PROPOSAL.md` for the proposed CI job and the owner
+  actions needed to close C-015 fully.
+- **Host Requirement:** JDK 17+ (verified Temurin 21) + Android SDK platform
+  37.2 (`compileSdk 37`, minor 2; `targetSdk` still 35) + Gradle 9.9.4.
+  Wrapper text files are committed, but `gradle-wrapper.jar` (binary) could
+  not transit the GitHub connector and `gradlew` may lack its executable bit:
+  owner must add the jar (`gradle wrapper --gradle-version 9.9.4`) before
+  `./gradlew` works from a fresh clone.
 - **Physical Device Certification:** Required before any mobile release per
   Section 83; emulator or source compilation is never reported as
   physical-device verification. Owner Samsung acceptance remains BLOCKED
@@ -61,12 +70,10 @@ Implements Directive Sections 57–60:
   quant status/strategies/bots, owner emergency pause/kill/resume,
   revenue-quant command). Server enforces paper mode, live disabled,
   USD 0 verified revenue, and approval gates — the app fabricates nothing.
-- **Compile status: BLOCKED in this sandbox** — no JDK, Gradle, wrapper, or
-  Android SDK is installed here (`java`/`gradle` absent, `ANDROID_HOME`
-  unset), so `assembleDebug`/`testDebugUnitTest` could not run. Code follows
-  the existing Kotlin/Compose patterns and is type-consistent by inspection;
-  compilation remains gated by CI job `android-integrity` and physical
-  Samsung acceptance remains BLOCKED (not emulator, not static checks).
+- **Compile status: VERIFIED 2026-12-25** — `assembleDebug`, `lintDebug`
+  (0 errors, 29 warnings) and `testDebugUnitTest` (16 tests) pass locally on
+  the PR #129 head (see above). Physical Samsung acceptance remains BLOCKED
+  (not emulator, not static checks).
 
 ## Android acceptance (2026-12-22)
 
@@ -76,7 +83,7 @@ build success; this is not production signed. The emulator checks locked launch
 and stable navigation; it does not certify live credentials, voice recognition,
 biometrics, Firebase, payments or a physical Samsung.
 
-Build with Gradle 8.9, JDK 17, API 35. The API origin is build-time
+Build with Gradle 9.9.4, JDK 17+, compileSdk 37.2 (targetSdk 35). The API origin is build-time
 `-PTRI_API_BASE_URL=https://your-authorized-api.example.com` (default
 `https://trinityai.studio`); do not supply credentials in the URL. Owner
 workspaces are discovered from the authenticated backend. Voice recognition
