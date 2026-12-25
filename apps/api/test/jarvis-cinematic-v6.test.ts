@@ -153,8 +153,8 @@ describe("Jarvis cinematic V6", () => {
     expect(fa.score.spec).toBe(100);
   });
 
-  it("cinematic shell: funnel tokens, eclipse hero, live cards, offline shell, no token storage", () => {
-    expect(JARVIS_PWA_VERSION).toBe("6.0.0");
+  it("cinematic shell V7: funnel tokens, ambient eclipse hero, glass dock, offline shell, no token storage", () => {
+    expect(JARVIS_PWA_VERSION).toBe("7.0.0");
     expect(JARVIS_PWA_HTML).toContain("#FF6A00"); // funnel orange hook
     expect(JARVIS_PWA_HTML).not.toContain("#E86A17");
     expect(JARVIS_ICON_SVG).toContain("#FF6A00");
@@ -165,6 +165,14 @@ describe("Jarvis cinematic V6", () => {
       "pushManager.subscribe", "applicationServerKey",
       "IntersectionObserver", "prefers-reduced-motion", "offlineBar",
       "SpeechRecognition", "speechSynthesis", // voice existing, kept
+      // V7 visual layer: ambient hero, corona, sequenced nodes, tilt,
+      // glass dock, staggered reveal, every-edge safe areas, perf guards
+      "heroScene", "ambient a1", "corona", "node n3", "nodePulse",
+      "ambientDrift", "pointermove", "requestAnimationFrame",
+      "backdrop-filter:blur(18px)", "safe-area-inset-left",
+      "safe-area-inset-right", "content-visibility:auto",
+      "prefers-reduced-transparency", "prefers-contrast",
+      "Samsung verdict on V7 is yours",
     ]) {
       expect(JARVIS_PWA_HTML, marker).toContain(marker);
     }
