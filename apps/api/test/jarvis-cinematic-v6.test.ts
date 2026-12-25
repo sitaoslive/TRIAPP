@@ -154,7 +154,7 @@ describe("Jarvis cinematic V6", () => {
   });
 
   it("cinematic shell V7: funnel tokens, ambient eclipse hero, glass dock, offline shell, no token storage", () => {
-    expect(JARVIS_PWA_VERSION).toBe("7.0.0");
+    expect(JARVIS_PWA_VERSION).toBe("7.1.0");
     expect(JARVIS_PWA_HTML).toContain("#FF6A00"); // funnel orange hook
     expect(JARVIS_PWA_HTML).not.toContain("#E86A17");
     expect(JARVIS_ICON_SVG).toContain("#FF6A00");
@@ -172,7 +172,7 @@ describe("Jarvis cinematic V6", () => {
       "backdrop-filter:blur(18px)", "safe-area-inset-left",
       "safe-area-inset-right", "content-visibility:auto",
       "prefers-reduced-transparency", "prefers-contrast",
-      "Samsung verdict on V7 is yours",
+      "Samsung verdict on V7.1 is yours",
     ]) {
       expect(JARVIS_PWA_HTML, marker).toContain(marker);
     }
