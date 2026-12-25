@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-25T20:30:24.573Z",
-  "headSha": "75a8141",
+  "generatedAt": "2026-12-25T22:08:26.326Z",
+  "headSha": "8c73e2d",
   "totals": {
-    "exportedSymbols": 1175,
-    "httpRoutes": 454,
+    "exportedSymbols": 1183,
+    "httpRoutes": 456,
     "duplicateRoutes": 0,
     "databaseTables": 128,
     "registeredUiActions": 128
@@ -440,6 +440,14 @@
     {
       "method": "GET",
       "path": "/v1/enterprise/jarvis/approvals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/priorities-6-15"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/enterprise/priorities-6-15/evaluate"
     },
     {
       "method": "GET",
@@ -4164,6 +4172,62 @@
       "file": "apps/api/src/modules/execution-readiness/execution-readiness.ts",
       "kind": "function",
       "symbol": "assessReadiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "providerChargeGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "sentinelSettlementGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "nexusRecoveryGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "apexHermesDispatchGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "creativeSocialGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "businessIntegrationGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "certificationGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "kind": "function",
+      "symbol": "prioritiesSummary",
       "classification": "verified"
     },
     {
