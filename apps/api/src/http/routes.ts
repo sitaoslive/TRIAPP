@@ -46,6 +46,10 @@ import {
   creativeSocialGate, nexusRecoveryGate, prioritiesSummary,
   providerChargeGate, sentinelSettlementGate,
 } from "../modules/execution-readiness/priorities-6-15.js";
+import {
+  TRINITY_AD_BRAND_DNA, IMAGE_VIDEO_PRODUCTION_VERSION, FLAGSHIP_EXCLUSIVE_MIN,
+  validateStoryPlan, validateReelPlan, validateCountsAndClaims,
+} from "../modules/cinema/image-video-production.js";
 import type { CommerceAndFinancialLedger } from "../modules/commerce/commerce-ledger.js";
 import {
   SHOWROOM_CONCEPTS,
@@ -3726,6 +3730,42 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           return;
         }
         sendJson(ctx.res, 200, { gate: String(body.gate), verdict: gate(input) });
+      },
+    },
+
+    {
+      method: "GET",
+      path: "/v1/enterprise/creative-production",
+      handler: async (ctx) => {
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
+        sendJson(ctx.res, 200, {
+          version: IMAGE_VIDEO_PRODUCTION_VERSION,
+          brandDna: TRINITY_AD_BRAND_DNA,
+          gates: { validationMin: 92, flagshipExclusiveMin: FLAGSHIP_EXCLUSIVE_MIN,
+            dailySpendCapCents: 500, oneTestBeforeBatch: true, exactBatchApproval: true,
+            typographyCompositedInEdit: true, publish: "owner exact batch only" },
+        });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/enterprise/creative-production/evaluate",
+      handler: async (ctx) => {
+        const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
+        await enterpriseNative?.authenticateRequest(
+          enterpriseBearer(ctx), "read",
+          typeof body.business === "string" ? body.business : undefined);
+        const violations: string[] = [];
+        if (body.story) violations.push(...validateStoryPlan(body.story as never));
+        if (body.reelPlan) violations.push(...validateReelPlan(body.reelPlan as never));
+        if (body.countsAndClaims) violations.push(...validateCountsAndClaims(body.countsAndClaims as never));
+        if (!body.story && !body.reelPlan && !body.countsAndClaims) {
+          sendJson(ctx.res, 400, { error: { code: "VALIDATION_ERROR",
+            message: "expected story, reelPlan, or countsAndClaims" } });
+          return;
+        }
+        sendJson(ctx.res, 200, { ok: violations.length === 0, violations });
       },
     },
     {

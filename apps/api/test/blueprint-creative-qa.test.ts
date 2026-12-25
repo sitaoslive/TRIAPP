@@ -59,16 +59,17 @@ describe("P0-07 §10.2 rubric", () => {
     expect(QA_DIMENSIONS.map((d) => d.weight)).toEqual([15, 20, 15, 10, 15, 10, 10, 5]);
     expect(QA_DIMENSIONS.reduce((sum, d) => sum + d.weight, 0)).toBe(100);
     expect(PREMIUM_MINIMUM_SCORE).toBe(92);
-    expect(FLAGSHIP_TARGET_SCORE).toBe(95);
+    expect(FLAGSHIP_TARGET_SCORE).toBe(97);
   });
 
-  it("92 passes premium, 91 fails; flagship needs 95", () => {
+  it("92 passes premium, 91 fails; flagship needs >96", () => {
     expect(evaluateCreativeQa(qaInput({ scores: fullScores(92) })).passed).toBe(true);
     const below = evaluateCreativeQa(qaInput({ scores: fullScores(91) }));
     expect(below.passed).toBe(false);
     expect(below.failReasons.join(" ")).toMatch(/below premium threshold 92/);
     expect(evaluateCreativeQa(qaInput({ scores: fullScores(94), targetTier: "flagship" })).passed).toBe(false);
-    expect(evaluateCreativeQa(qaInput({ scores: fullScores(95), targetTier: "flagship" })).passed).toBe(true);
+    expect(evaluateCreativeQa(qaInput({ scores: fullScores(96), targetTier: "flagship" })).passed).toBe(false);
+    expect(evaluateCreativeQa(qaInput({ scores: fullScores(97), targetTier: "flagship" })).passed).toBe(true);
   });
 
   it("any critical defect forces fail even at 100/100", () => {

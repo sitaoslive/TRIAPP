@@ -52,7 +52,7 @@ export interface CriticEvaluation {
 
 export type QualityClassification = "rejected" | "revise_internal" | "premium_candidate" | "flagship_candidate";
 
-/** §15: <85 reject, 85-91 revise, 92-95 premium, 96-100 flagship. */
+/** §15: <85 reject, 85-91 revise, 92-96 premium, >96 flagship (Dani 2026-12-25). */
 export function classifyQuality(score: number, criticalDefects: CriticalDefect[] = []): {
   classification: QualityClassification; publishable: boolean; reasons: string[];
 } {
@@ -65,7 +65,7 @@ export function classifyQuality(score: number, criticalDefects: CriticalDefect[]
   }
   if (score < 85) return { classification: "rejected", publishable: false, reasons: [`score ${score} below 85`] };
   if (score <= 91) return { classification: "revise_internal", publishable: false, reasons: [`score ${score} in 85-91 internal development band`] };
-  if (score <= 95) return { classification: "premium_candidate", publishable: false, reasons: [`score ${score} premium candidate; publication still requires batch approval`] };
+  if (score <= 96) return { classification: "premium_candidate", publishable: false, reasons: [`score ${score} premium candidate; publication still requires batch approval`] };
   return { classification: "flagship_candidate", publishable: false, reasons: [`score ${score} flagship candidate; publication still requires batch approval`] };
 }
 
