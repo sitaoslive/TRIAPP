@@ -128,7 +128,8 @@ describe("§14/§15 council + quality gates", () => {
     expect(classifyQuality(91).classification).toBe("revise_internal");
     expect(classifyQuality(92).classification).toBe("premium_candidate");
     expect(classifyQuality(95).classification).toBe("premium_candidate");
-    expect(classifyQuality(96).classification).toBe("flagship_candidate");
+    expect(classifyQuality(96).classification).toBe("premium_candidate"); // Dani flagship law >96
+    expect(classifyQuality(97).classification).toBe("flagship_candidate");
     expect(classifyQuality(100, ["data_leakage"]).classification).toBe("rejected");
     expect(classifyQuality(100).publishable).toBe(false); // batch approval still required
   });
