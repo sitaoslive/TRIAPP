@@ -1,6 +1,6 @@
 # Certification Summary (GENERATED — do not hand-edit)
 
-Generated: 2026-12-25T15:16:41.930Z · gitSha: 3129a3982b68fef0c1429bec94fd87676b40d6fd · version: 0.1.0
+Generated: 2026-12-25T16:10:57.820Z · gitSha: 3129a3982b68fef0c1429bec94fd87676b40d6fd · version: 0.1.0
 Regenerate: `node scripts/docs-truth.mjs --write`
 
 | Metric | Count (from code) |
