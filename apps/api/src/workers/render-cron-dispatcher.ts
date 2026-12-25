@@ -21,6 +21,8 @@ export interface CronDispatchSummary {
   totalDueFound: number;
   totalExecuted: number;
   recoveredReservations: number;
+  pendingReservationReconciliations: number;
+  pendingReservationReconciliationCents: number;
   releasedReservationCents: number;
   recoveredStaleLeases: number;
   autopilotFulfillmentRecoveriesQueued: number;
@@ -82,7 +84,7 @@ export async function runCentralScheduleDispatcher(deps: {
   const nowDate = deps.now ?? new Date();
   const recovered = deps.financial
     ? await deps.financial.recoverExpiredReservations(900, nowDate)
-    : { recoveredCount: 0, releasedCents: 0 };
+    : { recoveredCount: 0, releasedCents: 0, pendingReconciliationCount: 0, pendingReconciliationCents: 0 };
   const recoveredLeases = deps.nexus
     ? await deps.nexus.recoverStaleLeases(nowDate)
     : { recoveredCount: 0, jobIds: [] };
@@ -360,6 +362,8 @@ export async function runCentralScheduleDispatcher(deps: {
     totalDueFound,
     totalExecuted,
     recoveredReservations: recovered.recoveredCount,
+    pendingReservationReconciliations: recovered.pendingReconciliationCount,
+    pendingReservationReconciliationCents: recovered.pendingReconciliationCents,
     releasedReservationCents: recovered.releasedCents,
     recoveredStaleLeases: recoveredLeases.recoveredCount,
     autopilotFulfillmentRecoveriesQueued,

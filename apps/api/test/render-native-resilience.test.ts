@@ -180,8 +180,10 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
       });
 
       expect(firstRun.workspacesScanned).toBe(1);
-      expect(firstRun.recoveredReservations).toBe(1);
-      expect(firstRun.releasedReservationCents).toBe(120);
+      expect(firstRun.recoveredReservations).toBe(0);
+      expect(firstRun.releasedReservationCents).toBe(0);
+      expect(firstRun.pendingReservationReconciliations).toBe(1);
+      expect(firstRun.pendingReservationReconciliationCents).toBe(120);
       expect(firstRun.recoveredStaleLeases).toBe(1);
       expect(firstRun.totalDueFound).toBe(1);
       expect(firstRun.totalExecuted).toBe(1);
