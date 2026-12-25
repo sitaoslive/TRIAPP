@@ -340,3 +340,15 @@ export function loadConfig(rawEnv: Record<string, string | undefined> = process.
   }
   return parsed.data;
 }
+
+/** Deployed-commit identity for exact-SHA certification. Honest "unknown"
+ * when unresolvable; garbage values are dropped, never echoed. */
+export function resolveBuildCommitSha(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  for (const key of ["TRIAPP_BUILD_SHA", "RENDER_GIT_COMMIT", "GITHUB_SHA"]) {
+    const v = env[key]?.trim().toLowerCase();
+    if (v && /^[0-9a-f]{7,40}$/.test(v)) return v;
+  }
+  return "unknown";
+}

@@ -121,6 +121,7 @@ describe("WP-4C: CanonicalModelGateway (Sections 22 & 32)", () => {
       maxOutputTokens: 128,
       prompt: "Check status",
       prepaidWalletVerified: true,
+      neokensExplicitlyAuthorized: true, // NeoKens never silent
     });
     expect(res.modelId).toBe("verified-tools");
     expect(res.actualCostCents).toBe(2);

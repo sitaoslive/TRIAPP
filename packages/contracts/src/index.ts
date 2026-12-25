@@ -38,12 +38,15 @@ export const PublicErrorEnvelopeSchema = z.object({
 
 export type PublicErrorEnvelope = z.infer<typeof PublicErrorEnvelopeSchema>;
 
+export const BuildCommitShaSchema = z.string().regex(/^(?:[0-9a-f]{7,40}|unknown)$/);
+
 export const HealthLiveResponseSchema = z.object({
   status: z.literal("ok"),
   service: z.literal("triapp-api"),
   version: z.string().min(1),
   uptimeSeconds: z.number().nonnegative(),
   timestamp: z.string().datetime(),
+  commitSha: BuildCommitShaSchema.optional(),
 });
 
 export type HealthLiveResponse = z.infer<typeof HealthLiveResponseSchema>;
@@ -53,6 +56,7 @@ export const HealthReadyResponseSchema = z.object({
   service: z.literal("triapp-api"),
   version: z.string().min(1),
   timestamp: z.string().datetime(),
+  commitSha: BuildCommitShaSchema.optional(),
   checks: z.object({
     database: z.object({
       status: z.enum(["up", "down", "unconfigured"]),
