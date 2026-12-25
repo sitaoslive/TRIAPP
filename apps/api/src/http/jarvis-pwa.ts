@@ -22,7 +22,7 @@
  * Samsung verdict on V7 is Dani's to give; nothing here claims wow.
  */
 
-export const JARVIS_PWA_VERSION = "7.1.0";
+export const JARVIS_PWA_VERSION = "7.1.1";
 
 export const JARVIS_MANIFEST = {
   name: "Trinity — Jarvis",
@@ -678,6 +678,7 @@ function plainError(status, body){
   var msg = e.message || (body && body.message) || "Something failed.";
   return "HTTP " + status + (e.code ? " · " + e.code : "") + " — " + msg;
 }
+var reconnectBannerShown = false;
 async function api(path, options){
   options = options || {};
   var method = (options.method || "GET").toUpperCase();
@@ -688,7 +689,12 @@ async function api(path, options){
       var res = await fetch(path, Object.assign({ credentials: "include", headers: { "Content-Type": "application/json" } }, options));
       var body = null;
       try { body = await res.json(); } catch (e) { /* non-JSON */ }
-      if (res.ok) { if (i > 0) banner("Reconnected.", "ok"); return body; }
+      if (res.ok) {
+        /* Any success clears a reconnect banner: parallel loads mean one
+           transient 503 must not banner while sibling calls succeed. */
+        if (reconnectBannerShown) { reconnectBannerShown = false; banner("Reconnected.", "ok"); }
+        return body;
+      }
       lastErr = new Error(plainError(res.status, body));
       if (res.status !== 503 && res.status !== 429) throw lastErr;
     } catch (err) {
@@ -696,10 +702,16 @@ async function api(path, options){
       lastErr = new Error("Reconnecting to Trinity… (" + (err && err.message ? err.message : err) + ")");
     }
     if (i < attempts - 1) {
-      banner("Reconnecting… keeping your last view. Attempt " + (i + 2) + " of " + attempts + ".");
+      /* Stay silent on the first retry: most transient 503/429s recover
+         there, and a banner for a recovered blip reads as broken. */
+      if (i >= 1) {
+        reconnectBannerShown = true;
+        banner("Reconnecting… keeping your last view. Attempt " + (i + 2) + " of " + attempts + ".");
+      }
       await new Promise(function(r){ setTimeout(r, 1200 * (i + 1)); });
     }
   }
+  reconnectBannerShown = false;
   throw lastErr || new Error("Request failed.");
 }
 function rows(el, pairs){
