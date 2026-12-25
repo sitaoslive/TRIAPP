@@ -47,9 +47,9 @@ describe("Jarvis V5/V6: 503 fallback, remember-device, paper design", () => {
     expect(OWNER_REFRESH_TTL_SECONDS).toBe(30 * 24 * 3600);
   });
 
-  it("PWA V6 cinematic on V5 paper-first base, remember checkbox, reconnect retry", () => {
-    expect(JARVIS_PWA_VERSION).toBe("6.0.0");
-    expect(JARVIS_PWA_HTML).toContain("V6 cinematic");
+  it("PWA V7 cinematic on V5 paper-first base, remember checkbox, reconnect retry", () => {
+    expect(JARVIS_PWA_VERSION).toBe("7.0.0");
+    expect(JARVIS_PWA_HTML).toContain("V7 cinematic");
     expect(JARVIS_PWA_HTML).toContain("Remember this device for 30 days");
     expect(JARVIS_PWA_HTML).toContain("rememberDevice");
     expect(JARVIS_PWA_HTML).toContain("Reconnecting");
