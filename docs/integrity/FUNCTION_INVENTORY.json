@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T22:08:26.326Z",
-  "headSha": "8c73e2d",
+  "generatedAt": "2026-12-25T22:28:49.014Z",
+  "headSha": "60bd389",
   "totals": {
-    "exportedSymbols": 1183,
+    "exportedSymbols": 1186,
     "httpRoutes": 456,
     "duplicateRoutes": 0,
     "databaseTables": 128,
@@ -2191,6 +2191,13 @@
       "file": "apps/api/src/config/env.ts",
       "kind": "function",
       "symbol": "loadConfig",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/config/env.ts",
+      "kind": "function",
+      "symbol": "resolveBuildCommitSha",
       "classification": "verified"
     },
     {
@@ -6055,6 +6062,20 @@
       "file": "apps/api/src/modules/providers/http-adapters.ts",
       "kind": "class",
       "symbol": "ClaudeHttpAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/model-gateway.ts",
+      "kind": "function",
+      "symbol": "gatewayCostClassRank",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/model-gateway.ts",
+      "kind": "function",
+      "symbol": "gatewayPolicyRejection",
       "classification": "verified"
     },
     {

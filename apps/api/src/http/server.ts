@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { HealthLiveResponse, HealthReadyResponse } from "@triapp/contracts";
-import type { AppConfig } from "../config/env.js";
+import { resolveBuildCommitSha, type AppConfig } from "../config/env.js";
 import type { DatabaseClient } from "../db/types.js";
 import {
   NotFoundError,
@@ -72,6 +72,7 @@ export interface ApiServerDependencies {
   metricsToken?: string;
   /** D-008: owner alert webhook; defaults to ALERT_WEBHOOK_URL. */
   alertWebhookUrl?: string;
+  buildCommitSha?: string;
 }
 
 /**
@@ -209,6 +210,8 @@ export function rateLimitClientKey(
 
 export function createApiServer(deps: ApiServerDependencies): Server {
   const startedAtMs = Date.now();
+  const commitSha = deps.buildCommitSha && /^[0-9a-f]{7,40}$/.test(deps.buildCommitSha.trim().toLowerCase())
+    ? deps.buildCommitSha.trim().toLowerCase() : resolveBuildCommitSha();
   const extraRoutes = deps.routes ?? [];
   const rateLimitMax = deps.rateLimitMaxRequests ?? 120;
   const rateLimitWindowMs = deps.rateLimitWindowMs ?? 60_000;
@@ -439,6 +442,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           version: deps.config.APP_VERSION,
           uptimeSeconds: Math.round(((Date.now() - startedAtMs) / 1000) * 100) / 100,
           timestamp: new Date().toISOString(),
+          commitSha,
         };
         sendJson(res, 200, payload);
         return;
@@ -450,7 +454,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
         sendJson(res, 200, {
           status: "ok", service: "triapp-api", version: deps.config.APP_VERSION,
           uptimeSeconds: Math.round(((Date.now() - startedAtMs) / 1000) * 100) / 100,
-          timestamp: new Date().toISOString(),
+          timestamp: new Date().toISOString(), commitSha,
         });
         return;
       }
@@ -539,6 +543,7 @@ export function createApiServer(deps: ApiServerDependencies): Server {
           service: "triapp-api",
           version: deps.config.APP_VERSION,
           timestamp: new Date().toISOString(),
+          commitSha,
           checks: {
             database: { ...dbHealth, configured: Boolean(deps.config.DATABASE_URL) },
             owner: {
