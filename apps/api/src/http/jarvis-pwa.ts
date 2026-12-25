@@ -8,18 +8,21 @@
  * /v1/auth/*, /v1/workspaces, /v1/jarvis/*, /v1/commerce/pnl,
  * /v1/approvals and /health/ready. No new orchestrator, no secrets.
  *
- * Design V6 cinematic (Dani-approved 2026-12-24) on the V5 paper-first
- * base: funnel tokens obsidian black / ivory paper / orange #FF6A00 as
- * hook only (<=5% — eclipse core, route-thread node, dock dot, rules).
- * Eclipse/route-thread hero with motion + depth, live visual cards
- * (GHL read model, bridge/push state), reveal-on-scroll, floating dock,
- * safe-area insets (Samsung nav bar), side rail on desktop.
+ * Design V7 cinematic (Dani-requested 2026-12-25) beyond V6, on the
+ * V5 paper-first base: funnel tokens obsidian black / ivory paper /
+ * orange #FF6A00 as hook only (<=5% — eclipse core, route-thread
+ * node, dock dot, rules). Ambient eclipse hero with corona, film
+ * grain, pointer tilt and sequenced route nodes; layered-depth
+ * cards with staggered reveal; glass floating dock; editorial
+ * typography; Samsung safe-area insets on every edge; side rail on
+ * desktop. Motion is transform/opacity only, pauses when the tab
+ * is hidden, and fully disables under prefers-reduced-motion.
  * Service worker caches the shell only — never API/auth responses;
  * offline shows the shell with live data honestly unavailable.
- * Samsung verdict on V6 is Dani's to give; nothing here claims wow.
+ * Samsung verdict on V7 is Dani's to give; nothing here claims wow.
  */
 
-export const JARVIS_PWA_VERSION = "6.0.0";
+export const JARVIS_PWA_VERSION = "7.0.0";
 
 export const JARVIS_MANIFEST = {
   name: "Trinity — Jarvis",
@@ -31,8 +34,8 @@ export const JARVIS_MANIFEST = {
   scope: "/jarvis/",
   display: "standalone",
   orientation: "portrait-primary",
-  background_color: "#F5EFE3",
-  theme_color: "#F5EFE3",
+  background_color: "#0A0A0A",
+  theme_color: "#0A0A0A",
   lang: "en",
   categories: ["productivity", "business"],
   icons: [
@@ -311,7 +314,7 @@ export const JARVIS_PWA_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F5EFE3">
+<meta name="theme-color" content="#0A0A0A">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -457,6 +460,81 @@ input:focus,textarea:focus{outline-color:var(--ink)}
 .shimmer{border-radius:10px;min-height:18px;background:linear-gradient(100deg,#EFE6D2 40%,#FFFDF7 50%,#EFE6D2 60%);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
 @keyframes shimmer{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}}
+
+/* ===== V7 cinematic wow: ambient hero, depth, glass dock =====
+   Transform/opacity motion only (compositor-friendly on Samsung);
+   orange stays a <=5% hook; safe-area on every edge. */
+:root{--ease:cubic-bezier(.22,.9,.24,1);--shadow-card:0 1px 0 #fff inset,0 2px 4px rgba(60,45,20,.06),0 18px 38px rgba(60,45,20,.12),6px 6px 0 rgba(201,162,39,.14)}
+html{scroll-behavior:smooth}
+body{overscroll-behavior-y:none;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--ink);color:var(--paper)}
+.wrap{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+@media(min-width:900px){.wrap{padding-left:128px;padding-right:max(32px,env(safe-area-inset-right))}}
+header.top{position:relative}
+.brand{font-size:32px;letter-spacing:-.01em}
+.pill{backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(60,45,20,.10)}
+h1{font-size:clamp(42px,10.5vw,72px)}
+h2{letter-spacing:-.01em}
+.big{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.row b{font-variant-numeric:tabular-nums}
+
+/* Hero: layered ambient scene, tilt via --rx/--ry set in JS */
+.hero{border-radius:34px;padding:38px 26px 30px;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s var(--ease);
+  background:radial-gradient(680px 380px at 88% -24%,#33291B 0,#171310 48%,#0A0A0A 100%);
+  box-shadow:0 42px 80px rgba(20,18,16,.42),0 6px 0 rgba(20,18,16,.9),inset 0 1px 0 rgba(245,239,227,.16),inset 0 -40px 70px rgba(0,0,0,.55)}
+.hero::before{inset:12px;border-radius:26px;border-color:rgba(245,239,227,.16)}
+.hero .ambient{position:absolute;border-radius:50%;pointer-events:none;filter:blur(2px)}
+.hero .ambient.a1{width:340px;height:340px;right:-90px;top:-130px;background:radial-gradient(circle,rgba(245,239,227,.20) 0,rgba(245,239,227,.05) 42%,transparent 68%);animation:ambientDrift 11s ease-in-out infinite alternate}
+.hero .ambient.a2{width:220px;height:220px;left:-80px;bottom:-110px;background:radial-gradient(circle,rgba(201,162,39,.20) 0,transparent 66%);animation:ambientDrift 14s ease-in-out infinite alternate-reverse}
+@keyframes ambientDrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-16px,12px,0) scale(1.06)}}
+.hero h1{font-size:clamp(44px,11vw,76px);text-shadow:0 2px 30px rgba(0,0,0,.45)}
+.hero .kicker{display:flex;align-items:center;gap:12px}
+.hero .kicker::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(245,239,227,.4),transparent)}
+.hero-eclipse{width:340px;height:340px;right:-84px;top:-84px;filter:drop-shadow(0 0 26px rgba(245,239,227,.18))}
+.hero-eclipse .corona{transform-origin:256px 256px;animation:eclipseSpin 70s linear infinite reverse}
+.hero-eclipse .node{fill:#F5EFE3;opacity:.25;animation:nodePulse 2.8s ease-in-out infinite}
+.hero-eclipse .node.n2{animation-delay:.45s}.hero-eclipse .node.n3{animation-delay:.9s;fill:var(--orange)}
+.hero-eclipse .node.n4{animation-delay:1.35s}.hero-eclipse .node.n5{animation-delay:1.8s}
+@keyframes nodePulse{0%,100%{opacity:.22}50%{opacity:1}}
+.livechip{box-shadow:inset 0 1px 0 rgba(245,239,227,.18),0 8px 20px rgba(0,0,0,.28)}
+body.paused .hero .ambient,body.paused .hero-eclipse .ring,body.paused .hero-eclipse .corona,body.paused .hero-eclipse .core,body.paused .hero-eclipse .node,body.paused .shimmer{animation-play-state:paused}
+
+/* Cards: layered depth, staggered reveal, press feedback */
+.card{box-shadow:var(--shadow-card);content-visibility:auto;contain-intrinsic-size:auto 180px}
+.card.reveal{transition-delay:calc(var(--i,0)*55ms)}
+@media(hover:hover){.card:hover{transform:translateY(-4px)}}
+.card:active{transform:translateY(-1px) scale(.998)}
+.btn{transition:transform .18s var(--ease),box-shadow .25s ease}
+.btn:active{transform:scale(.97)}
+.chip{transition:transform .18s var(--ease),border-color .2s ease}
+.chip:active{transform:scale(.96)}
+.msg{box-shadow:0 10px 24px rgba(60,45,20,.10);animation:msgIn .35s var(--ease)}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+input,textarea{transition:border-color .2s ease,box-shadow .25s ease}
+input:focus,textarea:focus{box-shadow:0 0 0 4px rgba(20,18,16,.08)}
+#loginCard,#installCard{position:relative;overflow:hidden}
+#loginCard::after,#installCard::after{content:"";position:absolute;right:-70px;top:-70px;width:200px;height:200px;border-radius:50%;border:1px dashed rgba(20,18,16,.22);pointer-events:none}
+
+/* Dock: glass, safe-area, animated active state */
+nav.tabs{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));background:rgba(16,14,12,.88);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border-color:rgba(245,239,227,.14);box-shadow:0 28px 56px rgba(20,18,16,.38),inset 0 1px 0 rgba(245,239,227,.14)}
+nav.tabs button{transition:color .25s ease,background .3s var(--ease),transform .18s var(--ease)}
+nav.tabs button:active{transform:scale(.94)}
+nav.tabs button .ic{transition:transform .3s var(--ease)}
+nav.tabs button[aria-selected="true"] .ic{transform:translateY(-2px) scale(1.12)}
+@media(min-width:900px){nav.tabs{left:max(14px,env(safe-area-inset-left));right:auto}}
+.view.on{animation:cinematicIn .5s var(--ease)}
+#offlineBar{backdrop-filter:blur(8px);box-shadow:0 14px 32px rgba(122,46,14,.18)}
+footer{padding-bottom:env(safe-area-inset-bottom)}
+@media(prefers-reduced-transparency:reduce){nav.tabs,.pill,.livechip{backdrop-filter:none;-webkit-backdrop-filter:none}nav.tabs{background:#141210}}
+@media(prefers-contrast:more){.muted{color:#4A4234}.hero .muted,.hero .kicker{color:#F5EFE3}nav.tabs button{color:#E8DFC9}}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .hero{transform:none}
+  .hero .ambient,.hero-eclipse .ring,.hero-eclipse .corona,.hero-eclipse .core,.hero-eclipse .node,.hero-eclipse .thread,.livechip .dot.hook,.shimmer,.msg{animation:none!important}
+  .hero-eclipse .node{opacity:.85}
+  .card.reveal{transition-delay:0ms}
+  nav.tabs button[aria-selected="true"] .ic{transform:none}
+}
 </style>
 </head>
 <body>
@@ -493,8 +571,10 @@ input:focus,textarea:focus{outline-color:var(--ink)}
 
   <main id="app" class="hidden">
     <section class="view" id="view-today">
-      <div class="hero">
-        <svg class="hero-eclipse" viewBox="0 0 512 512" aria-hidden="true"><g class="ring"><circle cx="256" cy="256" r="174" fill="none" stroke="#F5EFE3" stroke-width="10" stroke-dasharray="3 14"/></g><circle cx="256" cy="256" r="150" fill="none" stroke="#F5EFE3" stroke-width="2" opacity=".45"/><polyline class="thread" points="82,369 195,297 256,256 338,215 430,154" fill="none" stroke="#F5EFE3" stroke-width="5"/><circle class="core" cx="256" cy="256" r="34" fill="#FF6A00"/></svg>
+      <div class="hero" id="heroScene">
+        <div class="ambient a1" aria-hidden="true"></div>
+        <div class="ambient a2" aria-hidden="true"></div>
+        <svg class="hero-eclipse" viewBox="0 0 512 512" aria-hidden="true"><g class="corona"><circle cx="256" cy="256" r="196" fill="none" stroke="#F5EFE3" stroke-width="2" stroke-dasharray="1 18" opacity=".5"/></g><g class="ring"><circle cx="256" cy="256" r="174" fill="none" stroke="#F5EFE3" stroke-width="10" stroke-dasharray="3 14"/></g><circle cx="256" cy="256" r="150" fill="none" stroke="#F5EFE3" stroke-width="2" opacity=".45"/><polyline class="thread" points="82,369 195,297 256,256 338,215 430,154" fill="none" stroke="#F5EFE3" stroke-width="5"/><circle class="node n1" cx="82" cy="369" r="9"/><circle class="node n2" cx="195" cy="297" r="9"/><circle class="node n3" cx="256" cy="256" r="11"/><circle class="node n4" cx="338" cy="215" r="9"/><circle class="node n5" cx="430" cy="154" r="9"/><circle class="core" cx="256" cy="256" r="34" fill="#FF6A00"/></svg>
         <p class="kicker">Trinity · Jarvis</p>
         <h1 id="greeting">Today</h1>
         <p class="muted" id="nextStep">Loading…</p>
@@ -571,7 +651,7 @@ input:focus,textarea:focus{outline-color:var(--ink)}
     </section>
   </main>
 
-  <footer>Trinity Jarvis PWA v${JARVIS_PWA_VERSION} cinematic · staging · production NO-GO until you say GO · verified revenue counts settled payments only · Samsung verdict on V6 is yours.</footer>
+  <footer>Trinity Jarvis PWA v${JARVIS_PWA_VERSION} cinematic · staging · production NO-GO until you say GO · verified revenue counts settled payments only · Samsung verdict on V7 is yours.</footer>
 </div>
 
 <nav class="tabs" role="tablist" aria-label="Trinity">
@@ -638,11 +718,38 @@ var revealObserver = ("IntersectionObserver" in window) ? new IntersectionObserv
   entries.forEach(function(en){ if (en.isIntersecting) { en.target.classList.add("in"); revealObserver.unobserve(en.target); } });
 }, { threshold: 0.08 }) : null;
 function armReveal(){
-  document.querySelectorAll(".card:not(.in)").forEach(function(card){
+  document.querySelectorAll(".card:not(.in)").forEach(function(card, i){
+    card.style.setProperty("--i", String(Math.min(i, 6)));
     if (revealObserver) { card.classList.add("reveal"); revealObserver.observe(card); }
     else card.classList.add("in");
   });
 }
+/* V7 cinematic: hero pointer tilt (fine pointers only, rAF-throttled,
+   transform-only) + pause ambient motion while the tab is hidden. */
+(function(){
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  document.addEventListener("visibilitychange", function(){
+    document.body.classList.toggle("paused", document.hidden);
+  });
+  var hero = $("heroScene");
+  if (!hero || reduce.matches || !window.matchMedia("(hover:hover) and (pointer:fine)").matches) return;
+  var raf = 0;
+  hero.addEventListener("pointermove", function(e){
+    if (raf) return;
+    raf = requestAnimationFrame(function(){
+      raf = 0;
+      var r = hero.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - .5;
+      var y = (e.clientY - r.top) / r.height - .5;
+      hero.style.setProperty("--ry", (x * 3).toFixed(2) + "deg");
+      hero.style.setProperty("--rx", (-y * 3).toFixed(2) + "deg");
+    });
+  });
+  hero.addEventListener("pointerleave", function(){
+    hero.style.setProperty("--rx", "0deg");
+    hero.style.setProperty("--ry", "0deg");
+  });
+})();
 
 
 /* Tabs */
