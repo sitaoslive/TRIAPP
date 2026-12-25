@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T20:11:57.887Z",
-  "headSha": "cc32376",
-  "nodeCount": 292,
-  "edgeCount": 925,
+  "generatedAt": "2026-12-25T20:30:24.573Z",
+  "headSha": "75a8141",
+  "nodeCount": 298,
+  "edgeCount": 933,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -151,6 +151,12 @@
     "apps/api/src/modules/jarvis/ghl-read-model.ts",
     "apps/api/src/modules/jarvis/wiring-registry.ts",
     "apps/api/src/modules/knowledge/document-ingestion.ts",
+    "apps/api/src/modules/learning-intelligence/department-mission.ts",
+    "apps/api/src/modules/learning-intelligence/evidence-levels.ts",
+    "apps/api/src/modules/learning-intelligence/improvement-engine.ts",
+    "apps/api/src/modules/learning-intelligence/index.ts",
+    "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+    "apps/api/src/modules/learning-intelligence/skill-factory.ts",
     "apps/api/src/modules/learning/learning-engine.ts",
     "apps/api/src/modules/mcp/mcp-registry.ts",
     "apps/api/src/modules/memory/memory-service.ts",
@@ -2918,6 +2924,46 @@
     {
       "from": "apps/api/src/modules/learning/learning-engine.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/index.ts",
+      "to": "apps/api/src/modules/learning-intelligence/evidence-levels.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/index.ts",
+      "to": "apps/api/src/modules/learning-intelligence/improvement-engine.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/index.ts",
+      "to": "apps/api/src/modules/learning-intelligence/skill-factory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/index.ts",
+      "to": "apps/api/src/modules/learning-intelligence/department-mission.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/index.ts",
+      "to": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "to": "apps/api/src/modules/company-brain/index.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "to": "apps/api/src/modules/learning-intelligence/evidence-levels.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "to": "apps/api/src/modules/learning-intelligence/skill-factory.ts",
       "relation": "imports"
     },
     {
