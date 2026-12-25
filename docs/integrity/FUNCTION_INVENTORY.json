@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-25T22:28:49.014Z",
-  "headSha": "60bd389",
+  "generatedAt": "2026-12-25T23:27:33.322Z",
+  "headSha": "5c1df37",
   "totals": {
-    "exportedSymbols": 1186,
-    "httpRoutes": 456,
+    "exportedSymbols": 1200,
+    "httpRoutes": 458,
     "duplicateRoutes": 0,
     "databaseTables": 128,
     "registeredUiActions": 128
@@ -448,6 +448,14 @@
     {
       "method": "POST",
       "path": "/v1/enterprise/priorities-6-15/evaluate"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/creative-production"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/enterprise/creative-production/evaluate"
     },
     {
       "method": "GET",
@@ -2986,6 +2994,20 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaReadBusinessRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaResolveBusiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/capabilities/brain-registry.ts",
       "kind": "function",
       "symbol": "buildBrainRegistry",
@@ -3241,6 +3263,90 @@
       "file": "apps/api/src/modules/cinema/creative-studio.ts",
       "kind": "class",
       "symbol": "CreativeStudioPipeline",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "validateTrinityAdAsset",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "validateStoryPlan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "continuityFingerprint",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "validateContinuity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "validateCountsAndClaims",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "buildTypographySpec",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "compileTrinityAdImagePrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "compileSceneVideoPrompt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "validateReelPlan",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "routeAndEstimate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "assertGenerationGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/image-video-production.ts",
+      "kind": "function",
+      "symbol": "evaluateFlagshipQa",
       "classification": "verified"
     },
     {

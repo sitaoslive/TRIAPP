@@ -42,7 +42,7 @@ export const PRIORITIES_6_15: PriorityRecord[] = [
     nextAction: "owner recheck on device, then tunnel decision" },
   { id: 10, name: "Creative Studio", severity: "high", status: "partial",
     evidence: "cinema pipeline + creative QA in main; MAP heroes v3 scored 0/3 >=92",
-    blocker: "no hero >=92 validation / >=95 flagship; publisher dispatch gated below",
+    blocker: "no hero >=92 validation / >96 flagship; publisher dispatch gated below",
     ownerGate: "exact batch approval",
     nextAction: "redo heroes until independent >=92" },
   { id: 11, name: "Social media automation", severity: "high", status: "partial",
@@ -149,7 +149,7 @@ export function apexHermesDispatchGate(input: {
   return reasons.length ? deny(reasons, "paid inference / provider authorization") : allow();
 }
 
-/** Creative/social publish gate: >=92 / flagship >=95, exact batch, MAP-only. */
+/** Creative/social publish gate: >=92 / flagship >96, exact batch, MAP-only. */
 export function creativeSocialGate(input: {
   businessId: string; qaScore: number; flagship: boolean; criticalDefects: number;
   producerId: string; scorerId: string; exactBatchApproved: boolean;
@@ -157,7 +157,7 @@ export function creativeSocialGate(input: {
 }): GateVerdict {
   const reasons: string[] = [];
   if (isIsolatedBusiness(input.businessId)) reasons.push("isolated business cannot publish via Trinity social");
-  const floor = input.flagship ? 95 : 92;
+  const floor = input.flagship ? 97 : 92; // Dani flagship law: strictly above 96
   if (input.qaScore < floor) reasons.push(`QA ${input.qaScore} below ${floor} floor`);
   if (input.criticalDefects > 0) reasons.push("critical defects block publish");
   if (!input.scorerId || input.scorerId === input.producerId)

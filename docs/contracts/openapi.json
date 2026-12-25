@@ -3,7 +3,7 @@
   "info": {
     "title": "TRIAPP API (generated route contract)",
     "version": "0.1.0",
-    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 456 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
+    "description": "Generated from apps/api/src/http/routes.ts (createCoreRoutes registration). 458 routes. Regenerate with: node scripts/generate-route-manifest.mjs"
   },
   "paths": {
     "/v1/acquisition/apify/actors": {
@@ -4144,6 +4144,72 @@
       "post": {
         "operationId": "post_v1_devices_push_token",
         "summary": "POST /v1/devices/push-token",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "authenticated_mutation",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/creative-production": {
+      "get": {
+        "operationId": "get_v1_enterprise_creative_production",
+        "summary": "GET /v1/enterprise/creative-production",
+        "x-triapp-auth": "authenticated",
+        "x-triapp-required-role": null,
+        "x-triapp-workspace-source": "none_detected",
+        "x-triapp-idempotency-key-referenced": false,
+        "x-triapp-side-effect-policy": "read_only",
+        "responses": {
+          "2XX": {
+            "description": "Handler-defined success body (per-route response schema is not fabricated in this generated contract).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "PublicErrorEnvelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enterprise/creative-production/evaluate": {
+      "post": {
+        "operationId": "post_v1_enterprise_creative_production_evaluate",
+        "summary": "POST /v1/enterprise/creative-production/evaluate",
         "x-triapp-auth": "authenticated",
         "x-triapp-required-role": null,
         "x-triapp-workspace-source": "none_detected",

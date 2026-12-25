@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T22:28:49.014Z",
-  "headSha": "60bd389",
-  "nodeCount": 299,
-  "edgeCount": 934,
+  "generatedAt": "2026-12-25T23:27:33.322Z",
+  "headSha": "5c1df37",
+  "nodeCount": 300,
+  "edgeCount": 938,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -59,6 +59,7 @@
     "apps/api/src/modules/cinema/creative-sandbox.ts",
     "apps/api/src/modules/cinema/creative-store.ts",
     "apps/api/src/modules/cinema/creative-studio.ts",
+    "apps/api/src/modules/cinema/image-video-production.ts",
     "apps/api/src/modules/cinema/providers.ts",
     "apps/api/src/modules/commerce-readiness/genuine-customer-reconciliation.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
@@ -840,6 +841,11 @@
     {
       "from": "apps/api/src/http/routes.ts",
       "to": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/http/routes.ts",
+      "to": "apps/api/src/modules/cinema/image-video-production.ts",
       "relation": "imports"
     },
     {
@@ -1933,6 +1939,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/cinema/image-video-production.ts",
+      "to": "apps/api/src/modules/cinema/creative-qa.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/cinema/providers.ts",
       "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
@@ -2340,6 +2351,11 @@
     {
       "from": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "to": "apps/api/src/modules/business-dna/business-dna.ts",
       "relation": "imports"
     },
     {
@@ -4250,6 +4266,11 @@
     {
       "from": "apps/api/src/modules/revenue-engine/pilot-catalogue.ts",
       "to": "apps/api/src/modules/revenue-engine/types.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/revenue-engine/portfolio-autonomy.ts",
+      "to": "apps/api/src/modules/business-dna/business-dna.ts",
       "relation": "imports"
     },
     {

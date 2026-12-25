@@ -8,7 +8,7 @@
 import { validateBrandUsage, TRINITY_BRAND_PROFILE, type BrandProfile } from "./brand-tokens.js";
 
 export const QUALITY_VALIDATION_MIN = 92;
-export const QUALITY_FLAGSHIP_MIN = 95;
+export const QUALITY_FLAGSHIP_MIN = 97; // Dani flagship law: strictly above 96
 export const ORANGE_MAX_SHARE = 0.05;
 
 export interface BrandDna extends BrandProfile {
@@ -85,7 +85,7 @@ export function compileVideoPrompt(b: CampaignBrief, s: ShotSpec, provider: "ltx
     `Camera: ${s.camera}, lens ${s.lens}. Lighting: ${s.lighting}. Start frame: ${s.startFrame}. End frame: ${s.endFrame}. Transition: ${s.transition}.`,
     "Intentional movement, physically believable motion, controlled pacing, cinematic depth, 9:16 1080×1920 safe typography.",
     "Avoid morphing, flicker, identity change, unstable background, arbitrary camera motion, generated text.",
-    "GATE: video paused until stills ≥95 flagship wow and owner lifts stop; estimate + exact batch tap before generation.",
+    "GATE: video paused until stills >96 flagship wow and owner lifts stop; estimate + exact batch tap before generation.",
   ].join("\n");
 }
 
@@ -114,7 +114,7 @@ export function assertTransition(from: ProductionState, to: ProductionState, ctx
 }): void {
   if (ctx.emergencyPaused && !["BLOCKED", "CANCELLED", "ARCHIVED"].includes(to)) throw new Error("emergency pause active");
   if (to === "APPROVED" && (ctx.qualityScore ?? 0) < (ctx.flagship ? QUALITY_FLAGSHIP_MIN : QUALITY_VALIDATION_MIN))
-    throw new Error("quality below 92 validation / 95 flagship gate");
+    throw new Error("quality below 92 validation / >96 flagship gate");
   if (["SCHEDULED", "PUBLISHING"].includes(to) && !ctx.ownerApprovedExactBatch)
     throw new Error("exact-batch owner approval required before schedule/publish (review mode)");
   const idx = (s: ProductionState) => PRODUCTION_STATES.indexOf(s);
