@@ -113,7 +113,7 @@ class FinancialReservationVerifier:
             )
 
         now_iso = (now or datetime.now(timezone.utc)).isoformat()
-        executor.execute(
+        changed = executor.execute(
             """
             UPDATE budget_reservations
             SET status = 'committed', settled_cents = $1, updated_at = $2
@@ -121,6 +121,8 @@ class FinancialReservationVerifier:
             """,
             (settled_cents, now_iso, reservation_id, workspace_id),
         )
+        if changed != 1:
+            raise ReservationError(code="RESERVATION_NOT_HELD", message="Reservation changed before settlement")
 
     def release_reservation(
         self,

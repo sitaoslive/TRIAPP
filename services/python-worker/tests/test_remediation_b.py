@@ -87,6 +87,55 @@ class HandlerTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_expired_same_worker_claim_cannot_settle_or_renew(self) -> None:
+        db = seeded()
+        try:
+            now = datetime.now(timezone.utc)
+            db.execute("""INSERT INTO nexus_jobs (id, workspace_id, job_type, idempotency_key, status,
+                       estimated_cost_cents, payload_json, created_at, updated_at)
+                       VALUES ('j-fence','ws-1','read','k-fence','pending',0,'{}',$1,$1)""", (now.isoformat(),))
+            runtime = NexusWorkerRuntime(db, "same-worker", lease_seconds=1)
+            first = runtime.lease_next_job("ws-1", now=now)
+            later = now + timedelta(seconds=2)
+            with self.assertRaises(PermissionError):
+                runtime.extend_lease(workspace_id="ws-1", job_id=first.id, lease_owner=first.leased_by, now=later)
+            second = runtime.lease_next_job("ws-1", now=later)
+            self.assertNotEqual(first.leased_by, second.leased_by)
+            with self.assertRaises(PermissionError):
+                runtime.complete_job(workspace_id="ws-1", job_id=first.id, lease_owner=first.leased_by, result={}, now=later)
+            with self.assertRaises(PermissionError):
+                runtime.fail_job(workspace_id="ws-1", job_id=first.id, lease_owner=first.leased_by, error_message="stale", now=later)
+            runtime.complete_job(workspace_id="ws-1", job_id=second.id, lease_owner=second.leased_by, result={}, now=later)
+            self.assertEqual(db.fetchone("SELECT status FROM nexus_jobs WHERE id='j-fence'")["status"], "completed")
+        finally:
+            db.close()
+
+    def test_paid_timeout_and_expired_claim_keep_reservation(self) -> None:
+        for expired in (False, True):
+            with self.subTest(expired=expired):
+                db = seeded()
+                try:
+                    now = datetime.now(timezone.utc)
+                    db.execute("""INSERT INTO budget_reservations (id,workspace_id,idempotency_key,provider,reserved_cents,status,created_at,updated_at)
+                               VALUES ('res','ws-1','k-res','openai',20,'held',$1,$1)""", (now.isoformat(),))
+                    db.execute("""INSERT INTO nexus_jobs (id,workspace_id,job_type,idempotency_key,status,estimated_cost_cents,reservation_id,payload_json,created_at,updated_at)
+                               VALUES ('paid','ws-1','paid','k-paid','pending',20,'res','{}',$1,$1)""", (now.isoformat(),))
+                    runtime = NexusWorkerRuntime(db, "same-worker", lease_seconds=1)
+                    calls = []
+                    def boom(_job):
+                        calls.append(1)
+                        raise RuntimeError("timeout")
+                    if expired:
+                        runtime.lease_next_job("ws-1", now=now)
+                        now += timedelta(seconds=2)
+                    result = runtime.process_next_job("ws-1", {"paid": boom}, now=now)
+                    self.assertEqual(result["reason"], "RECONCILIATION_REQUIRED")
+                    self.assertEqual(result["outcome"], "blocked")
+                    self.assertEqual(len(calls), 0 if expired else 1)
+                    self.assertEqual(db.fetchone("SELECT status FROM budget_reservations WHERE id='res'")["status"], "held")
+                finally:
+                    db.close()
+
     def test_outbox_claim_is_exclusive(self) -> None:
         db = seeded()
         try:

@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Literal
+from uuid import uuid4
 
 from .db import WorkerDatabase
 from .emergency import EmergencyControlsGuard
@@ -85,17 +86,17 @@ class NexusWorkerRuntime:
             "last_seen_at": now_iso,
         }
 
-    def extend_lease(self, *, workspace_id: str, job_id: str, now: datetime | None = None) -> str:
+    def extend_lease(self, *, workspace_id: str, job_id: str, lease_owner: str, now: datetime | None = None) -> str:
         timestamp = now or datetime.now(timezone.utc)
         expires = (timestamp + timedelta(seconds=self._lease_seconds)).isoformat()
-        self._db.execute(
+        changed = self._db.execute(
             """UPDATE nexus_jobs SET lease_expires_at = $1, updated_at = $2
-               WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5""",
-            (expires, timestamp.isoformat(), job_id, workspace_id, self._worker_id),
+               WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5
+                 AND lease_expires_at > $2""",
+            (expires, timestamp.isoformat(), job_id, workspace_id, lease_owner),
         )
-        row = self._db.fetchone("SELECT lease_expires_at FROM nexus_jobs WHERE id = $1 AND workspace_id = $2", (job_id, workspace_id))
-        if row is None or str(row["lease_expires_at"]) != expires:
-            raise PermissionError("Job is not actively leased by this worker.")
+        if changed != 1:
+            raise PermissionError("Job is not actively leased by this claim.")
         self.record_heartbeat(status="healthy", workspace_id=workspace_id, now=timestamp)
         return expires
 
@@ -138,10 +139,11 @@ class NexusWorkerRuntime:
             tx.execute(
                 """
                 UPDATE nexus_jobs
-                SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3
+                SET status = 'leased', leased_by = $1, lease_expires_at = $2, updated_at = $3,
+                    last_error = CASE WHEN status = 'leased' AND last_error IS NULL THEN 'attempt:1/5:lease expired; reconcile effects' ELSE last_error END
                 WHERE id = $4 AND workspace_id = $5
                 """,
-                (self._worker_id, lease_expires_iso, now_iso, job_id, workspace_id),
+                (f"{self._worker_id}:{uuid4()}", lease_expires_iso, now_iso, job_id, workspace_id),
             )
             row = tx.fetchone(
                 """
@@ -162,6 +164,7 @@ class NexusWorkerRuntime:
         *,
         workspace_id: str,
         job_id: str,
+        lease_owner: str,
         result: dict[str, Any],
         actual_cost_cents: int | None = None,
         now: datetime | None = None,
@@ -171,25 +174,20 @@ class NexusWorkerRuntime:
 
         with self._db.transaction() as tx:
             row = tx.fetchone(
-                """
-                SELECT status, leased_by, estimated_cost_cents, reservation_id
-                FROM nexus_jobs
-                WHERE id = $1 AND workspace_id = $2
-                """,
-                (job_id, workspace_id),
+                """SELECT status, leased_by, estimated_cost_cents, reservation_id
+                FROM nexus_jobs WHERE id = $1 AND workspace_id = $2
+                  AND status = 'leased' AND leased_by = $3 AND lease_expires_at > $4"""
+                + (" FOR UPDATE" if self._db.dialect == "postgres" else ""),
+                (job_id, workspace_id, lease_owner, now_iso),
             )
             if row is None:
-                raise KeyError(f"NEXUS job not found: {job_id}")
-            if str(row["status"]) != "leased" or str(row["leased_by"]) != self._worker_id:
-                raise PermissionError("Job is not actively leased by this worker.")
+                raise PermissionError("Job is not actively leased by this claim.")
 
             reservation_id = row["reservation_id"]
             if reservation_id is not None:
-                settled = (
-                    actual_cost_cents
-                    if actual_cost_cents is not None
-                    else int(row["estimated_cost_cents"])
-                )
+                if actual_cost_cents is None or not isinstance(actual_cost_cents, int) or isinstance(actual_cost_cents, bool) or not 0 <= actual_cost_cents <= int(row["estimated_cost_cents"]):
+                    raise ValueError("Paid settlement requires actual bounded integer cost")
+                settled = actual_cost_cents
                 self._finance.commit_reservation(
                     workspace_id,
                     str(reservation_id),
@@ -198,14 +196,13 @@ class NexusWorkerRuntime:
                     now=timestamp,
                 )
 
-            tx.execute(
-                """
-                UPDATE nexus_jobs
-                SET status = 'completed', result_json = $1, lease_expires_at = NULL, updated_at = $2
-                WHERE id = $3 AND workspace_id = $4
-                """,
-                (json.dumps(result, sort_keys=True), now_iso, job_id, workspace_id),
+            changed = tx.execute(
+                """UPDATE nexus_jobs SET status = 'completed', result_json = $1, lease_expires_at = NULL, updated_at = $2
+                WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5 AND lease_expires_at > $2""",
+                (json.dumps(result, sort_keys=True), now_iso, job_id, workspace_id, lease_owner),
             )
+            if changed != 1:
+                raise PermissionError("Job claim lost before settlement.")
             self._outbox.enqueue(
                 event_id=f"nexus.job.completed:{job_id}",
                 workspace_id=workspace_id,
@@ -220,6 +217,7 @@ class NexusWorkerRuntime:
         *,
         workspace_id: str,
         job_id: str,
+        lease_owner: str,
         error_message: str,
         release_budget: bool = True,
         retryable: bool = False,
@@ -236,31 +234,34 @@ class NexusWorkerRuntime:
         with self._db.transaction() as tx:
             row = tx.fetchone(
                 """SELECT status, leased_by, reservation_id FROM nexus_jobs
-                   WHERE id = $1 AND workspace_id = $2""",
-                (job_id, workspace_id),
+                   WHERE id = $1 AND workspace_id = $2 AND status = 'leased' AND leased_by = $3 AND lease_expires_at > $4"""
+                + (" FOR UPDATE" if self._db.dialect == "postgres" else ""),
+                (job_id, workspace_id, lease_owner, now_iso),
             )
             if row is None:
-                raise KeyError(f"NEXUS job not found: {job_id}")
-            if str(row["status"]) != "leased" or str(row["leased_by"]) != self._worker_id:
-                raise PermissionError("Job is not actively leased by this worker.")
+                raise PermissionError("Job is not actively leased by this claim.")
             reservation_id = row["reservation_id"]
             if reservation_id is not None and release_budget and not will_retry:
                 self._finance.release_reservation(workspace_id, str(reservation_id), tx=tx, now=timestamp)
             if will_retry:
-                tx.execute(
+                changed = tx.execute(
                     """UPDATE nexus_jobs SET status = 'pending', leased_by = NULL,
                        lease_expires_at = $1, last_error = $2, updated_at = $3
-                       WHERE id = $4 AND workspace_id = $5""",
-                    (next_attempt.isoformat(), stored_error, now_iso, job_id, workspace_id),
+                       WHERE id = $4 AND workspace_id = $5 AND status = 'leased' AND leased_by = $6 AND lease_expires_at > $3""",
+                    (next_attempt.isoformat(), stored_error, now_iso, job_id, workspace_id, lease_owner),
                 )
+                if changed != 1:
+                    raise PermissionError("Job claim lost before retry.")
             else:
                 terminal_error = stored_error if not retryable else ("dead_letter:" + stored_error)[:1000]
-                tx.execute(
+                changed = tx.execute(
                     """UPDATE nexus_jobs SET status = 'failed', last_error = $1,
                        lease_expires_at = NULL, updated_at = $2
-                       WHERE id = $3 AND workspace_id = $4""",
-                    (terminal_error, now_iso, job_id, workspace_id),
+                       WHERE id = $3 AND workspace_id = $4 AND status = 'leased' AND leased_by = $5 AND lease_expires_at > $2""",
+                    (terminal_error, now_iso, job_id, workspace_id, lease_owner),
                 )
+                if changed != 1:
+                    raise PermissionError("Job claim lost before failure settlement.")
                 self._outbox.enqueue(
                     event_id=f"nexus.job.dead_letter:{job_id}",
                     workspace_id=workspace_id,
@@ -286,67 +287,53 @@ class NexusWorkerRuntime:
         if job is None:
             return {"outcome": "idle", "job_id": None}
 
-        if job.estimated_cost_cents > 0:
-            self._emergency.assert_not_halted([("global_paid_execution", "global")])
-            if not job.reservation_id:
-                self.fail_job(
-                    workspace_id=workspace_id,
-                    job_id=job.id,
-                    error_message="Paid job missing verified budget reservation_id",
-                    release_budget=False,
-                    now=timestamp,
-                )
-                return {"outcome": "blocked", "job_id": job.id, "job_type": job.job_type, "reason": "PREPAID_ONLY_VIOLATION", "attempt": job.attempt}
-            self._finance.verify_held_reservation(
-                workspace_id,
-                job.reservation_id,
-                job.estimated_cost_cents,
-            )
+        if not job.leased_by:
+            raise PermissionError("NEXUS did not return a claim token.")
+        lease_owner = job.leased_by
+        def settlement_now() -> datetime:
+            return now or datetime.now(timezone.utc)
 
-        handler = handlers.get(job.job_type)
-        if handler is None:
-            self.fail_job(
-                workspace_id=workspace_id,
-                job_id=job.id,
-                error_message=f"No registered handler for job_type '{job.job_type}'",
-                release_budget=True,
-                now=timestamp,
-            )
-            return {"outcome": "blocked", "job_id": job.id, "job_type": job.job_type, "reason": "UNSUPPORTED_JOB_TYPE", "attempt": job.attempt}
-
+        external = (job.payload.get("externalMutation") is True or job.payload.get("externalSideEffect") is True
+                    or job.payload.get("sideEffectPolicy") == "external_mutation")
+        paid = job.estimated_cost_cents > 0
+        reconciliation = job.payload.get("reconciliation")
+        state = reconciliation.get("state") if isinstance(reconciliation, dict) else None
+        dispatch_started = False
         try:
-            self.extend_lease(workspace_id=workspace_id, job_id=job.id, now=timestamp)
+            if job.attempt > 1 and (paid or (external and state != "verified_not_applied")):
+                raise BlockedJobError("RECONCILIATION_REQUIRED", "Provider readback must prove non-application before retry")
+            if paid:
+                self._emergency.assert_not_halted([("global_paid_execution", "global")])
+                if not job.reservation_id:
+                    raise BlockedJobError("PREPAID_ONLY_VIOLATION", "Paid job missing verified reservation")
+                self._finance.verify_held_reservation(workspace_id, job.reservation_id, job.estimated_cost_cents)
+            handler = handlers.get(job.job_type)
+            if handler is None:
+                raise BlockedJobError("UNSUPPORTED_JOB_TYPE", f"No registered handler for {job.job_type}")
+            self.extend_lease(workspace_id=workspace_id, job_id=job.id, lease_owner=lease_owner, now=settlement_now())
+            dispatch_started = True
             raw_result = handler(job)
-            result, actual_cost_cents = raw_result if isinstance(raw_result, tuple) else (raw_result, 0)
-            if actual_cost_cents is not None and (actual_cost_cents < 0 or actual_cost_cents > job.estimated_cost_cents):
-                raise BlockedJobError("COST_SETTLEMENT_BLOCKED", "actual_cost_cents must be between 0 and estimated_cost_cents; unknown/overrun cost is never settled silently")
-            if job.estimated_cost_cents > 0 and actual_cost_cents is None:
-                raise BlockedJobError("UNKNOWN_COST_BLOCKED", "Paid handler must report actual_cost_cents")
-        except BlockedJobError as exc:
-            self.fail_job(workspace_id=workspace_id, job_id=job.id,
-                          error_message=f"{exc.code}: {exc}", release_budget=True,
-                          retryable=False, attempt=job.attempt, now=timestamp)
-            return {"outcome": "blocked", "job_id": job.id, "job_type": job.job_type,
-                    "reason": exc.code, "attempt": job.attempt}
+            result, actual_cost_cents = raw_result if isinstance(raw_result, tuple) else (raw_result, None)
+            if actual_cost_cents is not None and (type(actual_cost_cents) is not int or not 0 <= actual_cost_cents <= job.estimated_cost_cents):
+                raise BlockedJobError("COST_SETTLEMENT_BLOCKED", "Actual cost outside reservation bounds")
+            if paid and actual_cost_cents is None:
+                raise BlockedJobError("UNKNOWN_COST_BLOCKED", "Paid handler must report actual cost")
+            self.complete_job(workspace_id=workspace_id, job_id=job.id, lease_owner=lease_owner,
+                              result=result, actual_cost_cents=actual_cost_cents, now=settlement_now())
+            return {"outcome": "completed", "job_id": job.id, "job_type": job.job_type, "attempt": job.attempt}
         except Exception as exc:
-            failure = self.fail_job(
-                workspace_id=workspace_id, job_id=job.id,
-                error_message=str(exc) or exc.__class__.__name__,
-                release_budget=True, retryable=True, attempt=job.attempt, now=timestamp,
-            )
-            return {"outcome": "retry_scheduled" if failure["retry_scheduled"] else "failed",
-                    "job_id": job.id, "job_type": job.job_type,
-                    "reason": "HANDLER_ERROR" if failure["retry_scheduled"] else "DEAD_LETTER",
+            ambiguous = (paid or external) and (dispatch_started or job.attempt > 1)
+            code = exc.code if isinstance(exc, BlockedJobError) else ("RECONCILIATION_REQUIRED" if ambiguous else "HANDLER_ERROR")
+            retry = not ambiguous and not isinstance(exc, BlockedJobError)
+            try:
+                failure = self.fail_job(workspace_id=workspace_id, job_id=job.id, lease_owner=lease_owner,
+                    error_message=f"{code}: {exc}", release_budget=not ambiguous,
+                    retryable=retry, attempt=job.attempt, now=settlement_now())
+            except PermissionError:
+                return {"outcome": "blocked", "job_id": job.id, "job_type": job.job_type, "reason": "LEASE_LOST", "attempt": job.attempt}
+            return {"outcome": "retry_scheduled" if failure["retry_scheduled"] else ("blocked" if ambiguous or isinstance(exc, BlockedJobError) else "failed"),
+                    "job_id": job.id, "job_type": job.job_type, "reason": "DEAD_LETTER" if retry and not failure["retry_scheduled"] else code,
                     "attempt": job.attempt, "next_attempt_at": failure["next_attempt_at"]}
-
-        self.complete_job(
-            workspace_id=workspace_id,
-            job_id=job.id,
-            result=result,
-            actual_cost_cents=actual_cost_cents,
-            now=timestamp,
-        )
-        return {"outcome": "completed", "job_id": job.id, "job_type": job.job_type, "attempt": job.attempt}
 
     @staticmethod
     def _map_job(row: dict[str, Any]) -> LeasedNexusJob:
