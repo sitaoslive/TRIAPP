@@ -236,6 +236,12 @@ export function createApiServer(deps: ApiServerDependencies): Server {
   // reach the handler). Enterprise POST dispatch/missions are
   // mutations and stay fail-closed like every other mutation.
   const enterpriseReadFallbackStore = new InMemoryRateLimitStore();
+  // Public reads outside /v1/ (root, bogus paths, HEAD probes): no data,
+  // no auth surface — bounded fallback so a shared-store outage cannot
+  // 503 `/` and make uptime checkers report a false down (observed live
+  // on staging 2026-12-25). Mutations, /v1/*, webhooks, /metrics and
+  // /setup/* stay fail-closed.
+  const publicReadFallbackStore = new InMemoryRateLimitStore();
   const trustProxyHops = deps.trustProxyHops ??
     (deps.config as unknown as Record<string, unknown>).TRINITY_TRUST_PROXY_HOPS as number ?? 0;
   const allowedOrigins = corsAllowedOrigins(
@@ -303,6 +309,11 @@ export function createApiServer(deps: ApiServerDependencies): Server {
 
     const origEnd = res.end.bind(res);
     res.end = ((...args: Parameters<ServerResponse["end"]>) => {
+      // HEAD responses carry headers only (uptime probes); Node does not
+      // strip the body for us, and a body on HEAD corrupts keep-alive.
+      if ((req.method ?? "GET").toUpperCase() === "HEAD") {
+        args = [] as unknown as Parameters<ServerResponse["end"]>;
+      }
       if (!res.headersSent) {
         const elapsedMs = Math.round((performance.now() - reqStartedMs) * 100) / 100;
         res.setHeader("X-Response-Time-Ms", String(elapsedMs));
@@ -317,7 +328,8 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       const path = url.pathname;
 
       let rateLimitScope: string = rateLimitStore.scope;
-      const jarvisStatic = method === "GET" && (path === "/jarvis" || path.startsWith("/jarvis/"));
+      const jarvisStatic = (method === "GET" || method === "HEAD") &&
+        (path === "/jarvis" || path.startsWith("/jarvis/"));
       if (path !== "/health" && path !== "/health/live" && path !== "/healthz" && !jarvisStatic) {
         // C-023/A-019: separate buckets so one client, preflights, or UI
         // traffic cannot starve signed webhooks (and vice versa).
@@ -335,6 +347,10 @@ export function createApiServer(deps: ApiServerDependencies): Server {
             path === "/v1/jarvis/command"));
         const enterpriseReadLane =
           method === "GET" && path.startsWith("/v1/enterprise/");
+        const publicReadLane =
+          (method === "GET" || method === "HEAD") &&
+          !path.startsWith("/v1/") && !path.includes("/webhooks/") &&
+          path !== "/metrics" && !path.startsWith("/setup/");
         const healthProbe = method === "GET" && path === "/health/ready";
         const bucket = method === "OPTIONS" ? "preflight"
           : path.includes("/webhooks/") ? "webhook"
@@ -363,6 +379,10 @@ export function createApiServer(deps: ApiServerDependencies): Server {
             decision = await enterpriseReadFallbackStore.hit(key, 60, 60_000);
             scope = enterpriseReadFallbackStore.scope;
             metrics.recordCounter("triapp_rate_limit_total", { outcome: "fallback_enterprise_read", scope });
+          } else if (publicReadLane) {
+            decision = await publicReadFallbackStore.hit(key, 120, 60_000);
+            scope = publicReadFallbackStore.scope;
+            metrics.recordCounter("triapp_rate_limit_total", { outcome: "fallback_public_read", scope });
           } else {
             metrics.recordCounter("triapp_rate_limit_total", { outcome: "store_unavailable", scope: rateLimitStore.scope });
             // Shared-store failure fails closed, never silently unlimited.
@@ -395,6 +415,20 @@ export function createApiServer(deps: ApiServerDependencies): Server {
       if (method === "OPTIONS") {
         res.statusCode = 204;
         res.end();
+        return;
+      }
+
+      if ((method === "GET" || method === "HEAD") && path === "/") {
+        // Explicit root: service identity + pointers only, no data.
+        // Previously `/` fell into the generic api rate-limit bucket and
+        // 503'd during shared-store outages (false-down for probes).
+        sendJson(res, 200, {
+          status: "ok",
+          service: "triapp-api",
+          version: deps.config.APP_VERSION,
+          jarvis: "/jarvis/",
+          health: "/health/ready",
+        });
         return;
       }
 
