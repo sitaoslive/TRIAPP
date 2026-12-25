@@ -11,7 +11,7 @@ Regenerate: `node scripts/docs-truth.mjs --write`
 | Migration indexes | 125 |
 | API vitest files | 151 |
 | Web vitest files | 7 |
-| Contracts vitest files | 3 |
+| Contracts vitest files | 4 |
 | Android JVM unit-test files | 4 |
 | Env manifest variables | 179 |
 

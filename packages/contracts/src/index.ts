@@ -255,3 +255,4 @@ export * from "./phone-responses.js";
 export * from "./checkout-brand.js";
 
 export * from "./brand-system.js";
+export * from "./architecture-governance.js";

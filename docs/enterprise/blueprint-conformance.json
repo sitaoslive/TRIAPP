@@ -142,8 +142,9 @@
     },
     {
       "id": "specialist-registry-123",
-      "disposition": "external-lane-pr103",
+      "disposition": "retain",
       "nativePaths": [
+        "intelligence/agents",
         "apps/api/src/modules/agents",
         "apps/api/src/modules/agent-fabric"
       ]
@@ -158,7 +159,7 @@
     },
     {
       "id": "claude-tool-proposal-boundary",
-      "disposition": "external-lane-blueprint",
+      "disposition": "retain",
       "nativePaths": [
         "apps/api/src/modules/providers",
         "apps/api/src/modules/tools"

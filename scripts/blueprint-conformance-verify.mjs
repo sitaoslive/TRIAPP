@@ -8,7 +8,7 @@ import { join } from "node:path";
 const root = process.argv[2] || process.cwd();
 const regPath = join(root, "docs/enterprise/blueprint-conformance.json");
 const reg = JSON.parse(readFileSync(regPath, "utf8"));
-const DISPOSITIONS = new Set(["retain", "partial", "register-only", "external-lane-pr103", "external-lane-blueprint", "missing"]);
+const DISPOSITIONS = new Set(["retain", "partial", "register-only", "missing"]);
 const errors = [];
 const seen = new Set();
 for (const area of reg.areas) {

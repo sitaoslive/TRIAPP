@@ -1,8 +1,8 @@
 # TRIAPP Full Structure Map (2026-12-24)
 
-Verified main at authoring: `9bd3b3c` — Jarvis cinematic V6 (#100), after
-skills #98/#99, enterprise rate-limit fix #96, enterprise-core #95,
-consolidation #94, native enterprise integration #93.
+Verified main at authoring: `3129a39` — NEXUS proposal bridge (#115),
+after TRINITY OMNI rule #114, Business DNA #111, readiness gate #107,
+company-brain #106, blueprint conformance #105, Jarvis V6 #100.
 
 ## Layers
 
@@ -43,7 +43,11 @@ consolidation #94, native enterprise integration #93.
 
 ## Remaining gates (not claimed done)
 
-- PR #97 businesses merge (owner lane, CI pending at authoring).
+- Blueprint conformance registry: 21 areas, 14 retain / 6 partial /
+  1 register-only (organized 100% of areas, implemented 67%);
+  enforced by `npm run architecture:verify` and CI guards.
+- Brand-wiring PR #113 (draft, owner lane) and learning PR #110:
+  merge only CI-green exact head; dedupe before merging.
 - Stale PR semantic review; dependabot majors need compatibility testing.
 - Jarvis Samsung acceptance, `jarvis.trinityai.studio` routing (Contabo
   host-key verification first, never blind-accept).

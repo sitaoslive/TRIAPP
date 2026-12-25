@@ -79,6 +79,45 @@ try {
   violations.push(`render.yaml [YAML] ${err instanceof Error ? err.message : String(err)}`);
 }
 
+
+// Architecture governance: blueprint conformance registry must stay honest.
+// Merged lanes are "retain" (never stale external-lane labels), walled
+// businesses (Atomé/LEX/personal) never appear as native paths, area ids
+// are unique. Mirrors packages/contracts architecture-governance schema.
+try {
+  const registry = JSON.parse(
+    readFileSync(join(REPO_ROOT, "docs/enterprise/blueprint-conformance.json"), "utf8"),
+  );
+  const allowed = new Set(["retain", "partial", "register-only", "missing"]);
+  const walled = ["atome", "lex", "personal"];
+  for (const ex of walled) {
+    if (!registry.excluded?.includes(ex)) {
+      violations.push(`blueprint-conformance.json [ARCHITECTURE] excluded list missing ${ex}`);
+    }
+  }
+  const seenAreas = new Set();
+  for (const area of registry.areas ?? []) {
+    if (seenAreas.has(area.id)) {
+      violations.push(`blueprint-conformance.json [ARCHITECTURE] duplicate area ${area.id}`);
+    }
+    seenAreas.add(area.id);
+    if (!allowed.has(area.disposition)) {
+      violations.push(`blueprint-conformance.json [ARCHITECTURE] ${area.id}: stale disposition ${area.disposition}`);
+    }
+    if (!area.nativePaths?.length) {
+      violations.push(`blueprint-conformance.json [ARCHITECTURE] ${area.id}: no native paths`);
+    }
+    for (const nativePath of area.nativePaths ?? []) {
+      const segments = nativePath.toLowerCase().split(/[^a-z0-9]+/);
+      if (segments.some((segment) => walled.includes(segment))) {
+        violations.push(`blueprint-conformance.json [ARCHITECTURE] ${area.id}: walled business path ${nativePath}`);
+      }
+    }
+  }
+} catch (err) {
+  violations.push(`blueprint-conformance.json [ARCHITECTURE] ${err instanceof Error ? err.message : String(err)}`);
+}
+
 if (violations.length > 0) {
   console.error("CI guard violations detected:");
   for (const v of violations) {
