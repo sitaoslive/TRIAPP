@@ -6,49 +6,69 @@
       "target_id": "studio",
       "existing_id": "trinity-studio",
       "status": "active",
-      "config": "businesses/trinity-studio/business.yaml"
+      "config": "businesses/trinity-studio/business.yaml",
+      "next_gate": "repair /book and certify premium delivery",
+      "owner_department": "sales",
+      "legacy_aliases": [
+        "trinity_ad"
+      ]
     },
     {
       "target_id": "tostart",
       "existing_id": "trinity-to-start",
       "status": "active",
-      "config": "businesses/trinity-to-start/business.yaml"
+      "config": "businesses/trinity-to-start/business.yaml",
+      "next_gate": "GHL attachment readback + claim alignment + independent QA",
+      "owner_department": "product"
     },
     {
       "target_id": "actionlab",
       "existing_id": "trinity-action-lab",
       "status": "active",
-      "config": "businesses/trinity-action-lab/business.yaml"
+      "config": "businesses/trinity-action-lab/business.yaml",
+      "next_gate": "tier differentiation proof vs TO START",
+      "owner_department": "product"
     },
     {
       "target_id": "affiliate-highlevel",
       "existing_id": "affiliate-highlevel",
       "status": "active",
-      "config": "businesses/affiliate-highlevel/business.yaml"
+      "config": "businesses/affiliate-highlevel/business.yaml",
+      "next_gate": "disclosed placement in exact approved batch",
+      "owner_department": "partnerships"
     },
     {
       "target_id": "affiliate-beehiiv",
       "existing_id": "affiliate-beehiiv",
       "status": "active",
-      "config": "businesses/affiliate-beehiiv/business.yaml"
-    },
-    {
-      "target_id": "unqualified",
-      "existing_id": "the-unqualified",
-      "status": "paused",
-      "config": "businesses/the-unqualified/business.yaml"
+      "config": "businesses/affiliate-beehiiv/business.yaml",
+      "next_gate": "owner payout onboarding then disclosed placement",
+      "owner_department": "partnerships"
     },
     {
       "target_id": "petwise",
       "existing_id": "petwise",
       "status": "paused",
-      "config": "businesses/petwise/business.yaml"
+      "config": "businesses/petwise/business.yaml",
+      "next_gate": "owner unpause after first verified sale",
+      "owner_department": "product"
     },
     {
       "target_id": "telegram",
       "existing_id": "telegram-course",
       "status": "paused",
-      "config": "businesses/telegram-course/business.yaml"
+      "config": "businesses/telegram-course/business.yaml",
+      "commercial_owner": "trinity-action-lab",
+      "next_gate": "owner unpause after first verified sale",
+      "owner_department": "product"
+    },
+    {
+      "target_id": "unqualified",
+      "existing_id": "the-unqualified",
+      "status": "paused",
+      "config": "businesses/the-unqualified/business.yaml",
+      "next_gate": "owner unpause + flagship proof >=95",
+      "owner_department": "cinema"
     },
     {
       "target_id": "client-template",
@@ -62,5 +82,11 @@
     "LEX",
     "Atome"
   ],
-  "isolation": "unique tags, keyword ownership, P&L never blended"
+  "isolation": "unique tags, keyword ownership, P&L never blended",
+  "portfolio_policy": {
+    "live_activation": "not authorized by registry",
+    "existing_ids_preserved": true,
+    "excluded_physical_products": true,
+    "legacy_character_identity": "the-unqualified remains separate until owner confirms migration; no duplicate provider accounts"
+  }
 }

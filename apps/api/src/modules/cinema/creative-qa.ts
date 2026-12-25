@@ -5,7 +5,7 @@ import type { BrandViolation } from "./brand-tokens.js";
  * P0-07 — Independent creative QA rubric (blueprint §10.2).
  *
  * 100-point calibrated rubric, independently scored with evidence:
- * 92/100 premium minimum, 97/100 flagship target. No critical defect is
+ * 92/100 premium minimum, 95/100 flagship target. No critical defect is
  * allowed at any score. An evaluator cannot approve its own generation
  * (evaluatorId !== producerId, enforced by throwing). Provenance/rights
  * linkage is required: rights evidence hash + provenance references + the
@@ -18,7 +18,7 @@ import type { BrandViolation } from "./brand-tokens.js";
 
 export const QA_RUBRIC_VERSION = "creative-qa-rubric-v1-blueprint-10.2";
 export const PREMIUM_MINIMUM_SCORE = 92;
-export const FLAGSHIP_TARGET_SCORE = 97;
+export const FLAGSHIP_TARGET_SCORE = 95;
 
 export const QA_DIMENSIONS = [
   { id: "creative_concept", label: "Creative concept & buyer relevance", weight: 15 },

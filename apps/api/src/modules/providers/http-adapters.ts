@@ -86,7 +86,10 @@ export async function fetchWithBoundedRetry(
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
       const response = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(opts.timeoutMs) });
-      if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+      const method = (init.method ?? "GET").toUpperCase();
+      const retryable = response.status === 429
+        || (response.status >= 500 && (method === "GET" || method === "HEAD"));
+      if (retryable && attempt < maxRetries) {
         const retryAfter = Number(response.headers.get("retry-after") ?? "");
         const delay = Number.isFinite(retryAfter) && retryAfter > 0
           ? Math.min(retryAfter * 1000, 5000) : Math.min(250 * 2 ** attempt, 4000);
@@ -97,7 +100,8 @@ export async function fetchWithBoundedRetry(
       return response;
     } catch (error) {
       lastError = error;
-      if (attempt >= maxRetries) throw error;
+      const method = (init.method ?? "GET").toUpperCase();
+      if (attempt >= maxRetries || (method !== "GET" && method !== "HEAD")) throw error;
       await sleep(Math.min(250 * 2 ** attempt, 4000));
     }
   }

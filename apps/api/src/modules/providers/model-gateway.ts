@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BudgetPolicyError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { Logger } from "../../logging/logger.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
-import type { FinancialGovernor } from "../financial/financial-governor.js";
+import { isAmbiguousProviderOutcome, type FinancialGovernor } from "../financial/financial-governor.js";
 
 export type ModelTaskTier = "routine" | "standard" | "reasoning";
 export type CostSource = "provider_reported" | "usage_priced" | "conservative_estimate" | "verified_free";
@@ -59,6 +59,8 @@ export interface ModelExecutionRequest {
   maxOutputTokens: number;
   prompt: string;
   prepaidWalletVerified: boolean;
+  /** NeoKens paid overflow: never silent, explicit per-request only. */
+  neokensExplicitlyAuthorized?: boolean;
   correlationId?: string;
   maxFallbacks?: number;
 }
@@ -67,6 +69,36 @@ export interface CircuitPersistenceHook {
   onSuccess(provider: string, modelId: string): Promise<void> | void;
   onFailure(provider: string, modelId: string, error: unknown): Promise<void> | void;
   isOpen?(provider: string, modelId: string): Promise<boolean> | boolean;
+}
+
+
+export const BILLING_CATEGORIES = new Set([
+  "free_quota", "local", "subscription_allowance", "deterministic", "cached",
+  "prepaid_credits", "metered_paid", "promo_credits", "unknown",
+]);
+/** Cost-class rank: verified-free < self-hosted < included < paid < neokens. */
+export function gatewayCostClassRank(m: VerifiedModelDescriptor): number {
+  if (m.provider.toLowerCase() === "neokens") return 4;
+  if (m.verifiedFree && m.maxCostCentsPerCall === 0 && (m.billingCategory ?? "free_quota") === "free_quota") return 0;
+  if (m.billingCategory === "local") return 1;
+  if (["subscription_allowance", "deterministic", "cached"].includes(m.billingCategory ?? "")) return 2;
+  return 3;
+}
+/** Routing-policy rejection reason, or null when eligible. */
+export function gatewayPolicyRejection(
+  m: VerifiedModelDescriptor, opts: { neokensExplicitlyAuthorized?: boolean } = {},
+): string | null {
+  if (m.billingCategory === "unknown" || (m.billingCategory !== undefined && !BILLING_CATEGORIES.has(m.billingCategory)))
+    return `unknown billingCategory ${m.billingCategory}`;
+  if (/qwen/i.test(m.modelId)) {
+    const exact = m.modelId === "Qwen/Qwen4-35B-A3B" || m.modelId === "Qwen/Qwen4-35B-A3B-FP8";
+    if (!exact) return "Qwen substitution rejected; exact Qwen4 only";
+    if (!(m.provider.toLowerCase() === "omniroute" && m.verifiedFree && m.maxCostCentsPerCall === 0))
+      return "exact Qwen4 only on verified-free OmniRoute route";
+  }
+  if (m.provider.toLowerCase() === "neokens" && opts.neokensExplicitlyAuthorized !== true)
+    return "NeoKens requires explicit per-request authorization";
+  return null;
 }
 
 /** Parse operator-supplied verified catalog JSON. Never invents models:
@@ -102,6 +134,10 @@ export function parseVerifiedModelCatalog(
     if (m.verifiedFree === true && maxCost > 0) {
       throw new ValidationError(`Verified model catalog ${provider}[${i}] verifiedFree requires maxCostCentsPerCall=0`);
     }
+    const billingCategory = String(m.billingCategory ?? (maxCost === 0 ? "free_quota" : "prepaid_credits"));
+    if (!BILLING_CATEGORIES.has(billingCategory)) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] unknown billingCategory ${billingCategory}`);
+    }
     return {
       provider, modelId, tier,
       supportsTools: m.supportsTools === true,
@@ -113,7 +149,7 @@ export function parseVerifiedModelCatalog(
       ...(typeof m.inputCentsPer1kTokens === "number" ? { inputCentsPer1kTokens: m.inputCentsPer1kTokens } : {}),
       ...(typeof m.outputCentsPer1kTokens === "number" ? { outputCentsPer1kTokens: m.outputCentsPer1kTokens } : {}),
       ...(typeof m.contextWindow === "number" ? { contextWindow: m.contextWindow } : {}),
-      billingCategory: String(m.billingCategory ?? (maxCost === 0 ? "free_quota" : "prepaid_credits")),
+      billingCategory,
     };
   });
 }
@@ -230,6 +266,7 @@ export class CanonicalModelGateway {
 
   public listCandidates(criteria: {
     tier: ModelTaskTier; requireTools?: boolean; requireStructuredOutput?: boolean; maxCostCents: number;
+    neokensExplicitlyAuthorized?: boolean;
   }): Array<{ adapter: ModelProviderAdapter; model: VerifiedModelDescriptor }> {
     const candidates: Array<{ adapter: ModelProviderAdapter; model: VerifiedModelDescriptor }> = [];
     for (const adapter of this.adapters.values()) {
@@ -239,11 +276,13 @@ export class CanonicalModelGateway {
         if (criteria.requireStructuredOutput && !model.supportsStructuredOutput) continue;
         if (model.maxCostCentsPerCall > criteria.maxCostCents) continue;
         if (model.maxCostCentsPerCall === 0 && !model.verifiedFree) continue; // unknown-cost zero blocked
+        if (gatewayPolicyRejection(model, criteria)) continue; // free-first/Qwen/NeoKens policy
         candidates.push({ adapter, model });
       }
     }
     // Free-first, then cheapest conservative ceiling.
-    candidates.sort((a, b) => a.model.maxCostCentsPerCall - b.model.maxCostCentsPerCall
+    candidates.sort((a, b) => gatewayCostClassRank(a.model) - gatewayCostClassRank(b.model)
+      || a.model.maxCostCentsPerCall - b.model.maxCostCentsPerCall
       || a.model.provider.localeCompare(b.model.provider) || a.model.modelId.localeCompare(b.model.modelId));
     return candidates;
   }
@@ -303,6 +342,8 @@ export class CanonicalModelGateway {
       ...(request.requireTools !== undefined ? { requireTools: request.requireTools } : {}),
       ...(request.requireStructuredOutput !== undefined ? { requireStructuredOutput: request.requireStructuredOutput } : {}),
       maxCostCents: request.maxCostCents,
+      ...(request.neokensExplicitlyAuthorized !== undefined
+        ? { neokensExplicitlyAuthorized: request.neokensExplicitlyAuthorized } : {}),
     });
     if (candidates.length === 0) {
       throw new PolicyBlockedError(
@@ -362,7 +403,18 @@ export class CanonicalModelGateway {
       } catch (error) {
         lastError = error;
         attempts.push({ provider: adapter.provider, modelId: model.modelId, outcome: "failed" });
-        if (reservationId) await this.financial.releaseReservation(request.workspaceId, reservationId).catch(() => undefined);
+        const ambiguous = isAmbiguousProviderOutcome(error)
+          || error instanceof BudgetPolicyError || error instanceof PolicyBlockedError;
+        if (reservationId && !ambiguous) {
+          await this.financial.releaseReservation(request.workspaceId, reservationId).catch(() => undefined);
+        }
+        if (reservationId && ambiguous) {
+          attempts[attempts.length - 1] = { provider: adapter.provider, modelId: model.modelId,
+            outcome: "ambiguous_hold_retained" };
+          this.alertHook?.("model_gateway_ambiguous_hold", { correlationId, reservationId,
+            provider: adapter.provider, modelId: model.modelId });
+          throw error; // never fall back: provider may already have charged
+        }
         await this.circuit?.onFailure(adapter.provider, model.modelId, error);
         this.logger?.warn("model_gateway_attempt_failed", { correlationId, provider: adapter.provider,
           modelId: model.modelId, error: error instanceof Error ? error.message : String(error) });

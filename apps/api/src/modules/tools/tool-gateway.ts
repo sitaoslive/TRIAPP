@@ -5,7 +5,7 @@ import type { DatabaseClient } from "../../db/types.js";
 import { BudgetPolicyError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { Logger } from "../../logging/logger.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
-import type { FinancialGovernor } from "../financial/financial-governor.js";
+import { isAmbiguousProviderOutcome, type FinancialGovernor } from "../financial/financial-governor.js";
 import type { GovernanceService } from "../governance/governance-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
@@ -256,9 +256,11 @@ export class ToolGateway {
         evidenceId, correlationId: req.idempotencyKey,
       };
     } catch (error) {
-      if (reservationId !== null) {
+      const ambiguous = isAmbiguousProviderOutcome(error)
+        || error instanceof BudgetPolicyError || error instanceof PolicyBlockedError;
+      if (reservationId !== null && !ambiguous) {
         await this.financial.releaseReservation(req.workspaceId, reservationId).catch(() => undefined);
-      }
+      } // ambiguous/post-success: hold retained for SENTINEL reconciliation
       await this.recordEvidence({
         workspaceId: req.workspaceId, actorUserId: req.actorUserId, toolId: spec.toolId,
         status: "failed", reservationId, input: req.input,

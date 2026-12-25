@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { validateBusinesses } from "../businesses/validate.mjs";
+import { validateDna } from "../businesses/validate-dna.mjs";
 const root = new URL("..", import.meta.url).pathname;
 const readJsonYaml = (p) => JSON.parse(readFileSync(join(root, p), "utf8"));
 export function verifyMasterStructure() {
@@ -8,18 +10,22 @@ export function verifyMasterStructure() {
     if (!existsSync(join(root, f))) errors.push(`missing ${f}`);
   const depts = readdirSync(join(root, "departments"));
   if (depts.length !== 20) errors.push(`departments ${depts.length} != 20`);
-  const deptAgents = new Set();
+  const deptAgents = new Map();
   for (const d of depts) {
     const cfg = readJsonYaml(`departments/${d}/department.yaml`);
     if (cfg.id !== d) errors.push(`department id mismatch ${d}`);
     if (!cfg.mission || !cfg.kpis?.length || !cfg.hard_gate) errors.push(`department incomplete ${d}`);
     for (const m of cfg.implementation_modules) if (!existsSync(join(root, m))) errors.push(`module missing ${m}`);
-    cfg.agents.forEach((a) => deptAgents.add(a));
+    for (const a of cfg.agents) {
+      if (deptAgents.has(a)) errors.push(`duplicate department assignment for agent ${a}`);
+      deptAgents.set(a, d);
+    }
   }
   const reg = readJsonYaml("intelligence/agents/registry.yaml");
   if (reg.agents.length !== 123) errors.push(`agents ${reg.agents.length} != 123`);
   if (new Set(reg.agents.map((a) => a.id)).size !== 123) errors.push("duplicate agent ids");
-  for (const a of reg.agents) if (!deptAgents.has(a.id)) errors.push(`agent not in department ${a.id}`);
+  for (const a of reg.agents) if (deptAgents.get(a.id) !== a.department) errors.push(`agent department mismatch ${a.id}`);
+  for (const id of deptAgents.keys()) if (!reg.agents.some(a => a.id === id)) errors.push(`unregistered department agent ${id}`);
   // Phase 2: differentiated packs, no placeholders/templating.
   const missions = new Set(reg.agents.map((a) => a.mission));
   const deliverables = new Set(reg.agents.map((a) => a.deliverable));
@@ -32,7 +38,10 @@ export function verifyMasterStructure() {
   }
   const biz = readJsonYaml("BUSINESSES.yaml");
   for (const b of biz.businesses) if (!existsSync(join(root, b.config))) errors.push(`business config missing ${b.config}`);
+  errors.push(...validateBusinesses(join(root, "businesses")).errors, ...validateDna(join(root, "businesses")));
   const caps = readJsonYaml("CAPABILITIES.yaml");
+  if (new Set(caps.modules.map(m => m.id)).size !== caps.modules.length) errors.push("duplicate capability id");
+  if (new Set(caps.modules.map(m => m.path)).size !== caps.modules.length) errors.push("duplicate capability module path");
   for (const m of caps.modules) if (!existsSync(join(root, m.path))) errors.push(`capability module missing ${m.path}`);
   const skills = readJsonYaml("SKILLS.yaml");
   if (skills.license_permitted_bodies + skills.manifest_only !== skills.total) errors.push("skills license arithmetic");

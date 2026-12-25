@@ -5,11 +5,9 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const EXPECTED_IDS = [
-  "trinity-studio", "trinity-to-start", "trinity-action-lab",
-  "affiliate-highlevel", "affiliate-beehiiv", "the-unqualified",
-  "petwise", "telegram-course",
-];
+const registry = JSON.parse(readFileSync(new URL("../BUSINESSES.yaml", import.meta.url), "utf8"));
+export const EXPECTED_IDS = registry.businesses.filter(b => b.existing_id !== null).map(b => b.existing_id);
+const registryById = new Map(registry.businesses.filter(b => b.existing_id !== null).map(b => [b.existing_id, b]));
 const REQUIRED = ["schema_version","id","display_name","status","verified_as_of",
   "dependencies","brand","audience","products","offers","sales","marketing",
   "content","acquisition","customer_journey","financial_policy","automations",
@@ -28,11 +26,32 @@ export function loadBusinesses(dir) {
 export function validateBusinesses(dir) {
   const errors = [];
   const entries = loadBusinesses(dir);
+  const targets = new Set(), identities = new Set();
+  for (const b of registry.businesses) {
+    if (targets.has(b.target_id)) errors.push(`duplicate target ID ${b.target_id}`);
+    targets.add(b.target_id);
+    if (b.status === "template") {
+      if (b.existing_id !== null || b.config !== "businesses/templates/business.template.yaml")
+        errors.push("invalid business template");
+      continue;
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.existing_id ?? "") ||
+        b.config !== `businesses/${b.existing_id}/business.yaml` ||
+        !b.owner_department || !b.next_gate) errors.push(`invalid registry entry ${b.target_id}`);
+    for (const alias of new Set([b.existing_id, ...(b.legacy_aliases ?? [])])) {
+      if (identities.has(alias)) errors.push(`duplicate business identity ${alias}`);
+      identities.add(alias);
+    }
+    if (b.commercial_owner && !registryById.has(b.commercial_owner)) errors.push(`unknown commercial owner ${b.commercial_owner}`);
+    if (!/^[a-z0-9-]+$/.test(b.owner_department ?? "") ||
+        !existsSync(join(dir, "..", "departments", b.owner_department, "department.yaml"))) errors.push(`unknown owner department ${b.owner_department}`);
+  }
   const keywords = new Map(), bizTags = new Set(), pnlTags = new Set();
   for (const { dirId, raw, cfg } of entries) {
     const at = (m) => errors.push(`${dirId}: ${m}`);
     for (const k of REQUIRED) if (!(k in cfg)) at(`missing section ${k}`);
     if (cfg.schema_version !== 1) at("schema_version must be 1");
+    if (cfg.status !== registryById.get(dirId)?.status) at("registry status mismatch");
     if (cfg.id !== dirId) at(`id ${cfg.id} != directory ${dirId}`);
     if (!["active", "paused"].includes(cfg.status)) at("status must be active|paused");
     if (!cfg.audience?.primary) at("audience.primary required");
