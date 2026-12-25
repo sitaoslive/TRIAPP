@@ -204,6 +204,7 @@ function fakeProviders(videoBytes: Buffer, renderBytes: Buffer) {
   let polls = 0;
   return {
     store: new InMemoryCreativeProjectStore<CreativeProject>(),
+    approveKeyframe: async () => true,
     imageProvider: {
       isConfigured: () => true,
       generateImage: async () => ({

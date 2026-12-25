@@ -136,6 +136,11 @@ export interface CreativePublisher {
 }
 
 export interface CreativeStudioDeps {
+  /** Independent keyframe evaluator must inspect actual bytes before animation.
+   * No live provider call is authorized by the generation pipeline alone. */
+  approveKeyframe?: (input: { project: CreativeProject; bytes: Buffer; checksum: string }) => Promise<boolean>;
+  imageModel?: string;
+  videoModel?: string;
   imageProvider?: ImageProviderClient & { isConfigured?: () => boolean };
   videoProvider?: VideoProviderClient & { isConfigured?: () => boolean };
   voiceProvider?: VoiceProviderClient & { isConfigured?: () => boolean };
@@ -288,6 +293,7 @@ export class CreativeStudioPipeline {
     if (project.stage !== "script_ready" && project.stage !== "blocked") {
       throw new ValidationError(`cannot generate assets from stage ${project.stage}`);
     }
+    if (project.assets.length > 0) throw new ValidationError("existing assets require reconciliation before another generation attempt");
     if (input.brandUsage) {
       project.brandUsage = input.brandUsage;
       project.brandViolations = validateBrandUsage(project.brandProfile, input.brandUsage);
@@ -305,9 +311,9 @@ export class CreativeStudioPipeline {
     this.touch(project, "assets_generating");
     try {
       const image = await (this.deps.imageProvider as ImageProviderClient).generateImage({
-        model: "gpt-image-1",
+        model: this.deps.imageModel ?? "gpt-image-1",
         prompt: input.imagePrompt,
-        size: input.aspectRatio === "9:16" ? "1024x1536" : input.aspectRatio === "1:1" ? "1024x1024" : "1536x1024",
+        size: (input.aspectRatio ?? "9:16") === "9:16" ? "1024x1536" : input.aspectRatio === "1:1" ? "1024x1024" : "1536x1024",
         idempotencyKey: deriveIdempotencyKey(["creative.image", project.id]),
       });
       if (!image.bytes || image.bytes.byteLength === 0) {
@@ -319,11 +325,19 @@ export class CreativeStudioPipeline {
         sizeBytes: image.bytes.byteLength, actualCostCents: image.actualCostCents,
         status: "completed", completedAt: new Date().toISOString(),
       });
-      project.actualCostCents += image.actualCostCents;
+      if (image.actualCostCents !== null) project.actualCostCents += image.actualCostCents;
 
+      const checksum = sha256Of(image.bytes);
+      // Persist the generated still metadata even when the review denies animation.
+      this.store.save(project);
+      if (!this.deps.approveKeyframe || !await this.deps.approveKeyframe({ project: structuredClone(project), bytes: image.bytes, checksum })) {
+        throw approvalRequired("Independent keyframe inspection and animation authorization");
+      }
       const video = await (this.deps.videoProvider as VideoProviderClient).submitVideoJob({
-        model: "ltx-video-pro",
-        mode: "text_to_video",
+        model: this.deps.videoModel ?? "ltx-video-pro",
+        mode: "image_to_video",
+        keyframeChecksum: checksum,
+        keyframe: { bytes: image.bytes, mimeType: image.mimeType },
         motionPrompt: input.motionPrompt,
         durationSeconds: input.durationSeconds ?? 8,
         aspectRatio: input.aspectRatio ?? "9:16",

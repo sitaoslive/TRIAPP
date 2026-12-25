@@ -5997,7 +5997,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
             actionType: "cinema.media_job", targetId: body.idempotencyKey,
             payload: { campaignId: body.campaignId, provider: body.provider,
               model: body.model, generationType: body.generationType,
-              estimatedCostCents: body.estimatedCostCents },
+              estimatedCostCents: body.estimatedCostCents,
+              ...(body.keyframeAssetId ? { keyframeAssetId: body.keyframeAssetId, prompt: body.prompt } : {}) },
             maxCostCents: body.estimatedCostCents,
           });
         }
