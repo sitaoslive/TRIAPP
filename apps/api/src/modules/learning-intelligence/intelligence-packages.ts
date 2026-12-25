@@ -118,7 +118,10 @@ export function PackagesRevenueGapCents(targetCents: number, settledCents: numbe
 }
 /** Pricing experiments obey evidence levels: no verified claim without control. */
 export function PackagesPricingExperimentLevel(exp?: ExperimentDesign): string {
-  return LearningClassifyEvidence({ repeatedObservations: 0, statedMechanism: true, experiment: exp });
+  return LearningClassifyEvidence({
+    repeatedObservations: 0, statedMechanism: true,
+    ...(exp ? { experiment: exp } : {}),
+  });
 }
 
 /* ---- owner-intelligence ---- */
