@@ -154,7 +154,7 @@ describe("Jarvis cinematic V6", () => {
   });
 
   it("cinematic shell V7: funnel tokens, ambient eclipse hero, glass dock, offline shell, no token storage", () => {
-    expect(JARVIS_PWA_VERSION).toBe("7.1.0");
+    expect(JARVIS_PWA_VERSION).toBe("7.1.1");
     expect(JARVIS_PWA_HTML).toContain("#FF6A00"); // funnel orange hook
     expect(JARVIS_PWA_HTML).not.toContain("#E86A17");
     expect(JARVIS_ICON_SVG).toContain("#FF6A00");
