@@ -35,5 +35,23 @@ Rules enforced by `validate.mjs` (run in CI via
 Format: `business.yaml` uses the JSON-compatible subset of YAML so
 validation is dependency-free (`node businesses/validate.mjs`).
 Schema: `schema/business.schema.json`. New lane: copy
-`templates/business.template.yaml`, fill verified facts, add the id to
-`EXPECTED_IDS` in `validate.mjs` in the same change.
+`templates/business.template.yaml`, fill verified facts, register the id and native owner in root
+`BUSINESSES.yaml` in the same change. The validator derives its IDs from that registry.
+
+## Identity and structure guard
+
+The root registry is authoritative for business identity, owner department,
+registered unambiguous legacy aliases and next readiness gate; per-lane
+`business.yaml` defines the stable business status and existing product terms.
+Lifecycle and budget mirrors must agree with it. `offers.yaml` retains its
+existing product/offer mirrors for compatibility; CI rejects drift, normalized
+duplicate product names, unknown/duplicate workforce departments
+and duplicate channel contracts. Shared capabilities remain in their native modules.
+
+Legacy sandbox workspace creation normalizes `trinity_ad` to `trinity-studio`.
+Generic legacy keys such as digital_products, ai_agent_factory, comedy_media,
+youtube, software_ventures and any `authorized_*` prefix cannot identify a
+single business and are rejected; use the intended canonical business ID.
+The registry holds exactly the eight existing lanes plus the client template;
+paused lanes resolve with sandbox cap 0. A registry identity
+never grants live access, spending, distribution or payment authority.

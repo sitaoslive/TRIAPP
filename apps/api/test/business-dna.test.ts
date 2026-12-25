@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  DNA_FILES, dnaAllocateResources, dnaCheckChannelAdaptations, dnaCreativeGate,
+  DNA_FILES, dnaReadBusinessRegistry, dnaResolveBusiness, dnaAllocateResources, dnaCheckChannelAdaptations, dnaCreativeGate,
   dnaFinanceDistinctions, dnaNextCreativeStage, dnaSocialIntelligence,
   validateBusinessDna, type CreativeJob, type DnaDocument, type DnaFile,
 } from '../src/modules/business-dna/business-dna.js';
@@ -17,8 +17,7 @@ function businessesDir(): string {
   }
   throw new Error('businesses/ not found from cwd');
 }
-const IDS = ['trinity-studio', 'trinity-to-start', 'trinity-action-lab',
-  'affiliate-highlevel', 'affiliate-beehiiv', 'the-unqualified', 'petwise', 'telegram-course'];
+const IDS = dnaReadBusinessRegistry().map(b => b.businessId);
 
 describe('Business DNA configs', () => {
   it('all 8 businesses carry the full 17-file DNA, isolation and budget valid', () => {
@@ -35,7 +34,26 @@ describe('Business DNA configs', () => {
   });
 });
 
-describe('finance distinctions', () => {
+describe('canonical business registry (8 lanes)', () => {
+  it('canonical registry: identities and workforce resolved without duplicates', () => {
+    expect(IDS).toHaveLength(8);
+    expect(new Set(IDS).size).toBe(8);
+    expect(dnaResolveBusiness('trinity_ad')?.businessId).toBe('trinity-studio');
+    expect(dnaResolveBusiness('trinity-studio')?.businessId).toBe('trinity-studio');
+    // Paused lanes resolve in 8-lane scope but stay dormant at cap 0.
+    expect(dnaResolveBusiness('telegram-course')?.businessId).toBe('telegram-course');
+    expect(dnaResolveBusiness('telegram-course')?.sandboxBudgetCapMinor).toBe(0);
+    expect(dnaResolveBusiness('petwise')?.sandboxBudgetCapMinor).toBe(0);
+    expect(dnaResolveBusiness('the-unqualified')?.sandboxBudgetCapMinor).toBe(0);
+    for (const key of ['ai_agent_factory', 'digital_products', 'comedy_media', 'youtube', 'software_ventures', 'authorized_test', 'atome']) {
+      expect(dnaResolveBusiness(key)).toBeUndefined();
+    }
+    expect(dnaReadBusinessRegistry().filter(b => b.status === 'paused').every(b => b.sandboxBudgetCapMinor === 0)).toBe(true);
+    expect(dnaReadBusinessRegistry().filter(b => b.status === 'active').every(b => b.sandboxBudgetCapMinor === 500)).toBe(true);
+  });
+});
+
+describe('finance distinctions' , () => {
   it('booked profit cannot mask cash consumption; synthetic is never real', () => {
     const f = dnaFinanceDistinctions({ bookedCents: 100_000, collectedCents: 20_000,
       settledCents: 15_000, operatingCostsCents: 18_000, reservesCents: 2_000 });
@@ -56,6 +74,9 @@ describe('resource allocation', () => {
   it('profitable scales within limit; stop-loss pauses; unvalidated gets validation budget only', () => {
     const profit = { bookedCents: 50_000, collectedCents: 50_000, settledCents: 48_000,
       operatingCostsCents: 20_000, reservesCents: 3_000 };
+    expect(dnaAllocateResources({ ...base, phase: 'paused', finance: profit, demandValidated: true }).additionalResourceCents).toBe(0);
+    expect(dnaAllocateResources({ ...base, finance: { ...profit, synthetic: true }, demandValidated: true }).additionalResourceCents).toBe(0);
+    expect(dnaAllocateResources({ ...base, finance: profit, demandValidated: false, approvedLimitCents: 0 }).additionalResourceCents).toBe(0);
     expect(dnaAllocateResources({ ...base, finance: profit, demandValidated: true }))
       .toMatchObject({ action: 'scale_within_limit', additionalResourceCents: 10_000 });
     const loss = { ...profit, settledCents: 10_000 };
