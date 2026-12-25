@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T17:02:05.220Z",
-  "headSha": "d9b369a",
+  "generatedAt": "2026-12-25T20:11:56.019Z",
+  "headSha": "7b20932",
   "totals": {
-    "exportedSymbols": 1136,
+    "exportedSymbols": 1169,
     "httpRoutes": 454,
     "duplicateRoutes": 0,
     "databaseTables": 128,
@@ -5382,6 +5382,237 @@
       "file": "apps/api/src/modules/learning/learning-engine.ts",
       "kind": "class",
       "symbol": "ContinuousLearningEngine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/department-mission.ts",
+      "kind": "function",
+      "symbol": "DepartmentsValidateSharedContext",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/department-mission.ts",
+      "kind": "function",
+      "symbol": "DepartmentsReplicateForBusiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/department-mission.ts",
+      "kind": "function",
+      "symbol": "DepartmentsChainOrderValid",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/evidence-levels.ts",
+      "kind": "function",
+      "symbol": "LearningClassifyEvidence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/evidence-levels.ts",
+      "kind": "function",
+      "symbol": "LearningExperimentVerifies",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/evidence-levels.ts",
+      "kind": "function",
+      "symbol": "LearningPromoteClaim",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/evidence-levels.ts",
+      "kind": "function",
+      "symbol": "LearningCanDriveProduction",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/improvement-engine.ts",
+      "kind": "function",
+      "symbol": "LearningEvaluatePromotion",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/improvement-engine.ts",
+      "kind": "function",
+      "symbol": "LearningRankImprovements",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesValidateContract",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesRankOpportunities",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesDemandValidated",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesBusinessHealth",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesResolveDependencies",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesDynamicWorkforce",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesOutcomeVerified",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesMissingCapabilityStage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesSkillGeneratorCandidate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesIntegrationEvaluated",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesAllocateBudget",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesRouteCompute",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "class",
+      "symbol": "PackagesResourceReservations",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesAttributionCredit",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesCustomerLifetimeValueCents",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesRevenueGapCents",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesPricingExperimentLevel",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesPrioritizeNotifications",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesBundleApprovals",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesReceiptHash",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesVerifyReceiptChain",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/intelligence-packages.ts",
+      "kind": "function",
+      "symbol": "PackagesCertificationGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/skill-factory.ts",
+      "kind": "function",
+      "symbol": "SkillFactoryEvaluate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/learning-intelligence/skill-factory.ts",
+      "kind": "class",
+      "symbol": "SkillFactoryRegistry",
       "classification": "verified"
     },
     {
