@@ -276,6 +276,14 @@ const CompleteMissionBodySchema = z
   })
   .strict();
 
+const MissionControlBodySchema = z
+  .object({
+    workspaceId: z.string().min(1),
+    missionId: z.string().min(1),
+    reason: z.string().min(1).max(500).optional(),
+  })
+  .strict();
+
 const StoreMemoryBodySchema = z
   .object({
     workspaceId: z.string().min(1),
@@ -4585,6 +4593,114 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           actorUserId: principal.userId,
         });
         sendJson(ctx.res, 200, { mission });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions/pause",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(MissionControlBodySchema, await readJsonBody(ctx.req));
+        // Owner gate, CAS transition, halt-scope (resume), reservation
+        // release (cancel) and outbox event live in NexusOrchestrator.
+        const transition = await services.nexus.transitionMission({
+          workspaceId: body.workspaceId,
+          missionId: body.missionId,
+          actorUserId: principal.userId,
+          action: "pause",
+          ...(body.reason !== undefined ? { reason: body.reason } : {}),
+        });
+        await services.governance.recordAudit({
+          workspaceId: body.workspaceId,
+          actorId: principal.userId,
+          action: "mission.pause",
+          resourceType: "mission",
+          resourceId: body.missionId,
+          outcome: "allowed",
+          metadata: { fromStatus: transition.fromStatus, toStatus: transition.toStatus },
+        });
+        sendJson(ctx.res, 200, { transition });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions/resume",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(MissionControlBodySchema, await readJsonBody(ctx.req));
+        // Owner gate, CAS transition, halt-scope (resume), reservation
+        // release (cancel) and outbox event live in NexusOrchestrator.
+        const transition = await services.nexus.transitionMission({
+          workspaceId: body.workspaceId,
+          missionId: body.missionId,
+          actorUserId: principal.userId,
+          action: "resume",
+          ...(body.reason !== undefined ? { reason: body.reason } : {}),
+        });
+        await services.governance.recordAudit({
+          workspaceId: body.workspaceId,
+          actorId: principal.userId,
+          action: "mission.resume",
+          resourceType: "mission",
+          resourceId: body.missionId,
+          outcome: "allowed",
+          metadata: { fromStatus: transition.fromStatus, toStatus: transition.toStatus },
+        });
+        sendJson(ctx.res, 200, { transition });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions/cancel",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(MissionControlBodySchema, await readJsonBody(ctx.req));
+        // Owner gate, CAS transition, halt-scope (resume), reservation
+        // release (cancel) and outbox event live in NexusOrchestrator.
+        const transition = await services.nexus.transitionMission({
+          workspaceId: body.workspaceId,
+          missionId: body.missionId,
+          actorUserId: principal.userId,
+          action: "cancel",
+          ...(body.reason !== undefined ? { reason: body.reason } : {}),
+        });
+        await services.governance.recordAudit({
+          workspaceId: body.workspaceId,
+          actorId: principal.userId,
+          action: "mission.cancel",
+          resourceType: "mission",
+          resourceId: body.missionId,
+          outcome: "allowed",
+          metadata: { fromStatus: transition.fromStatus, toStatus: transition.toStatus },
+        });
+        sendJson(ctx.res, 200, { transition });
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/missions/recover",
+      handler: async (ctx) => {
+        const principal = services.auth.authenticateRequest(ctx.req);
+        const body = parseBody(MissionControlBodySchema, await readJsonBody(ctx.req));
+        // Owner gate, CAS transition, halt-scope (resume), reservation
+        // release (cancel) and outbox event live in NexusOrchestrator.
+        const transition = await services.nexus.transitionMission({
+          workspaceId: body.workspaceId,
+          missionId: body.missionId,
+          actorUserId: principal.userId,
+          action: "recover",
+          ...(body.reason !== undefined ? { reason: body.reason } : {}),
+        });
+        await services.governance.recordAudit({
+          workspaceId: body.workspaceId,
+          actorId: principal.userId,
+          action: "mission.recover",
+          resourceType: "mission",
+          resourceId: body.missionId,
+          outcome: "allowed",
+          metadata: { fromStatus: transition.fromStatus, toStatus: transition.toStatus },
+        });
+        sendJson(ctx.res, 200, { transition });
       },
     },
     {

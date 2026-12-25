@@ -50,7 +50,8 @@
     "sandbox:test": "vitest run apps/api/test/tier1-sandbox-scenarios.test.ts",
     "sandbox:pg:up": "docker compose -f docker-compose.sandbox.yml up -d",
     "sandbox:pg:down": "docker compose -f docker-compose.sandbox.yml down -v",
-    "architecture:verify": "node scripts/blueprint-conformance-verify.mjs"
+    "architecture:verify": "node scripts/blueprint-conformance-verify.mjs",
+    "supply-chain:scan": "node scripts/supply-chain-scan.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

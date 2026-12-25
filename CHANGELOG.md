@@ -6,6 +6,12 @@ tagged yet; entries below are unreleased work on the remediation branch.
 
 ## Unreleased
 
+- Emergency controls: owner-only mission pause/resume/cancel/recover
+  (CAS transitions, halt-scoped resume, budget-hold release on cancel,
+  recovery never auto-executes), supply-chain scan (lockfile integrity/
+  registry provenance + npm audit high/critical gate in release:check;
+  CI step owner-applied), consolidated negative test suite.
+
 - Phase-3 partition C: concrete OmniRoute vision adapter (verified-free
   model only, paid fail-closed) with EXIF/XMP/text metadata stripping,
   PII-redacted notes, no-retention analysis contract, route-scoped photo

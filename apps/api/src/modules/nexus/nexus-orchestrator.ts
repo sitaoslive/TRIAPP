@@ -613,6 +613,167 @@ export class NexusOrchestrator {
     });
   }
 
+  /**
+   * Emergency mission controls (owner-only): pause / resume / cancel /
+   * recover a mission with CAS-guarded status transitions.
+   *  - pause:   approved|running -> paused; leased steps return to pending
+   *             (lease cleared) so no worker can complete into a paused
+   *             mission (leaseNextJob/completeJob already require running).
+   *  - resume:  paused -> running (agent graph) or approved (no graph);
+   *             the canonical emergency halt scopes are honoured first, so
+   *             a halted workspace/global scope can never resume execution.
+   *  - cancel:  proposed|approved|running|paused|failed -> cancelled;
+   *             pending/leased steps are cancelled and their held budget
+   *             reservations released in the same transaction.
+   *  - recover: failed|cancelled -> paused with non-completed steps reset
+   *             to pending (reservation link cleared; a released hold is
+   *             never resurrected), or running -> running reclaiming only
+   *             expired leases. Recovery never starts execution: the owner
+   *             must resume explicitly, which re-checks halt scopes.
+   * Pause/cancel/recover-to-paused stay available during an emergency
+   * halt — stopping work must never be blocked by the halt itself.
+   * Every transition emits an outbox event in the same transaction.
+   */
+  public async transitionMission(params: {
+    workspaceId: string;
+    missionId: string;
+    actorUserId: string;
+    action: "pause" | "resume" | "cancel" | "recover";
+    reason?: string;
+    now?: Date;
+  }): Promise<{
+    missionId: string;
+    action: string;
+    fromStatus: string;
+    toStatus: string;
+    affectedJobIds: string[];
+    releasedReservationIds: string[];
+  }> {
+    const now = params.now ?? new Date();
+    const nowIso = now.toISOString();
+    const reason = (params.reason ?? `Mission ${params.action} by owner`).slice(0, 500);
+    if (params.action === "resume") {
+      await this.assertExecutionNotHalted(params.workspaceId);
+    }
+    return this.db.withTransaction(async (tx) => {
+      const owner = await tx.query<{ role: string }>(
+        "SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2 AND role='owner'",
+        [params.workspaceId, params.actorUserId],
+      );
+      if (!owner.rows[0]) {
+        throw new ConflictError(`Mission ${params.action} requires a current workspace owner`);
+      }
+      const current = await tx.query<{ status: string }>(
+        "SELECT status FROM missions WHERE id=$1 AND workspace_id=$2",
+        [params.missionId, params.workspaceId],
+      );
+      const from = current.rows[0]?.status;
+      if (!from) throw new NotFoundError("Mission not found in workspace");
+      const steps = await tx.query<{ job_id: string; status: string; reservation_id: string | null; lease_expires_at: string | null }>(
+        `SELECT s.job_id, j.status, j.reservation_id, j.lease_expires_at
+         FROM mission_agent_steps s JOIN nexus_jobs j ON j.id=s.job_id AND j.workspace_id=s.workspace_id
+         WHERE s.workspace_id=$1 AND s.mission_id=$2 ORDER BY s.step_key`,
+        [params.workspaceId, params.missionId],
+      );
+      const allowed: Record<string, string[]> = {
+        pause: ["approved", "running"],
+        resume: ["paused"],
+        cancel: ["proposed", "approved", "running", "paused", "failed"],
+        recover: ["failed", "cancelled", "running"],
+      };
+      if (!allowed[params.action]!.includes(from)) {
+        throw new ConflictError(`Mission cannot ${params.action} from status "${from}"`);
+      }
+      const to =
+        params.action === "pause" ? "paused"
+        : params.action === "cancel" ? "cancelled"
+        : params.action === "recover" ? (from === "running" ? "running" : "paused")
+        : steps.rows.length > 0 ? "running" : "approved";
+      // CAS: the status predicate is the guard against concurrent transitions.
+      const cas = await tx.query(
+        `UPDATE missions SET status=$1, updated_at=$2 WHERE id=$3 AND workspace_id=$4 AND status=$5`,
+        [to, nowIso, params.missionId, params.workspaceId, from],
+      );
+      if (cas.rowCount !== 1) {
+        throw new ConflictError("Mission status changed concurrently; transition requires re-read");
+      }
+      const affectedJobIds: string[] = [];
+      const releasedReservationIds: string[] = [];
+      const stepIds = steps.rows.map((s) => s.job_id);
+      if (params.action === "pause") {
+        for (const s of steps.rows.filter((x) => x.status === "leased")) {
+          const r = await tx.query(
+            `UPDATE nexus_jobs SET status='pending', leased_by=NULL, lease_expires_at=NULL, updated_at=$1
+             WHERE id=$2 AND workspace_id=$3 AND status='leased'`,
+            [nowIso, s.job_id, params.workspaceId],
+          );
+          if (r.rowCount === 1) affectedJobIds.push(s.job_id);
+        }
+      } else if (params.action === "cancel") {
+        for (const s of steps.rows.filter((x) => x.status === "pending" || x.status === "leased")) {
+          const r = await tx.query(
+            `UPDATE nexus_jobs SET status='cancelled', leased_by=NULL, lease_expires_at=NULL, last_error=$1, updated_at=$2
+             WHERE id=$3 AND workspace_id=$4 AND status IN ('pending','leased')`,
+            [reason, nowIso, s.job_id, params.workspaceId],
+          );
+          if (r.rowCount !== 1) continue;
+          affectedJobIds.push(s.job_id);
+          if (s.reservation_id) {
+            // Same held->released CAS as FinancialGovernor.releaseReservation,
+            // inline so it commits atomically with the cancellation (the
+            // governor opens its own transaction; nesting would deadlock
+            // the serialized SQLite writer and split Postgres atomicity).
+            const rel = await tx.query(
+              `UPDATE budget_reservations SET status='released', settled_cents=0, updated_at=$1
+               WHERE id=$2 AND workspace_id=$3 AND status='held'`,
+              [nowIso, s.reservation_id, params.workspaceId],
+            );
+            if (rel.rowCount === 1) releasedReservationIds.push(s.reservation_id);
+          }
+        }
+      } else if (params.action === "recover" && from === "running") {
+        for (const s of steps.rows.filter(
+          (x) => x.status === "leased" && x.lease_expires_at !== null && x.lease_expires_at <= nowIso,
+        )) {
+          const r = await tx.query(
+            `UPDATE nexus_jobs SET status='pending', leased_by=NULL, lease_expires_at=NULL, updated_at=$1
+             WHERE id=$2 AND workspace_id=$3 AND status='leased' AND lease_expires_at <= $1`,
+            [nowIso, s.job_id, params.workspaceId],
+          );
+          if (r.rowCount === 1) affectedJobIds.push(s.job_id);
+        }
+      } else if (params.action === "recover") {
+        for (const s of steps.rows.filter((x) => x.status !== "completed")) {
+          const r = await tx.query(
+            `UPDATE nexus_jobs SET status='pending', leased_by=NULL, lease_expires_at=NULL,
+                    reservation_id=NULL, result_json=NULL, last_error=NULL, updated_at=$1
+             WHERE id=$2 AND workspace_id=$3 AND status <> 'completed'`,
+            [nowIso, s.job_id, params.workspaceId],
+          );
+          if (r.rowCount === 1) affectedJobIds.push(s.job_id);
+        }
+      }
+      await this.outbox.enqueue(
+        {
+          eventId: `mission.${params.action === "resume" ? "resumed" : params.action === "pause" ? "paused" : params.action === "cancel" ? "cancelled" : "recovered"}:${params.missionId}:${nowIso}`,
+          workspaceId: params.workspaceId,
+          eventType: `mission.${params.action === "resume" ? "resumed" : params.action === "pause" ? "paused" : params.action === "cancel" ? "cancelled" : "recovered"}`,
+          payload: {
+            missionId: params.missionId, fromStatus: from, toStatus: to,
+            actorUserId: params.actorUserId, reason,
+            affectedJobIds, releasedReservationIds, stepCount: stepIds.length,
+          },
+          now,
+        },
+        tx,
+      );
+      return {
+        missionId: params.missionId, action: params.action,
+        fromStatus: from, toStatus: to, affectedJobIds, releasedReservationIds,
+      };
+    });
+  }
+
   public async cancelJob(params: {
     workspaceId: string;
     jobId: string;

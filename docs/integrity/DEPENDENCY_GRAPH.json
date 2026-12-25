@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T12:47:49.245Z",
-  "headSha": "78bed0c",
-  "nodeCount": 255,
-  "edgeCount": 867,
+  "generatedAt": "2026-12-25T17:02:05.220Z",
+  "headSha": "d9b369a",
+  "nodeCount": 291,
+  "edgeCount": 924,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -41,6 +41,7 @@
     "apps/api/src/modules/autonomous-os/engines.ts",
     "apps/api/src/modules/autonomous-os/index.ts",
     "apps/api/src/modules/autonomous-os/registries.ts",
+    "apps/api/src/modules/business-dna/business-dna.ts",
     "apps/api/src/modules/capabilities/brain-registry.ts",
     "apps/api/src/modules/capabilities/capability-store.ts",
     "apps/api/src/modules/capabilities/registry-audit.ts",
@@ -58,6 +59,7 @@
     "apps/api/src/modules/cinema/creative-store.ts",
     "apps/api/src/modules/cinema/creative-studio.ts",
     "apps/api/src/modules/cinema/providers.ts",
+    "apps/api/src/modules/commerce-readiness/genuine-customer-reconciliation.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
     "apps/api/src/modules/commerce/custom-checkout.ts",
     "apps/api/src/modules/commerce/design-showroom.ts",
@@ -66,8 +68,39 @@
     "apps/api/src/modules/commerce/muse-supreme.ts",
     "apps/api/src/modules/commerce/unified-commercial-os.ts",
     "apps/api/src/modules/commerce/vision-adapter.ts",
+    "apps/api/src/modules/company-brain/agent-contracts.ts",
+    "apps/api/src/modules/company-brain/brand-memory.ts",
+    "apps/api/src/modules/company-brain/capability-gap.ts",
+    "apps/api/src/modules/company-brain/context/context-budget.ts",
+    "apps/api/src/modules/company-brain/context/context-builder.ts",
+    "apps/api/src/modules/company-brain/context/context-isolation.ts",
+    "apps/api/src/modules/company-brain/context/context-prioritizer.ts",
+    "apps/api/src/modules/company-brain/failure-recovery.ts",
+    "apps/api/src/modules/company-brain/index.ts",
+    "apps/api/src/modules/company-brain/knowledge/entity-resolver.ts",
+    "apps/api/src/modules/company-brain/knowledge/fact-verifier.ts",
+    "apps/api/src/modules/company-brain/knowledge/knowledge-expiration.ts",
+    "apps/api/src/modules/company-brain/knowledge/knowledge-graph.ts",
+    "apps/api/src/modules/company-brain/knowledge/source-provenance.ts",
+    "apps/api/src/modules/company-brain/learning/contradiction-detector.ts",
+    "apps/api/src/modules/company-brain/learning/knowledge-promotion.ts",
+    "apps/api/src/modules/company-brain/learning/lesson-extractor.ts",
+    "apps/api/src/modules/company-brain/learning/outcome-recorder.ts",
+    "apps/api/src/modules/company-brain/memory/episodic-memory.ts",
+    "apps/api/src/modules/company-brain/memory/executive-memory.ts",
+    "apps/api/src/modules/company-brain/memory/memory-consolidator.ts",
+    "apps/api/src/modules/company-brain/memory/procedural-memory.ts",
+    "apps/api/src/modules/company-brain/memory/semantic-memory.ts",
+    "apps/api/src/modules/company-brain/memory/working-memory.ts",
+    "apps/api/src/modules/company-brain/provider-router.ts",
+    "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+    "apps/api/src/modules/company-brain/retrieval/keyword-search.ts",
+    "apps/api/src/modules/company-brain/retrieval/permission-filter.ts",
+    "apps/api/src/modules/company-brain/retrieval/relevance-ranker.ts",
+    "apps/api/src/modules/company-brain/retrieval/semantic-search.ts",
     "apps/api/src/modules/control/emergency-controls.ts",
     "apps/api/src/modules/enterprise-native/enterprise-native.ts",
+    "apps/api/src/modules/enterprise-native/structure-registry.ts",
     "apps/api/src/modules/events/outbox-service.ts",
     "apps/api/src/modules/excellence/certification.ts",
     "apps/api/src/modules/excellence/creative-intelligence.ts",
@@ -76,6 +109,7 @@
     "apps/api/src/modules/excellence/production.ts",
     "apps/api/src/modules/excellence/prompt-quality.ts",
     "apps/api/src/modules/excellence/prompt-registry.ts",
+    "apps/api/src/modules/execution-readiness/execution-readiness.ts",
     "apps/api/src/modules/financial/financial-governor.ts",
     "apps/api/src/modules/flags/feature-flags.ts",
     "apps/api/src/modules/governance/governance-service.ts",
@@ -130,9 +164,11 @@
     "apps/api/src/modules/platform/universal-platform-ops.ts",
     "apps/api/src/modules/proactive/proactive-evaluator.ts",
     "apps/api/src/modules/protocol/execution-protocol.ts",
+    "apps/api/src/modules/providers/claude-contract.ts",
     "apps/api/src/modules/providers/http-adapters.ts",
     "apps/api/src/modules/providers/model-gateway.ts",
     "apps/api/src/modules/providers/model-routing.ts",
+    "apps/api/src/modules/providers/nexus-proposal-bridge.ts",
     "apps/api/src/modules/providers/qwen4.ts",
     "apps/api/src/modules/push/push-token-service.ts",
     "apps/api/src/modules/quant/analytics.ts",
@@ -1994,6 +2030,281 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/company-brain/brand-memory.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/context/context-budget.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/context/context-builder.ts",
+      "to": "apps/api/src/modules/company-brain/brand-memory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/context/context-builder.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-budget.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/context/context-builder.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/context/context-builder.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-prioritizer.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/context/context-prioritizer.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/brand-memory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/agent-contracts.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/provider-router.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/capability-gap.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-builder.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-budget.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-prioritizer.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/memory/semantic-memory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/memory/episodic-memory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/memory/procedural-memory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/memory/working-memory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/memory/executive-memory.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/memory/memory-consolidator.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/knowledge/knowledge-graph.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/knowledge/entity-resolver.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/knowledge/fact-verifier.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/knowledge/source-provenance.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/knowledge/knowledge-expiration.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/semantic-search.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/keyword-search.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/relevance-ranker.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/permission-filter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/learning/outcome-recorder.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/learning/lesson-extractor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/learning/contradiction-detector.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/learning/knowledge-promotion.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/index.ts",
+      "to": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/knowledge/fact-verifier.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/knowledge/fact-verifier.ts",
+      "to": "apps/api/src/modules/company-brain/knowledge/knowledge-expiration.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/knowledge/knowledge-expiration.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/learning/contradiction-detector.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/learning/lesson-extractor.ts",
+      "to": "apps/api/src/modules/company-brain/learning/outcome-recorder.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/memory/episodic-memory.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/memory/memory-consolidator.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/memory/semantic-memory.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/memory/working-memory.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/keyword-search.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/permission-filter.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/relevance-ranker.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/semantic-search.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/keyword-search.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/permission-filter.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/relevance-ranker.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/keyword-search.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/semantic-search.ts",
+      "to": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/company-brain/retrieval/semantic-search.ts",
+      "to": "apps/api/src/modules/company-brain/retrieval/keyword-search.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/control/emergency-controls.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -2685,6 +2996,11 @@
     },
     {
       "from": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/worker-runtime.ts",
       "to": "apps/api/src/logging/logger.ts",
       "relation": "imports"
     },
@@ -2831,6 +3147,11 @@
     {
       "from": "apps/api/src/modules/providers/model-routing.ts",
       "to": "apps/api/src/modules/providers/qwen4.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/providers/nexus-proposal-bridge.ts",
+      "to": "apps/api/src/modules/providers/claude-contract.ts",
       "relation": "imports"
     },
     {

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-24T12:47:49.245Z",
-  "headSha": "78bed0c",
+  "generatedAt": "2026-12-25T17:02:05.220Z",
+  "headSha": "d9b369a",
   "totals": {
-    "exportedSymbols": 1068,
-    "httpRoutes": 450,
+    "exportedSymbols": 1136,
+    "httpRoutes": 454,
     "duplicateRoutes": 0,
     "databaseTables": 128,
     "registeredUiActions": 128
@@ -660,6 +660,22 @@
     {
       "method": "POST",
       "path": "/v1/missions/complete"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/resume"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/recover"
     },
     {
       "method": "POST",
@@ -2899,6 +2915,62 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "validateBusinessDna",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaFinanceDistinctions",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaAllocateResources",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaCreativeGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaNextCreativeStage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaValidateChannelContract",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaCheckChannelAdaptations",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/business-dna/business-dna.ts",
+      "kind": "function",
+      "symbol": "dnaSocialIntelligence",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/capabilities/brain-registry.ts",
       "kind": "function",
       "symbol": "buildBrainRegistry",
@@ -3494,6 +3566,293 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/commerce-readiness/genuine-customer-reconciliation.ts",
+      "kind": "function",
+      "symbol": "reconcileProviderGateway",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/commerce-readiness/genuine-customer-reconciliation.ts",
+      "kind": "function",
+      "symbol": "evaluateBrandReadiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/agent-contracts.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainValidateContract",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/agent-contracts.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainSelectAgent",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/agent-contracts.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainCanDelegate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/brand-memory.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainGetTrinityColors",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/brand-memory.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainAnswerTrinityColorQuestion",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/brand-memory.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainTrinityBrandMemoryRecord",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/capability-gap.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainNextGapStage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/context/context-budget.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainSelectWithinBudget",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/context/context-builder.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainBuildContext",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainCanAccess",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainFilterAccessible",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/context/context-isolation.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainAssertNoCrossContamination",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/context/context-prioritizer.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainPrioritize",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainPlanRecovery",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainPendingWorkQueue",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainBackoffMs",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainRollbackTarget",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainRescheduleAt",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainRestoreArtifact",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/failure-recovery.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainPaidOperationAllowed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/knowledge/entity-resolver.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainEntityResolver",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/knowledge/fact-verifier.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainVerifyFact",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/knowledge/knowledge-graph.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainKnowledgeGraph",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/learning/contradiction-detector.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainDetectContradictions",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/learning/knowledge-promotion.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainCanPromote",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/learning/lesson-extractor.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainExtractLesson",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/learning/outcome-recorder.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainOutcomeRecorder",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/memory/episodic-memory.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainEpisodicMemory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/memory/executive-memory.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainExecutiveMemory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/memory/memory-consolidator.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainConsolidate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/memory/procedural-memory.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainProceduralMemory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/memory/semantic-memory.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainSemanticMemory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/memory/working-memory.ts",
+      "kind": "class",
+      "symbol": "CompanyBrainWorkingMemory",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/provider-router.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainRouteProvider",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/retrieval/hybrid-search.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainHybridSearch",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/retrieval/keyword-search.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainKeywordSearch",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/retrieval/relevance-ranker.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainRerank",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/retrieval/semantic-search.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainCosine",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/company-brain/retrieval/semantic-search.ts",
+      "kind": "function",
+      "symbol": "CompanyBrainSemanticSearch",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/control/emergency-controls.ts",
       "kind": "class",
       "symbol": "EmergencyControlsService",
@@ -3518,6 +3877,55 @@
       "file": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
       "kind": "function",
       "symbol": "createEnterpriseNativeRoutes",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "kind": "function",
+      "symbol": "validateAgentRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "kind": "function",
+      "symbol": "checkBusiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "kind": "function",
+      "symbol": "routeObjective",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "kind": "function",
+      "symbol": "evaluatePack",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "kind": "function",
+      "symbol": "structureDashboard",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "kind": "function",
+      "symbol": "validateCrossRegistry",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
+      "kind": "function",
+      "symbol": "promotePhase",
       "classification": "verified"
     },
     {
@@ -3690,6 +4098,34 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/execution-readiness.ts",
+      "kind": "function",
+      "symbol": "evidenceCounts",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/execution-readiness.ts",
+      "kind": "function",
+      "symbol": "provenThrough",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/execution-readiness.ts",
+      "kind": "function",
+      "symbol": "isClosed",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/execution-readiness/execution-readiness.ts",
+      "kind": "function",
+      "symbol": "assessReadiness",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/financial/financial-governor.ts",
       "kind": "function",
       "symbol": "isAmbiguousProviderOutcome",
@@ -3700,6 +4136,13 @@
       "file": "apps/api/src/modules/financial/financial-governor.ts",
       "kind": "class",
       "symbol": "FinancialGovernor",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/financial/financial-governor.ts",
+      "kind": "function",
+      "symbol": "inspectExpiredReservations",
       "classification": "verified"
     },
     {
@@ -5209,6 +5652,41 @@
     },
     {
       "language": "typescript",
+      "file": "apps/api/src/modules/providers/claude-contract.ts",
+      "kind": "function",
+      "symbol": "classifyCommissioning",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/claude-contract.ts",
+      "kind": "function",
+      "symbol": "selectProvider",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/claude-contract.ts",
+      "kind": "function",
+      "symbol": "validateToolProposal",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/claude-contract.ts",
+      "kind": "function",
+      "symbol": "parseToolProposals",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/claude-contract.ts",
+      "kind": "function",
+      "symbol": "buildScopedContext",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/api/src/modules/providers/http-adapters.ts",
       "kind": "function",
       "symbol": "fetchWithBoundedRetry",
@@ -5317,6 +5795,20 @@
       "file": "apps/api/src/modules/providers/model-routing.ts",
       "kind": "function",
       "symbol": "buildControlCenterState",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/nexus-proposal-bridge.ts",
+      "kind": "function",
+      "symbol": "verifyReceiptChain",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/providers/nexus-proposal-bridge.ts",
+      "kind": "function",
+      "symbol": "ingestModelProposals",
       "classification": "verified"
     },
     {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 450,
+  "routeCount": 454,
   "routes": [
     {
       "method": "GET",
@@ -3167,6 +3167,18 @@
     },
     {
       "method": "POST",
+      "path": "/v1/missions/cancel",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
       "path": "/v1/missions/complete",
       "auth": "authenticated",
       "requiredRole": null,
@@ -3186,6 +3198,42 @@
       "workspaceSource": "body_or_query",
       "idempotencyKeyReferenced": false,
       "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/pause",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/recover",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/missions/resume",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "body",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
       "approvalGateReferenced": false,
       "haltGateReferenced": false
     },

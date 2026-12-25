@@ -31,6 +31,15 @@ if (!/^## Unreleased/m.test(changelog) && !changelog.includes(`## ${pkgVersion}`
   failures.push("CHANGELOG.md has neither Unreleased nor current-version entry");
 }
 try {
+  // Supply-chain gate: offline lockfile provenance + npm audit high/critical.
+  // Fails closed when the audit endpoint is unavailable. CI workflow step
+  // (`npm run supply-chain:scan`) is owner-applied: the automation GitHub
+  // App has no workflows permission.
+  execFileSync("node", ["scripts/supply-chain-scan.mjs"], { encoding: "utf8" });
+} catch {
+  failures.push("supply-chain scan failed: run npm run supply-chain:scan");
+}
+try {
   execFileSync("node", ["scripts/docs-truth.mjs"], { encoding: "utf8" });
 } catch {
   failures.push("COUNTS.generated.json stale: run node scripts/docs-truth.mjs --write");
