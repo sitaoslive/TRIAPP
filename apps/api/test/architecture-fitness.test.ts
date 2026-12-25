@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AgentManifestRegistry, CORE_AGENT_MANIFESTS } from "../src/modules/agents/agent-registry.js";
@@ -59,5 +61,49 @@ describe("Prompt 02 Section 48: Architectural Fitness Tests", () => {
     expect(registry.isToolAllowed("agent-trinity-personal", "commerce.publish")).toBe(false);
 
     expect(() => registry.register(CORE_AGENT_MANIFESTS[0])).toThrow(/Duplicate agent manifest ID/);
+  });
+});
+
+describe("canonical blueprint conformance guard", () => {
+  const verifier = join(REPO_ROOT, "scripts/blueprint-conformance-verify.mjs");
+  it("reports the current registry as mapped without claiming live implementation", () => {
+    const result = JSON.parse(execFileSync(process.execPath, [verifier, REPO_ROOT], { encoding: "utf8" }));
+    expect(result.ok).toBe(true);
+    expect(result.counts.partial).toBeGreaterThan(0);
+    expect(result.mappedAreas).toBe(result.areas);
+  });
+
+  it("rejects invalid, duplicate, traversing and excluded native paths; honestly counts missing areas", () => {
+    const root = mkdtempSync(join(tmpdir(), "triapp-architecture-"));
+    try {
+      mkdirSync(join(root, "docs/enterprise"), { recursive: true });
+      mkdirSync(join(root, "native"));
+      mkdirSync(join(root, "Atomé"));
+      symlinkSync(tmpdir(), join(root, "escape"), "dir");
+      const file = join(root, "docs/enterprise/blueprint-conformance.json");
+      const area = { id: "native-module", disposition: "partial", nativePaths: ["native"] };
+      const base = { version: 1, blueprint: "test", rule: "native", excluded: ["atome", "lex", "personal"], areas: [area] };
+      function run(registry: unknown) {
+        writeFileSync(file, JSON.stringify(registry));
+        try {
+          return JSON.parse(execFileSync(process.execPath, [verifier, root], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+        } catch (error) {
+          return JSON.parse(String((error as { stdout: string }).stdout));
+        }
+      }
+      expect(run({ ...base, areas: [area, { id: "missing-module", disposition: "missing", nativePaths: [] }] })).toMatchObject({ ok: true, mappedAreas: 1, counts: { missing: 1 } });
+      for (const bad of [
+        { ...base, version: 2 },
+        { ...base, areas: [area, area] },
+        { ...base, excluded: ["lex"] },
+        { ...base, areas: [{ ...area, disposition: "external-lane-pr103" }] },
+        { ...base, areas: [{ ...area, nativePaths: ["native", "native"] }] },
+        { ...base, areas: [{ ...area, nativePaths: ["../native"] }] },
+        { ...base, areas: [{ ...area, nativePaths: ["Atomé"] }] },
+        { ...base, areas: [{ ...area, nativePaths: ["escape"] }] },
+        { ...base, areas: [{ ...area, disposition: "missing", nativePaths: ["native"] }] },
+        { ...base, areas: [{ ...area, nativePaths: [] }] },
+      ]) expect(run(bad).ok).toBe(false);
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

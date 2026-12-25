@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { verifyBlueprintConformance } from "./blueprint-conformance-verify.mjs";
 import { parseYamlLite } from "./lib/yaml-lite.mjs";
 
 const REPO_ROOT = resolve(process.cwd());
@@ -77,6 +78,10 @@ try {
   parseYamlLite(readFileSync(join(REPO_ROOT, "render.yaml"), "utf8"));
 } catch (err) {
   violations.push(`render.yaml [YAML] ${err instanceof Error ? err.message : String(err)}`);
+}
+
+for (const error of verifyBlueprintConformance(REPO_ROOT).errors) {
+  violations.push(`blueprint-conformance.json [ARCHITECTURE] ${error}`);
 }
 
 if (violations.length > 0) {
