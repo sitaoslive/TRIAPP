@@ -69,3 +69,17 @@ Identity/bank/KYC/2FA, spend above cap, payouts, non-exact publish/send,
 outbound to real people, deletions, production GO, deploy beyond staging,
 live trading, binding contracts, C1 rotation (timestamps only), account
 creation. Personal/LEX/Atomé/client data never mix into business lanes.
+
+## Hard rules (Dani, 2026-12-25, rule v1.1.0)
+1. No unauthorized spending or production financial transactions.
+2. No merging without regression testing (CI green on the exact head,
+   zero mandatory failures).
+3. No feature marked complete without execution evidence (command/action,
+   environment, exact head/version, result, timestamp, independent
+   verifier). Skipped/blocked is never passed; a plan is never completion.
+4. No production release until critical (P0) blockers are resolved.
+The binding constraint is not feature count: every existing capability
+must be correctly connected, genuinely executable, financially
+controlled, persistent and independently verified before it is complete.
+Machine source: `hard_rules` in `trinity-omni-rule.json`, enforced by
+`scripts/omni-rule-verify.mjs` and `apps/api/test/omni-rule.test.ts` in CI.
