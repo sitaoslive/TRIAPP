@@ -5,6 +5,7 @@ import {
   SEPARATE_PATH_JOB_TYPES,
   type JobGateDefinition,
 } from "./job-gates.js";
+import { inspectExpiredReservations } from "../financial/financial-governor.js";
 import type { Logger } from "../../logging/logger.js";
 import { AGENT_MISSION_JOB_TYPE, type NexusOrchestrator } from "./nexus-orchestrator.js";
 
@@ -616,25 +617,10 @@ export function buildNexusHandlers(
       if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds < 900) {
         throw new BlockedJobError("VALIDATION_ERROR", "maxAgeSeconds >= 900 required");
       }
-      const cutoff = new Date(nowOf().getTime() - maxAgeSeconds * 1000).toISOString();
-      const stale = await db.query<{ id: string; reserved_cents: number | string }>(
-        `SELECT id, reserved_cents FROM budget_reservations
-         WHERE workspace_id=$1 AND status='held' AND created_at <= $2
-         ORDER BY created_at ASC LIMIT 500`,
-        [job.workspaceId, cutoff]);
-      let releasedCents = 0;
-      for (const row of stale.rows) {
-        releasedCents += Number(row.reserved_cents);
-        await db.query(
-          `UPDATE budget_reservations SET status='released', settled_cents=0, updated_at=$1
-           WHERE id=$2 AND workspace_id=$3 AND status='held'`,
-          [nowOf().toISOString(), row.id, job.workspaceId]);
-      }
-      const evidenceId = await recordEvidence(job, "nexus.unknown_cost.recovered",
-        { recoveredCount: stale.rows.length, releasedCents, maxAgeSeconds });
-      return { result: { ok: true, status: "stale_reservations_released",
-        recoveredCount: stale.rows.length, releasedCents, evidenceId,
-        dailyCeilingCents: 500, prepaidOnlyEnforced: true }, actualCostCents: 0 };
+      const review = await inspectExpiredReservations(db, maxAgeSeconds, nowOf(), job.workspaceId);
+      const evidenceId = await recordEvidence(job, "nexus.unknown_cost.reviewed", { ...review, maxAgeSeconds });
+      return { result: { ok: true, status: review.pendingReconciliationCount > 0 ? "provider_readback_required" : "no_stale_holds",
+        ...review, evidenceId, dailyCeilingCents: 500, prepaidOnlyEnforced: true }, actualCostCents: 0 };
     },
     "revenue.unit-economics": unitEconomics,
     "revenue.payment-reconciliation": financeRecon,

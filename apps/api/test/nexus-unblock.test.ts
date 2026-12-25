@@ -251,7 +251,7 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
     expect(due.enqueued).not.toContain("nexus.due_missions");
   });
 
-  it("deepened handlers persist durable evidence; unknown-cost recovery releases stale holds", async () => {
+  it("deepened handlers persist durable evidence; unknown-cost recovery reports and retains stale holds", async () => {
     const { db, workspace, runJob } = await setup();
     const briefing = await runJob("apex.morning_briefing", {});
     expect(briefing.outcome).toBe("completed");
@@ -270,6 +270,6 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
     expect(recovered.outcome).toBe("completed");
     const row = await db.query<{ status: string }>(
       "SELECT status FROM budget_reservations WHERE id='res-stale-1'", []);
-    expect(row.rows[0]?.status).toBe("released");
+    expect(row.rows[0]?.status).toBe("held");
   });
 });

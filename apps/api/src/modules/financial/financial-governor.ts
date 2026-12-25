@@ -855,40 +855,26 @@ export class FinancialGovernor {
     maxAgeSeconds = 900,
     now = new Date(),
     workspaceId?: string,
-  ): Promise<{ recoveredCount: number; releasedCents: number }> {
-    if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds <= 0) {
-      throw new ValidationError("maxAgeSeconds must be a positive integer");
-    }
-    const cutoffIso = new Date(now.getTime() - maxAgeSeconds * 1000).toISOString();
-    const nowIso = now.toISOString();
-
-    return this.db.withTransaction(async (tx) => {
-      // Bounded batch (D-016/D-017); workspace-scoped unless platform caller
-      // explicitly passes no workspace (route enforces platform admin then).
-      const stale = workspaceId
-        ? await tx.query<{ id: string; reserved_cents: number | string }>(
-            `SELECT id, reserved_cents FROM budget_reservations
-             WHERE status = 'held' AND created_at <= $1 AND workspace_id = $2
-             ORDER BY created_at ASC LIMIT 500`,
-            [cutoffIso, workspaceId],
-          )
-        : await tx.query<{ id: string; reserved_cents: number | string }>(
-            `SELECT id, reserved_cents FROM budget_reservations
-             WHERE status = 'held' AND created_at <= $1
-             ORDER BY created_at ASC LIMIT 500`,
-            [cutoffIso],
-          );
-      let releasedCents = 0;
-      for (const row of stale.rows) {
-        releasedCents += Number(row.reserved_cents);
-        await tx.query(
-          `UPDATE budget_reservations
-           SET status = 'released', settled_cents = 0, updated_at = $1
-           WHERE id = $2 AND status = 'held'`,
-          [nowIso, row.id],
-        );
-      }
-      return { recoveredCount: stale.rows.length, releasedCents };
-    });
+  ): Promise<ExpiredReservationReview> {
+    return inspectExpiredReservations(this.db, maxAgeSeconds, now, workspaceId);
   }
+}
+
+export interface ExpiredReservationReview {
+  recoveredCount: number;
+  releasedCents: number;
+  pendingReconciliationCount: number;
+  pendingReconciliationCents: number;
+}
+
+/** Age is not proof of non-execution. Only verified settlement/release can free a hold. */
+export async function inspectExpiredReservations(db: DatabaseClient, maxAgeSeconds: number, now: Date, workspaceId?: string): Promise<ExpiredReservationReview> {
+  if (!Number.isInteger(maxAgeSeconds) || maxAgeSeconds <= 0) throw new ValidationError("maxAgeSeconds must be a positive integer");
+  const cutoffIso = new Date(now.getTime() - maxAgeSeconds * 1000).toISOString();
+  const stale = workspaceId
+    ? await db.query<{ count: number | string; cents: number | string }>(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(reserved_cents),0) AS cents FROM budget_reservations WHERE status='held' AND created_at <= $1 AND workspace_id=$2`, [cutoffIso, workspaceId])
+    : await db.query<{ count: number | string; cents: number | string }>(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(reserved_cents),0) AS cents FROM budget_reservations WHERE status='held' AND created_at <= $1`, [cutoffIso]);
+  return { recoveredCount: 0, releasedCents: 0, pendingReconciliationCount: Number(stale.rows[0]?.count ?? 0), pendingReconciliationCents: Number(stale.rows[0]?.cents ?? 0) };
 }

@@ -164,21 +164,11 @@ describe("Part 18: Production Integrity, Fail-Closed Executors, Independent SENT
       }),
     ).rejects.toThrow(/Global aggregate daily ceiling/);
 
-    // Recover abandoned reservation after 30 minutes -> Workspace B can now reserve $2.00!
+    // Age alone cannot prove that an external call did not spend the hold.
     const tLater = new Date(t0.getTime() + 31 * 60 * 1000);
     const recovered = await app.services.financial.recoverExpiredReservations(900, tLater);
-    expect(recovered.recoveredCount).toBe(1);
-    expect(recovered.releasedCents).toBe(350);
-
-    const resB = await app.services.financial.reserveBudget({
-      workspaceId: wsB.id,
-      idempotencyKey: "global-cap-b-after-recovery",
-      provider: "neokens",
-      estimatedCostCents: 200,
-      prepaidWalletVerified: true,
-      now: tLater,
-    });
-    expect(resB.status).toBe("held");
+    expect(recovered).toMatchObject({ recoveredCount: 0, releasedCents: 0, pendingReconciliationCount: 1, pendingReconciliationCents: 350 });
+    await expect(app.services.financial.reserveBudget({ workspaceId: wsB.id, idempotencyKey: "global-cap-b-after-recovery", provider: "neokens", estimatedCostCents: 200, prepaidWalletVerified: true, now: tLater })).rejects.toThrow(/Global aggregate daily ceiling/);
   });
 
   it("enforces cryptographic Stripe webhook boundary, blocks caller-supplied payment booleans when configured, blocks partial payments, and handles disputes", async () => {
