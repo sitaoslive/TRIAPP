@@ -128,6 +128,13 @@ describe('failure recovery rules', () => {
     expect(CompanyBrainPlanRecovery('database-connection').actions[0]).toBe('preserve-pending-work');
     expect(CompanyBrainPlanRecovery('webhook', { outcomeUncertain: true }).retryAllowed).toBe(false);
     expect(CompanyBrainPlanRecovery('webhook').retryAllowed).toBe(true);
+    expect(CompanyBrainPlanRecovery('failed-publication', { outcomeUncertain: true }).retryAllowed).toBe(false);
+    const concurrent = new CompanyBrainPendingWorkQueue();
+    concurrent.enqueue('once', 1);
+    let applied = 0;
+    const results = await Promise.all([concurrent.drain(true, async () => { applied++; }), concurrent.drain(true, async () => { applied++; })]);
+    expect(applied).toBe(1);
+    expect(results.reduce((a,b) => a+b, 0)).toBe(1);
     expect(CompanyBrainPlanRecovery('broken-deployment', { healthyVersion: 'v1' }).actions[0]).toContain('v1');
     expect(CompanyBrainPlanRecovery('broken-deployment').escalateToOwner).toBe(true);
     expect(CompanyBrainPlanRecovery('failed-publication', { alreadyPublished: true }).retryAllowed).toBe(false);
@@ -147,6 +154,9 @@ describe('failure recovery rules', () => {
     expect(CompanyBrainPlanRecovery('budget-exhausted').actions[0]).toBe('pause-paid-operations');
     expect(CompanyBrainPaidOperationAllowed(0, 1)).toBe(false);
     expect(CompanyBrainPaidOperationAllowed(0, 0)).toBe(true);
+    expect(CompanyBrainPaidOperationAllowed(100, -1)).toBe(false);
+    expect(CompanyBrainPaidOperationAllowed(100, 0.5)).toBe(false);
+    expect(CompanyBrainPaidOperationAllowed(NaN, 0)).toBe(false);
     expect(CompanyBrainPlanRecovery('duplicate-transaction-risk').retryAllowed).toBe(false);
     expect(CompanyBrainPlanRecovery('duplicate-transaction-risk', { verifiedNotApplied: true }).retryAllowed).toBe(true);
   });
