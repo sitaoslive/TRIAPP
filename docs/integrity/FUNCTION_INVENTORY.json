@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-26T10:15:12.184Z",
-  "headSha": "04fd838",
+  "generatedAt": "2026-12-26T14:55:15.365Z",
+  "headSha": "65cf987",
   "totals": {
-    "exportedSymbols": 1213,
+    "exportedSymbols": 1215,
     "httpRoutes": 460,
     "duplicateRoutes": 0,
     "databaseTables": 128,
-    "registeredUiActions": 128
+    "registeredUiActions": 129
   },
   "routes": [
     {
@@ -2022,6 +2022,7 @@
     "LOAD_PLATFORM_CAPABILITIES",
     "EXPLAIN_KNOWLEDGE",
     "LOAD_GHL_CAPABILITIES",
+    "LOAD_SOCIAL_PUBLICATION_CALENDAR",
     "LOAD_AUTONOMOUS_SCHEDULES",
     "CREATE_YOUTUBE_PLAN",
     "EXPORT_SKILL_PACKAGE",
@@ -10072,6 +10073,13 @@
     },
     {
       "language": "typescript",
+      "file": "apps/web/src/components/SocialPlannerCalendar.tsx",
+      "kind": "function",
+      "symbol": "SocialPlannerCalendar",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
       "file": "apps/web/src/components/TriIntelligence.tsx",
       "kind": "function",
       "symbol": "TriIntelligence",
@@ -10250,6 +10258,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "explainWorkspaceKnowledge",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "fetchSocialPublicationCalendar",
       "classification": "verified"
     },
     {

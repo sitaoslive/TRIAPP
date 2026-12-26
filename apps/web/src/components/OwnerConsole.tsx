@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TriIntelligence } from "./TriIntelligence";
+import { SocialPlannerCalendar } from "./SocialPlannerCalendar";
 import { DesignShowroomStudio } from "./DesignShowroomStudio";
 import { RevenueQuantWorkspace } from "./RevenueQuantWorkspace";
 import {
@@ -815,6 +816,10 @@ export function OwnerConsole() {
                   </div>
                 ))}
               </div>
+            )}
+            {bearerToken && workspaceId && (
+              <SocialPlannerCalendar key={bearerToken + ":" + workspaceId}
+                base={API_BASE_URL} workspaceId={workspaceId.trim()} token={bearerToken.trim()} />
             )}
             <div style={{ marginTop: 18 }}>
               <DesignShowroomStudio
