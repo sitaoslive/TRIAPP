@@ -16,9 +16,14 @@ export interface RouteRequest {
  * fail closed; sensitive work requires an approved provider/data policy.
  */
 export function CompanyBrainRouteProvider(candidates: ProviderCandidate[], req: RouteRequest): ProviderCandidate | undefined {
+  if (!Number.isFinite(req.budgetCents) || req.budgetCents < 0) return undefined;
   const eligible = candidates.filter((c) => c.kind === req.kind
-    && c.costPerCallCents <= req.budgetCents
-    && c.creditsRemaining > 0 && c.rateLimitRemaining > 0
+    && [c.costPerCallCents, c.creditsRemaining, c.rateLimitRemaining, c.quality, c.latencyMs, c.historicalSuccessRate].every(Number.isFinite)
+    && c.costPerCallCents >= 0 && c.costPerCallCents <= req.budgetCents
+    && c.creditsRemaining >= c.costPerCallCents && c.rateLimitRemaining > 0
+    && (c.costPerCallCents === 0 || c.prepaid)
+    && c.latencyMs >= 0 && c.quality >= 0 && c.quality <= 1
+    && c.historicalSuccessRate >= 0 && c.historicalSuccessRate <= 1
     && (!req.sensitive || c.privacy === 'approved-sensitive')
     && (!c.autoTopUp || req.explicitAutoTopUpAuthorization === true));
   const score = (c: ProviderCandidate): number =>
@@ -26,5 +31,5 @@ export function CompanyBrainRouteProvider(candidates: ProviderCandidate[], req: 
     + Math.max(0, 1 - c.latencyMs / 10000) * 0.15
     + Math.max(0, 1 - c.costPerCallCents / Math.max(1, req.budgetCents)) * 0.15
     + (c.prepaid ? 0.1 : 0);
-  return eligible.sort((a, b) => score(b) - score(a))[0];
+  return eligible.sort((a, b) => Number(b.costPerCallCents === 0) - Number(a.costPerCallCents === 0) || score(b) - score(a) || a.id.localeCompare(b.id))[0];
 }
