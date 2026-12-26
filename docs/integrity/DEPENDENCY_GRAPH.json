@@ -2,7 +2,7 @@
   "generatedAt": "2026-12-26T03:13:32.838Z",
   "headSha": "c123226",
   "nodeCount": 303,
-  "edgeCount": 945,
+  "edgeCount": 946,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -3164,6 +3164,11 @@
     {
       "from": "apps/api/src/modules/platform/universal-platform-ops.ts",
       "to": "apps/api/src/modules/workspaces/workspace-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/proactive/proactive-evaluator.ts",
+      "to": "apps/api/src/errors/app-error.ts",
       "relation": "imports"
     },
     {
