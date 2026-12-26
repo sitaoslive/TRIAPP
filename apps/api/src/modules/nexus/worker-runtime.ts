@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { DatabaseClient } from "../../db/types.js";
 import {
   GATED_JOB_TYPES,
@@ -694,10 +695,13 @@ export function buildNexusHandlers(
         "SELECT id, status, external_post_id, channel FROM publication_schedules WHERE workspace_id=$1 AND (id=$2 OR external_post_id=$2)",
         [job.workspaceId, postId]);
       if (!row) throw new BlockedJobError("PUBLICATION_NOT_FOUND", `publication ${postId} not found in workspace`);
-      const verified = Boolean(receipt) && row.external_post_id === receipt && row.status === "published";
+      const evidence = await one<{ id: string }>(
+        "SELECT id FROM audit_logs WHERE workspace_id=$1 AND resource_type='publication_schedule' AND resource_id=$2 AND action='cinema.publication.readback' AND outcome='allowed' AND actor_id='ghl-readback' AND id=$3",
+        [job.workspaceId, row.id, "cinema.publication.readback:" + createHash("sha256").update(receipt).digest("hex")]);
+      const verified = Boolean(evidence) && Boolean(receipt) && row.external_post_id === receipt && row.status === "published";
       return { result: { ok: true, status: verified ? "verified_published" : "scheduled_unverified",
         publicationId: row.id, channel: row.channel, dbStatus: row.status,
-        platformReceiptId: receipt || null }, actualCostCents: 0 };
+        platformReceiptId: receipt || null, evidenceId: verified ? evidence?.id : null }, actualCostCents: 0 };
     },
     "learning.experiment_evaluate": learningEvaluate,
     "revenue.experiment-review": learningEvaluate,

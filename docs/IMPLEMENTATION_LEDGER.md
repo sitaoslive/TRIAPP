@@ -1380,3 +1380,11 @@ Production NO-GO; verified revenue USD 0; parent deploys staging.
 - **Remaining gate:** private GPU deployment and verified weights/licences, canonical job consumer and durable media custody/reconciliation, actual independent visual inspection and representative campaign acceptance. See `docs/architecture/CINEMA_WORKFLOWS.md` §4. Do not enable automatic publication or paid fallback.
 - **Rollback:** revert this change as a unit before live commissioning; no migration or external mutation required.
 - **Reconciliation:** rebased content onto concurrent main `ae779ce2e4bc125b96c54f1276a0a6ab77f0830d`, retaining its independent story-first creative production routes and 97/100 flagship threshold. Full combined suite: 173 files passed, 1714 tests passed, 3 skipped. Typecheck and guards passed. No live generation certified.
+
+## TRIAPP OMNI 18-phase gate plane — 2026-12-25
+- Base main `121e240`; branch `feat/omni-18-phase-20261225`.
+- Reused APEX/Company Brain/NEXUS/SENTINEL/Hermes/FINANCE/Creative/revenue/youtube engines; no duplicate factory or schema.
+- Added `omni18/runbook.ts`: 18-phase evidence registry, phase-evidence, 12-brand (8 validated; Atomé/LEX excluded), Digital Product Factory, YouTube Media Factory and unified NEXUS/SENTINEL/FINANCE gates; brand identity reconciliation with explicit null mappings.
+- Routes 458 -> 460 (`GET /v1/enterprise/omni18`, `POST /v1/enterprise/omni18/evaluate`); manifest/OpenAPI/integrity/counts regenerated; CAPABILITIES registry completed for 6 modules and disk-completeness test added.
+- Evidence: targeted OMNI18 7/7; full suite before route-count pin fix 1720 passed/1 failed/3 skipped, pin corrected and route contracts 6/6. Final exact-head CI required.
+- Honest state: 16 partial, 2 blocked, 0 verified-complete; revenue USD 0; production NO-GO. Rollback: revert gate-plane commit; canonical data/engines unchanged.
