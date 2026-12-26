@@ -83,6 +83,17 @@ describe('provider router prepaid/no-topup/sensitive', () => {
     expect(CompanyBrainRouteProvider([topup, broke, ok], { kind: 'voice', budgetCents: 100 })?.id).toBe('ok');
     expect(CompanyBrainRouteProvider([topup], { kind: 'voice', budgetCents: 100, explicitAutoTopUpAuthorization: true })?.id).toBe('topup');
   });
+  it('rejects insufficient balances, nonprepaid charges and invalid numeric inputs', () => {
+    const req = { kind: 'voice' as const, budgetCents: 100 };
+    for (const patch of [{ creditsRemaining: 9 }, { prepaid: false }, { costPerCallCents: -1 }, { quality: NaN }, { creditsRemaining: Infinity }]) {
+      expect(CompanyBrainRouteProvider([{ ...base, id: 'invalid', ...patch }], req)).toBeUndefined();
+    }
+    expect(CompanyBrainRouteProvider([{ ...base, id: 'ok' }], { ...req, budgetCents: Infinity })).toBeUndefined();
+  });
+  it('prefers eligible free providers even with zero prepaid balance', () => {
+    const free = { ...base, id: 'free', costPerCallCents: 0, creditsRemaining: 0, quality: 0.7 };
+    expect(CompanyBrainRouteProvider([{ ...base, id: 'paid' }, free], { kind: 'voice', budgetCents: 100 })?.id).toBe('free');
+  });
   it('sensitive requires approved provider', () => {
     const approved = { ...base, id: 'approved', kind: 'sensitive-operations' as const, privacy: 'approved-sensitive' as const };
     const standard = { ...base, id: 'standard', kind: 'sensitive-operations' as const };
