@@ -41,6 +41,10 @@ export function CompanyBrainPlanRecovery(kind: RecoveryFailureKind,
         : plan(kind, ['halt-traffic', 'request-owner-decision'], false, true,
           'no verified healthy version to roll back to');
     case 'failed-publication':
+      if (ctx.outcomeUncertain === true && ctx.alreadyPublished !== true) {
+        return plan(kind, ['stop-blind-retry', 'reconcile-remote-state'], false, false,
+          'uncertain publication must reconcile before rescheduling');
+      }
       return ctx.alreadyPublished === true
         ? plan(kind, ['record-published-id', 'do-not-republish'], false, false,
           'already published remotely; republishing would duplicate')
@@ -73,6 +77,7 @@ export function CompanyBrainPlanRecovery(kind: RecoveryFailureKind,
 export class CompanyBrainPendingWorkQueue {
   private items: Array<{ idempotencyKey: string; payload: unknown; attempts: number }> = [];
   private seen = new Set<string>();
+  private draining = false;
   enqueue(idempotencyKey: string, payload: unknown): boolean {
     if (this.seen.has(idempotencyKey)) return false;
     this.seen.add(idempotencyKey);
@@ -82,7 +87,9 @@ export class CompanyBrainPendingWorkQueue {
   get size(): number { return this.items.length; }
   async drain(connected: boolean,
     apply: (item: { idempotencyKey: string; payload: unknown }) => Promise<void>): Promise<number> {
-    if (!connected) return 0;
+    if (!connected || this.draining) return 0;
+    this.draining = true;
+    try {
     let done = 0;
     while (this.items.length > 0) {
       const item = this.items[0] as { idempotencyKey: string; payload: unknown; attempts: number };
@@ -91,6 +98,7 @@ export class CompanyBrainPendingWorkQueue {
       catch { break; } // preserve this and all later pending work
     }
     return done;
+    } finally { this.draining = false; }
   }
 }
 
@@ -117,5 +125,7 @@ export function CompanyBrainRestoreArtifact(
 }
 
 export function CompanyBrainPaidOperationAllowed(budgetRemainingCents: number, costCents: number): boolean {
-  return costCents <= 0 || (budgetRemainingCents > 0 && costCents <= budgetRemainingCents);
+  return Number.isSafeInteger(costCents) && costCents >= 0 &&
+    Number.isSafeInteger(budgetRemainingCents) && budgetRemainingCents >= 0 &&
+    costCents <= budgetRemainingCents;
 }
