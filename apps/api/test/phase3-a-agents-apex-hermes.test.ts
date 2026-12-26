@@ -270,7 +270,9 @@ describe("phase3-A agent/APEX/Hermes/model/approvals (synthetic)", () => {
     const kinds = new Set(history.map((h) => h.kind));
     expect(kinds.has("recommendation")).toBe(true);
     expect(kinds.has("proposed")).toBe(true);
-    expect(kinds.has("completed")).toBe(true);
+    expect(kinds.has("completed")).toBe(false);
+    expect(history.some((h) => h.kind === "proposed" && h.jobId === cycle.enqueued[0]?.jobId)).toBe(true);
+    await expect(apex.runExecutiveDecisionCycle({ workspaceId: workspace.id, actorUserId: "owner-1", candidates: [{ title: "Invalid cost", jobType: "nexus.failed_job_recovery", impactScore: 80, riskScore: 10, estimatedCostCents: -1, deadlineDays: 0, requiresApproval: false, rationale: "invalid" }] })).rejects.toThrow(/Invalid APEX candidate/);
 
     const awaiting = await apex.delegateDecision({ workspaceId: workspace.id,
       actorUserId: "owner-1", title: "Synthetic delegation",

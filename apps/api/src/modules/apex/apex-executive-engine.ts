@@ -52,6 +52,11 @@ export interface ApexScoredAction extends ApexCandidateAction {
  */
 export function scoreApexActions(actions: readonly ApexCandidateAction[]): ApexScoredAction[] {
   return actions.map((a) => {
+    if (!Number.isFinite(a.impactScore) || !Number.isFinite(a.riskScore) ||
+        !Number.isSafeInteger(a.estimatedCostCents) || a.estimatedCostCents < 0 ||
+        (a.deadlineDays !== null && !Number.isFinite(a.deadlineDays))) {
+      throw new ValidationError("Invalid APEX candidate scoring inputs");
+    }
     const impact = Math.max(0, Math.min(a.impactScore, 100));
     const urgency = a.deadlineDays === null ? 0
       : a.deadlineDays <= 0 ? 30 : a.deadlineDays <= 1 ? 25 : a.deadlineDays <= 7 ? 15 : a.deadlineDays <= 30 ? 5 : 0;
@@ -260,7 +265,7 @@ export class ApexExecutiveEngine {
         });
         enqueued.push({ jobId: job.id, jobType: action.jobType, title: action.title });
         decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
-          actorUserId: params.actorUserId, kind: "completed", title: action.title,
+          actorUserId: params.actorUserId, kind: "proposed", title: action.title,
           jobType: action.jobType, score: action.score, jobId: job.id,
           reason: "mission enqueued (execution outcome tracked by NEXUS)",
           ...(params.now ? { now: params.now } : {}) }));
@@ -412,8 +417,8 @@ export class ApexExecutiveEngine {
       estimatedCostCents: 0, ...(params.now ? { now: params.now } : {}),
     });
     decisionIds.push(await this.recordDecision({ workspaceId: params.workspaceId,
-      actorUserId: params.actorUserId, kind: "completed", title: params.title,
-      jobType: params.jobType, jobId: job.id, assigneeAgentId: params.assigneeAgentId,
+      actorUserId: params.actorUserId, kind: "proposed", title: params.title,
+      jobType: params.jobType, jobId: job.id, assigneeAgentId: params.assigneeAgentId, dueAt: params.dueAt ?? null,
       reason: "delegated job enqueued (execution outcome tracked by NEXUS)",
       ...(params.now ? { now: params.now } : {}) }));
     return { status: "delegated", jobId: job.id, decisionIds };
