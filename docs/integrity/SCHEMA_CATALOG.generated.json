@@ -40,7 +40,8 @@
     "20261222180000_triapp_nexus_durable_fabric_checkout.sql",
     "20261224120000_triapp_enterprise_native.sql",
     "20261224130000_triapp_jarvis_bridge_messages.sql",
-    "20261226100000_triapp_commercial_evidence_write_boundary.sql"
+    "20261226100000_triapp_commercial_evidence_write_boundary.sql",
+    "20261226110000_triapp_financial_evidence_write_boundary.sql"
   ],
   "tableCount": 128,
   "indexCount": 111,
