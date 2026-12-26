@@ -30,14 +30,16 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
     return { workspace, commerce, db };
   }
 
-  it("rejects mixed-currency verified profit totals", async () => {
+  it("rejects unreconciled currency even if a legacy ledger returns it", async () => {
     const { workspace, commerce, db } = await setup();
-    await db.query(
-      `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
-       VALUES ($1, $2, NULL, 'collected_revenue', 100, 'EUR', $3, $4, $5)`,
-      ["synthetic-eur", workspace.id, "synthetic-ref", true, new Date().toISOString()],
-    );
-    await expect(commerce.computeVerifiedProfitLoss(workspace.id)).rejects.toThrow(/currency reconciliation/);
+    const { vi } = await import("vitest");
+    const query = vi.spyOn(db, "query").mockResolvedValueOnce({
+      rows: [{ category: "collected_revenue", currency: "EUR", total: 100 }],
+      rowCount: 1,
+    });
+    try {
+      await expect(commerce.computeVerifiedProfitLoss(workspace.id)).rejects.toThrow(/currency reconciliation/);
+    } finally { query.mockRestore(); }
   });
 
   it("blocks checkout without verified Stripe price ID and blocks unverified payment grants", async () => {
