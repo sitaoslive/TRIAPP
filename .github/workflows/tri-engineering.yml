@@ -60,7 +60,7 @@ jobs:
           npm run typecheck
           npm run test
           npm run render:validate
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.repair.outputs.changed == 'true'
         with:
           python-version: '3.12'
