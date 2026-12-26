@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "apps/api/src/http/routes.ts (createCoreRoutes registration)",
-  "routeCount": 458,
+  "routeCount": 460,
   "routes": [
     {
       "method": "GET",
@@ -1736,6 +1736,30 @@
     {
       "method": "POST",
       "path": "/v1/enterprise/missions",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "none_detected",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "authenticated_mutation",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/omni18",
+      "auth": "authenticated",
+      "requiredRole": null,
+      "rolesDetected": [],
+      "workspaceSource": "none_detected",
+      "idempotencyKeyReferenced": false,
+      "sideEffectPolicy": "read_only",
+      "approvalGateReferenced": false,
+      "haltGateReferenced": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/enterprise/omni18/evaluate",
       "auth": "authenticated",
       "requiredRole": null,
       "rolesDetected": [],

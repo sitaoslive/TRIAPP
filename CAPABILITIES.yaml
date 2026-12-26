@@ -38,6 +38,11 @@
       "status": "implemented_code"
     },
     {
+      "id": "business-dna",
+      "path": "apps/api/src/modules/business-dna",
+      "status": "implemented_code"
+    },
+    {
       "id": "capabilities",
       "path": "apps/api/src/modules/capabilities",
       "status": "implemented_code"
@@ -58,6 +63,16 @@
       "status": "implemented_code"
     },
     {
+      "id": "commerce-readiness",
+      "path": "apps/api/src/modules/commerce-readiness",
+      "status": "implemented_code"
+    },
+    {
+      "id": "company-brain",
+      "path": "apps/api/src/modules/company-brain",
+      "status": "implemented_code"
+    },
+    {
       "id": "control",
       "path": "apps/api/src/modules/control",
       "status": "implemented_code"
@@ -75,6 +90,11 @@
     {
       "id": "excellence",
       "path": "apps/api/src/modules/excellence",
+      "status": "implemented_code"
+    },
+    {
+      "id": "execution-readiness",
+      "path": "apps/api/src/modules/execution-readiness",
       "status": "implemented_code"
     },
     {
@@ -133,6 +153,11 @@
       "status": "implemented_code"
     },
     {
+      "id": "learning-intelligence",
+      "path": "apps/api/src/modules/learning-intelligence",
+      "status": "implemented_code"
+    },
+    {
       "id": "mcp",
       "path": "apps/api/src/modules/mcp",
       "status": "implemented_code"
@@ -150,6 +175,11 @@
     {
       "id": "nexus",
       "path": "apps/api/src/modules/nexus",
+      "status": "implemented_code"
+    },
+    {
+      "id": "omni18",
+      "path": "apps/api/src/modules/omni18",
       "status": "implemented_code"
     },
     {

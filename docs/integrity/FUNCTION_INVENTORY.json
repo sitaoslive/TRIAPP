@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-25T23:27:33.322Z",
-  "headSha": "5c1df37",
+  "generatedAt": "2026-12-26T00:06:20.784Z",
+  "headSha": "121e240",
   "totals": {
-    "exportedSymbols": 1200,
-    "httpRoutes": 458,
+    "exportedSymbols": 1208,
+    "httpRoutes": 460,
     "duplicateRoutes": 0,
     "databaseTables": 128,
     "registeredUiActions": 128
@@ -456,6 +456,14 @@
     {
       "method": "POST",
       "path": "/v1/enterprise/creative-production/evaluate"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/enterprise/omni18"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/enterprise/omni18/evaluate"
     },
     {
       "method": "GET",
@@ -3137,6 +3145,13 @@
       "file": "apps/api/src/modules/cinema/cinema-service.ts",
       "kind": "class",
       "symbol": "CinemaService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/comfyui-provider.ts",
+      "kind": "class",
+      "symbol": "ComfyUiCreativeAdapter",
       "classification": "verified"
     },
     {
@@ -5965,6 +5980,55 @@
       "file": "apps/api/src/modules/nexus/worker-runtime.ts",
       "kind": "function",
       "symbol": "buildNexusHandlers",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "phaseEvidenceGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "brandWorkspacesGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "digitalProductFactoryGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "youtubeMediaFactoryGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "unifiedExecutionGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "omni18Summary",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "resolveBrandIdentity",
       "classification": "verified"
     },
     {
