@@ -1208,7 +1208,7 @@ const DiscoverAutomationBodySchema = z
   })
   .strict();
 
-function parseBody<TOutput>(schema: z.ZodType<TOutput, z.ZodTypeDef, unknown>, raw: unknown): TOutput {
+function parseBody<TOutput>(schema: z.ZodType<TOutput>, raw: unknown): TOutput {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     throw new ValidationError("Request body validation failed", {
@@ -9268,7 +9268,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
               fixtures: z.array(
                 z.object({
                   name: z.string().min(1),
-                  input: z.record(z.unknown()),
+                  input: z.record(z.string(), z.unknown()),
                   expectedKeys: z.array(z.string()),
                 }),
               ),

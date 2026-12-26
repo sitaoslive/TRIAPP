@@ -106,7 +106,7 @@ export function registerGovernedTools(
   add({
     toolId: "nexus.job.submit", description: "Submit bounded NEXUS job (approval-gated execution)",
     requiredRole: "member", estimatedMaxCostCents: 0, requiresApproval: true, riskLevel: "write_internal",
-    inputSchema: z.object({ jobType: z.string().min(1), payload: z.record(z.unknown()).default({}) }),
+    inputSchema: z.object({ jobType: z.string().min(1), payload: z.record(z.string(), z.unknown()).default({}) }),
     outputSchema: z.object({ jobId: z.string(), status: z.string() }),
     execute: async (input, ctx) => {
       const job = await deps.nexus.submitJob({
@@ -606,7 +606,7 @@ function registerCommercialTools(add: AddTool, deps: GovernedToolDeps, skipped: 
       requiredRole: "admin", estimatedMaxCostCents: 50, requiresApproval: true, riskLevel: "financial",
       provider: "apify",
       inputSchema: z.object({ actorId: z.string().min(1),
-        actorInput: z.record(z.unknown()).default({}),
+        actorInput: z.record(z.string(), z.unknown()).default({}),
         maxItems: z.number().int().min(1).max(50).default(10) }),
       outputSchema: z.object({ runId: z.string(), itemCount: z.number() }),
       execute: async (input) => {

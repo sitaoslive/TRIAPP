@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildApiApplication } from "../src/app.js";
-import { EnvSchema, loadConfig } from "../src/config/env.js";
+import { EnvShapeKeys, loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
@@ -43,7 +43,7 @@ describe("Render-Native Blueprint Parity, Stale Lease Recovery & Idempotent Cron
       match = keyRegex.exec(envGroupSection);
     }
 
-    const envShapeKeys = new Set(Object.keys(EnvSchema._def.schema.shape));
+    const envShapeKeys = new Set(EnvShapeKeys);
     const missingFromEnvSchema = keys.filter((k) => !envShapeKeys.has(k));
     expect(missingFromEnvSchema).toEqual([]);
   });
