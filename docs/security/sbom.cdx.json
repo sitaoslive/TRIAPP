@@ -27,7 +27,7 @@
       },
       {
         "name": "triapp:component-count",
-        "value": "230"
+        "value": "264"
       }
     ]
   },
@@ -2491,10 +2491,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/env@15.5.31",
+      "bom-ref": "pkg:npm/%40next/env@16.5.3",
       "name": "@next/env",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/env@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/env@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2518,22 +2518,490 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "86c1143aa63716d2add479964e4e44236c99c6945185dfb01000ba185217d70bd710de61a11fc41c6e21b63ffd74cd34193b1dcd17bae29d6fce35174052824e"
+          "content": "9db1ba2d6507ce668e99c9517473160e54945ea9c27181a59c38d25825ade587ae28db1179cdc641a06e1ba99d2b594360f9c64e6e9ebab97ba9b238af069dc0"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/env/-/env-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/env/-/env-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-darwin-arm64@15.5.31",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization@0.0.5",
+      "name": "@next/safe-image-optimization",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "false"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2a5625184628f0973cd27d3440df5dd9400b3b957ddac93cfdbee2475fc0160544b6653e8172b9396092048b7e6b7fa350f7b8725397122f0b690b9754a11b2f"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization/-/safe-image-optimization-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-darwin-arm64@0.0.5",
+      "name": "@next/safe-image-optimization-darwin-arm64",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-darwin-arm64@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-darwin-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "78b98da905176f5e7f47175ac7f549020ba6bad16a952b39a5c598158bffdf8517688f6e4da82e84170f0a44a5256ceba66b4b843591fe217ce9e7e699c82524"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-darwin-arm64/-/safe-image-optimization-darwin-arm64-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-darwin-x64@0.0.5",
+      "name": "@next/safe-image-optimization-darwin-x64",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-darwin-x64@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-darwin-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4a9a87caf08afa3b64dccfb9f4e556d374cc841cd388221406c5f24658f0cb06d8e794da8a11477a1d0b6c8c44c788c8090fdb48ffd6b5a0f80b306362a53c26"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-darwin-x64/-/safe-image-optimization-darwin-x64-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-freebsd-wasm@0.0.5",
+      "name": "@next/safe-image-optimization-freebsd-wasm",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-freebsd-wasm@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-freebsd-wasm"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4bfc69260a53f3dea1e3cd7438079eba4b4c52fa58664b9fc99366b49b7522a27fff46bf9d1ac38d2f2037651966a91d899dba9866100b1063f13a4e6dc0f31e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-freebsd-wasm/-/safe-image-optimization-freebsd-wasm-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-linux-arm64-gnu@0.0.5",
+      "name": "@next/safe-image-optimization-linux-arm64-gnu",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-linux-arm64-gnu@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-linux-arm64-gnu"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a59621786e88850ab5d9504874bb5402d6ead723cdccd40461fa99257aad435f8fd7dade8efe385b1aed7dedc96807223a8f944d778cfab4bd1480abc1627bff"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-linux-arm64-gnu/-/safe-image-optimization-linux-arm64-gnu-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-linux-arm64-musl@0.0.5",
+      "name": "@next/safe-image-optimization-linux-arm64-musl",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-linux-arm64-musl@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-linux-arm64-musl"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8369527539a99d4d942ee81b26d361ce157aebd612a4f63a6f2ceeed857feea574de36ea6a07c7f0fe188a6500b21d7d59736a8204986dd47552543fff3d67d5"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-linux-arm64-musl/-/safe-image-optimization-linux-arm64-musl-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-linux-riscv64-gnu@0.0.5",
+      "name": "@next/safe-image-optimization-linux-riscv64-gnu",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-linux-riscv64-gnu@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-linux-riscv64-gnu"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "37547a0f39e4875ecfd1830d081439d4bf76c04b220cff5a37c5f2b1c025d28095ef0528a5328b2b8f0563b59044d876e23c2638e5035bb20df902f950b37c4c"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-linux-riscv64-gnu/-/safe-image-optimization-linux-riscv64-gnu-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-linux-x64-gnu@0.0.5",
+      "name": "@next/safe-image-optimization-linux-x64-gnu",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-linux-x64-gnu@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-linux-x64-gnu"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "af104611205341d7e2b119a8f8581e4025653d6e4c40d2c6dc0e92491b1736f40a3bb2bde2379571ab8a342fead5754b6cbc4448123208497c1a7efae88a998b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-linux-x64-gnu/-/safe-image-optimization-linux-x64-gnu-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-linux-x64-musl@0.0.5",
+      "name": "@next/safe-image-optimization-linux-x64-musl",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-linux-x64-musl@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-linux-x64-musl"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2848b86a691d21959c8e1b3ca75a1a76d73260c245733c209afdf2bb0a0215ebce7f55f65f3d2790cd73bba1c59f039440caa7ce931a0dc7310641a8bdb3eab6"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-linux-x64-musl/-/safe-image-optimization-linux-x64-musl-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-webcontainers-wasm@0.0.5",
+      "name": "@next/safe-image-optimization-webcontainers-wasm",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-webcontainers-wasm@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-webcontainers-wasm"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "22199227ee5f4c85505bc6d6aadbe2210a38dd166e8959a825a08e07ce818b6b51ae8bf519dac53af03d75ba14257cb8b200b2dfcc31b7611ad1a2d62e11b5fb"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-webcontainers-wasm/-/safe-image-optimization-webcontainers-wasm-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-win32-arm64-msvc@0.0.5",
+      "name": "@next/safe-image-optimization-win32-arm64-msvc",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-win32-arm64-msvc@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-win32-arm64-msvc"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3f534dd8bcc85e167bf7f17954ff815110024a8a85ed49c64fd5e6f1f1858384871518f1037913d1ccdd10f9129183a736da5c51ce46e2090e34157d9d34f891"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-win32-arm64-msvc/-/safe-image-optimization-win32-arm64-msvc-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/safe-image-optimization-win32-x64-msvc@0.0.5",
+      "name": "@next/safe-image-optimization-win32-x64-msvc",
+      "version": "0.0.5",
+      "purl": "pkg:npm/%40next/safe-image-optimization-win32-x64-msvc@0.0.5",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@next/safe-image-optimization-win32-x64-msvc"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4e019fdeefdd9c66679c777e04f067642f34523eeab79646545f2c1f6c9ce7ea933d9644467a8084b5b6febe8a4c275ffc4d1d2095a691aeca60eb72179cea8f"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@next/safe-image-optimization-win32-x64-msvc/-/safe-image-optimization-win32-x64-msvc-0.0.5.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40next/swc-darwin-arm64@16.5.3",
       "name": "@next/swc-darwin-arm64",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-darwin-arm64@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-darwin-arm64@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2557,22 +3025,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "93c9834f13169de48b080b22524f5afb6a458e42b2012719b2b40b7ed32bc0ae7eecd5343648e70acec475625120ce506d53214ee243a414f3030795aba338eb"
+          "content": "c68e77f9f5469e72ff8de15e2e3d14bd3f5bd4357b83b30ca24e69aedc9ec9f653213457c042424d96c3d62d46301fe2987ae181d447a0fca8edf64ac6621be3"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-darwin-x64@15.5.31",
+      "bom-ref": "pkg:npm/%40next/swc-darwin-x64@16.5.3",
       "name": "@next/swc-darwin-x64",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-darwin-x64@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-darwin-x64@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2596,22 +3064,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "1cf37356059bf4d9f1c378c28ba45580bc517f5aa8d8f8cdff6c34de6628dca6f89236b48d7954dc7f33a65701be5c7ada8729bef83a165ce0e3cf36aaf831ee"
+          "content": "52fbc5db0cb5a49ff059f9553792727c6bf62d98c98acf4392e6cf037b04b44b3a550ea2618c9c982a3813dd0196e3d8d7c4159ba7018114a1ae93002a9cf390"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-linux-arm64-gnu@15.5.31",
+      "bom-ref": "pkg:npm/%40next/swc-linux-arm64-gnu@16.5.3",
       "name": "@next/swc-linux-arm64-gnu",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-linux-arm64-gnu@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-linux-arm64-gnu@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2635,22 +3103,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "73540af00e98f8105a5ba96ab3ef802172bae50140fc88b9a98486a80b2d14e529dfc14f3c19d3be5bb1ba3271a730d3db7afe9f64756a4f64d380faa3a4fc12"
+          "content": "5a44f65ae5a116d4ecb57631ce0fafded1e465bffef63bb8fb29a79147dc546105abbfe03051d3920cad2de8ab4fc1fd177b073efaee0aa22fae37c3a0adb34e"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-linux-arm64-musl@15.5.31",
+      "bom-ref": "pkg:npm/%40next/swc-linux-arm64-musl@16.5.3",
       "name": "@next/swc-linux-arm64-musl",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-linux-arm64-musl@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-linux-arm64-musl@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2674,22 +3142,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "686a64aa87bd359ca74e5c8ecf64be7818196ce7635e1a5e503bf7eeab16047b4f662f0153ed0317402005ab3c1852cf9f65bd7b84340a20fb8df523f4158ba2"
+          "content": "484e8dd55f95369cae6c8e40d2e6c1b05b3628bab252818b59d47bf566e6e4ad71cb338eff7ecb6d8444c90fbc0d9b6465a8d3a83774b6b8fff56315ecd35bee"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-linux-x64-gnu@15.5.31",
+      "bom-ref": "pkg:npm/%40next/swc-linux-x64-gnu@16.5.3",
       "name": "@next/swc-linux-x64-gnu",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-linux-x64-gnu@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-linux-x64-gnu@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2713,22 +3181,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "51e94f596c0dce573f16bdbc7ae244cae973f90788d391d358902d3885978ce8437f52f6b62825d70ab1fe9559ce8649540ac979a13bd3ad74048b335a98683c"
+          "content": "6b835a679edda64349766f3697eb731e1b792f33ee339ce51d0d5d41f0403f658c35244425cf43188df8407087b8a6fa8b90abaefb46d27c9a7934dd66830b30"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-linux-x64-musl@15.5.31",
+      "bom-ref": "pkg:npm/%40next/swc-linux-x64-musl@16.5.3",
       "name": "@next/swc-linux-x64-musl",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-linux-x64-musl@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-linux-x64-musl@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2752,22 +3220,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "fb9ecce734090684481f4d5002f21e38b60297ae0f01f522c23af6a577bb007354257f65176341386b6093ca05786b18336de13aa002876d97d76c85eac51c40"
+          "content": "7d3469df29696137e580f4b498ae49234cd0569bb1db03bca6572e5c0fcd51bd50b2f7c67a31b8b904445ad8862f061e3d0cb5d942ff41bb541145cf11b082d5"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-win32-arm64-msvc@15.5.31",
+      "bom-ref": "pkg:npm/%40next/swc-win32-arm64-msvc@16.5.3",
       "name": "@next/swc-win32-arm64-msvc",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-win32-arm64-msvc@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-win32-arm64-msvc@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2791,22 +3259,22 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "03809e6e28342f7ea62095346aab8e0cd587a279d0e56e9f654ac116386db8c36271b8dd52676fb822456d50e4e1b0c1156d6ef2eab585c47d229901ba010119"
+          "content": "cdcc8229b1dde4808b598552c5995b7b19a432c9cc934a7ed67eff654d98895390d40fe1601bb1709271341cdbf83c939f4f61c52a4588eee9b206c14f477136"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.5.3.tgz"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40next/swc-win32-x64-msvc@15.5.31",
+      "bom-ref": "pkg:npm/%40next/swc-win32-x64-msvc@16.5.3",
       "name": "@next/swc-win32-x64-msvc",
-      "version": "15.5.31",
-      "purl": "pkg:npm/%40next/swc-win32-x64-msvc@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/%40next/swc-win32-x64-msvc@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -2830,13 +3298,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "bfd36bb19f133fd6be2a55f537296e4f353a7b902311fa345f4898c8862f23ce210806a563a199352adf12d25eb5aa5385af9dc87da25aad97f59dcdbab74825"
+          "content": "4f09e931353c8cb74dfdb3c242909e6d557ff29887a55b69f216ca5a8a303163499dc9458160203bd91f76a8854deb3c13b0a87cd65280e2faae01e1f0da1d50"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.5.3.tgz"
         }
       ]
     },
@@ -3544,10 +4012,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40swc/helpers@0.5.15",
+      "bom-ref": "pkg:npm/%40swc/helpers@0.5.24",
       "name": "@swc/helpers",
-      "version": "0.5.15",
-      "purl": "pkg:npm/%40swc/helpers@0.5.15",
+      "version": "0.5.24",
+      "purl": "pkg:npm/%40swc/helpers@0.5.24",
       "scope": "required",
       "licenses": [
         {
@@ -3571,13 +4039,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "250e53b8c8b8e4ec22e3f048300241a12428389bb5da83a4fe0003aa57142fd24474707cbf28d44acc6a78d5e79971e360a322d96718b5ecc610486a508fc4da"
+          "content": "ead717a38900f078063bb01599ac01e7b4588bfa6204f6151d570ee9d5e35fe499c3c1a81e68b6eb6b29e2fd876b690d3fd0b1f38a9e8b6ef24fe7e34b597182"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.15.tgz"
+          "url": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.24.tgz"
         }
       ]
     },
@@ -4012,6 +4480,825 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-aix-ppc64@7.1.2",
+      "name": "@typescript/typescript-aix-ppc64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-aix-ppc64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-aix-ppc64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "62c36065af86ce7a94e38a8b799822c51edcc120893bd587b88d1b7fb0ad3d5f19d649dfcf2e64214fc8f8fe5be012ed34d2f2cfa3806c31cbcc214dfa324ba6"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-aix-ppc64/-/typescript-aix-ppc64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-android-arm64@7.1.2",
+      "name": "@typescript/typescript-android-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-android-arm64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-android-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9f63f254e9e526d538bea5718b65370e49c870a8ee1b01a05c188e8e8dd43a61768ac2b76b5e226464de3418d465219c99a536b7c381b845ceb6ade83efe48ab"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-android-arm64/-/typescript-android-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-darwin-arm64@7.1.2",
+      "name": "@typescript/typescript-darwin-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-darwin-arm64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-darwin-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "44e56087c76d8a9a1910f17ff624f42978e649862a12f264134959d38842397b8933b69a664fdcaa8ae48d34f14e0e5f94d3668139229c830a2eca3bc6ca9000"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-darwin-arm64/-/typescript-darwin-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-darwin-x64@7.1.2",
+      "name": "@typescript/typescript-darwin-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-darwin-x64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-darwin-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "33a958a8ffd1464fd1eea842d7fd70e76f536bd8fec4f98f0b4ed556a25f7cf443712795ea06a916edf3ea4a63bfca6de43dee9238e89c6ece67eea569ae00f5"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-darwin-x64/-/typescript-darwin-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-freebsd-arm64@7.1.2",
+      "name": "@typescript/typescript-freebsd-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-freebsd-arm64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-freebsd-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1f05ea9e822a199c394ea920eab12b39fb362d2b2f403275f90c283d5555952e5423d99421cd3f87ec803ba82ebd29f8820f51a9f72fc4fda4708215e02c461b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-freebsd-arm64/-/typescript-freebsd-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-freebsd-x64@7.1.2",
+      "name": "@typescript/typescript-freebsd-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-freebsd-x64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-freebsd-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "aeb6f46fa74f020aaf2c2bbafddcfbfaeaf09a78a4a5695ba3b7fbe468d94cbd726733342938831f7a3edae2a8ad65b4536f84a141e7cc3c4c28a58e15707fd0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-freebsd-x64/-/typescript-freebsd-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-arm@7.1.2",
+      "name": "@typescript/typescript-linux-arm",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-arm@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-arm"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1726a71f8fbf49aae1a8710a0e04c439b7cac68216025c8c0b0537ee0028658f52dc5cfa20eb6da974332f841669cda11998256cbc3c456c8d883714f6018ed1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-arm/-/typescript-linux-arm-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-arm64@7.1.2",
+      "name": "@typescript/typescript-linux-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-arm64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cead246047890b6dc37e01aa87c9aec4e2440213716d6a6c1e98f3d6249ec7bb0eee65f9b4666c2cf9881903bb22424f41834bc524115f8147a6f1f4f78b93d7"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-loong64@7.1.2",
+      "name": "@typescript/typescript-linux-loong64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-loong64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-loong64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d0a486c1faa26d3b0b32f599ed8ee3a9935e1982e98bc72471b5bd51c9bdfe7bb222b6e8df4e537107290f0d02afe32ae7e2cd9c22f26018c0b2ab4e6fdab5df"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-loong64/-/typescript-linux-loong64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-mips64el@7.1.2",
+      "name": "@typescript/typescript-linux-mips64el",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-mips64el@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-mips64el"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5ce381b298477ddb13962e8ded813b36390456299d10006794cd6e79b808ee79263c97c936359cc7dfb2f7452728bfef63ac3ce17ae256d0a56724936f85544d"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-mips64el/-/typescript-linux-mips64el-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-ppc64@7.1.2",
+      "name": "@typescript/typescript-linux-ppc64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-ppc64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-ppc64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dfdaa9e2fd0dc4be173264e9164b3a20c4a0b039899d7297085ed7fd041abf7b1a45d1130c8a9dd8254dfb3df3aff87dc72c25c12b77fddf967fb966727dd8a3"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-ppc64/-/typescript-linux-ppc64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-riscv64@7.1.2",
+      "name": "@typescript/typescript-linux-riscv64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-riscv64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-riscv64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0cba1988b2c6db4c743e28d227a74dcf1aebcf24cd452cf1839b49422b4fd64529ee7a0db9a660551d8b1819efd3fc19433bd3349659d4963901c72cbb918b5d"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-riscv64/-/typescript-linux-riscv64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-s390x@7.1.2",
+      "name": "@typescript/typescript-linux-s390x",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-s390x@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-s390x"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "40cdaac34afa8a90249e318ff8c02e74bcfc03a0163b2f8e9b2d0c23bb051917cfe17a9c1ce4ad64b4b82106b6e30c9f07a222944a348c19c4701a6621c470c9"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-s390x/-/typescript-linux-s390x-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-linux-x64@7.1.2",
+      "name": "@typescript/typescript-linux-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-linux-x64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-linux-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2d2bff26d3793961426e9b51381525aa019a605d5fee817c8c30afad988621440965911f09623a40f5735772ffa3c6add0f6af3d2ceb8d585f50f76926f83472"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-netbsd-arm64@7.1.2",
+      "name": "@typescript/typescript-netbsd-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-netbsd-arm64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-netbsd-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "48875e941337133ee09ca44a5fb13e1b76a6459c4e7c53973411b5f9cb50da8d56c17bb5c6ff6f15425930db44a6198003e5ff927d6a3080ab6b712b7bac6707"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-netbsd-arm64/-/typescript-netbsd-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-netbsd-x64@7.1.2",
+      "name": "@typescript/typescript-netbsd-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-netbsd-x64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-netbsd-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d8045cd11715d82e19324e48198d85ec2c31406d74f61683a8a856fe2a6372ac1ca62ac103a1ec728f3415dd4112612c119671442351b0e4d80e6af2e219af8e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-netbsd-x64/-/typescript-netbsd-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-openbsd-arm64@7.1.2",
+      "name": "@typescript/typescript-openbsd-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-openbsd-arm64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-openbsd-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ee318983838d4b9e440d9d5733d363021f0a333b35d9df19e43f5f3665d908435457dc3d0ec6d38bafadb89919cfe76ebffdaac06e0337fb808e5fc78e577f9b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-openbsd-arm64/-/typescript-openbsd-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-openbsd-x64@7.1.2",
+      "name": "@typescript/typescript-openbsd-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-openbsd-x64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-openbsd-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f5e57181659b1582a2b63d50756a281ae1ad9118bdfc6d2fa1191abf30d2a1f9c278a93ae9f193467a65efb268790beb414450bb635d6c4e96fb58223ba3299f"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-openbsd-x64/-/typescript-openbsd-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-sunos-x64@7.1.2",
+      "name": "@typescript/typescript-sunos-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-sunos-x64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-sunos-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a37f23ba95031fc43e244d62f02299538428e782d39a9c1779cd336a343d2ff871491fc2ffd3516166b5a1333928e0480223ca4e1c79cc258db3450d11f21e2e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-sunos-x64/-/typescript-sunos-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-win32-arm64@7.1.2",
+      "name": "@typescript/typescript-win32-arm64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-win32-arm64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-win32-arm64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ad7d38ca087227f8fe307793678b45f94106c49779a2edef37cfcc8443f51f2886c310f1f9d8ba016bfb8df429a415b92f7d5df5e22b68882423ae120f062214"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-win32-arm64/-/typescript-win32-arm64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40typescript/typescript-win32-x64@7.1.2",
+      "name": "@typescript/typescript-win32-x64",
+      "version": "7.1.2",
+      "purl": "pkg:npm/%40typescript/typescript-win32-x64@7.1.2",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "true"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "true"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/@typescript/typescript-win32-x64"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "48d55d19a20eab526edc3c206c5a7a6603b798b8d1d8695abfc55991355c7e5df2ad55675395d72872c7cd236eb90ce1fde07bd80ffe7a4a9e277bebf287ef81"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/%40vitest/coverage-v8@5.1.2",
       "name": "@vitest/coverage-v8",
       "version": "5.1.2",
@@ -4436,6 +5723,45 @@
         {
           "type": "distribution",
           "url": "https://registry.npmjs.org/base64-arraybuffer/-/base64-arraybuffer-1.0.2.tgz"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/baseline-browser-mapping@2.11.46",
+      "name": "baseline-browser-mapping",
+      "version": "2.11.46",
+      "purl": "pkg:npm/baseline-browser-mapping@2.11.46",
+      "scope": "required",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "triapp:dev",
+          "value": "false"
+        },
+        {
+          "name": "triapp:optional",
+          "value": "false"
+        },
+        {
+          "name": "triapp:lockfile-path",
+          "value": "node_modules/baseline-browser-mapping"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "264db89865733d205aa5cddce8141809f565d2eb4cfd3485da6e39aefecdef9d69cbd37a5f27eefa00f2017114c71444b2d8cb9a90a01eae2e718b9068ff4141"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/baseline-browser-mapping/-/baseline-browser-mapping-2.11.46.tgz"
         }
       ]
     },
@@ -6352,10 +7678,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/next@15.5.31",
+      "bom-ref": "pkg:npm/next@16.5.3",
       "name": "next",
-      "version": "15.5.31",
-      "purl": "pkg:npm/next@15.5.31",
+      "version": "16.5.3",
+      "purl": "pkg:npm/next@16.5.3",
       "scope": "required",
       "licenses": [
         {
@@ -6379,13 +7705,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e98b85d1b2df866a08cdee738094fb4118a77d06db938e81a1a5fd3909dc92c7ee59a010e5b88cd48c1057c18b0705ee81d65d16ec954bc531332e5bcdf0593a"
+          "content": "07bd1c46725c53a6d8b5334ea77740da4432a5343584bbea52f2aa2bf9ecb910d73a3e9d329b02dca2e4d80142137640336dbff594516e73a4ba89d0378935b4"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/next/-/next-15.5.31.tgz"
+          "url": "https://registry.npmjs.org/next/-/next-16.5.3.tgz"
         }
       ]
     },
@@ -7093,10 +8419,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/postcss@8.4.31",
+      "bom-ref": "pkg:npm/postcss@8.5.23",
       "name": "postcss",
-      "version": "8.4.31",
-      "purl": "pkg:npm/postcss@8.4.31",
+      "version": "8.5.23",
+      "purl": "pkg:npm/postcss@8.5.23",
       "scope": "required",
       "licenses": [
         {
@@ -7120,13 +8446,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "3d2d3c21ba226bd9adb3fdb2815dde2e96398219d471f2d5fc45d3396d44daa63124a186054b4d8cdefa1581e732cdfa4660119f8d5b0b40199a7fab474395a5"
+          "content": "839d39f3acebe1b666c0589395f94cbbc1346c34dbe48e607abb60c002a6b1d5254d022166dba7cd4943d564b3c1c5563e8015a6cac0eaf95f083ee85ef47082"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/postcss/-/postcss-8.4.31.tgz"
+          "url": "https://registry.npmjs.org/postcss/-/postcss-8.5.23.tgz"
         }
       ]
     },
@@ -8436,7 +9762,7 @@
         },
         {
           "name": "triapp:optional",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "triapp:lockfile-path",
@@ -8497,10 +9823,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/typescript@5.9.3",
+      "bom-ref": "pkg:npm/typescript@7.1.2",
       "name": "typescript",
-      "version": "5.9.3",
-      "purl": "pkg:npm/typescript@5.9.3",
+      "version": "7.1.2",
+      "purl": "pkg:npm/typescript@7.1.2",
       "scope": "optional",
       "licenses": [
         {
@@ -8524,13 +9850,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "8e5d6f6733c38a72ebf5e52ddc9feded5e8580d130f508ef04f772b33f4a7d00c3e357d0ac2d98e2f290762694a454f86d795bd511e12e9a7cc2d9ba3394e04b"
+          "content": "71d420cbdcde643f7f3b7dc381e091991082d8aae775fc32dbc23f884dec9a221ef789d72315473874d60dafee545397563b1495ce8858082d9fb706015204a2"
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz"
+          "url": "https://registry.npmjs.org/typescript/-/typescript-7.1.2.tgz"
         }
       ]
     },
