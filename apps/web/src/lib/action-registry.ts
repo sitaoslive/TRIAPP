@@ -251,6 +251,14 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     testReference: "apps/web/test/web-client-and-registry.test.ts",
   },
   {
+    actionId: "LOAD_SOCIAL_PUBLICATION_CALENDAR",
+    intent: "Read workspace social schedules and scoped historical provider receipt evidence",
+    requiredPermission: "authenticated",
+    target: "GET /v1/ghl/sync-records",
+    errorBehavior: "Shows unverified or unavailable state without claiming live media or analytics verification",
+    testReference: "apps/api/test/social-publication-readback.test.ts",
+  },
+  {
     actionId: "LOAD_AUTONOMOUS_SCHEDULES",
     intent: "Fetch canonical 21-schedule autonomous operating catalog in America/Bogota timezone",
     requiredPermission: "authenticated",

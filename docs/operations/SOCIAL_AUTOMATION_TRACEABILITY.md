@@ -103,3 +103,29 @@ The production decision remains NO-GO.
 - Local gates: 175 files / 1,755 Vitest tests passed; 3 existing environment-
   dependent cases skipped. Build, strict typecheck, guards, secret scan and
   integrity audit passed. Exact-head GitHub CI is required before merge.
+
+## Incremental reconciliation — owner social calendar and evidence view
+
+- Baseline: `65cf987d6f7945ac1c8f770fc91ba1018e8f3685` (main after PR #162).
+- Phase 6 / 11: existing `GET /v1/ghl/sync-records` now supplies an additive,
+  workspace-authorized `publicationCalendar` from the canonical
+  `publication_schedules` table. Up to 100 schedules, scheduled items first,
+  chronological pending items and recent history. No new scheduler or route.
+- Phase 7 / 9: current binding, immutable receipt, local status, exact
+  account/caption/time and receipt identity must agree for historical
+  provider-status proof; unverified and stale claims remain unverified.
+  Media and analytics are explicitly not verified. No external query or write.
+- `packages/contracts/src/phone-responses.ts` pins the calendar response;
+  `apps/web/src/lib/api-client.ts`, `OwnerConsole.tsx` and
+  `SocialPlannerCalendar.tsx` connect the read-only Creative Studio panel
+  with refresh, selected-workspace isolation, timezone and evidence labels.
+  Errors and missing response data are surfaced, not replaced with metrics.
+- Regression: `social-publication-readback.test.ts` covers the authenticated
+  HTTP/web client, workspace isolation, ordering, 100-item cap, unverified
+  local claims, stale evidence, and absence of external provider calls.
+- Local gates: 175 Vitest files, 1,756 passing tests, 3 existing
+  environment-dependent skips; guards, secret scan, build, strict typecheck,
+  and regenerated architecture integrity audit passed.
+- Mobile client dependencies were unavailable in the offline cache; no
+  native UI change is claimed. Durable send/cancel/reschedule, actual
+  account commissioning, media rights and analytics ingestion remain open.

@@ -1,6 +1,8 @@
 import {
   HealthLiveResponseSchema,
   HealthReadyResponseSchema,
+  SocialPublicationCalendarSchema,
+  type SocialPublicationCalendar,
   type HealthLiveResponse,
   type HealthReadyResponse,
 } from "@triapp/contracts";
@@ -745,6 +747,21 @@ export async function explainWorkspaceKnowledge(
       explanationSummary: string;
     };
   };
+}
+
+/** Existing GHL sync endpoint supplies a local, evidence-scoped calendar. */
+export async function fetchSocialPublicationCalendar(
+  apiBaseUrl: string, workspaceId: string, bearerToken: string, signal?: AbortSignal,
+): Promise<SocialPublicationCalendar> {
+  const normalized = apiBaseUrl.replace(/\/$/, "");
+  const query = new URLSearchParams({ workspaceId });
+  const res = await apiFetch(`${normalized}/v1/ghl/sync-records?${query}`, {
+    cache: "no-store", headers: { authorization: `Bearer ${bearerToken}` },
+    ...(signal ? { signal } : {}),
+  });
+  if (!res.ok) throw new Error(`Social calendar failed with HTTP ${res.status}`);
+  const body = await res.json() as { publicationCalendar?: unknown };
+  return SocialPublicationCalendarSchema.parse(body.publicationCalendar);
 }
 
 export async function fetchGhlCapabilityMatrix(

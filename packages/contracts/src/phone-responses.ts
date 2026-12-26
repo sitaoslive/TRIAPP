@@ -848,3 +848,20 @@ export const SkillsEmergencyPausedResponseSchema = o({
   paused: o({ pausedCount: num, scope: str, workspaceId: str }),
 });
 export type SkillsEmergencyPausedResponse = z.infer<typeof SkillsEmergencyPausedResponseSchema>;
+
+/** Workspace calendar is an internal schedule view, not a fresh provider query. */
+export const SocialPublicationCalendarSchema = z.object({
+  source: z.literal("stored_publication_state"),
+  limit: z.literal(100),
+  items: z.array(z.object({
+    id: str, campaignId: str, channel: str, caption: str, accountRef: str,
+    scheduledFor: str, timezone: str, status: str, externalPostId: str.nullable(),
+    readback: z.discriminatedUnion("state", [
+      z.object({ state: z.literal("unverified"), verifiedAt: z.null(), scope: z.null() }),
+      z.object({ state: z.literal("verified_published"), verifiedAt: str,
+        scope: z.literal("provider_status_account_caption_schedule") }),
+    ]),
+    mediaVerified: z.literal(false), analyticsVerified: z.literal(false),
+  })).max(100),
+});
+export type SocialPublicationCalendar = z.infer<typeof SocialPublicationCalendarSchema>;

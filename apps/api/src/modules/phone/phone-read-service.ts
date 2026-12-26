@@ -1,4 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { SocialPublicationCalendarSchema, type SocialPublicationCalendar } from "@triapp/contracts";
+import { publicationReadbackMatches } from "../cinema/cinema-service.js";
 import type { DatabaseClient } from "../../db/types.js";
 import {
   ConflictError,
@@ -312,7 +314,57 @@ export class PhoneReadService {
        ORDER BY last_synced_at DESC LIMIT 200`,
       [params.workspaceId],
     );
+    // Select a bounded calendar before joining evidence. The single query
+    // reads schedule, current binding and immutable receipt in one snapshot.
+    const calendar = await this.db.query<Row>(
+      `WITH selected AS (
+         SELECT id, workspace_id, campaign_id, channel, caption, ghl_account_ref,
+                scheduled_for, timezone, status, external_post_id
+         FROM publication_schedules WHERE workspace_id=$1
+         ORDER BY CASE WHEN status='scheduled' THEN 0 ELSE 1 END,
+                  CASE WHEN status='scheduled' THEN scheduled_for END ASC, scheduled_for DESC, id
+         LIMIT 100
+       )
+       SELECT p.*, m.external_account_id, a.id AS evidence_id, a.metadata_json,
+              a.created_at AS verified_at
+       FROM selected p
+       LEFT JOIN integration_sync_mappings m ON m.workspace_id=p.workspace_id
+         AND m.external_provider='ghl' AND m.external_entity_type='social_post'
+         AND m.internal_entity_id=p.id AND m.external_entity_id=p.external_post_id
+         AND m.source_of_truth='ghl' AND m.sync_status IN ('pending_verification','synced')
+       LEFT JOIN audit_logs a ON a.workspace_id=p.workspace_id AND a.resource_id=p.id
+         AND a.resource_type='publication_schedule' AND a.action='cinema.publication.readback'
+         AND a.outcome='allowed' AND a.actor_id='ghl-readback'
+       ORDER BY CASE WHEN p.status='scheduled' THEN 0 ELSE 1 END,
+                CASE WHEN p.status='scheduled' THEN p.scheduled_for END ASC, p.scheduled_for DESC, p.id`,
+      [params.workspaceId],
+    );
+    const items = new Map<string, SocialPublicationCalendar["items"][number]>();
+    for (const row of calendar.rows) {
+      const id = s(row.id);
+      const receipt = sn(row.external_post_id);
+      const verified = row.status === "published" && !!receipt &&
+        !!row.external_account_id && !!row.verified_at &&
+        row.evidence_id === "cinema.publication.readback:" + createHash("sha256").update(receipt).digest("hex") &&
+        publicationReadbackMatches(s(row.metadata_json), { externalPostId: receipt,
+          locationId: s(row.external_account_id), accountId: s(row.ghl_account_ref),
+          caption: s(row.caption), scheduledFor: s(row.scheduled_for) });
+      if (!items.has(id) || verified) {
+        items.set(id, {
+          id, campaignId: s(row.campaign_id), channel: s(row.channel), caption: s(row.caption),
+          accountRef: s(row.ghl_account_ref), scheduledFor: s(row.scheduled_for), timezone: s(row.timezone),
+          status: s(row.status), externalPostId: receipt,
+          readback: verified ? { state: "verified_published", verifiedAt: s(row.verified_at),
+            scope: "provider_status_account_caption_schedule" } : { state: "unverified", verifiedAt: null, scope: null },
+          mediaVerified: false, analyticsVerified: false,
+        });
+      }
+    }
+    const publicationCalendar = SocialPublicationCalendarSchema.parse({
+      source: "stored_publication_state", limit: 100, items: Array.from(items.values()),
+    });
     return {
+      publicationCalendar,
       records: res.rows.map((r) => ({
         id: s(r.id), externalAccountId: s(r.external_account_id),
         externalEntityType: s(r.external_entity_type), internalEntityId: s(r.internal_entity_id),

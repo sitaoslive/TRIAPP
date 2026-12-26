@@ -1,3 +1,4 @@
+import type { AddressInfo } from "node:net";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { buildApiApplication } from "../src/app.js";
@@ -6,14 +7,16 @@ import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
 import { buildNexusHandlers } from "../src/modules/nexus/worker-runtime.js";
+import { fetchSocialPublicationCalendar } from "../../web/src/lib/api-client.js";
 
 async function setupPublicationFixture(db: SqliteDatabaseClient) {
   await applyCoreSchema(db);
-  const { services } = buildApiApplication({
+  const app = buildApiApplication({
     db, logger: createLogger("error", () => {}),
     config: loadConfig({ NODE_ENV: "test", PORT: "0", LOG_LEVEL: "error",
       TRINITY_AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), TRINITY_PREPAID_ONLY: "true" }),
   });
+  const { services } = app;
   const owner = "fixture-owner";
   const { workspace } = await services.workspaces.createWorkspace({
     slug: "publication-fixture", name: "Publication fixture", ownerUserId: owner,
@@ -33,14 +36,15 @@ async function setupPublicationFixture(db: SqliteDatabaseClient) {
     ghlAccountRef: post.accountIds[0]!, approvedAssetId: asset.id, approvedAssetVersion: asset.version,
     caption: post.summary, scheduledForIso: post.scheduleDate, idempotencyKey: "fixture-schedule",
   });
-  return { services, owner, workspaceId, campaign, asset, post, schedule };
+  return { app, services, owner, workspaceId, campaign, asset, post, schedule };
 }
 
 describe("Social Planner — immutable publication readback", () => {
   it("rejects stale local content and binding changes without inventing media or analytics proof", async () => {
     const db = new SqliteDatabaseClient(":memory:");
     try {
-      const { services, workspaceId, post, schedule } = await setupPublicationFixture(db);
+      const { services, owner, workspaceId, post, schedule } = await setupPublicationFixture(db);
+      const calendar = async () => (await services.phone.ghlSyncRecords({ workspaceId, actorUserId: owner })).publicationCalendar.items;
       await services.ghlSync.recordSyncMapping({
         workspaceId, locationId: "fixture-location", entityType: "social_post", internalEntityId: schedule.id,
         externalEntityId: post.id, sourceOfTruth: "ghl", verifiedReadAfterWrite: false,
@@ -63,6 +67,7 @@ describe("Social Planner — immutable publication readback", () => {
       await expect(services.cinema.confirmPublished(confirm)).rejects.toThrow(/state changed during reconciliation/);
       expect(await evidenceCount()).toBe(0);
       expect((await handler(job)).result.status).toBe("scheduled_unverified");
+      expect((await calendar())[0]?.readback.state).toBe("unverified");
       await setCaption(post.summary);
       readback.mockImplementationOnce(async () => {
         await setMapping("conflict");
@@ -76,9 +81,13 @@ describe("Social Planner — immutable publication readback", () => {
       expect(await evidenceCount()).toBe(1);
       expect((await handler(job)).result).toMatchObject({ status: "verified_published",
         verificationScope: "provider_status_account_caption_schedule", mediaVerified: false, analyticsVerified: false });
+      expect((await calendar())[0]).toMatchObject({ id: schedule.id, status: "published",
+        readback: { state: "verified_published", scope: "provider_status_account_caption_schedule" },
+        mediaVerified: false, analyticsVerified: false });
 
       await setCaption("Edited after verification");
       expect((await handler(job)).result.status).toBe("scheduled_unverified");
+      expect((await calendar())[0]?.readback.state).toBe("unverified");
       readback.mockResolvedValueOnce([{ ...post, summary: "Edited after verification" }]);
       await expect(services.cinema.confirmPublished(confirm)).rejects.toThrow(/another publication or content version/);
       expect(await evidenceCount()).toBe(1);
@@ -88,6 +97,7 @@ describe("Social Planner — immutable publication readback", () => {
       await db.query("UPDATE publication_schedules SET scheduled_for=$1 WHERE id=$2", [post.scheduleDate, schedule.id]);
       await setMapping("conflict");
       expect((await handler(job)).result.status).toBe("scheduled_unverified");
+      expect((await calendar())[0]?.readback.state).toBe("unverified");
       await setMapping("pending_verification");
       expect((await handler(job)).result.status).toBe("verified_published");
     } finally {
@@ -155,6 +165,52 @@ describe("Social Planner — immutable publication readback", () => {
         .rejects.toMatchObject({ code: "APPROVAL_PAYLOAD_MISMATCH" });
     } finally {
       vi.restoreAllMocks();
+      await db.close();
+    }
+  });
+  it("lists real workspace schedules over the authenticated web client without querying the provider", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    const { app, services, owner, workspaceId, campaign, asset, schedule } = await setupPublicationFixture(db);
+    try {
+      await new Promise<void>(resolve => app.server.listen(0, "127.0.0.1", resolve));
+      const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+      const session = services.auth.signToken(owner);
+      const readback = vi.spyOn(services.integrations.ghlAdapter, "listSocialPosts");
+      const second = await services.cinema.schedulePublication({
+        workspaceId, actorUserId: owner, campaignId: campaign.id, channel: "instagram_carousel",
+        ghlAccountRef: "fixture-account", approvedAssetId: asset.id, approvedAssetVersion: asset.version,
+        caption: "Carousel fixture", scheduledForIso: "2026-12-19T15:00:00Z",
+        timezone: "America/Bogota", idempotencyKey: "fixture-carousel",
+      });
+      const data = await fetchSocialPublicationCalendar(base, workspaceId, session);
+      expect(data.source).toBe("stored_publication_state");
+      expect(data.limit).toBe(100);
+      expect(data.items.map(item => item.id)).toEqual([second.id, schedule.id]);
+      expect(data.items.every(item => item.readback.state === "unverified" && !item.mediaVerified && !item.analyticsVerified)).toBe(true);
+      const other = await services.workspaces.createWorkspace({ slug: "other-fixture", name: "Other fixture", ownerUserId: "another-owner" });
+      await expect(fetchSocialPublicationCalendar(base, other.workspace.id, session)).rejects.toThrow(/HTTP 403/);
+      expect((await fetchSocialPublicationCalendar(base, other.workspace.id, services.auth.signToken("another-owner"))).items).toEqual([]);
+      // A claimed local published state must not masquerade as provider proof.
+      await db.query("UPDATE publication_schedules SET status='published', external_post_id=$1 WHERE id=$2",
+        ["unverified-receipt", schedule.id]);
+      const historical = (await fetchSocialPublicationCalendar(base, workspaceId, session)).items.find(item => item.id === schedule.id);
+      expect(historical).toMatchObject({ status: "published", readback: { state: "unverified" } });
+      for (let i = 0; i < 100; i += 1) {
+        await services.cinema.schedulePublication({
+          workspaceId, actorUserId: owner, campaignId: campaign.id, channel: "instagram_reels",
+          ghlAccountRef: "fixture-account", approvedAssetId: asset.id, approvedAssetVersion: asset.version,
+          caption: "Bounded fixture", scheduledForIso: new Date(Date.UTC(2026, 11, 21, 15, i)).toISOString(),
+          idempotencyKey: "bounded-" + i,
+        });
+      }
+      const bounded = await fetchSocialPublicationCalendar(base, workspaceId, session);
+      expect(bounded.items).toHaveLength(100);
+      expect(bounded.items[0]?.id).toBe(second.id);
+      expect(bounded.items.every(item => item.status === "scheduled")).toBe(true);
+      expect(readback).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+      await new Promise<void>(resolve => app.server.close(() => resolve()));
       await db.close();
     }
   });

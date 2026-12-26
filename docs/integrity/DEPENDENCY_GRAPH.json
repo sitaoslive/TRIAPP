@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T10:20:37.180Z",
-  "headSha": "505cd5c",
-  "nodeCount": 303,
-  "edgeCount": 948,
+  "generatedAt": "2026-12-26T14:55:15.365Z",
+  "headSha": "65cf987",
+  "nodeCount": 304,
+  "edgeCount": 951,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -285,6 +285,7 @@
     "apps/web/src/components/OwnerConsole.tsx",
     "apps/web/src/components/PetwiseExperience.tsx",
     "apps/web/src/components/RevenueQuantWorkspace.tsx",
+    "apps/web/src/components/SocialPlannerCalendar.tsx",
     "apps/web/src/components/TriIntelligence.tsx",
     "apps/web/src/css.d.ts",
     "apps/web/src/lib/action-registry.ts",
@@ -3143,6 +3144,11 @@
     },
     {
       "from": "apps/api/src/modules/phone/phone-read-service.ts",
+      "to": "apps/api/src/modules/cinema/cinema-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/phone/phone-read-service.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
     },
@@ -5018,6 +5024,11 @@
     },
     {
       "from": "apps/web/src/components/OwnerConsole.tsx",
+      "to": "apps/web/src/components/SocialPlannerCalendar.tsx",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/OwnerConsole.tsx",
       "to": "apps/web/src/components/DesignShowroomStudio.tsx",
       "relation": "imports"
     },
@@ -5033,6 +5044,11 @@
     },
     {
       "from": "apps/web/src/components/RevenueQuantWorkspace.tsx",
+      "to": "apps/web/src/lib/api-client.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/web/src/components/SocialPlannerCalendar.tsx",
       "to": "apps/web/src/lib/api-client.ts",
       "relation": "imports"
     },
