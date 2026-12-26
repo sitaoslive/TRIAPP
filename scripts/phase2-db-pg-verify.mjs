@@ -142,7 +142,7 @@ try {
       const rows = r.rowCount ?? r.rows.length;
       record(name, rows === 0, rows === 0 ? "0 rows" : `${rows} row(s) leaked`);
     } catch (err) {
-      record(name, true, `denied: ${err.message.split("\n")[0]}`);
+      record(name, err.code === "42501", `${err.code === "42501" ? "denied" : "unexpected error"} (${err.code ?? "unknown"}): ${err.message.split("\n")[0]}`);
     }
   }
 
@@ -195,7 +195,7 @@ try {
     INSERT INTO triapp.approval_requests (id,workspace_id,requested_by,action_type,target_id,summary,status)
       VALUES ('ca_a','ws_a','fixture','commerce.checkout.create','co_a','fixture','approved');
     INSERT INTO triapp.commercial_checkout_bindings (order_id,workspace_id,customer_id,approval_id,request_sha256,ghl_contact_id,ghl_opportunity_id,status,created_at,updated_at)
-      VALUES ('co_a','ws_a','cc_a','ca_a','fixture','ct','opp','claimed','fixture','fixture');
+      VALUES ('co_a','ws_a','cc_a','ca_a','fixture','ct','opp','claimed',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
   `);
   const ownCheckout = await asRole("authenticated",u1,()=>client.query("SELECT order_id FROM triapp.commercial_checkout_bindings"));
   record("own checkout binding readback",ownCheckout.rows.length===1&&ownCheckout.rows[0].order_id==="co_a");
