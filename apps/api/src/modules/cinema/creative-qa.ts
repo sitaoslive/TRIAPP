@@ -102,7 +102,7 @@ export function evaluateCreativeQa(input: CreativeQaInput, now: Date = new Date(
   if (!producerId || !evaluatorId) {
     throw new ValidationError("creative QA requires producerId and evaluatorId");
   }
-  if (producerId === evaluatorId) {
+  if (producerId.toLowerCase() === evaluatorId.toLowerCase()) {
     throw new ValidationError(
       `creative QA evaluator (${evaluatorId}) cannot approve its own generation; independent evaluation required`,
     );
@@ -112,6 +112,9 @@ export function evaluateCreativeQa(input: CreativeQaInput, now: Date = new Date(
     throw new ValidationError("creative QA confidence must be between 0 and 1");
   }
 
+  if (input.targetTier !== undefined && input.targetTier !== "premium" && input.targetTier !== "flagship") {
+    throw new ValidationError("unknown creative QA target tier");
+  }
   const failReasons: string[] = [];
   const dimensionScores: CreativeQaReport["dimensionScores"] = [];
   let totalScore = 0;
@@ -143,7 +146,8 @@ export function evaluateCreativeQa(input: CreativeQaInput, now: Date = new Date(
   // Provenance/rights linkage is mandatory, not a scored nicety.
   const provenanceLinked =
     Boolean(input.rightsEvidenceSha256 && SHA256_RE.test(input.rightsEvidenceSha256)) &&
-    input.provenanceRefs.some((ref) => ref.trim().length > 0) &&
+    input.provenanceRefs.length > 0 &&
+    input.provenanceRefs.every((ref) => typeof ref === "string" && ref.trim().length > 0) &&
     input.artifactChecksums.length > 0 &&
     input.artifactChecksums.every((sum) => SHA256_RE.test(sum));
   if (!provenanceLinked && !criticalDefects.includes("rights_provenance_not_linked")) {
