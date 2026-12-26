@@ -56,7 +56,12 @@ export class WebhookHermesTransport implements HermesTransportAdapter {
         message: `Hermes webhook HTTP ${response.status}` });
     }
     const payload = await response.json().catch(() => ({})) as { id?: string; providerMessageId?: string };
-    return { providerMessageId: payload.providerMessageId ?? payload.id ?? input.idempotencyKey };
+    const providerMessageId = payload.providerMessageId ?? payload.id;
+    if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
+      throw new AppError({ code: "SERVICE_UNAVAILABLE", statusCode: 502,
+        message: "Hermes relay returned no provider message ID; delivery is unverified" });
+    }
+    return { providerMessageId: providerMessageId.trim() };
   }
 }
 
@@ -97,7 +102,12 @@ export class HttpChannelHermesTransport implements HermesTransportAdapter {
         message: `Hermes ${this.channel} relay HTTP ${response.status}` });
     }
     const payload = await response.json().catch(() => ({})) as { id?: string; providerMessageId?: string };
-    return { providerMessageId: payload.providerMessageId ?? payload.id ?? input.idempotencyKey };
+    const providerMessageId = payload.providerMessageId ?? payload.id;
+    if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
+      throw new AppError({ code: "SERVICE_UNAVAILABLE", statusCode: 502,
+        message: "Hermes relay returned no provider message ID; delivery is unverified" });
+    }
+    return { providerMessageId: providerMessageId.trim() };
   }
 }
 
