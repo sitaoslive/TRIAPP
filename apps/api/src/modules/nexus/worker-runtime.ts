@@ -876,14 +876,29 @@ export function buildNexusHandlers(
         throw new BlockedJobError("TRANSPORT_NOT_WIRED",
           `${gate.jobType} transport ${gate.transportId} credentials present by name but no commissioned executor with readback is wired into the worker; commissioning: ${gate.commissioningAction}`);
       }
-      const executed = await executor(job, gate);
+      // A commissioned executor may have changed external state before failing.
+      // Do not blindly retry or report success without its readback.
+      let executed: Awaited<ReturnType<GatedTransportExecutor>>;
+      try {
+        executed = await executor(job, gate);
+      } catch {
+        throw new BlockedJobError("RECONCILIATION_REQUIRED",
+          "Transport outcome is ambiguous; reconcile provider state before another execution");
+      }
+      if (executed.result.readbackVerified !== true) {
+        throw new BlockedJobError("RECONCILIATION_REQUIRED",
+          "Transport did not return verified readback; reconcile provider state before another execution");
+      }
+      if (job.estimatedCostCents > 0 && executed.actualCostCents === undefined) {
+        throw new BlockedJobError("UNKNOWN_COST_BLOCKED", "Transport must report actual cost before completion");
+      }
       const evidenceId = await recordEvidence(job, "nexus.gated_job.transport_executed", {
         gateClass: gate.gateClass, transportId: gate.transportId, approvalId,
       });
       return {
-        result: { ok: true, status: "transport_executed", mode: "transport",
+        result: { ...executed.result, ok: true, status: "transport_executed", mode: "transport",
           jobType: gate.jobType, transportId: gate.transportId, approvalId,
-          evidenceId, ...executed.result },
+          evidenceId },
         actualCostCents: executed.actualCostCents ?? 0,
       };
     }
