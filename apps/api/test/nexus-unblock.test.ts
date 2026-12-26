@@ -169,6 +169,10 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
       sandbox: true, approvalId: scopeId, approvalTargetId: "post-scope-1",
     });
     expect(mismatch.reason).toBe("APPROVAL_SCOPE_MISMATCH");
+    const broad = await approve("social.publishing", "social.publishing:other-post");
+    expect((await runJob("social.publishing", { sandbox: true, approvalId: broad, approvalTargetId: "post-scope-1" })).reason).toBe("APPROVAL_SCOPE_MISMATCH");
+    const malformed = await approve("social.publishing", "post-scope-1", "invalid-date");
+    expect((await runJob("social.publishing", { sandbox: true, approvalId: malformed, approvalTargetId: "post-scope-1" })).reason).toBe("APPROVAL_EXPIRED");
   });
 
   it("transport gate: names missing credentials, sandbox labeled, wired executor runs", async () => {

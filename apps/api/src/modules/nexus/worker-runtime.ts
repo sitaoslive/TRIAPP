@@ -783,7 +783,8 @@ export function buildNexusHandlers(
       `approval ${approvalId} not found in workspace for ${gate.jobType}`);
     if (row.status !== "approved") throw new BlockedJobError("APPROVAL_NOT_APPROVED",
       `approval ${approvalId} status is ${row.status}; ${gate.jobType} requires status=approved`);
-    if (!row.expires_at || Date.parse(row.expires_at) <= nowOf().getTime()) {
+    const expiresAt = row.expires_at ? Date.parse(row.expires_at) : NaN;
+    if (!Number.isFinite(expiresAt) || expiresAt <= nowOf().getTime()) {
       throw new BlockedJobError("APPROVAL_EXPIRED",
         `approval ${approvalId} has no future expires_at; ${gate.jobType} requires an unexpired approval`);
     }
@@ -795,7 +796,7 @@ export function buildNexusHandlers(
       ?? job.payload.postId ?? job.payload.planId ?? job.id);
     const targetMatches = row.target_id === scopeTarget
       || row.target_id === job.id
-      || row.target_id.startsWith(`${gate.jobType}:`);
+      || row.target_id === `${gate.jobType}:${scopeTarget}`;
     if (!allowedActions.has(row.action_type) || !targetMatches) {
       throw new BlockedJobError("APPROVAL_SCOPE_MISMATCH",
         `approval ${approvalId} action_type=${row.action_type} target_id=${row.target_id} does not bind ${gate.jobType} scope ${scopeTarget}`);
