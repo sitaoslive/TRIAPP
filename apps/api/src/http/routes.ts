@@ -47,8 +47,8 @@ import {
   providerChargeGate, sentinelSettlementGate,
 } from "../modules/execution-readiness/priorities-6-15.js";
 import {
-  brandWorkspacesGate, digitalProductFactoryGate, omni18Summary,
-  phaseEvidenceGate, unifiedExecutionGate, youtubeMediaFactoryGate,
+  Omni18EvaluateBodySchema, brandWorkspacesGate, digitalProductFactoryGate,
+  omni18Summary, phaseEvidenceGate, unifiedExecutionGate, youtubeMediaFactoryGate,
 } from "../modules/omni18/runbook.js";
 import {
   TRINITY_AD_BRAND_DNA, IMAGE_VIDEO_PRODUCTION_VERSION, FLAGSHIP_EXCLUSIVE_MIN,
@@ -3776,7 +3776,13 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/omni18",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        // QA72 P1: fail closed when the enterprise bridge is not injected;
+        // never serve enterprise data unauthenticated.
+        if (!enterpriseNative) {
+          sendJson(ctx.res, 503, { ok: false, error: "enterprise bridge not configured" });
+          return;
+        }
+        await enterpriseNative.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         sendJson(ctx.res, 200, { omni18: omni18Summary() });
       },
@@ -3785,25 +3791,26 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/enterprise/omni18/evaluate",
       handler: async (ctx) => {
-        const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
-        await enterpriseNative?.authenticateRequest(
-          enterpriseBearer(ctx), "read",
-          typeof body.business === "string" ? body.business : undefined);
-        const input = (body.input ?? {}) as never;
-        const gates: Record<string, (i: never) => unknown> = {
-          phase_evidence: phaseEvidenceGate,
-          brand_workspaces: brandWorkspacesGate,
-          digital_product_factory: digitalProductFactoryGate,
-          youtube_media_factory: youtubeMediaFactoryGate,
-          unified_execution: unifiedExecutionGate,
-        };
-        const gate = gates[String(body.gate ?? "")];
-        if (!gate) {
-          sendJson(ctx.res, 400, { error: { code: "VALIDATION_ERROR",
-            message: `unknown gate; expected one of ${Object.keys(gates).join(", ")}` } });
+        if (!enterpriseNative) {
+          sendJson(ctx.res, 503, { ok: false, error: "enterprise bridge not configured" });
           return;
         }
-        sendJson(ctx.res, 200, { gate: String(body.gate), verdict: gate(input) });
+        // QA72 P1: strict runtime schema (unknown keys rejected, capUsd
+        // stripped, bounds/enums/non-empty verifier+scorer enforced).
+        const body = parseBody(Omni18EvaluateBodySchema, await readJsonBody(ctx.req));
+        const inputBusiness = "businessId" in body.input ? body.input.businessId : undefined;
+        await enterpriseNative.authenticateRequest(
+          enterpriseBearer(ctx), "read", body.business ?? inputBusiness);
+        const verdict = (() => {
+          switch (body.gate) {
+            case "phase_evidence": return phaseEvidenceGate(body.input);
+            case "brand_workspaces": return brandWorkspacesGate(body.input);
+            case "digital_product_factory": return digitalProductFactoryGate(body.input);
+            case "youtube_media_factory": return youtubeMediaFactoryGate(body.input);
+            case "unified_execution": return unifiedExecutionGate(body.input);
+          }
+        })();
+        sendJson(ctx.res, 200, { gate: body.gate, verdict });
       },
     },
     {

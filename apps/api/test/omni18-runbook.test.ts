@@ -36,12 +36,18 @@ describe("OMNI 18-phase runbook honesty", () => {
 });
 
 describe("brand and factory gates", () => {
-  it("12 brands: duplicates/isolated/unvalidated fail closed", () => {
-    const brands = Array.from({length:12},(_,i)=>({id:`brand-${i}`,validated:true,paused:false,existingIdPreserved:true}));
-    expect(brandWorkspacesGate({brands}).allowed).toBe(true);
-    expect(brandWorkspacesGate({brands:brands.slice(0,8)}).allowed).toBe(false);
-    expect(brandWorkspacesGate({brands:[...brands.slice(0,11),{id:"atome",validated:true,paused:false,existingIdPreserved:true}]}).allowed).toBe(false);
-    expect(brandWorkspacesGate({brands:[...brands.slice(0,11),brands[0]!]}).allowed).toBe(false);
+  it("12 brands: fixed target, invented/paused/isolated/duplicates fail closed", () => {
+    // QA72 P1: 12 invented "validated" brands must never pass; only canonical
+    // active identities count, so the gate stays honestly blocked at 5/12.
+    const invented = Array.from({length:12},(_,i)=>({id:`brand-${i}`,validated:true,paused:false,existingIdPreserved:true}));
+    expect(brandWorkspacesGate({brands:invented}).allowed).toBe(false);
+    const active = ["trinity-studio","trinity-to-start","trinity-action-lab","affiliate-highlevel","affiliate-beehiiv"]
+      .map((id)=>({id,validated:true,paused:false,existingIdPreserved:true}));
+    expect(brandWorkspacesGate({brands:active}).allowed).toBe(false); // 5/12, blocked
+    expect(brandWorkspacesGate({brands:active,target:5}).allowed).toBe(false); // target fixed
+    expect(brandWorkspacesGate({brands:[...active,{id:"petwise",validated:true,paused:false,existingIdPreserved:true}]}).allowed).toBe(false);
+    expect(brandWorkspacesGate({brands:[...active,{id:"atome",validated:true,paused:false,existingIdPreserved:true}]}).allowed).toBe(false);
+    expect(brandWorkspacesGate({brands:[...active,active[0]!]}).allowed).toBe(false);
   });
   it("digital product factory requires >96 independent QA and exact fulfillment", () => {
     const ok = { businessId:"trinity-to-start", marketEvidenceRefs:["research"],
@@ -55,7 +61,7 @@ describe("brand and factory gates", () => {
     expect(digitalProductFactoryGate({...ok,businessId:"lex"}).allowed).toBe(false);
   });
   it("YouTube factory requires rights, start/end, >96 stills, exact batch/readback", () => {
-    const ok = { format:"short" as const, rightsVerified:true, storyPlan:true,
+    const ok = { businessId:"trinity-studio", format:"short" as const, rightsVerified:true, storyPlan:true,
       startEndFrames:true, stillScore:97, criticalDefects:0, producerId:"cinema",
       scorerId:"sentinel", voiceLocked:true, estimateApproved:true,
       exactBatchApproved:true, oauthReadback:true, analyticsReadback:true,
@@ -92,5 +98,95 @@ describe("brand identity reconciliation", () => {
     expect(resolveBrandIdentity("petwise","read").allowed).toBe(true);
     expect(resolveBrandIdentity("TRINITY_DIGITAL","factory").allowed).toBe(false);
     expect(resolveBrandIdentity("atome","read").allowed).toBe(false);
+  });
+});
+
+import {
+  Omni18EvaluateBodySchema, UnifiedExecutionInputSchema,
+} from "../src/modules/omni18/runbook.js";
+import { isIsolatedBusiness, providerChargeGate } from "../src/modules/execution-readiness/priorities-6-15.js";
+import { createCoreRoutes } from "../src/http/routes.js";
+
+describe("QA72 P1 adversarial hardening", () => {
+  const unified = { authority:"NEXUS", producerId:"hermes", verifierId:"sentinel",
+    durableState:true, scopedPermission:true, authenticatedWorker:true,
+    idempotencyKey:"mission:1", retryAttempts:0, maxRetries:3,
+    evidenceRef:"evidence", rollback:"revert", estimatedCostUsd:1,
+    spentTodayUsd:1, reservedUsd:1, prepaidBalanceUsd:10, autoTopUp:false };
+
+  it("capUsd is stripped by schema and never raises the $5 ceiling", () => {
+    const parsed = UnifiedExecutionInputSchema.parse({ ...unified, capUsd: 1_000_000 });
+    expect(parsed).not.toHaveProperty("capUsd");
+    // Even a direct gate call with a smuggled capUsd cannot spend past $5.
+    const smuggled = { ...unified, estimatedCostUsd: 500, prepaidBalanceUsd: 10_000, capUsd: 1_000_000 };
+    expect(unifiedExecutionGate(smuggled as never).allowed).toBe(false);
+    expect(providerChargeGate({ estimatedCostUsd: 500, spentTodayUsd: 0, reservedUsd: 0,
+      prepaidBalanceUsd: 10_000, autoTopUp: false, capUsd: 1_000_000 }).allowed).toBe(false);
+    expect(providerChargeGate({ estimatedCostUsd: 1, spentTodayUsd: -100, reservedUsd: 0,
+      prepaidBalanceUsd: 10, autoTopUp: false }).allowed).toBe(false);
+  });
+
+  it("strict schemas reject unknown keys, bad enums and out-of-bounds numbers", () => {
+    const body = (input: unknown, gate = "unified_execution") => ({ gate, input });
+    expect(Omni18EvaluateBodySchema.safeParse(body(unified)).success).toBe(true);
+    expect(Omni18EvaluateBodySchema.safeParse(body({ ...unified, admin: true })).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse({ ...body(unified), extra: 1 }).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse(body({ ...unified, authority: "APEX" })).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse(body({ ...unified, maxRetries: 99 })).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse(body({ ...unified, spentTodayUsd: -5 })).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse(body({ ...unified, estimatedCostUsd: Number.NaN })).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse(body({ brands: [], target: 1 }, "brand_workspaces")).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse(body({ phaseId: 99 }, "phase_evidence")).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse({ gate: "nope", input: {} }).success).toBe(false);
+  });
+
+  it("empty/whitespace verifier or scorer never counts as independent", () => {
+    expect(unifiedExecutionGate({ ...unified, verifierId: "" }).allowed).toBe(false);
+    expect(unifiedExecutionGate({ ...unified, verifierId: "   " }).allowed).toBe(false);
+    expect(unifiedExecutionGate({ ...unified, producerId: "Sentinel" }).allowed).toBe(false);
+    const product = { businessId:"trinity-to-start", marketEvidenceRefs:["r"], originalOrLicensed:true,
+      packageSha256:"a".repeat(64), producerId:"factory", qaVerifierId:"", qaScore:97,
+      criticalDefects:0, priceVerified:true, funnelExact:true, fulfillmentReadback:true,
+      refundAndSupportReady:true, trafficRequested:false };
+    expect(digitalProductFactoryGate(product).allowed).toBe(false);
+    expect(digitalProductFactoryGate({ ...product, qaVerifierId:"qa", qaScore:101 }).allowed).toBe(false);
+    expect(digitalProductFactoryGate({ ...product, qaVerifierId:"qa", criticalDefects:-1 }).allowed).toBe(false);
+    const media = { businessId:"trinity-studio", format:"short" as const, rightsVerified:true,
+      storyPlan:true, startEndFrames:true, stillScore:97, criticalDefects:0, producerId:"cinema",
+      scorerId:" ", voiceLocked:true, estimateApproved:true, exactBatchApproved:true,
+      oauthReadback:true, analyticsReadback:true, monetizationVerified:true, publishRequested:true };
+    expect(youtubeMediaFactoryGate(media).allowed).toBe(false);
+    expect(youtubeMediaFactoryGate({ ...media, scorerId:"sentinel", stillScore:1000 }).allowed).toBe(false);
+  });
+
+  it("invented/paused/isolated brands rejected via resolveBrandIdentity wiring", () => {
+    const product = { marketEvidenceRefs:["r"], originalOrLicensed:true, packageSha256:"a".repeat(64),
+      producerId:"factory", qaVerifierId:"qa", qaScore:97, criticalDefects:0, priceVerified:true,
+      funnelExact:true, fulfillmentReadback:true, refundAndSupportReady:true, trafficRequested:false };
+    expect(digitalProductFactoryGate({ ...product, businessId:"invented-brand" }).allowed).toBe(false);
+    expect(digitalProductFactoryGate({ ...product, businessId:"petwise" }).allowed).toBe(false);
+    expect(digitalProductFactoryGate({ ...product, businessId:" Atomé Design " }).allowed).toBe(false);
+    expect(resolveBrandIdentity("LEX_SUPREME_COLOMBIA", "read").allowed).toBe(false);
+    expect(resolveBrandIdentity("trinity-studio", "bogus" as never).allowed).toBe(false);
+    expect(isIsolatedBusiness("personal_hq")).toBe(true);
+    expect(isIsolatedBusiness("atome-design")).toBe(true);
+    expect(isIsolatedBusiness("trinity-studio")).toBe(false);
+  });
+
+  it("omni18 routes return 503 when enterpriseNative is not injected", async () => {
+    const routes = createCoreRoutes({} as never);
+    for (const [method, path] of [["GET", "/v1/enterprise/omni18"],
+      ["POST", "/v1/enterprise/omni18/evaluate"]] as const) {
+      const route = routes.find((r) => r.method === method && r.path === path);
+      expect(route, `${method} ${path}`).toBeDefined();
+      let payload = "";
+      const res = { statusCode: 0,
+        end: (chunk?: string) => { payload = chunk ?? ""; },
+        setHeader: () => undefined };
+      await route!.handler({ req: { headers: {} }, res,
+        url: new URL(`http://localhost${path}`) } as never);
+      expect(res.statusCode).toBe(503);
+      expect(payload).toContain("enterprise bridge not configured");
+    }
   });
 });
