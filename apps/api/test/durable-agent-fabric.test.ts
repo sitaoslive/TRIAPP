@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
@@ -15,7 +16,7 @@ describe("durable unified agent mission fabric (synthetic sandbox)", () => {
     closers.push(() => db.close());
     await applyCoreSchema(db);
     const config = loadConfig({ NODE_ENV: "test", PORT: "0", LOG_LEVEL: "error",
-      TRINITY_AUTH_TOKEN_SECRET: "synthetic-test-secret-at-least-32-chars", TRINITY_PREPAID_ONLY: "true" });
+      TRINITY_AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), TRINITY_PREPAID_ONLY: "true" });
     const createApp = () => {
       const app = buildApiApplication({ config, db, logger: createLogger("error", () => {}) });
       if (invoke) app.services.modelGateway.registerAdapter({
@@ -65,6 +66,62 @@ describe("durable unified agent mission fabric (synthetic sandbox)", () => {
     }
     expect(await rebuilt.services.nexusWorker.processNextJob({workspaceId,workerId:"worker"})).toMatchObject({outcome:"idle"});
     expect(prompts).toHaveLength(2);
+  });
+
+  it("blocks a recomputed tampered handoff even with a plausible manual inspection", async () => {
+    let calls = 0;
+    const { app, db, plan, workspaceId } = await setup(async () => { calls++; return final("Verified draft"); });
+    const graph = await app.services.agentMissionFabric.submit(plan, "owner");
+    const predecessor = graph.jobs[0]!.jobId;
+    expect(await app.services.nexusWorker.processNextJob({ workspaceId, workerId: "worker" }))
+      .toMatchObject({ outcome: "completed", jobId: predecessor });
+    const row = (await db.query<{ result_json: string }>("SELECT result_json FROM nexus_jobs WHERE id=$1", [predecessor])).rows[0]!;
+    const result = JSON.parse(row.result_json);
+    result.draft = "Altered draft without independent evaluation";
+    result.artifactHash = createHash("sha256").update(JSON.stringify({
+      draft: result.draft, runId: result.runId, evidenceSha256: result.evidenceSha256,
+    })).digest("hex");
+    const forged = await app.services.missions.recordSentinelInspection({
+      workspaceId, targetId: predecessor, targetType: "mission_output", criticalDefects: [],
+      evidenceSummary: `[SENTINEL_INDEPENDENT_V1 policy=sentinel-policy-v1.8 sha256=${result.artifactHash}] producer=agent-market-research criteria=5 defects=0`,
+    });
+    result.inspectionId = forged.id;
+    await db.query("UPDATE nexus_jobs SET result_json=$1 WHERE id=$2", [JSON.stringify(result), predecessor]);
+    expect(await app.services.nexusWorker.processNextJob({ workspaceId, workerId: "worker" }))
+      .toMatchObject({ outcome: "blocked", reason: "DEPENDENCY_UNVERIFIED" });
+    expect(calls).toBe(1);
+    expect((await app.services.agentMissionFabric.status(workspaceId, plan.missionId, "owner")).status).toBe("failed");
+  });
+
+  it("refuses a handoff after its independent evidence was revoked", async () => {
+    let calls = 0;
+    const { app, db, plan, workspaceId } = await setup(async () => { calls++; return final("Verified draft"); });
+    const graph = await app.services.agentMissionFabric.submit(plan, "owner");
+    expect(await app.services.nexusWorker.processNextJob({ workspaceId, workerId: "worker" })).toMatchObject({outcome:"completed"});
+    const row = (await db.query<{ result_json: string }>("SELECT result_json FROM nexus_jobs WHERE id=$1", [graph.jobs[0]!.jobId])).rows[0]!;
+    const result = JSON.parse(row.result_json) as { inspectionId: string };
+    await db.query("UPDATE quality_inspections SET passed=$1 WHERE id=$2", [false, result.inspectionId]);
+    expect(await app.services.nexusWorker.processNextJob({ workspaceId, workerId: "worker" }))
+      .toMatchObject({ outcome: "blocked", reason: "DEPENDENCY_UNVERIFIED" });
+    expect(calls).toBe(1);
+  });
+
+  it("routes each owner-authorized specialist to its approved model tier without paid fallback", async () => {
+    const models: string[] = [];
+    const { app, plan, workspaceId } = await setup(async r => { models.push(r.modelId); return final("Routine draft"); });
+    app.services.modelGateway.registerAdapter({
+      provider: "synthetic-reasoning", healthCheck: async () => ({ healthy: true }),
+      listVerifiedModels: () => [{ provider: "synthetic-reasoning", modelId: "reasoning-local", tier: "reasoning",
+        supportsTools: true, supportsStructuredOutput: true, maxCostCentsPerCall: 0, catalogueVerified: true, verifiedFree: true,
+        billingCategory: "local" }],
+      invoke: async r => { models.push(r.modelId); return final("Reasoning draft"); },
+    });
+    const selected = { ...plan, steps: [plan.steps[0]!, { ...plan.steps[1]!, modelTier: "reasoning" as const }] };
+    await app.services.agentMissionFabric.submit(selected, "owner");
+    await expect(app.services.agentMissionFabric.submit(plan, "owner")).rejects.toThrow(/immutable/);
+    expect(await app.services.nexusWorker.processNextJob({ workspaceId, workerId: "worker" })).toMatchObject({ outcome: "completed" });
+    expect(await app.services.nexusWorker.processNextJob({ workspaceId, workerId: "worker" })).toMatchObject({ outcome: "completed" });
+    expect(models).toEqual(["synthetic", "reasoning-local"]);
   });
 
   it("serializes simultaneous owner graph submissions and independent branch workers", async () => {

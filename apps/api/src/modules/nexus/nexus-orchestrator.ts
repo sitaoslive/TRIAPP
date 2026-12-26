@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   NexusJobSchema,
   WorkerHeartbeatSchema,
@@ -13,6 +13,7 @@ import {
 } from "../../errors/app-error.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import { agentArtifactDigest, verifyAgentArtifactEvidence } from "../missions/agent-artifact-evidence.js";
 import { EmergencyControlsService } from "../control/emergency-controls.js";
 
 /** Reserved for the durable owner-authorized mission graph; generic API/tool submission cannot claim it. */
@@ -351,10 +352,7 @@ export class NexusOrchestrator {
       if (job.jobType === AGENT_MISSION_JOB_TYPE) {
         if (!job.leaseExpiresAt || job.leaseExpiresAt <= nowIso) throw new ConflictError("Agent mission lease expired");
         const r = params.result;
-        const digest = createHash("sha256").update(JSON.stringify({ draft: r.draft, runId: r.runId, evidenceSha256: r.evidenceSha256 })).digest("hex");
-        if (typeof r.draft !== "string" || !r.draft.trim() || r.artifactHash !== digest ||
-            !/^[a-f0-9]{64}$/.test(String(r.evidenceSha256)) || params.actualCostCents !== 0 ||
-            r.status !== "sentinel_verified_draft" || r.verifiedRevenue !== false) {
+        if (!agentArtifactDigest(r) || params.actualCostCents !== 0) {
           throw new ConflictError("Agent mission step requires persisted independent SENTINEL inspection and zero-cost evidence");
         }
         const binding = await tx.query<{mission_id: string; spec_json: string; actor_user_id: string}>(
@@ -366,16 +364,10 @@ export class NexusOrchestrator {
           [nowIso, params.workspaceId, step.mission_id]);
         if (lock.rowCount !== 1) throw new ConflictError("Agent mission is no longer running");
         const agentId = JSON.parse(step.spec_json).step.agentId;
-        const verified = await tx.query<{ id: string }>(
-          `SELECT q.id FROM quality_inspections q
-           JOIN execution_traces t ON t.workspace_id=q.workspace_id AND t.id=$5 AND t.agent_id=$6 AND t.status='completed' AND t.cost_cents=0 AND t.evidence_ref=$7
-           JOIN hermes_sessions h ON h.workspace_id=q.workspace_id AND h.id=$8 AND h.mission_id=$9 AND h.owner_user_id=$10 AND h.status='closed'
-           WHERE q.id=$1 AND q.workspace_id=$2 AND q.target_id=$3 AND q.target_type='mission_output' AND q.passed=$4
-             AND q.evidence_summary LIKE $11`,
-          [String(r.inspectionId ?? ""), params.workspaceId, params.jobId, true, String(r.runId), agentId,
-            "sha256:" + r.evidenceSha256, String(r.hermesSessionId), step.mission_id, step.actor_user_id,
-            "[SENTINEL_INDEPENDENT_V1 policy=% sha256=" + digest.slice(0,16) + "] producer=" + agentId + " %"]);
-        if (!verified.rows[0]) throw new ConflictError("Agent mission step requires persisted independent SENTINEL inspection, trace and closed Hermes checkpoint");
+        if (!await verifyAgentArtifactEvidence(tx, { workspaceId: params.workspaceId, jobId: params.jobId,
+          missionId: step.mission_id, agentId, actorUserId: step.actor_user_id, result: r })) {
+          throw new ConflictError("Agent mission step requires persisted independent SENTINEL inspection, trace and closed Hermes checkpoint");
+        }
 
       }
       const updated = await tx.query(

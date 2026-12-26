@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T15:00:39.618Z",
-  "headSha": "59de19e",
-  "nodeCount": 305,
-  "edgeCount": 954,
+  "generatedAt": "2026-12-26T15:17:21.130Z",
+  "headSha": "6785ca9",
+  "nodeCount": 306,
+  "edgeCount": 957,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -164,6 +164,7 @@
     "apps/api/src/modules/learning/learning-engine.ts",
     "apps/api/src/modules/mcp/mcp-registry.ts",
     "apps/api/src/modules/memory/memory-service.ts",
+    "apps/api/src/modules/missions/agent-artifact-evidence.ts",
     "apps/api/src/modules/missions/mission-engine.ts",
     "apps/api/src/modules/nexus/job-gates.ts",
     "apps/api/src/modules/nexus/nexus-orchestrator.ts",
@@ -1281,6 +1282,11 @@
     {
       "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
       "to": "apps/api/src/modules/memory/memory-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/agent-fabric/durable-agent-fabric.ts",
+      "to": "apps/api/src/modules/missions/agent-artifact-evidence.ts",
       "relation": "imports"
     },
     {
@@ -3059,6 +3065,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/missions/agent-artifact-evidence.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/missions/mission-engine.ts",
       "to": "apps/api/src/db/types.ts",
       "relation": "imports"
@@ -3096,6 +3107,11 @@
     {
       "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
+      "to": "apps/api/src/modules/missions/agent-artifact-evidence.ts",
       "relation": "imports"
     },
     {

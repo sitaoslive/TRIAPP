@@ -88,6 +88,12 @@ export function gatewayCostClassRank(m: VerifiedModelDescriptor): number {
 export function gatewayPolicyRejection(
   m: VerifiedModelDescriptor, opts: { neokensExplicitlyAuthorized?: boolean } = {},
 ): string | null {
+  if (!Number.isSafeInteger(m.maxCostCentsPerCall) || m.maxCostCentsPerCall < 0 || m.maxCostCentsPerCall > 500)
+    return "invalid or unknown model cost ceiling";
+  if (m.verifiedFree && (m.maxCostCentsPerCall !== 0 ||
+      (m.inputCentsPer1kTokens ?? 0) > 0 || (m.outputCentsPer1kTokens ?? 0) > 0 ||
+      ["prepaid_credits", "metered_paid", "promo_credits"].includes(m.billingCategory ?? "")))
+    return "verifiedFree contradicts cost or billing metadata";
   if (m.billingCategory === "unknown" || (m.billingCategory !== undefined && !BILLING_CATEGORIES.has(m.billingCategory)))
     return `unknown billingCategory ${m.billingCategory}`;
   if (/qwen/i.test(m.modelId)) {
@@ -115,12 +121,16 @@ export function parseVerifiedModelCatalog(
   if (!Array.isArray(parsed)) throw new ValidationError(`Verified model catalog for ${provider} must be a JSON array`);
   const seen = new Set<string>();
   return parsed.slice(0, 100).map((item, i) => {
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] must be an object`);
     const m = item as Record<string, unknown>;
-    const modelId = String(m.modelId ?? "").trim();
-    const tier = String(m.tier ?? "routine") as ModelTaskTier;
-    const maxCost = Number(m.maxCostCentsPerCall);
+    const modelId = typeof m.modelId === "string" ? m.modelId.trim() : "";
+    const tier = (m.tier ?? "routine") as ModelTaskTier;
+    // Never coerce null, false, empty strings or numeric strings into a free quote.
+    const maxCost = m.maxCostCentsPerCall;
+
     if (!modelId || !["routine", "standard", "reasoning"].includes(tier)
-      || !Number.isInteger(maxCost) || maxCost < 0 || maxCost > 500) {
+      || typeof maxCost !== "number" || !Number.isSafeInteger(maxCost) || maxCost < 0 || maxCost > 500) {
       throw new ValidationError(`Verified model catalog ${provider}[${i}] invalid modelId/tier/maxCostCentsPerCall`);
     }
     if (seen.has(modelId)) {
@@ -134,9 +144,13 @@ export function parseVerifiedModelCatalog(
     if (m.verifiedFree === true && maxCost > 0) {
       throw new ValidationError(`Verified model catalog ${provider}[${i}] verifiedFree requires maxCostCentsPerCall=0`);
     }
-    const billingCategory = String(m.billingCategory ?? (maxCost === 0 ? "free_quota" : "prepaid_credits"));
-    if (!BILLING_CATEGORIES.has(billingCategory)) {
+    const billingCategory = m.billingCategory === undefined ? (maxCost === 0 ? "free_quota" : "prepaid_credits") : m.billingCategory;
+    if (typeof billingCategory !== "string" || !BILLING_CATEGORIES.has(billingCategory)) {
       throw new ValidationError(`Verified model catalog ${provider}[${i}] unknown billingCategory ${billingCategory}`);
+    }
+    if (m.verifiedFree === true && (pricing.some(v => typeof v === "number" && v > 0) ||
+        ["prepaid_credits", "metered_paid", "promo_credits", "unknown"].includes(billingCategory))) {
+      throw new ValidationError(`Verified model catalog ${provider}[${i}] verifiedFree contradicts pricing/billingCategory`);
     }
     return {
       provider, modelId, tier,
@@ -271,7 +285,7 @@ export class CanonicalModelGateway {
     const candidates: Array<{ adapter: ModelProviderAdapter; model: VerifiedModelDescriptor }> = [];
     for (const adapter of this.adapters.values()) {
       for (const model of adapter.listVerifiedModels()) {
-        if (!model.catalogueVerified || model.tier !== criteria.tier) continue;
+        if (!model.catalogueVerified || model.tier !== criteria.tier || model.provider !== adapter.provider) continue;
         if (criteria.requireTools && !model.supportsTools) continue;
         if (criteria.requireStructuredOutput && !model.supportsStructuredOutput) continue;
         if (model.maxCostCentsPerCall > criteria.maxCostCents) continue;

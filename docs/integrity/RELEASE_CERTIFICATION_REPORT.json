@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-26T15:02:37.137Z",
-  "headSha": "e53f28e",
+  "generatedAt": "2026-12-26T15:17:21.130Z",
+  "headSha": "6785ca9",
   "scopeDisclaimer": "Generated static integrity results only. Regression tests, external provider verification and physical-device acceptance require separate evidence.",
   "staticIntegrity": {
     "passed": true,
@@ -9,7 +9,7 @@
     "duplicateRoutes": 0,
     "databaseTables": 128,
     "httpRoutes": 460,
-    "exportedSymbols": 1217
+    "exportedSymbols": 1219
   },
   "externalBlockers": [
     "External gateway connectivity requires independent verification",
