@@ -27,8 +27,18 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
       name: "Trinity To Start",
       ownerUserId: "daniela",
     });
-    return { workspace, commerce };
+    return { workspace, commerce, db };
   }
+
+  it("rejects mixed-currency verified profit totals", async () => {
+    const { workspace, commerce, db } = await setup();
+    await db.query(
+      `INSERT INTO financial_transactions (id, workspace_id, project_id, category, amount_cents, currency, external_ref, verified, occurred_at)
+       VALUES ($1, $2, NULL, 'collected_revenue', 100, 'EUR', $3, $4, $5)`,
+      ["synthetic-eur", workspace.id, "synthetic-ref", true, new Date().toISOString()],
+    );
+    await expect(commerce.computeVerifiedProfitLoss(workspace.id)).rejects.toThrow(/currency reconciliation/);
+  });
 
   it("blocks checkout without verified Stripe price ID and blocks unverified payment grants", async () => {
     const { workspace, commerce } = await setup();
