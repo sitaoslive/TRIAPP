@@ -53,7 +53,7 @@ export class CommerceAndFinancialLedger {
     if (!params.code.trim() || !params.name.trim()) {
       throw new ValidationError("Product code and name are required");
     }
-    if (!Number.isInteger(params.priceCents) || params.priceCents < 0) {
+    if (!Number.isSafeInteger(params.priceCents) || params.priceCents < 0) {
       throw new ValidationError("priceCents must be a non-negative integer");
     }
     const stripePriceId = params.stripePriceId?.trim() || null;
@@ -119,6 +119,9 @@ export class CommerceAndFinancialLedger {
     const id = randomUUID();
     const nowIso = (params.now ?? new Date()).toISOString();
     const amountCents = Number(product.price_cents);
+    if (!Number.isSafeInteger(amountCents) || amountCents < 0 || !params.customerRef.trim()) {
+      throw new ValidationError("Order requires a valid price and customer reference");
+    }
 
     await this.db.query(
       `INSERT INTO orders (id, workspace_id, product_id, customer_ref, amount_cents, status, external_payment_id, created_at, updated_at)
@@ -173,11 +176,11 @@ export class CommerceAndFinancialLedger {
     if (!params.externalPaymentId.trim()) {
       throw new ValidationError("externalPaymentId is required");
     }
-    if (!Number.isInteger(params.paymentFeeCents) || params.paymentFeeCents < 0) {
+    if (!Number.isSafeInteger(params.paymentFeeCents) || params.paymentFeeCents < 0) {
       throw new ValidationError("paymentFeeCents must be a non-negative integer");
     }
     if (params.paidAmountCents !== undefined &&
-        (!Number.isInteger(params.paidAmountCents) || params.paidAmountCents < 0)) {
+        (!Number.isSafeInteger(params.paidAmountCents) || params.paidAmountCents < 0)) {
       throw new ValidationError("paidAmountCents must be a non-negative integer");
     }
     if (params.currency !== undefined && params.currency.trim().toLowerCase() !== "usd") {
@@ -1001,6 +1004,10 @@ export class CommerceAndFinancialLedger {
       throw new ConflictError(`Checkout is not enabled for product ${product.code}`);
     }
     const unitPriceCents = Number(product.price_cents);
+    if (!Number.isSafeInteger(unitPriceCents) || unitPriceCents < 0 ||
+        !Number.isSafeInteger(unitPriceCents * params.quantity) || !params.buyerAgentId.trim()) {
+      throw new ValidationError("Quote requires valid monetary precision and buyer agent identity");
+    }
     return {
       quoteId: `qt_${randomUUID().slice(0, 12)}`,
       productId: product.id,
@@ -1024,7 +1031,8 @@ export class CommerceAndFinancialLedger {
     purchaseConfirmed: boolean;
     now?: Date;
   }): Promise<{ order: OrderContract; buyerAgentId: string; checkoutMode: "canonical_order_pending_payment" }> {
-    if (!params.purchaseConfirmed) {
+    if (!params.buyerAgentId.trim()) throw new ValidationError("buyerAgentId is required");
+    if (params.purchaseConfirmed !== true) {
       throw new AuthorizationError(
         "Agentic checkout blocked: explicit purchaseConfirmed=true is required (Section 20)",
         "AUTHORIZATION_DENIED",
