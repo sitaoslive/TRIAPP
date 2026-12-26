@@ -58,30 +58,18 @@ export class PushTokenService {
     }
     const nowIso = (params.now ?? new Date()).toISOString();
     const hash = hashPushToken(token);
-    const existing = await this.db.query<Row>(
-      `SELECT id, user_id, platform, token_hash, token_last4, status, created_at, last_seen_at FROM device_push_tokens WHERE user_id = $1 AND token_hash = $2`,
-      [params.userId, hash],
-    );
-    const row = existing.rows[0];
-    if (row) {
-      await this.db.query(
-        `UPDATE device_push_tokens SET status = 'registered_hash_only', last_seen_at = $1 WHERE id = $2`,
-        [nowIso, row.id],
-      );
-      return { ...toRecord(row), status: "registered_hash_only", lastSeenAt: nowIso };
-    }
-    const id = randomUUID();
-    await this.db.query(
+    const result = await this.db.query<Row>(
       `INSERT INTO device_push_tokens
         (id, user_id, platform, token_hash, token_last4, status, created_at, last_seen_at)
-       VALUES ($1, $2, 'android', $3, $4, 'registered_hash_only', $5, $5)`,
-      [id, params.userId, hash, token.slice(-4), nowIso],
+       VALUES ($1, $2, 'android', $3, $4, 'registered_hash_only', $5, $5)
+       ON CONFLICT (user_id, token_hash) DO UPDATE SET
+         status = 'registered_hash_only', last_seen_at = EXCLUDED.last_seen_at
+       RETURNING id, user_id, platform, token_hash, token_last4, status, created_at, last_seen_at`,
+      [randomUUID(), params.userId, hash, token.slice(-4), nowIso],
     );
-    return {
-      id, userId: params.userId, platform: "android", tokenHash: hash,
-      tokenLast4: token.slice(-4), status: "registered_hash_only",
-      createdAt: nowIso, lastSeenAt: nowIso,
-    };
+    const row = result.rows[0];
+    if (!row) throw new Error("Push registration returned no record");
+    return toRecord(row);
   }
 
   public async listForUser(userId: string): Promise<PushTokenRecord[]> {

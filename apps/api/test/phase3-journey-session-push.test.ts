@@ -136,3 +136,20 @@ describe("PHASE3 journey: session + push (C-021/C-015)", () => {
     expect(unauth.status).toBe(401);
   });
 });
+
+
+describe("Atomic push registration", () => {
+  it("deduplicates concurrent registrations for the same user and token", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    try {
+      await applyCoreSchema(db);
+      const { PushTokenService } = await import("../src/modules/push/push-token-service.js");
+      const service = new PushTokenService(db);
+      const input = { userId: "synthetic-owner", platform: "android", token: "synthetic-device-token-" + "x".repeat(40) };
+      const records = await Promise.all(Array.from({ length: 20 }, () => service.register(input)));
+      expect(new Set(records.map((r) => r.id)).size).toBe(1);
+      expect(await service.listForUser(input.userId)).toHaveLength(1);
+      expect(JSON.stringify(records)).not.toContain(input.token);
+    } finally { await db.close(); }
+  });
+});
