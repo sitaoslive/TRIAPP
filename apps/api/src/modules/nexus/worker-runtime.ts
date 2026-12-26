@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { publicationReadbackMatches } from "../cinema/cinema-service.js";
+import { readPublicationApprovalSnapshot } from "../cinema/publication-approval-snapshot.js";
 import { approvalPayloadHash } from "../governance/governance-service.js";
 import type { DatabaseClient } from "../../db/types.js";
 import {
@@ -828,25 +829,11 @@ export function buildNexusHandlers(
     if (social) {
       // The caller cannot replace postId with a different approval target.
       // A schedule approval is bound to the current stored snapshot, not job payload claims.
-      const post = await one<{ id: string; status: string; external_post_id: string | null; campaign_id: string; channel: string;
-        ghl_account_ref: string; approved_asset_id: string; approved_asset_version: number | string;
-        caption: string; scheduled_for: string; timezone: string; sha256_checksum: string }>(
-        `SELECT p.id, p.status, p.external_post_id, p.campaign_id, p.channel, p.ghl_account_ref, p.approved_asset_id,
-                p.approved_asset_version, p.caption, p.scheduled_for, p.timezone, a.sha256_checksum
-         FROM publication_schedules p
-         JOIN creative_campaigns c ON c.id=p.campaign_id AND c.workspace_id=p.workspace_id
-         JOIN private_assets a ON a.id=p.approved_asset_id AND a.workspace_id=p.workspace_id
-           AND a.version=p.approved_asset_version AND a.deleted_at IS NULL
-         WHERE p.id=$1 AND p.workspace_id=$2`, [postId, job.workspaceId]);
-      if (!post) throw new BlockedJobError("PUBLICATION_NOT_FOUND", "Current publication and approved asset version not found in workspace");
-      if (post.status !== "scheduled" || post.external_post_id !== null) throw new BlockedJobError("PUBLICATION_STATE_INVALID", "Only an unsubmitted scheduled publication can pass the gate");
+      const snapshot = await readPublicationApprovalSnapshot(db, job.workspaceId, postId);
+      if (!snapshot.ok) throw new BlockedJobError(snapshot.code, snapshot.message);
       if (row.consumed_at !== null || Number(row.estimated_cost_cents) !== 0 || job.estimatedCostCents !== 0 ||
-          !/^[a-f0-9]{64}$/i.test(post.sha256_checksum) || !Number.isFinite(Date.parse(post.scheduled_for)) ||
           row.payload_hash !== approvalPayloadHash({ actionType: row.action_type, targetId: postId,
-            estimatedCostCents: 0, payload: { campaignId: post.campaign_id, channel: post.channel,
-              ghlAccountRef: post.ghl_account_ref, approvedAssetId: post.approved_asset_id,
-              approvedAssetVersion: Number(post.approved_asset_version), assetSha256: post.sha256_checksum,
-              caption: post.caption, scheduledForIso: new Date(post.scheduled_for).toISOString(), timezone: post.timezone } })) {
+            estimatedCostCents: 0, payload: snapshot.payload })) {
         throw new BlockedJobError("APPROVAL_PAYLOAD_MISMATCH", "Social approval must bind the exact current schedule and asset checksum");
       }
     }

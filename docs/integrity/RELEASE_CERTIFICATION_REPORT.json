@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-26T14:55:15.365Z",
-  "headSha": "65cf987",
-  "scopeDisclaimer": "Static & sandbox verification passed; live external provider & physical Android device verification remain externally blocked until credentials/hardware are supplied.",
+  "generatedAt": "2026-12-26T15:02:37.137Z",
+  "headSha": "e53f28e",
+  "scopeDisclaimer": "Generated static integrity results only. Regression tests, external provider verification and physical-device acceptance require separate evidence.",
   "staticIntegrity": {
     "passed": true,
     "circularDependencies": 0,
@@ -9,11 +9,11 @@
     "duplicateRoutes": 0,
     "databaseTables": 128,
     "httpRoutes": 460,
-    "exportedSymbols": 1215
+    "exportedSymbols": 1217
   },
   "externalBlockers": [
-    "OmniRoute live Linux VPS + Cloudflare Tunnel (ai.trinityai.studio)",
-    "Live provider API keys in .env (Neokens, OpenAI, LTX, ElevenLabs, Stripe, GHL, n8n, Apify)",
-    "JDK 17 + Android SDK + physical Android device for TRI acceptance (J21, J33, J34)"
+    "External gateway connectivity requires independent verification",
+    "Authorized external integration commissioning requires independent verification",
+    "Physical mobile-device acceptance requires independent verification"
   ]
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { SocialPublicationCalendar } from "@triapp/contracts";
-import { fetchSocialPublicationCalendar } from "../lib/api-client";
+import { useEffect, useRef, useState } from "react";
+import type { SocialPublicationApproval, SocialPublicationCalendar } from "@triapp/contracts";
+import { fetchSocialPublicationCalendar, requestSocialPublicationApproval } from "../lib/api-client";
 
 function scheduledTime(iso: string, timezone: string): string {
   try {
@@ -14,7 +14,45 @@ function scheduledTime(iso: string, timezone: string): string {
   }
 }
 
-/** Existing Studio panel; no scheduler, provider call, or publication mutation. */
+function RequestApproval({ base, workspaceId, token, scheduleId }: {
+  base: string; workspaceId: string; token: string; scheduleId: string;
+}) {
+  const [approval, setApproval] = useState<SocialPublicationApproval | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  async function request() {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setError(null);
+    setApproval(null);
+    try {
+      const result = await requestSocialPublicationApproval(base, workspaceId, token, scheduleId, controller.signal);
+      if (!controller.signal.aborted) setApproval(result);
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Approval request unavailable");
+    } finally {
+      active.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  return <>
+    <button type="button" className="action-btn" onClick={() => void request()} disabled={busy}>
+      {busy ? "Requesting review…" : "Request content approval"}
+    </button>
+    {error && <p role="alert">{error}</p>}
+    {approval && <details>
+      <summary role="status">Approval {approval.status} · Review in existing governance workflow</summary>
+      <p style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{approval.summary}</p>
+      <p className="muted">Expires: {approval.expiresAt} · Not published or dispatched.</p>
+    </details>}
+  </>;
+}
+
+/** Existing Studio panel; request only, no scheduler, provider call, or publication mutation. */
 export function SocialPlannerCalendar({ base, workspaceId, token }: {
   base: string; workspaceId: string; token: string;
 }) {
@@ -60,6 +98,7 @@ export function SocialPlannerCalendar({ base, workspaceId, token }: {
             <p className="muted">Receipt: {scheduledTime(item.readback.verifiedAt, item.timezone)} · Account, caption, schedule and status only.</p>
           )}
           <p className="muted">Media and analytics not verified.</p>
+          {item.status === "scheduled" && <RequestApproval base={base} workspaceId={workspaceId} token={token} scheduleId={item.id} />}
         </article>
       ))}
     </section>

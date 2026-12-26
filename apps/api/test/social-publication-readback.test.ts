@@ -6,8 +6,9 @@ import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
+import { approvalPayloadHash } from "../src/modules/governance/governance-service.js";
 import { buildNexusHandlers } from "../src/modules/nexus/worker-runtime.js";
-import { fetchSocialPublicationCalendar } from "../../web/src/lib/api-client.js";
+import { fetchSocialPublicationCalendar, requestSocialPublicationApproval } from "../../web/src/lib/api-client.js";
 
 async function setupPublicationFixture(db: SqliteDatabaseClient) {
   await applyCoreSchema(db);
@@ -114,26 +115,32 @@ describe("Social Planner — immutable publication readback", () => {
       const approvalPayload = { campaignId: campaign.id, channel: schedule.channel, ghlAccountRef: schedule.ghlAccountRef,
         approvedAssetId: asset.id, approvedAssetVersion: asset.version, assetSha256: asset.sha256Checksum,
         caption: post.summary, scheduledForIso: post.scheduleDate, timezone: schedule.timezone };
-      const approve = async (targetId: string, payload: Record<string, unknown>) => {
+      const approve = async (actionType = "job:social.publishing") => {
         const approval = await services.governance.createApprovalRequest({
-          workspaceId, requestedBy: owner, actionType: "job:social.publishing", targetId,
-          summary: "Fixture approval", payload, ttlSeconds: 3600,
+          workspaceId, requestedBy: owner, actionType, targetId: schedule.id,
+          summary: "Fixture approval", payload: approvalPayload, ttlSeconds: 3600,
         });
         await services.governance.decideApproval({ workspaceId, approvalId: approval.id,
           decidedBy: owner, decision: "approved", reason: "Fixture approval" });
         return approval.id;
       };
-      const valid = await approve(schedule.id, approvalPayload);
+      const valid = await approve();
       const invoke = (payload: Record<string, unknown>) => handler({ id: "fixture-social-job", workspaceId,
         jobType: "social.publishing", attempt: 1, estimatedCostCents: 0, payload });
       await expect(invoke({ sandbox: true, approvalId: valid, approvalTargetId: schedule.id }))
         .rejects.toMatchObject({ code: "PUBLICATION_REQUIRED" });
       await expect(invoke({ sandbox: true, approvalId: valid, approvalTargetId: schedule.id, postId: "different" }))
         .rejects.toMatchObject({ code: "APPROVAL_SCOPE_MISMATCH" });
-      const missing = await approve("missing", approvalPayload);
+      // Legacy or compromised records must still fail independently at execution.
+      const missing = await approve("workflow:social.publishing");
+      await db.query("UPDATE approval_requests SET target_id=$1 WHERE id=$2", ["missing", missing]);
       await expect(invoke({ sandbox: true, approvalId: missing, postId: "missing" }))
         .rejects.toMatchObject({ code: "PUBLICATION_NOT_FOUND" });
-      const wrong = await approve(schedule.id, { ...approvalPayload, caption: "Wrong caption" });
+      const wrong = await approve("schedule:social.publishing");
+      await db.query("UPDATE approval_requests SET payload_hash=$1 WHERE id=$2", [approvalPayloadHash({
+        actionType: "schedule:social.publishing", targetId: schedule.id, estimatedCostCents: 0,
+        payload: { ...approvalPayload, caption: "Wrong caption" },
+      }), wrong]);
       await expect(invoke({ sandbox: true, approvalId: wrong, postId: schedule.id }))
         .rejects.toMatchObject({ code: "APPROVAL_PAYLOAD_MISMATCH" });
       await db.query("UPDATE publication_schedules SET caption=$1 WHERE id=$2", ["Edited after approval", schedule.id]);
@@ -165,6 +172,75 @@ describe("Social Planner — immutable publication readback", () => {
         .rejects.toMatchObject({ code: "APPROVAL_PAYLOAD_MISMATCH" });
     } finally {
       vi.restoreAllMocks();
+      await db.close();
+    }
+  });
+  it("requests canonical exact-content approval through the existing authenticated API and refuses stale decisions", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    const { app, services, owner, workspaceId, campaign, asset, post, schedule } = await setupPublicationFixture(db);
+    try {
+      await new Promise<void>(resolve => app.server.listen(0, "127.0.0.1", resolve));
+      const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+      const session = services.auth.signToken(owner);
+      const body = { workspaceId, actionType: "job:social.publishing", targetId: schedule.id,
+        summary: "Misleading requester summary", estimatedCostCents: 0 };
+      const call = (changes: Record<string, unknown> = {}, token = session) => fetch(base + "/v1/approvals", {
+        method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ ...body, ...changes }),
+      });
+      const decide = (id: string, token = session) => fetch(base + "/v1/approvals/decide", {
+        method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ workspaceId, approvalId: id, decision: "approved", reason: "Fixture review" }),
+      });
+      const readback = vi.spyOn(services.integrations.ghlAdapter, "listSocialPosts");
+      const firstResponse = await call();
+      expect(firstResponse.status).toBe(201);
+      const first = (await firstResponse.json() as { approval: { id: string; summary: string } }).approval;
+      expect(first.summary).toContain(post.summary);
+      expect(first.summary).not.toContain(body.summary);
+      const pendingRequests = await Promise.all(Array.from({ length: 4 }, () =>
+        requestSocialPublicationApproval(base, workspaceId, session, schedule.id)));
+      const pending = pendingRequests[0]!;
+      expect(new Set(pendingRequests.map(item => item.id))).toEqual(new Set([first.id]));
+      expect(pending.id).toBe(first.id);
+      expect(pending.status).toBe("pending");
+      expect(pending.payloadHash).toBe(approvalPayloadHash({
+        actionType: body.actionType, targetId: schedule.id, estimatedCostCents: 0,
+        payload: { campaignId: campaign.id, channel: schedule.channel, ghlAccountRef: schedule.ghlAccountRef,
+          approvedAssetId: asset.id, approvedAssetVersion: asset.version, assetSha256: asset.sha256Checksum,
+          caption: post.summary, scheduledForIso: post.scheduleDate, timezone: schedule.timezone },
+      }));
+      expect((await call({ payload: { caption: "Forged" } })).status).toBe(409);
+      expect((await call({ estimatedCostCents: 1 })).status).toBe(400);
+      expect((await call({ targetId: "missing" })).status).toBe(404);
+      await services.workspaces.addMember({ workspaceId, actorUserId: owner, targetUserId: "fixture-member", role: "member" });
+      expect((await decide(first.id, services.auth.signToken("fixture-member"))).status).toBe(403);
+      expect((await call({}, services.auth.signToken("unrelated-user"))).status).toBe(403);
+      const another = await services.workspaces.createWorkspace({ slug: "another-publication-fixture", name: "Another fixture", ownerUserId: owner });
+      expect((await call({ workspaceId: another.workspace.id })).status).toBe(404);
+      await db.query("UPDATE publication_schedules SET caption=$1 WHERE id=$2", ["Revised draft", schedule.id]);
+      expect((await decide(first.id)).status).toBe(409);
+      const revised = await requestSocialPublicationApproval(base, workspaceId, session, schedule.id);
+      expect(revised.id).not.toBe(first.id);
+      expect(revised.payloadHash).not.toBe(pending.payloadHash);
+      expect(revised.summary).toContain("Revised draft");
+      expect((await decide(revised.id)).status).toBe(200);
+      const reused = await requestSocialPublicationApproval(base, workspaceId, session, schedule.id);
+      expect(reused.id).toBe(revised.id);
+      expect(reused.status).toBe("approved");
+      const handler = buildNexusHandlers(db)["social.publishing"]!;
+      expect((await handler({ id: "fixture-approved-job", workspaceId, jobType: "social.publishing",
+        attempt: 1, estimatedCostCents: 0, payload: { sandbox: true, approvalId: revised.id, postId: schedule.id } })).result)
+        .toMatchObject({ externalActionTaken: false, liveVerified: false });
+      expect((await db.query("SELECT status, external_post_id FROM publication_schedules WHERE id=$1", [schedule.id])).rows[0])
+        .toMatchObject({ status: "scheduled", external_post_id: null });
+      expect(readback).not.toHaveBeenCalled();
+      expect((await db.query("SELECT id FROM approval_requests WHERE workspace_id=$1", [workspaceId])).rowCount).toBe(2);
+      await db.query("UPDATE publication_schedules SET status='cancelled' WHERE id=$1", [schedule.id]);
+      expect((await call()).status).toBe(409);
+    } finally {
+      vi.restoreAllMocks();
+      await new Promise<void>(resolve => app.server.close(() => resolve()));
       await db.close();
     }
   });

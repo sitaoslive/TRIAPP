@@ -259,6 +259,14 @@ export const FRONTEND_ACTION_REGISTRY: readonly FrontendActionSpec[] = [
     testReference: "apps/api/test/social-publication-readback.test.ts",
   },
   {
+    actionId: "REQUEST_SOCIAL_PUBLICATION_APPROVAL",
+    intent: "Request owner review of the current stored schedule and exact asset version",
+    requiredPermission: "authenticated",
+    target: "POST /v1/approvals",
+    errorBehavior: "Surfaces request errors; never approves, publishes, or spends",
+    testReference: "apps/api/test/social-publication-readback.test.ts",
+  },
+  {
     actionId: "LOAD_AUTONOMOUS_SCHEDULES",
     intent: "Fetch canonical 21-schedule autonomous operating catalog in America/Bogota timezone",
     requiredPermission: "authenticated",
