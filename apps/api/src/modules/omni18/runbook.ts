@@ -3,11 +3,12 @@
 // SENTINEL, FINANCE, Creative Studio, revenue-engine and youtube modules.
 // This layer unifies phase evidence and factory admission; it executes no
 // external action, publishes nothing, spends nothing and never self-verifies.
+import { z } from "zod";
 import {
-  certificationGate, providerChargeGate, type GateVerdict,
+  certificationGate, isIsolatedBusiness, providerChargeGate, type GateVerdict,
 } from "../execution-readiness/priorities-6-15.js";
 
-export const OMNI18_VERSION = "omni18-runbook-v1-20261225";
+export const OMNI18_VERSION = "omni18-runbook-v2-qa72-20261225";
 export type OmniPhaseStatus = "partial" | "blocked";
 export interface OmniPhase {
   id: number; name: string; status: OmniPhaseStatus;
@@ -47,40 +48,71 @@ export interface PhaseEvidenceInput {
   testsFailed: number; evidenceRefs: string[]; blockers: string[];
   rollback: string; producerId: string; verifierId: string;
   claimedState: "implemented" | "tested" | "integrated" | "sandbox_verified" | "live_verified";
-  externalReadbackRef?: string; synthetic: boolean;
+  externalReadbackRef?: string | undefined; synthetic: boolean;
 }
 const verdict = (reasons: string[], ownerGate?: string): GateVerdict =>
   ({ allowed: reasons.length === 0, reasons, ...(ownerGate ? { ownerGate } : {}) });
+/** QA72 P1: producer and verifier/scorer must both be non-empty (after trim)
+ * and genuinely distinct; "" or " " never counts as independent. */
+const independent = (producer: unknown, verifier: unknown): boolean =>
+  typeof producer === "string" && typeof verifier === "string" &&
+  producer.trim().length > 0 && verifier.trim().length > 0 &&
+  producer.trim().toLowerCase() !== verifier.trim().toLowerCase();
+const nonEmptyStrings = (v: unknown): boolean =>
+  Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.trim().length > 0);
+const boundedScore = (v: unknown): boolean =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100;
+const boundedCount = (v: unknown): boolean =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 1_000_000;
+const boundedMoney = (v: unknown): boolean =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1_000_000;
 
 export function phaseEvidenceGate(i: PhaseEvidenceInput): GateVerdict {
   const r: string[] = [];
-  if (!OMNI18_PHASES.some((p) => p.id === i.phaseId)) r.push("unknown phase");
+  if (!Number.isInteger(i.phaseId) || !OMNI18_PHASES.some((p) => p.id === i.phaseId)) r.push("unknown phase");
+  if (!["implemented","tested","integrated","sandbox_verified","live_verified"].includes(i.claimedState))
+    r.push("unknown claimedState");
+  if (!boundedCount(i.testsPassed) || !boundedCount(i.testsFailed))
+    r.push("test counts must be bounded non-negative integers");
   if (!i.branch.trim()) r.push("branch required");
   if (!/^[0-9a-f]{7,40}$/i.test(i.commitSha)) r.push("exact commit SHA required");
-  if (!i.filesChanged.length) r.push("files changed required");
-  if (!i.reusedModules.length) r.push("reused canonical modules required; no duplicate engine");
+  if (!nonEmptyStrings(i.filesChanged)) r.push("files changed required");
+  if (!nonEmptyStrings(i.reusedModules)) r.push("reused canonical modules required; no duplicate engine");
   if (i.testsFailed > 0) r.push("failed tests block phase claim");
   if (i.claimedState !== "implemented" && i.testsPassed === 0) r.push("tested/integrated claim requires passing tests");
-  if (!i.evidenceRefs.length) r.push("evidence references required");
+  if (!nonEmptyStrings(i.evidenceRefs)) r.push("evidence references required");
   if (!i.rollback.trim()) r.push("rollback procedure required");
-  if (!i.producerId || i.producerId === i.verifierId) r.push("SENTINEL verifier must be independent of producer");
+  if (!independent(i.producerId, i.verifierId)) r.push("SENTINEL verifier must be non-empty and independent of producer");
   if (i.claimedState === "live_verified" && (!i.externalReadbackRef || i.synthetic))
     r.push("live_verified requires non-synthetic external readback");
   return verdict(r, r.length ? "independent SENTINEL verification" : undefined);
 }
 
 export interface BrandWorkspace { id: string; validated: boolean; paused: boolean; existingIdPreserved: boolean }
-const ISOLATED = new Set(["atome","atome-design","lex","lex-supreme-colombia","personal"]);
-export function brandWorkspacesGate(input: { brands: BrandWorkspace[]; target?: number }): GateVerdict {
-  const target = input.target ?? 12; const r: string[] = [];
-  const ids = input.brands.map((b) => b.id.toLowerCase());
+/** Fixed authorized target (QA72 P1): callers cannot lower it to pass with
+ * fewer brands, and every workspace must resolve to a canonical, active,
+ * owner-validated identity — invented or paused brands never count. */
+export const OMNI18_BRAND_TARGET = 12;
+export function brandWorkspacesGate(input: { brands: BrandWorkspace[]; target?: number | undefined }): GateVerdict {
+  const r: string[] = [];
+  if (input.target !== undefined && input.target !== OMNI18_BRAND_TARGET)
+    r.push(`brand target is fixed at ${OMNI18_BRAND_TARGET}; caller-supplied target rejected`);
+  if (!Array.isArray(input.brands)) return verdict(["brands array required"], "owner brand validation");
+  const ids = input.brands.map((b) => String(b?.id ?? "").trim().toLowerCase());
   if (new Set(ids).size !== ids.length) r.push("duplicate brand workspace IDs");
-  if (ids.some((id) => ISOLATED.has(id))) r.push("Atomé/LEX/personal are excluded and independent");
-  if (input.brands.some((b) => !b.existingIdPreserved)) r.push("existing business IDs must be preserved");
-  const validated = input.brands.filter((b) => b.validated).length;
-  if (validated < target) r.push(`only ${validated}/${target} brand workspaces owner-validated; unvalidated brands must not be created or activated`);
-  if (input.brands.length > target) r.push("brand workspace count exceeds authorized target");
-  return verdict(r, validated < target ? "owner brand validation" : undefined);
+  for (const b of input.brands) {
+    const identity = resolveBrandIdentity(String(b?.id ?? ""), "factory");
+    if (!identity.allowed) r.push(`brand ${String(b?.id ?? "")}: ${identity.reason}`);
+    if (b?.validated !== true) r.push(`brand ${String(b?.id ?? "")}: not owner-validated`);
+    if (b?.paused !== false) r.push(`brand ${String(b?.id ?? "")}: paused brands cannot be activated`);
+    if (b?.existingIdPreserved !== true) r.push("existing business IDs must be preserved");
+  }
+  const validated = input.brands.filter((b) => b?.validated === true &&
+    resolveBrandIdentity(String(b?.id ?? ""), "factory").allowed).length;
+  if (validated < OMNI18_BRAND_TARGET)
+    r.push(`only ${validated}/${OMNI18_BRAND_TARGET} brand workspaces owner-validated and active; unvalidated brands must not be created or activated`);
+  if (input.brands.length > OMNI18_BRAND_TARGET) r.push("brand workspace count exceeds authorized target");
+  return verdict([...new Set(r)], validated < OMNI18_BRAND_TARGET ? "owner brand validation" : undefined);
 }
 
 export function digitalProductFactoryGate(i: {
@@ -90,12 +122,15 @@ export function digitalProductFactoryGate(i: {
   fulfillmentReadback: boolean; refundAndSupportReady: boolean; trafficRequested: boolean;
 }): GateVerdict {
   const r: string[] = [];
-  if (ISOLATED.has(i.businessId.toLowerCase())) r.push("isolated business excluded");
-  if (!i.marketEvidenceRefs.length) r.push("market research evidence required");
+  const identity = resolveBrandIdentity(i.businessId, "factory");
+  if (!identity.allowed) r.push(`business identity: ${identity.reason}`);
+  if (!nonEmptyStrings(i.marketEvidenceRefs)) r.push("market research evidence required");
   if (!i.originalOrLicensed) r.push("originality/license evidence required");
   if (!/^[0-9a-f]{64}$/i.test(i.packageSha256)) r.push("exact package SHA-256 required");
-  if (!i.producerId || i.producerId === i.qaVerifierId) r.push("independent QA required");
-  if (i.qaScore <= 96 || i.criticalDefects > 0) r.push("flagship product QA must be >96 with zero critical defects");
+  if (!independent(i.producerId, i.qaVerifierId)) r.push("independent QA verifier must be non-empty and differ from producer");
+  if (!boundedScore(i.qaScore) || !boundedCount(i.criticalDefects))
+    r.push("qaScore must be 0-100 and criticalDefects a bounded non-negative integer");
+  else if (i.qaScore <= 96 || i.criticalDefects > 0) r.push("flagship product QA must be >96 with zero critical defects");
   if (!i.priceVerified) r.push("market-payable price must be verified");
   if (!i.funnelExact) r.push("funnel promise must match exact delivered package");
   if (!i.fulfillmentReadback) r.push("verified fulfillment readback required");
@@ -105,6 +140,7 @@ export function digitalProductFactoryGate(i: {
 }
 
 export function youtubeMediaFactoryGate(i: {
+  businessId: string;
   format: "short" | "long" | "documentary" | "educational" | "character" | "cinematic";
   rightsVerified: boolean; storyPlan: boolean; startEndFrames: boolean;
   stillScore: number; criticalDefects: number; producerId: string; scorerId: string;
@@ -113,10 +149,16 @@ export function youtubeMediaFactoryGate(i: {
   publishRequested: boolean;
 }): GateVerdict {
   const r: string[] = [];
+  const identity = resolveBrandIdentity(i.businessId, "social");
+  if (!identity.allowed) r.push(`business identity: ${identity.reason}`);
+  if (!["short","long","documentary","educational","character","cinematic"].includes(i.format))
+    r.push("unknown media format");
   if (!i.rightsVerified) r.push("original/licensed rights evidence required");
   if (!i.storyPlan || !i.startEndFrames) r.push("story plan and start/end frames required before generation");
-  if (i.stillScore <= 96 || i.criticalDefects > 0) r.push("flagship stills must score >96 with zero critical defects");
-  if (!i.producerId || i.producerId === i.scorerId) r.push("independent scorer required");
+  if (!boundedScore(i.stillScore) || !boundedCount(i.criticalDefects))
+    r.push("stillScore must be 0-100 and criticalDefects a bounded non-negative integer");
+  else if (i.stillScore <= 96 || i.criticalDefects > 0) r.push("flagship stills must score >96 with zero critical defects");
+  if (!independent(i.producerId, i.scorerId)) r.push("independent scorer must be non-empty and differ from producer");
   if (!i.voiceLocked) r.push("voice must be heard and locked before dialogue generation");
   if (!i.estimateApproved) r.push("cost estimate approval required");
   if (i.publishRequested && !i.exactBatchApproved) r.push("exact batch approval required before publication");
@@ -135,15 +177,26 @@ export function unifiedExecutionGate(i: {
 }): GateVerdict {
   const r: string[] = [];
   if (i.authority !== "NEXUS") r.push("NEXUS is canonical execution authority");
-  if (!i.producerId || i.producerId === i.verifierId) r.push("SENTINEL must independently verify");
+  if (!independent(i.producerId, i.verifierId)) r.push("SENTINEL verifier must be non-empty and independently verify");
   if (!i.durableState) r.push("durable execution state required");
   if (!i.scopedPermission) r.push("scoped permission required");
   if (!i.authenticatedWorker) r.push("authenticated worker required");
   if (!i.idempotencyKey.trim()) r.push("idempotency key required");
-  if (i.maxRetries < 0 || i.maxRetries > 3 || i.retryAttempts > i.maxRetries) r.push("bounded retry policy required");
+  if (!boundedCount(i.retryAttempts) || !Number.isInteger(i.maxRetries) ||
+      i.maxRetries < 0 || i.maxRetries > 3 || i.retryAttempts > i.maxRetries)
+    r.push("bounded retry policy required");
+  if ((i.estimatedCostUsd !== null && !boundedMoney(i.estimatedCostUsd)) ||
+      !boundedMoney(i.spentTodayUsd) || !boundedMoney(i.reservedUsd) || !boundedMoney(i.prepaidBalanceUsd))
+    r.push("cost amounts must be finite, non-negative and bounded");
   if (!i.evidenceRef.trim()) r.push("evidence record required");
   if (!i.rollback.trim()) r.push("rollback required");
-  r.push(...providerChargeGate(i).reasons);
+  // QA72 P1: build the charge input field-by-field so a smuggled capUsd
+  // (or any other extra key) can never raise the USD 5/day ceiling.
+  r.push(...providerChargeGate({
+    estimatedCostUsd: i.estimatedCostUsd, spentTodayUsd: i.spentTodayUsd,
+    reservedUsd: i.reservedUsd, prepaidBalanceUsd: i.prepaidBalanceUsd,
+    autoTopUp: i.autoTopUp,
+  }).reasons);
   return verdict([...new Set(r)], r.length ? "NEXUS/SENTINEL/FINANCE gate" : undefined);
 }
 
@@ -174,8 +227,12 @@ export const BRAND_IDENTITY_MAP = [
   { businessId:"the-unqualified", status:"paused", revenueBrandId:null, autonomousDivision:"ai_character_entertainment", cinemaBrandId:null },
 ] as const;
 export function resolveBrandIdentity(businessId: string, purpose: "factory" | "social" | "read") {
+  if (!["factory","social","read"].includes(purpose))
+    return { allowed:false, reason:"unknown identity purpose", identity:null };
+  if (typeof businessId !== "string" || !businessId.trim())
+    return { allowed:false, reason:"business id required", identity:null };
   const id = businessId.trim().toLowerCase();
-  if (ISOLATED.has(id)) return { allowed:false, reason:"isolated business excluded", identity:null };
+  if (isIsolatedBusiness(id)) return { allowed:false, reason:"isolated business excluded", identity:null };
   const identity = BRAND_IDENTITY_MAP.find((b) => b.businessId === id) ?? null;
   if (!identity) return { allowed:false, reason:"business not owner-validated in canonical DNA registry", identity:null };
   if (identity.status === "paused" && purpose !== "read")
@@ -211,16 +268,16 @@ export const OMNI_EVOLUTION_PHASES = [
   [24,"Independent SENTINEL certification","excellence/critic-council"],
   [25,"Final production decision","certificationGate + owner GO"],
 ] as const;
-export function duplicatePreventionGate(i:{canonicalModule:string;existingModules:string[];newEngine:boolean;equivalenceEvidence?:string}):GateVerdict{
+export function duplicatePreventionGate(i:{canonicalModule:string;existingModules:string[];newEngine:boolean;equivalenceEvidence?:string|undefined}):GateVerdict{
   const r:string[]=[];
   if(!i.canonicalModule.trim())r.push("canonical module required");
-  if(i.newEngine&&!i.equivalenceEvidence)r.push("new engine requires equivalence/gap evidence; reuse first");
+  if(i.newEngine&&!i.equivalenceEvidence?.trim())r.push("new engine requires equivalence/gap evidence; reuse first");
   if(i.existingModules.includes(i.canonicalModule)&&i.newEngine)r.push("duplicate of existing canonical module");
   return verdict(r,r.length?"architecture review":undefined);
 }
 export function gapIntelligenceGate(i:{gap:string;evidenceRefs:string[];owner:string;nextAction:string;duplicateChecked:boolean}):GateVerdict{
   const r:string[]=[];
-  if(!i.gap.trim()||!i.evidenceRefs.length)r.push("evidence-backed gap required");
+  if(!i.gap.trim()||!nonEmptyStrings(i.evidenceRefs))r.push("evidence-backed gap required");
   if(!i.owner.trim()||!i.nextAction.trim())r.push("owner and next action required");
   if(!i.duplicateChecked)r.push("duplicate check required before building");
   return verdict(r,r.length?"gap review":undefined);
@@ -230,18 +287,124 @@ export function defectRepairGate(i:{reproduced:boolean;rootCause:string;regressi
   if(!i.reproduced)r.push("defect must be reproduced");
   if(!i.rootCause.trim())r.push("root cause required");
   if(!i.regressionTest)r.push("regression test required");
-  if(!i.producerId||i.producerId===i.verifierId)r.push("independent verifier required");
+  if(!independent(i.producerId,i.verifierId))r.push("independent verifier must be non-empty and differ from producer");
   if(!i.rollback.trim())r.push("rollback required");
   return verdict(r,r.length?"SENTINEL defect verification":undefined);
 }
-export function evolutionScenarioGate(i:{scenario:string;evidenceRefs:string[];synthetic:boolean;claimedLive:boolean;externalReadbackRef?:string;producerId:string;verifierId:string}):GateVerdict{
+export function evolutionScenarioGate(i:{scenario:string;evidenceRefs:string[];synthetic:boolean;claimedLive:boolean;externalReadbackRef?:string|undefined;producerId:string;verifierId:string}):GateVerdict{
   const r:string[]=[];
   if(!/^[A-O]$/.test(i.scenario))r.push("scenario must be A-O");
-  if(!i.evidenceRefs.length)r.push("scenario evidence required");
-  if(i.claimedLive&&(i.synthetic||!i.externalReadbackRef))r.push("live scenario requires non-synthetic external readback");
-  if(!i.producerId||i.producerId===i.verifierId)r.push("independent scorer required");
+  if(!nonEmptyStrings(i.evidenceRefs))r.push("scenario evidence required");
+  if(i.claimedLive&&(i.synthetic||!i.externalReadbackRef?.trim()))r.push("live scenario requires non-synthetic external readback");
+  if(!independent(i.producerId,i.verifierId))r.push("independent scorer must be non-empty and differ from producer");
   return verdict(r,r.length?"SENTINEL scenario verification":undefined);
 }
 export function omniEvolutionSummary(){
   return {version:"omni-evolution-25-v1-20261225",total:25,partial:23,blocked:2,verifiedComplete:0,productionGo:false,revenueUsd:0,phases:OMNI_EVOLUTION_PHASES.map(([id,name,canonical])=>({id,name,canonical,status:id===6||id===25?"blocked":"partial"}))};
 }
+/* ------------------------------------------------------------------ *
+ * QA72 P1 strict runtime schemas for POST /v1/enterprise/omni18/evaluate.
+ * Unknown keys are rejected (.strict), enums/bounds/non-empty verifier and
+ * scorer IDs are enforced at the boundary, and a smuggled capUsd is stripped
+ * before validation so it can never raise the USD 5/day ceiling. The gates
+ * above re-check the same invariants for direct (non-HTTP) callers.
+ * ------------------------------------------------------------------ */
+const nonEmpty = z.string().trim().min(1).max(500);
+const actorId = z.string().trim().min(1).max(120);
+const stringList = z.array(nonEmpty).max(200);
+const score = z.number().finite().min(0).max(100);
+const count = z.number().int().min(0).max(1_000_000);
+const money = z.number().finite().min(0).max(1_000_000);
+
+export const PhaseEvidenceInputSchema = z.object({
+  phaseId: z.number().int().min(1).max(18),
+  branch: nonEmpty, commitSha: z.string().regex(/^[0-9a-f]{7,40}$/i),
+  filesChanged: stringList.min(1), reusedModules: stringList.min(1),
+  migrations: stringList, testsPassed: count, testsFailed: count,
+  evidenceRefs: stringList.min(1), blockers: stringList, rollback: nonEmpty,
+  producerId: actorId, verifierId: actorId,
+  claimedState: z.enum(["implemented", "tested", "integrated", "sandbox_verified", "live_verified"]),
+  externalReadbackRef: nonEmpty.optional(), synthetic: z.boolean(),
+}).strict();
+
+export const BrandWorkspacesInputSchema = z.object({
+  brands: z.array(z.object({
+    id: actorId, validated: z.boolean(), paused: z.boolean(),
+    existingIdPreserved: z.boolean(),
+  }).strict()).max(64),
+  // Fixed at 12: a caller-supplied lower target is a validation error.
+  target: z.literal(OMNI18_BRAND_TARGET).optional(),
+}).strict();
+
+export const DigitalProductFactoryInputSchema = z.object({
+  businessId: actorId, marketEvidenceRefs: stringList.min(1),
+  originalOrLicensed: z.boolean(),
+  packageSha256: z.string().regex(/^[0-9a-f]{64}$/i),
+  producerId: actorId, qaVerifierId: actorId, qaScore: score,
+  criticalDefects: count, priceVerified: z.boolean(), funnelExact: z.boolean(),
+  fulfillmentReadback: z.boolean(), refundAndSupportReady: z.boolean(),
+  trafficRequested: z.boolean(),
+}).strict();
+
+export const YoutubeMediaFactoryInputSchema = z.object({
+  businessId: actorId,
+  format: z.enum(["short", "long", "documentary", "educational", "character", "cinematic"]),
+  rightsVerified: z.boolean(), storyPlan: z.boolean(), startEndFrames: z.boolean(),
+  stillScore: score, criticalDefects: count, producerId: actorId, scorerId: actorId,
+  voiceLocked: z.boolean(), estimateApproved: z.boolean(), exactBatchApproved: z.boolean(),
+  oauthReadback: z.boolean(), analyticsReadback: z.boolean(),
+  monetizationVerified: z.boolean(), publishRequested: z.boolean(),
+}).strict();
+
+const UnifiedExecutionObjectSchema = z.object({
+  authority: z.literal("NEXUS"), producerId: actorId, verifierId: actorId,
+  durableState: z.boolean(), scopedPermission: z.boolean(),
+  authenticatedWorker: z.boolean(), idempotencyKey: nonEmpty,
+  retryAttempts: count, maxRetries: z.number().int().min(0).max(3),
+  evidenceRef: nonEmpty, rollback: nonEmpty,
+  estimatedCostUsd: money.nullable(), spentTodayUsd: money, reservedUsd: money,
+  prepaidBalanceUsd: money, autoTopUp: z.boolean(),
+}).strict();
+/** capUsd is stripped (never honored, never an error) before strict checks. */
+export const UnifiedExecutionInputSchema = z.preprocess((value) => {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const copy = { ...(value as Record<string, unknown>) };
+    delete copy.capUsd;
+    return copy;
+  }
+  return value;
+}, UnifiedExecutionObjectSchema);
+
+export const DuplicatePreventionInputSchema = z.object({
+  canonicalModule: nonEmpty, existingModules: stringList, newEngine: z.boolean(),
+  equivalenceEvidence: nonEmpty.optional(),
+}).strict();
+export const GapIntelligenceInputSchema = z.object({
+  gap: nonEmpty, evidenceRefs: stringList.min(1), owner: actorId,
+  nextAction: nonEmpty, duplicateChecked: z.boolean(),
+}).strict();
+export const DefectRepairInputSchema = z.object({
+  reproduced: z.boolean(), rootCause: nonEmpty, regressionTest: z.boolean(),
+  producerId: actorId, verifierId: actorId, rollback: nonEmpty,
+}).strict();
+export const EvolutionScenarioInputSchema = z.object({
+  scenario: z.enum(["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O"]),
+  evidenceRefs: stringList.min(1), synthetic: z.boolean(), claimedLive: z.boolean(),
+  externalReadbackRef: nonEmpty.optional(), producerId: actorId, verifierId: actorId,
+}).strict();
+
+const evaluateBranch = <G extends string, S extends z.ZodTypeAny>(gate: G, input: S) =>
+  z.object({ gate: z.literal(gate), business: actorId.optional(), input }).strict();
+
+export const Omni18EvaluateBodySchema = z.discriminatedUnion("gate", [
+  evaluateBranch("phase_evidence", PhaseEvidenceInputSchema),
+  evaluateBranch("brand_workspaces", BrandWorkspacesInputSchema),
+  evaluateBranch("digital_product_factory", DigitalProductFactoryInputSchema),
+  evaluateBranch("youtube_media_factory", YoutubeMediaFactoryInputSchema),
+  evaluateBranch("unified_execution", UnifiedExecutionInputSchema),
+  evaluateBranch("duplicate_prevention", DuplicatePreventionInputSchema),
+  evaluateBranch("gap_intelligence", GapIntelligenceInputSchema),
+  evaluateBranch("defect_repair", DefectRepairInputSchema),
+  evaluateBranch("evolution_scenario", EvolutionScenarioInputSchema),
+]);
+export type Omni18EvaluateBody = z.infer<typeof Omni18EvaluateBodySchema>;

@@ -77,8 +77,11 @@ const deny = (reasons: string[], ownerGate?: string): GateVerdict =>
   ({ allowed: false, reasons, ...(ownerGate ? { ownerGate } : {}) });
 const allow = (): GateVerdict => ({ allowed: true, reasons: [] });
 
-const ISOLATED = new Set(["atome", "atomé", "lex", "lex-supreme-colombia", "personal", "personal-hq"]);
-export const isIsolatedBusiness = (id: string): boolean => ISOLATED.has(id.trim().toLowerCase());
+const ISOLATED = new Set(["atome", "atome-design", "atomé", "atomé-design", "lex", "lex-supreme-colombia", "personal", "personal-hq"]);
+/** Canonical isolation check (QA72 P1): normalize case/space/underscore
+ * variants so "LEX_SUPREME_COLOMBIA" or " Atomé Design " cannot slip past. */
+export const isIsolatedBusiness = (id: string): boolean =>
+  typeof id === "string" && ISOLATED.has(id.trim().toLowerCase().replace(/[\s_]+/g, "-"));
 
 /** Provider charging: $5/day prepaid cap, unknown cost is never zero. */
 export function providerChargeGate(input: {
@@ -87,11 +90,18 @@ export function providerChargeGate(input: {
 }): GateVerdict {
   const cap = input.capUsd ?? 5;
   const reasons: string[] = [];
+  // QA72 P1: a caller-supplied cap can only lower the authorized USD 5/day
+  // ceiling, never raise it; negative/non-finite amounts cannot offset spend.
+  if (!Number.isFinite(cap) || cap < 0 || cap > 5)
+    reasons.push("capUsd cannot exceed the authorized USD 5/day ceiling");
+  for (const [name, value] of [["spentTodayUsd", input.spentTodayUsd],
+    ["reservedUsd", input.reservedUsd], ["prepaidBalanceUsd", input.prepaidBalanceUsd]] as const)
+    if (!Number.isFinite(value) || value < 0) reasons.push(`${name} must be finite and non-negative`);
   if (input.estimatedCostUsd === null || !Number.isFinite(input.estimatedCostUsd) || input.estimatedCostUsd < 0)
     reasons.push("unknown provider cost fails closed (never zero)");
   if (input.autoTopUp) reasons.push("auto top-up violates prepaid-only policy");
   const total = input.spentTodayUsd + input.reservedUsd + (input.estimatedCostUsd ?? 0);
-  if (total > cap) reasons.push(`daily total ${total.toFixed(2)} exceeds cap ${cap.toFixed(2)}`);
+  if (Number.isFinite(cap) && total > cap) reasons.push(`daily total ${total.toFixed(2)} exceeds cap ${cap.toFixed(2)}`);
   if ((input.estimatedCostUsd ?? 0) > input.prepaidBalanceUsd)
     reasons.push("estimated cost exceeds prepaid balance");
   return reasons.length ? deny(reasons, "spend above cap / paid plan") : allow();
