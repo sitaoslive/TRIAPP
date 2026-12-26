@@ -54,7 +54,7 @@ describe("Section 18 — canonical route manifest contract", () => {
     // (growth/distribution status, affiliate/evaluate, creator/score,
     // dm-lane/advance, apify-import/plan);
     // update only with a regenerated manifest and a named route change.
-    expect(manifest.routeCount).toBe(458);
+    expect(manifest.routeCount).toBe(460); // +2 OMNI18 enterprise routes
     // No duplicate registrations.
     expect(new Set(runtimeKeys).size).toBe(runtimeKeys.length);
   });
