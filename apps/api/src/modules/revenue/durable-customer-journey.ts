@@ -55,7 +55,8 @@ export class DurableCustomerJourney {
     if(c.id!==contact.externalEntityId||c.locationId!==location||c.email?.trim().toLowerCase()!==order.normalized_email||
        o.id!==opportunity.externalEntityId||o.contactId!==c.id||o.status!=="open"||
        !pipelines.some(p=>p.id===o.pipelineId&&p.stages.some(s=>s.id===o.pipelineStageId))||
-       !Number.isFinite(o.monetaryValue)||Math.round(Number(o.monetaryValue)*100)!==Number(order.amount_cents))
+       typeof o.monetaryValue!=="number"||!Number.isFinite(o.monetaryValue)||
+       !Number.isSafeInteger(Number(order.amount_cents))||o.monetaryValue!==Number(order.amount_cents)/100)
       throw new ConflictError("GHL provider readback does not match order, customer, open pipeline stage or amount");
     for(const m of [contact,opportunity]){
       await this.deps.ghlSync.recordSyncMapping({workspaceId,locationId:location,entityType:m.entityType,
@@ -83,7 +84,7 @@ export class DurableCustomerJourney {
     if(previous) return {status:previous.status,sessionId:previous.stripe_session_id,
       checkoutUrl:null,replayed:true}; // Never reissue a potentially stale, paid or expired link.
     if(order.status!=="pending_payment"||!order.checkout_enabled||!order.stripe_price_id||
-       Number(order.amount_cents)!==Number(order.price_cents)||order.currency!=="USD"||Number(order.amount_cents)<=0)
+       !Number.isSafeInteger(Number(order.amount_cents))||Number(order.amount_cents)!==Number(order.price_cents)||order.currency!=="USD"||Number(order.amount_cents)<=0)
       throw new ConflictError("Current enabled catalog price and pending order required");
     if(this.deps.stripe.mode()!=="live") throw new ConflictError("Live Stripe configuration required; test sessions cannot enter this journey");
     const crm=await this.verifyCrm(workspaceId,orderId,actorUserId);
@@ -91,8 +92,14 @@ export class DurableCustomerJourney {
       stripePriceId:order.stripe_price_id,customerId:order.customer_ref,ghlContactId:crm.contactId,ghlOpportunityId:crm.opportunityId};
     const hash=digest(payload),now=new Date().toISOString();
     await this.deps.db.withTransaction(async tx=>{
-      const current=await tx.query("SELECT id FROM orders WHERE workspace_id=$1 AND id=$2 AND status='pending_payment' AND amount_cents=$3"+(this.deps.db.engine==="postgres"?" FOR UPDATE":""),
-        [workspaceId,orderId,Number(order.amount_cents)]);
+      const current=await tx.query(`SELECT o.id FROM orders o
+        JOIN products p ON p.id=o.product_id AND p.workspace_id=o.workspace_id
+        JOIN customer_profiles c ON c.id=o.customer_ref AND c.workspace_id=o.workspace_id
+        WHERE o.workspace_id=$1 AND o.id=$2 AND o.status='pending_payment' AND o.amount_cents=$3
+        AND o.product_id=$4 AND o.customer_ref=$5 AND p.price_cents=$3 AND p.currency='USD'
+        AND p.checkout_enabled=true AND p.stripe_price_id=$6 AND c.normalized_email=$7
+        AND c.consent_status='granted' AND c.ambiguous_merge_flagged=false`+(this.deps.db.engine==="postgres"?" FOR UPDATE OF o,p,c":""),
+        [workspaceId,orderId,Number(order.amount_cents),order.product_id,order.customer_ref,order.stripe_price_id,order.normalized_email]);
       if(current.rowCount!==1) throw new ConflictError("Order changed before checkout claim");
       const approval=await this.deps.governance.consumeApprovalForExecution({workspaceId,approvalId,consumedBy:actorUserId,
         actionType:"commerce.checkout.create",targetId:orderId,payload,maxCostCents:0,tx});
