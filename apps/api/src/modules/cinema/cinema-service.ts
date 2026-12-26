@@ -80,6 +80,26 @@ export interface PublicationScheduleRecord {
   deduplicated: boolean;
 }
 
+/** Readback proves only the fields actually observed, never media, reach or revenue. */
+export function publicationReadbackMatches(
+  metadataJson: string,
+  snapshot: { externalPostId: string; accountId: string; caption: string; scheduledFor: string; locationId: string },
+): boolean {
+  try {
+    const evidence = JSON.parse(metadataJson) as Record<string, unknown> | null;
+    return evidence !== null && evidence.provider === "ghl" &&
+      evidence.verificationScope === "provider_status_account_caption_schedule" &&
+      typeof evidence.providerStatus === "string" && evidence.providerStatus.toLowerCase() === "published" &&
+      evidence.externalPostId === snapshot.externalPostId && evidence.accountId === snapshot.accountId &&
+      evidence.locationId === snapshot.locationId &&
+      evidence.captionSha256 === createHash("sha256").update(snapshot.caption).digest("hex") &&
+      typeof evidence.scheduledFor === "string" &&
+      Date.parse(evidence.scheduledFor) === Date.parse(snapshot.scheduledFor);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Prompt 04: Canonical Trinity Cinema Service.
  * Reuses WorkspaceService, FinancialGovernor, EmergencyControlsService, and EventOutboxService.
@@ -846,6 +866,15 @@ export class CinemaService {
     const now = (params.now ?? new Date()).toISOString();
     const evidenceId = "cinema.publication.readback:" + createHash("sha256").update(externalId).digest("hex");
     await this.db.withTransaction(async (tx) => {
+      // Lock the exact current binding before recording evidence; do not let a
+      // mapping revoked during the remote read authorize publication.
+      const currentBinding = await tx.query(
+        `SELECT id FROM integration_sync_mappings WHERE workspace_id=$1 AND external_provider='ghl'
+         AND external_account_id=$2 AND external_entity_type='social_post' AND internal_entity_id=$3
+         AND external_entity_id=$4 AND source_of_truth='ghl' AND sync_status IN ('pending_verification','synced')` +
+         (this.db.engine === "postgres" ? " FOR UPDATE" : ""),
+        [params.workspaceId, locationId, params.scheduleId, externalId]);
+      if (currentBinding.rowCount !== 1) throw new ConflictError("Publication binding changed during reconciliation");
       // A provider receipt can belong to only one publication across workspaces.
       await tx.query(
         `INSERT INTO audit_logs (id, workspace_id, actor_id, action, resource_type, resource_id, outcome, metadata_json, created_at)
@@ -856,21 +885,30 @@ export class CinemaService {
           providerStatus: post.status, captionSha256: createHash("sha256").update(row.caption).digest("hex"),
           scheduledFor: row.scheduled_for, verificationScope: "provider_status_account_caption_schedule",
         }), now]);
-      const evidence = await tx.query<{ workspace_id: string; resource_id: string }>(
-        "SELECT workspace_id, resource_id FROM audit_logs WHERE id = $1", [evidenceId]);
-      if (evidence.rows[0]?.workspace_id !== params.workspaceId || evidence.rows[0]?.resource_id !== params.scheduleId) {
-        throw new ConflictError("Provider receipt already belongs to another publication");
+      const evidence = await tx.query<{ workspace_id: string; resource_id: string; metadata_json: string }>(
+        `SELECT workspace_id, resource_id, metadata_json FROM audit_logs WHERE id = $1
+         AND actor_id='ghl-readback' AND action='cinema.publication.readback'
+         AND resource_type='publication_schedule' AND outcome='allowed'`, [evidenceId]);
+      const recorded = evidence.rows[0];
+      if (recorded?.workspace_id !== params.workspaceId || recorded?.resource_id !== params.scheduleId ||
+          !publicationReadbackMatches(recorded.metadata_json, {
+            externalPostId: externalId, accountId: row.ghl_account_ref, caption: row.caption,
+            scheduledFor: row.scheduled_for, locationId,
+          })) {
+        throw new ConflictError("Provider receipt already belongs to another publication or content version");
       }
       const res = await tx.query(
         `UPDATE publication_schedules
          SET status = 'published', external_post_id = $1, updated_at = $2
          WHERE id = $3 AND workspace_id = $4 AND status IN ('scheduled', 'publishing', 'published')
          AND (external_post_id IS NULL OR external_post_id = $1)
+         AND ghl_account_ref=$6 AND caption=$7 AND scheduled_for=$8
          AND EXISTS (SELECT 1 FROM integration_sync_mappings m WHERE m.workspace_id=$4
            AND m.external_provider='ghl' AND m.external_account_id=$5
            AND m.external_entity_type='social_post' AND m.internal_entity_id=$3
            AND m.external_entity_id=$1 AND m.source_of_truth='ghl' AND m.sync_status IN ('pending_verification','synced'))`,
-        [externalId, now, params.scheduleId, params.workspaceId, locationId]);
+        [externalId, now, params.scheduleId, params.workspaceId, locationId,
+          row.ghl_account_ref, row.caption, row.scheduled_for]);
       if (res.rowCount === 0) throw new ConflictError("Publication state changed during reconciliation");
     });
   }
