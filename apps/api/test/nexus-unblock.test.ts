@@ -197,6 +197,21 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
     expect(done.outcome).toBe("completed");
   });
 
+  it("blocks ambiguous transport outcomes without recording completion", async () => {
+    for (const executor of [
+      async () => ({ result: { readbackVerified: false }, actualCostCents: 0 }),
+      async () => { throw new Error("provider timeout"); },
+    ]) {
+      const { runJob } = await setup({
+        env: { GHL_API_KEY: "present-by-name", GHL_LOCATION_ID: "present-by-name" },
+        transports: { "ghl.sync": executor },
+      });
+      const outcome = await runJob("ghl.sync", {});
+      expect(outcome.outcome).toBe("blocked");
+      expect(outcome.reason).toBe("RECONCILIATION_REQUIRED");
+    }
+  });
+
   it("budget gate: prepaid gated job without reservation blocks; sandbox is zero-cost", async () => {
     const { runJob } = await setup();
     const blocked = await runJob("content.planning", {});
