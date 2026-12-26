@@ -78,3 +78,28 @@ The production decision remains NO-GO.
   The existing credential-like test fixture file was left unchanged; the new test
   uses an ephemeral local signing value and the secret scan found zero violations.
   Exact-head GitHub CI still required before merge; no production certification implied.
+
+## Incremental reconciliation — exact social publish authorization
+
+- Baseline: `505cd5c8fc8f822e7575e20609edd98368b3ee15` (main after PR #161).
+- Phase 6 / 7: NEXUS `social.publishing` requires a real workspace publication
+  ID, an unexpired, unconsumed approval targeting that exact ID and the
+  current scheduled state, rather than a caller-selected approval scope.
+- The existing governance approval contract hashes the following payload:
+  `campaignId`, `channel`, `ghlAccountRef`, `approvedAssetId`,
+  `approvedAssetVersion`, `assetSha256`, `caption`, `scheduledForIso`
+  (UTC ISO instant), `timezone`. Use the exact post ID as target, zero
+  estimated cost, and a `job:social.publishing` approval action.
+- Deleted or changed assets, changed caption, cancelled or previously
+  submitted publications, mismatched scopes, and consumed approvals
+  fail closed. Sandbox success explicitly means no external action taken.
+- Generic transport execution remains blocked until a dedicated durable
+  dispatch/approval-consumption and provider-readback path is commissioned.
+  Neither asset checksums nor sandbox approval alone establish media QA,
+  platform-account ownership, publication rights or live delivery.
+- Evidence: existing `social-publication-readback.test.ts` adds exact-approval
+  regressions; generic approval gate coverage in `nexus-unblock.test.ts`
+  now uses a separate gated job without social-specific preconditions.
+- Local gates: 175 files / 1,755 Vitest tests passed; 3 existing environment-
+  dependent cases skipped. Build, strict typecheck, guards, secret scan and
+  integrity audit passed. Exact-head GitHub CI is required before merge.

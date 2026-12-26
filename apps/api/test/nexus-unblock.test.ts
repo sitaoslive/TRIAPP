@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
@@ -136,17 +137,17 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
 
   it("approval gate: blocks without approval, sandbox-executes with recorded approval", async () => {
     const { db, workspace, runJob, approve } = await setup();
-    const noApproval = await runJob("social.publishing", { sandbox: true });
+    const noApproval = await runJob("creative.image-generation", { sandbox: true });
     expect(noApproval.outcome).toBe("blocked");
     expect(noApproval.reason).toBe("APPROVAL_REQUIRED");
 
-    const approvalId = await approve("social.publishing", "post-scope-1");
-    const ok = await runJob("social.publishing", {
-      sandbox: true, approvalId, approvalTargetId: "post-scope-1",
+    const approvalId = await approve("creative.image-generation", "image-scope-1");
+    const ok = await runJob("creative.image-generation", {
+      sandbox: true, approvalId, approvalTargetId: "image-scope-1",
     });
     expect(ok.outcome).toBe("completed");
     const job = await db.query<{ result_json: string }>(
-      "SELECT result_json FROM nexus_jobs WHERE workspace_id=$1 AND job_type='social.publishing' AND status='completed'",
+      "SELECT result_json FROM nexus_jobs WHERE workspace_id=$1 AND job_type='creative.image-generation' AND status='completed'",
       [workspace.id]);
     const result = JSON.parse(job.rows[0]?.result_json ?? "{}") as Record<string, unknown>;
     expect(result.mode).toBe("sandbox");
@@ -157,22 +158,22 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
       [workspace.id]);
     expect(Number(evidence.rows[0]?.c)).toBe(1);
 
-    const expiredId = await approve("social.publishing", "post-scope-1",
+    const expiredId = await approve("creative.image-generation", "image-scope-1",
       new Date(Date.now() - 1000).toISOString());
-    const expired = await runJob("social.publishing", {
-      sandbox: true, approvalId: expiredId, approvalTargetId: "post-scope-1",
+    const expired = await runJob("creative.image-generation", {
+      sandbox: true, approvalId: expiredId, approvalTargetId: "image-scope-1",
     });
     expect(expired.reason).toBe("APPROVAL_EXPIRED");
 
-    const scopeId = await approve("social.publishing", "other-scope");
-    const mismatch = await runJob("social.publishing", {
-      sandbox: true, approvalId: scopeId, approvalTargetId: "post-scope-1",
+    const scopeId = await approve("creative.image-generation", "other-scope");
+    const mismatch = await runJob("creative.image-generation", {
+      sandbox: true, approvalId: scopeId, approvalTargetId: "image-scope-1",
     });
     expect(mismatch.reason).toBe("APPROVAL_SCOPE_MISMATCH");
-    const broad = await approve("social.publishing", "social.publishing:other-post");
-    expect((await runJob("social.publishing", { sandbox: true, approvalId: broad, approvalTargetId: "post-scope-1" })).reason).toBe("APPROVAL_SCOPE_MISMATCH");
-    const malformed = await approve("social.publishing", "post-scope-1", "invalid-date");
-    expect((await runJob("social.publishing", { sandbox: true, approvalId: malformed, approvalTargetId: "post-scope-1" })).reason).toBe("APPROVAL_EXPIRED");
+    const broad = await approve("creative.image-generation", "creative.image-generation:other-image");
+    expect((await runJob("creative.image-generation", { sandbox: true, approvalId: broad, approvalTargetId: "image-scope-1" })).reason).toBe("APPROVAL_SCOPE_MISMATCH");
+    const malformed = await approve("creative.image-generation", "image-scope-1", "invalid-date");
+    expect((await runJob("creative.image-generation", { sandbox: true, approvalId: malformed, approvalTargetId: "image-scope-1" })).reason).toBe("APPROVAL_EXPIRED");
   });
 
   it("transport gate: names missing credentials, sandbox labeled, wired executor runs", async () => {
@@ -184,13 +185,13 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
     expect(sandbox.outcome).toBe("completed");
 
     const wired = await setup({
-      env: { GHL_API_KEY: "present-by-name", GHL_LOCATION_ID: "present-by-name" },
+      env: { GHL_API_KEY: randomUUID(), GHL_LOCATION_ID: "fixture-location" },
     });
     const notWired = await wired.runJob("ghl.sync", {});
     expect(notWired.reason).toBe("TRANSPORT_NOT_WIRED");
 
     const executed = await setup({
-      env: { GHL_API_KEY: "present-by-name", GHL_LOCATION_ID: "present-by-name" },
+      env: { GHL_API_KEY: randomUUID(), GHL_LOCATION_ID: "fixture-location" },
       transports: {
         "ghl.sync": async () => ({
           result: { readbackVerified: true, syncedRecords: 0 }, actualCostCents: 0,
@@ -207,7 +208,7 @@ describe("NEXUS unblock: capability-gated registry + brain unification", () => {
       async () => { throw new Error("provider timeout"); },
     ]) {
       const { runJob } = await setup({
-        env: { GHL_API_KEY: "present-by-name", GHL_LOCATION_ID: "present-by-name" },
+        env: { GHL_API_KEY: randomUUID(), GHL_LOCATION_ID: "fixture-location" },
         transports: { "ghl.sync": executor },
       });
       const outcome = await runJob("ghl.sync", {});
