@@ -2,6 +2,8 @@ import {
   HealthLiveResponseSchema,
   HealthReadyResponseSchema,
   SocialPublicationCalendarSchema,
+  SocialPublicationApprovalSchema,
+  type SocialPublicationApproval,
   type SocialPublicationCalendar,
   type HealthLiveResponse,
   type HealthReadyResponse,
@@ -762,6 +764,25 @@ export async function fetchSocialPublicationCalendar(
   if (!res.ok) throw new Error(`Social calendar failed with HTTP ${res.status}`);
   const body = await res.json() as { publicationCalendar?: unknown };
   return SocialPublicationCalendarSchema.parse(body.publicationCalendar);
+}
+
+/** Request exact stored content review; never approve, enqueue, or publish. */
+export async function requestSocialPublicationApproval(
+  apiBaseUrl: string, workspaceId: string, bearerToken: string, scheduleId: string, signal?: AbortSignal,
+): Promise<SocialPublicationApproval> {
+  const res = await apiFetch(`${apiBaseUrl.replace(/\/$/, "")}/v1/approvals`, {
+    method: "POST", headers: { authorization: `Bearer ${bearerToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ workspaceId, actionType: "job:social.publishing", targetId: scheduleId,
+      summary: "Review stored social publication", estimatedCostCents: 0 }),
+    ...(signal ? { signal } : {}),
+  });
+  if (!res.ok) throw new Error(`Social approval request failed with HTTP ${res.status}`);
+  const body = await res.json() as { approval?: unknown };
+  const approval = SocialPublicationApprovalSchema.parse(body.approval);
+  if (approval.workspaceId !== workspaceId || approval.targetId !== scheduleId) {
+    throw new Error("Social approval response does not match the requested schedule");
+  }
+  return approval;
 }
 
 export async function fetchGhlCapabilityMatrix(

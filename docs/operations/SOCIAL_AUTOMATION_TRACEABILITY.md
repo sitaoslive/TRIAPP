@@ -129,3 +129,37 @@ The production decision remains NO-GO.
 - Mobile client dependencies were unavailable in the offline cache; no
   native UI change is claimed. Durable send/cancel/reschedule, actual
   account commissioning, media rights and analytics ingestion remain open.
+
+## Incremental reconciliation — exact-content review request
+
+- Baseline: `59de19e889f0c05149d39db24acace64a837378a` (main after PR #163).
+- Phases 1 / 6 / 7: `cinema/publication-approval-snapshot.ts` provides the canonical
+  stored schedule + current asset-version snapshot shared by approval
+  issuance and NEXUS execution; no separate approval engine or schema.
+- `governance/governance-service.ts` uses the existing POST /v1/approvals
+  service: a social approval is zero-cost, workspace scoped, and server
+  fingerprinted. Caller-payload mismatches fail; the review summary exposes
+  the exact destination, time, caption and immutable asset identity. Repeated
+  same-action requests reuse a matching, unexpired, unconsumed approval
+  under the existing transaction (PostgreSQL schedule-row lock; SQLite
+  write transaction). Approval decisions revalidate current data; legacy
+  pending approvals without the canonical review summary require re-request.
+  Owner permission and separation of duties remain unchanged.
+- `phone-responses.ts`, `api-client.ts`, `SocialPlannerCalendar.tsx`,
+  and the web action registry wire a real request-only action into the
+  calendar, using the existing approval list/decision flow. No new routes,
+  no automatic approval, job dispatch, provider request or spending.
+- Regression: `social-publication-readback.test.ts` checks exact payload
+  hash, server-generated summary, repeat requests, forbidden cross-workspace
+  and non-owner decisions, stale review rejection, revised approval,
+  cancelled state, and successful sandbox gate with no external action.
+- Live scheduling/dispatch and provider account/media commissioning remain
+  disabled; the social approval is not proof of rights, visual QA or delivery.
+- Local verification: 175 Vitest files, 1,757 passing tests and 3 existing
+  environment-dependent skips; strict typecheck, production build, guard
+  checks, secret scan and regenerated architecture integrity audit passed.
+  Exact-head GitHub CI remains mandatory for merging.
+- Public release evidence: `scripts/integrity-engine.mjs` now generates
+  static certification counts and generic external blocker categories only.
+  Deployment addresses and credential metadata are excluded from the report.
+  A generated static integrity report does not claim sandbox or live success.

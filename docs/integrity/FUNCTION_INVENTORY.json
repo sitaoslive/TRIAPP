@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-26T14:55:15.365Z",
-  "headSha": "65cf987",
+  "generatedAt": "2026-12-26T15:00:39.618Z",
+  "headSha": "59de19e",
   "totals": {
-    "exportedSymbols": 1215,
+    "exportedSymbols": 1217,
     "httpRoutes": 460,
     "duplicateRoutes": 0,
     "databaseTables": 128,
-    "registeredUiActions": 129
+    "registeredUiActions": 130
   },
   "routes": [
     {
@@ -2023,6 +2023,7 @@
     "EXPLAIN_KNOWLEDGE",
     "LOAD_GHL_CAPABILITIES",
     "LOAD_SOCIAL_PUBLICATION_CALENDAR",
+    "REQUEST_SOCIAL_PUBLICATION_APPROVAL",
     "LOAD_AUTONOMOUS_SCHEDULES",
     "CREATE_YOUTUBE_PLAN",
     "EXPORT_SKILL_PACKAGE",
@@ -3398,6 +3399,13 @@
       "file": "apps/api/src/modules/cinema/providers.ts",
       "kind": "class",
       "symbol": "LtxDirectVideoAdapter",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/publication-approval-snapshot.ts",
+      "kind": "function",
+      "symbol": "readPublicationApprovalSnapshot",
       "classification": "verified"
     },
     {
@@ -10265,6 +10273,13 @@
       "file": "apps/web/src/lib/api-client.ts",
       "kind": "function",
       "symbol": "fetchSocialPublicationCalendar",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/web/src/lib/api-client.ts",
+      "kind": "function",
+      "symbol": "requestSocialPublicationApproval",
       "classification": "verified"
     },
     {

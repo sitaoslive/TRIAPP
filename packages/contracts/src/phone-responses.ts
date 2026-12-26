@@ -865,3 +865,13 @@ export const SocialPublicationCalendarSchema = z.object({
   })).max(100),
 });
 export type SocialPublicationCalendar = z.infer<typeof SocialPublicationCalendarSchema>;
+
+/** Scoped response subset from the canonical approvals endpoint. */
+export const SocialPublicationApprovalSchema = z.object({
+  id: z.string().min(1), workspaceId: z.string().min(1),
+  actionType: z.literal("job:social.publishing"), targetId: z.string().min(1),
+  summary: z.string().min(1), estimatedCostCents: z.literal(0),
+  status: z.enum(["pending", "approved"]), payloadHash: z.string().regex(/^[a-f0-9]{64}$/),
+  expiresAt: z.string().min(1), consumedAt: z.null(),
+});
+export type SocialPublicationApproval = z.infer<typeof SocialPublicationApprovalSchema>;

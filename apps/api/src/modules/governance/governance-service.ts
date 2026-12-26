@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { readPublicationApprovalSnapshot, SOCIAL_PUBLICATION_APPROVAL_ACTIONS } from "../cinema/publication-approval-snapshot.js";
 import type { DatabaseClient } from "../../db/types.js";
 import {
   AuthorizationError,
@@ -62,6 +63,13 @@ export function approvalPayloadHash(params: {
     // payload (including null) binds exactly.
     payload: params.payload === undefined ? "__unbound__" : params.payload,
   })).digest("hex");
+}
+
+function socialPublicationSummary(targetId: string, p: {
+  channel: string; ghlAccountRef: string; scheduledForIso: string; timezone: string;
+  approvedAssetId: string; approvedAssetVersion: number; assetSha256: string; caption: string;
+}): string {
+  return `Review social publication ${targetId} | ${p.channel} | Account: ${p.ghlAccountRef} | ${p.scheduledForIso} (${p.timezone}) | Asset: ${p.approvedAssetId} v${p.approvedAssetVersion} SHA256 ${p.assetSha256} | Caption: ${JSON.stringify(p.caption)} | Zero cost; no live transport commissioned.`;
 }
 
 interface ApprovalRow extends Record<string, unknown> {
@@ -220,17 +228,44 @@ export class GovernanceService {
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
     const expiresAt = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
-    const payloadHash = approvalPayloadHash({
-      actionType: params.actionType.trim(), targetId: params.targetId.trim(),
-      estimatedCostCents, payload: params.payload,
-    });
-    await this.db.withTransaction(async (tx) => {
+    const actionType = params.actionType.trim();
+    const targetId = params.targetId.trim();
+    const social = SOCIAL_PUBLICATION_APPROVAL_ACTIONS.has(actionType);
+    return this.db.withTransaction(async (tx) => {
+      let payload = params.payload;
+      let summary = params.summary.trim();
+      if (social) {
+        if (estimatedCostCents !== 0 || params.businessId !== undefined) {
+          throw new ValidationError("Social schedule approval must be zero cost and scoped to the stored workspace schedule");
+        }
+        const snapshot = await readPublicationApprovalSnapshot(tx, params.workspaceId, targetId, this.db.engine === "postgres");
+        if (!snapshot.ok) {
+          if (snapshot.code === "PUBLICATION_NOT_FOUND") throw new NotFoundError(snapshot.message);
+          throw new ConflictError(snapshot.message);
+        }
+        if (payload !== undefined && canonicalJson(payload) !== canonicalJson(snapshot.payload)) {
+          throw new ConflictError("Supplied approval payload differs from the current publication snapshot");
+        }
+        payload = snapshot.payload;
+        // Show the actual stored destination, caption, time and asset identity.
+        summary = socialPublicationSummary(targetId, snapshot.payload);
+      }
+      const payloadHash = approvalPayloadHash({ actionType, targetId, estimatedCostCents, payload });
+      if (social) {
+        const existing = (await tx.query<ApprovalRow>(
+          `SELECT ${APPROVAL_COLUMNS} FROM approval_requests
+           WHERE workspace_id=$1 AND action_type=$2 AND target_id=$3 AND payload_hash=$4
+             AND status IN ('pending','approved') AND consumed_at IS NULL AND expires_at > $5
+             AND summary=$6 AND estimated_cost_cents=0
+           ORDER BY created_at DESC, id DESC LIMIT 1`, [params.workspaceId, actionType, targetId, payloadHash, nowIso, summary])).rows[0];
+        if (existing) return rowToApproval(existing);
+      }
       await tx.query(
         `INSERT INTO approval_requests
           (id, workspace_id, requested_by, action_type, target_id, summary, estimated_cost_cents, status, decided_by, decision_reason, created_at, decided_at, payload_hash, expires_at, consumed_at, consumed_by, business_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', NULL, NULL, $8, NULL, $9, $10, NULL, NULL, $11)`,
         [id, params.workspaceId, params.requestedBy, params.actionType.trim(),
-         params.targetId.trim(), params.summary.trim(), estimatedCostCents, nowIso,
+         targetId, summary, estimatedCostCents, nowIso,
          payloadHash, expiresAt, params.businessId ?? null],
       );
       await this.outbox.enqueue(
@@ -241,15 +276,14 @@ export class GovernanceService {
           now },
         tx,
       );
+      return {
+        id, workspaceId: params.workspaceId, requestedBy: params.requestedBy,
+        actionType, targetId, summary, estimatedCostCents, status: "pending",
+        decidedBy: null, decisionReason: null, createdAt: nowIso, decidedAt: null,
+        payloadHash, expiresAt, consumedAt: null, consumedBy: null,
+        businessId: params.businessId ?? null,
+      };
     });
-    return {
-      id, workspaceId: params.workspaceId, requestedBy: params.requestedBy,
-      actionType: params.actionType.trim(), targetId: params.targetId.trim(),
-      summary: params.summary.trim(), estimatedCostCents, status: "pending",
-      decidedBy: null, decisionReason: null, createdAt: nowIso, decidedAt: null,
-      payloadHash, expiresAt, consumedAt: null, consumedBy: null,
-      businessId: params.businessId ?? null,
-    };
   }
 
   public async decideApproval(params: {
@@ -282,6 +316,15 @@ export class GovernanceService {
           [params.approvalId, params.workspaceId],
         );
         throw new ConflictError("Approval request has expired and cannot be decided");
+      }
+      if (params.decision === "approved" && SOCIAL_PUBLICATION_APPROVAL_ACTIONS.has(row.action_type)) {
+        const snapshot = await readPublicationApprovalSnapshot(tx, params.workspaceId, row.target_id, this.db.engine === "postgres");
+        if (!snapshot.ok || Number(row.estimated_cost_cents) !== 0 || row.consumed_at != null ||
+            row.payload_hash !== approvalPayloadHash({ actionType: row.action_type, targetId: row.target_id,
+              estimatedCostCents: 0, payload: snapshot.payload }) ||
+            row.summary !== socialPublicationSummary(row.target_id, snapshot.payload)) {
+          throw new ConflictError("Publication changed or approval lacks the current review snapshot; request a new approval");
+        }
       }
       // C-008 separation of duties: when another owner exists, the requester
       // cannot decide their own request. Single-owner workspaces are allowed

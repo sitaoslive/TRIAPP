@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T14:55:15.365Z",
-  "headSha": "65cf987",
-  "nodeCount": 304,
-  "edgeCount": 951,
+  "generatedAt": "2026-12-26T15:00:39.618Z",
+  "headSha": "59de19e",
+  "nodeCount": 305,
+  "edgeCount": 954,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -62,6 +62,7 @@
     "apps/api/src/modules/cinema/creative-studio.ts",
     "apps/api/src/modules/cinema/image-video-production.ts",
     "apps/api/src/modules/cinema/providers.ts",
+    "apps/api/src/modules/cinema/publication-approval-snapshot.ts",
     "apps/api/src/modules/commerce-readiness/genuine-customer-reconciliation.ts",
     "apps/api/src/modules/commerce/commerce-ledger.ts",
     "apps/api/src/modules/commerce/custom-checkout.ts",
@@ -1983,6 +1984,11 @@
       "relation": "imports"
     },
     {
+      "from": "apps/api/src/modules/cinema/publication-approval-snapshot.ts",
+      "to": "apps/api/src/db/types.ts",
+      "relation": "imports"
+    },
+    {
       "from": "apps/api/src/modules/commerce/commerce-ledger.ts",
       "to": "apps/api/src/modules/integrations/telegram-bot.ts",
       "relation": "imports"
@@ -2510,6 +2516,11 @@
     {
       "from": "apps/api/src/modules/flags/feature-flags.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/governance/governance-service.ts",
+      "to": "apps/api/src/modules/cinema/publication-approval-snapshot.ts",
       "relation": "imports"
     },
     {
@@ -3095,6 +3106,11 @@
     {
       "from": "apps/api/src/modules/nexus/worker-runtime.ts",
       "to": "apps/api/src/modules/cinema/cinema-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "to": "apps/api/src/modules/cinema/publication-approval-snapshot.ts",
       "relation": "imports"
     },
     {

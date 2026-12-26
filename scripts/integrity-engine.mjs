@@ -459,7 +459,7 @@ const releaseReport = {
   generatedAt,
   headSha,
   scopeDisclaimer:
-    "Static & sandbox verification passed; live external provider & physical Android device verification remain externally blocked until credentials/hardware are supplied.",
+    "Generated static integrity results only. Regression tests, external provider verification and physical-device acceptance require separate evidence.",
   staticIntegrity: {
     passed: circularDependencies.length === 0 && fitnessViolations.length === 0 && duplicateRoutes.length === 0,
     circularDependencies: circularDependencies.length,
@@ -469,10 +469,12 @@ const releaseReport = {
     httpRoutes: routes.length,
     exportedSymbols: functions.length,
   },
+  // This artifact is committed to source control. Report certification
+  // categories, never deployment addresses, account identifiers or credential metadata.
   externalBlockers: [
-    "OmniRoute live Linux VPS + Cloudflare Tunnel (ai.trinityai.studio)",
-    "Live provider API keys in .env (Neokens, OpenAI, LTX, ElevenLabs, Stripe, GHL, n8n, Apify)",
-    "JDK 17 + Android SDK + physical Android device for TRI acceptance (J21, J33, J34)",
+    "External gateway connectivity requires independent verification",
+    "Authorized external integration commissioning requires independent verification",
+    "Physical mobile-device acceptance requires independent verification",
   ],
 };
 artifact("RELEASE_CERTIFICATION_REPORT.json", `${JSON.stringify(releaseReport, null, 2)}\n`);
