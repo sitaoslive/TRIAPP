@@ -4,6 +4,8 @@ import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { PolicyBlockedError } from "../src/errors/app-error.js";
 import {
   HermesRouter,
+  WebhookHermesTransport,
+  HttpChannelHermesTransport,
   isWithinQuietHours,
   type HermesTransportAdapter,
 } from "../src/modules/hermes/hermes-router.js";
@@ -125,4 +127,23 @@ describe("WP-2F: HermesRouter", () => {
     expect(second.id).toBe(first.id);
     expect(sendCount).toBe(1);
   });
+});
+
+
+describe("Hermes relay evidence", () => {
+  const input = { workspaceId: "synthetic", recipient: "test@example.com", body: "test", idempotencyKey: "local-key" };
+  for (const channel of ["webhook", "email"] as const) {
+    const transport = (payload: unknown) => {
+      const config = { url: "https://example.com/relay", fetchImpl: (async () => new Response(JSON.stringify(payload), { status: 200 })) as typeof fetch };
+      return channel === "webhook" ? new WebhookHermesTransport(config) : new HttpChannelHermesTransport(channel, config);
+    };
+    it(`${channel} rejects missing or invalid external evidence`, async () => {
+      for (const payload of [{}, { id: "" }, { id: 123 }, { providerMessageId: " " }]) {
+        await expect(transport(payload).send(input)).rejects.toThrow(/no provider message ID/);
+      }
+    });
+    it(`${channel} preserves provider-issued evidence`, async () => {
+      await expect(transport({ id: "external-123" }).send(input)).resolves.toEqual({ providerMessageId: "external-123" });
+    });
+  }
 });
