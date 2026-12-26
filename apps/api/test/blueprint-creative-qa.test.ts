@@ -87,10 +87,18 @@ describe("P0-07 §10.2 rubric", () => {
       .toThrow(/cannot approve its own generation/);
   });
 
+  it("rejects disguised self-approval and unknown quality tiers", () => {
+    expect(() => evaluateCreativeQa(qaInput({ evaluatorId: " CREATIVE-STUDIO-PIPELINE " })))
+      .toThrow(/cannot approve its own generation/);
+    expect(() => evaluateCreativeQa(qaInput({ targetTier: "unknown" as CreativeQaInput["targetTier"] })))
+      .toThrow(/unknown creative QA target tier/);
+  });
+
   it("missing provenance/rights linkage is a critical defect", () => {
     for (const overrides of [
       { rightsEvidenceSha256: undefined },
       { provenanceRefs: [] },
+      { provenanceRefs: ["brief://launch", " "] },
       { artifactChecksums: [] },
       { artifactChecksums: ["not-a-hash"] },
     ]) {
