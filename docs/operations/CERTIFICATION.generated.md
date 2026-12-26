@@ -7,7 +7,7 @@ Regenerate: `node scripts/docs-truth.mjs --write`
 |---|---|
 | API routes | 460 |
 | Schema tables (TS/migrations/Python parity) | 128 |
-| Migrations | 34 |
+| Migrations | 35 |
 | Migration indexes | 125 |
 | API vitest files | 164 |
 | Web vitest files | 7 |

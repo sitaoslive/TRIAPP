@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "apiRoutes": 460,
   "schemaTables": 128,
-  "migrations": 34,
+  "migrations": 35,
   "migrationIndexes": 125,
   "vitestFiles": 164,
   "webVitestFiles": 7,
