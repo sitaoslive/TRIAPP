@@ -343,3 +343,6 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 | JV6-5 | Voice existing kept | jarvis-pwa Web Speech in/out | jarvis-front-app + cinematic-v6 markers | sandbox | SANDBOX_VERIFIED; device-dependent |
 | JV6-6 | Live GHL read model, $0 placeholders labeled | modules/jarvis/ghl-read-model.ts; GET /v1/jarvis/ghl-read-model | jarvis-cinematic-v6.test.ts | sandbox (mock adapter) | SANDBOX_VERIFIED; live read pending staging deploy |
 | JV6-7 | Offline shell, API never cached | jarvis-pwa service worker SWR shell | jarvis-pwa + cinematic-v6 | sandbox | SANDBOX_VERIFIED |
+
+| `RTM-CIN-OMNI-01` | Cinema reference-first | Bind latest inspected image asset identity/checksum/version to workspace-scoped queued job and reject changed idempotency payload | `cinema-service.ts`, `routes.ts` | `part04-cinema.test.ts` (synthetic DB) | `SANDBOX_VERIFIED_CODE_ONLY` |
+| `RTM-CIN-OMNI-02` | Cinema reference-first | Actual approved still conditioning, pinned local ComfyUI recipe, LTX V2 contract, brand-specific prompt DNA | `creative-studio.ts`, `comfyui-provider.ts`, `providers.ts`, `creative-production.ts` | `cinema-omni-reference.test.ts` and existing creative regression suites | `SANDBOX_VERIFIED_CODE_ONLY`; live GPU and job consumer pending |

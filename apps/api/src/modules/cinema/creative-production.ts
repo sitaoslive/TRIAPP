@@ -14,7 +14,7 @@ export const ORANGE_MAX_SHARE = 0.05;
 export interface BrandDna extends BrandProfile {
   version: number; mission: string; positioning: string; voice: string;
   audiences: string[]; prohibitedVisual: string[]; prohibitedMessaging: string[];
-  approvedCtas: string[]; motion: string; sound: string; lighting: string;
+  approvedCtas: string[]; orangeMaxShare?: number; allowedKeywords?: string[]; motion: string; sound: string; lighting: string;
 }
 export const TRINITY_BRAND_DNA: BrandDna = {
   ...TRINITY_BRAND_PROFILE, version: 1,
@@ -24,6 +24,7 @@ export const TRINITY_BRAND_DNA: BrandDna = {
   audiences: ["founders", "small-business owners", "creators", "service firms"],
   prohibitedVisual: ["generic glowing AI brain", "random neon gradient", "generic robot", "cheap stock", "gibberish text", "third-party marks"],
   prohibitedMessaging: ["fake metrics", "invented clients", "income guarantees", "fake scarcity"],
+  orangeMaxShare: ORANGE_MAX_SHARE, allowedKeywords: ["MAP", "ICON"],
   approvedCtas: ["Comment MAP for the free AI Automation Map", "Comment ICON for the studio spec"],
   motion: "Intentional camera, physically believable, start/end frame per beat.",
   sound: "Cinematic soundscape, intentional silence, licensed/original only.",
@@ -35,8 +36,8 @@ export function validateBrandDnaAsset(dna: BrandDna, asset: {
   keyword?: string; text: string; aiDisclosed: boolean;
 }): string[] {
   const v = validateBrandUsage(dna, asset).map((x) => x.detail);
-  if (asset.orangeShare > ORANGE_MAX_SHARE) v.push(`orange share ${asset.orangeShare} exceeds 5% hook-only law`);
-  if (asset.keyword && !["MAP", "ICON"].includes(asset.keyword)) v.push(`keyword ${asset.keyword} violates MAP/ICON law`);
+  if (dna.orangeMaxShare !== undefined && asset.orangeShare > dna.orangeMaxShare) v.push(`orange share ${asset.orangeShare} exceeds brand limit ${dna.orangeMaxShare}`);
+  if (asset.keyword && dna.allowedKeywords && !dna.allowedKeywords.includes(asset.keyword)) v.push(`keyword ${asset.keyword} violates brand keyword policy`);
   if (!asset.aiDisclosed) v.push("AI disclosure missing");
   for (const p of dna.prohibitedMessaging) if (asset.text.toLowerCase().includes(p)) v.push(`prohibited messaging: ${p}`);
   return v;
@@ -62,12 +63,14 @@ export function selectConcept(concepts: ConceptScore[]): ConceptScore {
 export function compileImagePrompt(b: CampaignBrief, v: {
   subject: string; environment: string; composition: string; camera: string;
   lighting: string; materials: string; palette: string; tone: string; format: string;
-}): string {
+}, dna: BrandDna = TRINITY_BRAND_DNA): string {
   return [
-    "Create an original, exceptionally art-directed visual for TRINITY AI, premium AI/future-technology brand.",
+    `Create an original, exceptionally art-directed visual for ${dna.brandId}. Positioning: ${dna.positioning}.`,
     `Strategic idea: ${b.message}. Concept: ${b.concept}. Metaphor: ${b.metaphor}.`,
     `Subject: ${v.subject}. Environment: ${v.environment}. Composition: ${v.composition} with purposeful negative space and typography safe area.`,
-    `Camera: ${v.camera}. Lighting: ${v.lighting}. Materials: ${v.materials}. Palette: ${v.palette} (orange accent ≤5%, hook only). Tone: ${v.tone}. Format: ${v.format}.`,
+    `Camera: ${v.camera}. Lighting: ${v.lighting}. Materials: ${v.materials}. Palette: ${v.palette}. Tone: ${v.tone}. Format: ${v.format}.`,
+    `Approved palette: ${dna.colors.join(", ")}; lighting: ${dna.lighting}; prohibited visuals: ${dna.prohibitedVisual.join("; ")}.`,
+    ...(dna.orangeMaxShare === undefined ? [] : [`Orange accent must not exceed ${dna.orangeMaxShare * 100}% of the composition.`]),
     "Believable materials, realistic depth, balanced contrast, distinctive metaphor, premium editorial hierarchy; commissioned international campaign, not generic AI image.",
     "Negative: distorted anatomy, inconsistent geometry, illegible/generated text, generic AI clichés, cheap effects, wrong logos, watermarks, clutter, duplicated objects. Typography/logo added as controlled post layer.",
   ].join("\n");
@@ -77,10 +80,10 @@ export interface ShotSpec {
   id: string; durationSeconds: number; subject: string; action: string; environment: string;
   camera: string; lens: string; lighting: string; startFrame: string; endFrame: string; transition: string;
 }
-export function compileVideoPrompt(b: CampaignBrief, s: ShotSpec, provider: "ltx_direct" | "chatgpt_image_to_video" | "other"): string {
+export function compileVideoPrompt(b: CampaignBrief, s: ShotSpec, provider: "ltx_direct" | "chatgpt_image_to_video" | "other" | "comfyui_local", dna: BrandDna = TRINITY_BRAND_DNA): string {
   if (s.durationSeconds < 1 || s.durationSeconds > 20) throw new Error("shot duration must be 1–20s");
   return [
-    `Cinematic sequence for TRINITY AI (${b.franchise}), provider ${provider}: maintain subject identity, environment, materials, lighting, geometry, continuity.`,
+    `Cinematic sequence for ${dna.brandId} (${b.franchise}), provider ${provider}: maintain subject identity, environment, materials, lighting, geometry, continuity.`,
     `Shot ${s.id}, ${s.durationSeconds}s. Subject: ${s.subject}. Action: ${s.action}. Environment: ${s.environment}.`,
     `Camera: ${s.camera}, lens ${s.lens}. Lighting: ${s.lighting}. Start frame: ${s.startFrame}. End frame: ${s.endFrame}. Transition: ${s.transition}.`,
     "Intentional movement, physically believable motion, controlled pacing, cinematic depth, 9:16 1080×1920 safe typography.",

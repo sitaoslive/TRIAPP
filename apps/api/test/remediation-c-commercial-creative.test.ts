@@ -54,6 +54,7 @@ function fakeProviders() {
     // Explicit test double: production default fails closed without a
     // durable store (P0-07), so tests inject the in-memory store.
     store: new InMemoryCreativeProjectStore<CreativeProject>(),
+    approveKeyframe: async () => true,
     imageProvider: {
       isConfigured: () => true,
       generateImage: async () => ({

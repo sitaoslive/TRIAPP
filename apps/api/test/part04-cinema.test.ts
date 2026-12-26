@@ -268,6 +268,29 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
       }),
     });
     expect(approvedVideo.status).toBe(201);
+    const { job: approvedJob } = await approvedVideo.json() as { job: { id: string } };
+    const events = await services.outbox.listDuePending(100);
+    const queued = events.find(e => e.eventId === `cinema.job.queued:${approvedJob.id}`);
+    expect(JSON.parse(queued!.payloadJson).payload.approvedKeyframe).toMatchObject({
+      assetId: keyframeAsset.id, checksum: keyframeAsset.sha256Checksum, version: 1,
+    });
+    await services.missions.recordSentinelInspection({
+      workspaceId, targetType: "creative_asset", targetId: keyframeAsset.id,
+      criticalDefects: ["product geometry changed"], evidenceSummary: "New inspection rejects prior keyframe",
+      now: new Date(Date.now() + 1000),
+    });
+    await expect(services.cinema.submitMediaJob({
+      workspaceId, campaignId: campaign.id, actorUserId: owner,
+      provider: "ltx_direct", model: "ltx-video-pro", generationType: "image_to_video",
+      idempotencyKey: "revoked-keyframe", prompt: "orbit", estimatedCostCents: 40,
+      prepaidWalletVerified: true, keyframeAssetId: keyframeAsset.id,
+    })).rejects.toThrow(/latest SENTINEL/);
+    await services.missions.recordSentinelInspection({
+      workspaceId, targetType: "creative_asset", targetId: keyframeAsset.id,
+      criticalDefects: [], evidenceSummary: "Reinspection accepts test asset",
+      now: new Date(Date.now() + 2000),
+    });
+
 
     // Slice 3 & 4: Non-destructive Timeline & Editable Carousel
     const timeline = await services.cinema.saveTimeline({

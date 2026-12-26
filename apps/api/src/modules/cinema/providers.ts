@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { AppError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import { resilientFetch, type CostAttributionHook } from "../integrations/http-client.js";
 
@@ -45,7 +46,7 @@ export interface StructuredMotionPromptSpec {
 }
 
 export interface ImageGenerationRequest {
-  model: "gpt-image-1" | "gpt-image-1-mini";
+  model: string;
   prompt: string;
   size: "1024x1024" | "1024x1536" | "1536x1024";
   background?: "opaque" | "transparent";
@@ -53,26 +54,28 @@ export interface ImageGenerationRequest {
 }
 
 export interface ImageGenerationResult {
-  provider: "openai_images";
+  provider: "openai_images" | "comfyui_local";
   model: string;
   providerJobRef: string;
   mimeType: "image/png";
   bytes: Buffer;
-  actualCostCents: number;
+  actualCostCents: number | null;
 }
 
 export interface VideoGenerationRequest {
-  model: "ltx-video-pro" | "ltx-video-fast";
+  model: string;
   mode: "text_to_video" | "image_to_video";
   motionPrompt: string;
   durationSeconds: number;
   aspectRatio: "9:16" | "16:9" | "1:1";
   keyframeChecksum?: string;
+  /** Actual immutable conditioning bytes, never a checksum alone. */
+  keyframe?: { bytes: Buffer; mimeType: "image/png" | "image/jpeg" | "image/webp" };
   idempotencyKey: string;
 }
 
 export interface VideoSubmissionResult {
-  provider: "ltx_direct";
+  provider: "ltx_direct" | "comfyui_local";
   model: string;
   providerJobRef: string;
   status: "queued" | "running" | "succeeded";
@@ -168,6 +171,7 @@ export class OpenAiImageAdapter implements ImageProviderClient {
         503,
       );
     }
+    if (!["gpt-image-1", "gpt-image-1-mini"].includes(req.model)) throw new ValidationError("model is not supported by this OpenAI adapter");
     if (!req.prompt.trim()) {
       throw new ValidationError("Image generation prompt is required");
     }
@@ -211,7 +215,7 @@ export class OpenAiImageAdapter implements ImageProviderClient {
       providerJobRef: `openai:${req.idempotencyKey}`,
       mimeType: "image/png",
       bytes: Buffer.from(b64, "base64"),
-      actualCostCents: req.model === "gpt-image-1-mini" ? 2 : 8,
+      actualCostCents: null,
     };
   }
 }
@@ -223,12 +227,7 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
   private readonly apiKey: string | undefined;
   private readonly baseUrl: string;
   private readonly transport: CinemaProviderTransport;
-  /**
-   * Owner-verified LTX job-status URL template containing `{id}`.
-   * Deliberately NOT defaulted: the poll endpoint/response shape has not
-   * been verified against the live LTX API in this repo, and inventing one
-   * would fabricate a completion path. Without it, polling fails closed.
-   */
+  /** Legacy operator-verified polling URL; V2 job refs encode their documented endpoint. */
   private readonly pollUrlTemplate: string | undefined;
 
   public constructor(opts: {
@@ -239,11 +238,12 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
     this.transport = opts;
     this.pollUrlTemplate = opts.pollUrlTemplate?.trim() || undefined;
     this.apiKey = opts.apiKey?.trim() || undefined;
-    const base = (opts.baseUrl ?? "https://api.ltx.video/v1").replace(/\/$/, "");
+    const base = (opts.baseUrl ?? "https://api.ltx.io/v2").replace(/\/$/, "");
     if (base.toLowerCase().includes("fal.ai") || base.toLowerCase().includes("fal.run")) {
       throw new ValidationError("Part 04 Section 2 forbids routing LTX video generation through fal.ai");
     }
-    this.baseUrl = base;
+    // V1 is retired; do not send a paid request to a deprecated endpoint.
+    this.baseUrl = base.replace(/^https:\/\/api\.ltx\.video\/v1$/, "https://api.ltx.io/v2").replace(/\/v1$/, "/v2");
   }
 
   public isConfigured(): boolean {
@@ -262,7 +262,23 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
       throw new ValidationError("LTX clip durationSeconds must be between 1 and 20");
     }
 
+    if (!Number.isInteger(req.durationSeconds)) throw new ValidationError("LTX duration must be a whole number of seconds");
+    let imageUri: string | undefined;
+    if (req.mode === "image_to_video") {
+      if (!req.keyframe?.bytes.length || !req.keyframeChecksum) {
+        throw new ValidationError("image_to_video requires actual approved keyframe bytes and SHA-256");
+      }
+      if (req.keyframe.bytes.length > 10 * 1024 * 1024) throw new ValidationError("keyframe exceeds 10 MiB inline limit");
+      const actual = createHash("sha256").update(req.keyframe.bytes).digest("hex");
+      if (actual !== req.keyframeChecksum.toLowerCase()) throw new ValidationError("keyframe checksum mismatch");
+      imageUri = `data:${req.keyframe.mimeType};base64,${req.keyframe.bytes.toString("base64")}`;
+    }
     const endpoint = req.mode === "image_to_video" ? "image-to-video" : "text-to-video";
+    const model = req.model === "ltx-video-pro" ? "ltx-2-5-pro" : req.model === "ltx-video-fast" ? "ltx-2-5-fast" : req.model;
+    if (!["ltx-2-5-pro", "ltx-2-5-fast"].includes(model)) throw new ValidationError("unsupported LTX V2 model");
+    const durations = model === "ltx-2-5-pro" ? [6, 8, 10] : [6, 8, 10, 12, 14, 16, 18, 20];
+    if (!durations.includes(req.durationSeconds)) throw new ValidationError("unsupported duration for LTX V2 model at 1080p/24fps");
+    const resolution = req.aspectRatio === "9:16" ? "1080x1920" : req.aspectRatio === "1:1" ? "1080x1080" : "1920x1080";
     const res = await resilientFetch(`${this.baseUrl}/${endpoint}`, {
       method: "POST",
       headers: {
@@ -271,12 +287,14 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
         "idempotency-key": req.idempotencyKey,
       },
       body: JSON.stringify({
-        model: req.model,
+        model,
         prompt: req.motionPrompt,
         duration: req.durationSeconds,
-        aspect_ratio: req.aspectRatio,
+        resolution,
+        fps: 24,
+        ...(imageUri ? { image_uri: imageUri } : {}),
       }),
-    }, transportOpts(this.transport, "ltx_direct", `video.${endpoint}`, 0));
+    }, { ...transportOpts(this.transport, "ltx_direct", `video.${endpoint}`, 0), estimatedCostCents: null });
 
     if (!res.ok) {
       throw new AppError({
@@ -297,16 +315,15 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
 
     return {
       provider: "ltx_direct",
-      model: req.model,
-      providerJobRef: json.id,
-      status: json.status === "succeeded" ? "succeeded" : "queued",
+      model,
+      providerJobRef: `${endpoint}:${json.id}`,
+      status: "queued",
     };
   }
 
   /**
    * Poll for completion and download the actual output bytes into private
-   * custody. Fails closed until the owner commissions a verified
-   * `pollUrlTemplate`; a succeeded job without downloadable bytes is an
+   * custody. A legacy ID needs a commissioned pollUrlTemplate; a succeeded job without downloadable bytes is an
    * error, never a metadata-only success.
    */
   public async pollVideoJob(providerJobRef: string): Promise<VideoCompletionResult> {
@@ -317,17 +334,17 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
         503,
       );
     }
-    if (!this.pollUrlTemplate) {
-      throw new PolicyBlockedError(
-        "LTX completion polling is not commissioned: set a verified pollUrlTemplate " +
-          "(job-status URL containing {id}) after confirming it against the live LTX API. " +
-          "Refusing to invent a completion endpoint.",
-        "TRANSPORT_UNCONFIGURED",
-        503,
-      );
+    const match = /^(image-to-video|text-to-video):([^:]+)$/.exec(providerJobRef);
+    if (!match && !this.pollUrlTemplate) {
+      throw new PolicyBlockedError("Legacy LTX job needs its commissioned poll URL; refusing to guess endpoint.", "TRANSPORT_UNCONFIGURED", 503);
     }
     if (!providerJobRef.trim()) throw new ValidationError("providerJobRef is required to poll a video job");
-    const statusUrl = this.pollUrlTemplate.replace("{id}", encodeURIComponent(providerJobRef));
+    const statusUrl = match
+      ? `${this.baseUrl}/${match[1]}/${encodeURIComponent(match[2]!)}`
+      : this.pollUrlTemplate!.replace("{id}", encodeURIComponent(providerJobRef));
+    if (new URL(statusUrl).origin !== new URL(this.baseUrl).origin) {
+      throw new ValidationError("LTX poll origin must match commissioned provider");
+    }
     const res = await resilientFetch(statusUrl, {
       method: "GET",
       headers: { authorization: `Bearer ${this.apiKey}` },
@@ -345,6 +362,7 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
       result_url?: string;
       output_url?: string;
       error?: string;
+      result?: { video_url?: string };
     };
     const status = (json.status ?? "").toLowerCase();
     if (status === "failed" || status === "error") {
@@ -360,7 +378,7 @@ export class LtxDirectVideoAdapter implements VideoProviderClient {
         actualCostCents: null,
       };
     }
-    const downloadUrl = json.video_url ?? json.result_url ?? json.output_url;
+    const downloadUrl = json.result?.video_url ?? json.video_url ?? json.result_url ?? json.output_url;
     if (!downloadUrl) {
       throw new AppError({
         code: "SERVICE_UNAVAILABLE",

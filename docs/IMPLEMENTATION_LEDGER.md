@@ -1370,3 +1370,13 @@ negative tests (approval bypass missing/expired, unpaid Stripe,
 unauthorized/unleased worker, paused execution + halt resume,
 cancel hold release, owner-only recovery, supply-chain fixtures).
 Production NO-GO; verified revenue USD 0; parent deploys staging.
+
+## Cinema OMNI reference-first increment — 2026-12-25
+
+- **Base:** `cd2a48872ae83ab99cd73f159d70f48d7d3e4675`; branch `feat/cinema-omni-reference-production`.
+- **Status:** SANDBOX_VERIFIED_CODE_ONLY (not commissioned for live generation).
+- **Changes:** Cinema job workspace/campaign/scene and idempotency validation; latest keyframe inspection and immutable queued reference evidence; actual still-conditioned video submission after independent approval; LTX V2 asynchronous contract; injectable authenticated pinned-graph ComfyUI provider; brand-specific prompt compilation; synthetic negative and contract regressions. No new orchestration engine or schema migration.
+- **Evidence:** full Vitest 172 files, 1708 passed, 3 skipped; TypeScript and production build, lint guards, generated counts, and baseline git bundle verified. No provider call or spend; synthetic fixtures do not establish visual quality.
+- **Remaining gate:** private GPU deployment and verified weights/licences, canonical job consumer and durable media custody/reconciliation, actual independent visual inspection and representative campaign acceptance. See `docs/architecture/CINEMA_WORKFLOWS.md` §4. Do not enable automatic publication or paid fallback.
+- **Rollback:** revert this change as a unit before live commissioning; no migration or external mutation required.
+- **Reconciliation:** rebased content onto concurrent main `ae779ce2e4bc125b96c54f1276a0a6ab77f0830d`, retaining its independent story-first creative production routes and 97/100 flagship threshold. Full combined suite: 173 files passed, 1714 tests passed, 3 skipped. Typecheck and guards passed. No live generation certified.

@@ -314,6 +314,20 @@ export class CinemaService {
       );
     }
 
+    const campaign = await this.db.query<{ id: string }>(
+      "SELECT id FROM creative_campaigns WHERE id = $1 AND workspace_id = $2",
+      [params.campaignId, params.workspaceId],
+    );
+    if (!campaign.rows[0]) throw new NotFoundError("Creative campaign not found in workspace");
+    if (params.sceneId) {
+      const scene = await this.db.query<{ id: string }>(
+        "SELECT id FROM creative_scenes WHERE id = $1 AND workspace_id = $2 AND campaign_id = $3",
+        [params.sceneId, params.workspaceId, params.campaignId],
+      );
+      if (!scene.rows[0]) throw new NotFoundError("Creative scene not found in campaign");
+    }
+    if (!Number.isInteger(params.estimatedCostCents) || params.estimatedCostCents < 0) throw new ValidationError("invalid estimated cost");
+
     // Idempotent duplicate check BEFORE reserving additional budget
     const dup = await this.db.query<{
       id: string;
@@ -323,6 +337,7 @@ export class CinemaService {
       model: string;
       generation_type: MediaGenerationType;
       idempotency_key: string;
+      prompt: string;
       estimated_cost_cents: number | string;
       actual_cost_cents: number | string | null;
       reservation_id: string | null;
@@ -331,12 +346,28 @@ export class CinemaService {
       result_asset_id: string | null;
     }>(
       `SELECT id, campaign_id, scene_id, provider, model, generation_type, idempotency_key,
-              estimated_cost_cents, actual_cost_cents, reservation_id, provider_job_ref, status, result_asset_id
+              prompt, estimated_cost_cents, actual_cost_cents, reservation_id, provider_job_ref, status, result_asset_id
        FROM media_generation_jobs WHERE workspace_id = $1 AND idempotency_key = $2`,
       [params.workspaceId, params.idempotencyKey],
     );
     if (dup.rows[0]) {
       const r = dup.rows[0];
+      if (r.campaign_id !== params.campaignId || r.scene_id !== (params.sceneId ?? null) ||
+          r.provider !== params.provider || r.model !== params.model.trim() ||
+          r.generation_type !== params.generationType || r.prompt !== params.prompt.trim() ||
+          Number(r.estimated_cost_cents) !== params.estimatedCostCents) {
+        throw new ConflictError("Cinema idempotency key already bound to a different generation request");
+      }
+      if (params.generationType === "image_to_video") {
+        const event = await this.db.query<{ payload_json: string }>(
+          "SELECT payload_json FROM event_outbox WHERE event_id = $1 AND workspace_id = $2",
+          [`cinema.job.queued:${r.id}`, params.workspaceId],
+        );
+        const envelope = event.rows[0] ? JSON.parse(event.rows[0].payload_json) as { payload?: { approvedKeyframe?: { assetId?: string } } } : null;
+        if (!params.keyframeAssetId || envelope?.payload?.approvedKeyframe?.assetId !== params.keyframeAssetId) {
+          throw new ConflictError("Cinema idempotency key does not match a verified keyframe binding");
+        }
+      }
       return {
         id: r.id,
         workspaceId: params.workspaceId,
@@ -356,22 +387,27 @@ export class CinemaService {
       };
     }
 
+    let approvedKeyframe: { assetId: string; checksum: string; version: number; inspectionId: string } | null = null;
     // Section 20 & 24: Never animate uninspected or rejected keyframes
     if (params.generationType === "image_to_video") {
       if (!params.keyframeAssetId) {
         throw new ValidationError("image_to_video requires an approved keyframeAssetId");
       }
-      const insp = await this.db.query<{ id: string }>(
-        `SELECT id FROM quality_inspections
-         WHERE workspace_id = $1 AND target_type = 'creative_asset' AND target_id = $2 AND passed = $3
-         LIMIT 1`,
-        [params.workspaceId, params.keyframeAssetId, true],
+      const asset = await this.db.query<{ sha256_checksum: string; version: number }>(
+        "SELECT sha256_checksum, version FROM private_assets WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND asset_type = 'image'",
+        [params.keyframeAssetId, params.workspaceId],
       );
-      if (insp.rows.length === 0) {
-        throw new ConflictError(
-          "Keyframe image has not passed SENTINEL quality inspection; animation blocked.",
-        );
+      if (!asset.rows[0]) throw new NotFoundError("Keyframe image not found in workspace");
+      const insp = await this.db.query<{ id: string; passed: boolean | number }>(
+        `SELECT id, passed FROM quality_inspections
+         WHERE workspace_id = $1 AND target_type = 'creative_asset' AND target_id = $2
+         ORDER BY inspected_at DESC, passed ASC, id DESC LIMIT 1`,
+        [params.workspaceId, params.keyframeAssetId],
+      );
+      if (!insp.rows[0]?.passed) {
+        throw new ConflictError("Keyframe image has not passed latest SENTINEL quality inspection; animation blocked.");
       }
+      approvedKeyframe = { assetId: params.keyframeAssetId, checksum: asset.rows[0].sha256_checksum, version: Number(asset.rows[0].version), inspectionId: insp.rows[0].id };
     }
 
     if (params.estimatedCostCents > 0) {
@@ -426,7 +462,7 @@ export class CinemaService {
           eventId: `cinema.job.queued:${id}`,
           workspaceId: params.workspaceId,
           eventType: "cinema.job.queued",
-          payload: { jobId: id, provider: params.provider, generationType: params.generationType },
+          payload: { jobId: id, provider: params.provider, generationType: params.generationType, campaignId: params.campaignId, sceneId: params.sceneId ?? null, approvedKeyframe },
           now,
         },
         tx,
