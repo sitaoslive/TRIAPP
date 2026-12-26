@@ -15,7 +15,7 @@ import { CustomerJourneyEngine } from "../src/modules/revenue/customer-journey.j
 describe("durable commercial journey (synthetic provider transport)",()=>{
  const closers:Array<()=>Promise<void>>=[];
  afterEach(async()=>{while(closers.length)await closers.pop()?.()});
- async function setup(options:{wrongAmount?:boolean;wrongContact?:boolean;ambiguous?:boolean}={}){
+ async function setup(options:{wrongAmount?:boolean;wrongContact?:boolean;ambiguous?:boolean;fractionalCrm?:boolean;revokeConsentDuringReadback?:boolean}={}){
   const db=new SqliteDatabaseClient(":memory:");closers.push(()=>db.close());await applyCoreSchema(db);
   const app=buildApiApplication({db,logger:createLogger("error",()=>{}),config:loadConfig({NODE_ENV:"test",PORT:"0",LOG_LEVEL:"error",
     TRINITY_AUTH_TOKEN_SECRET:"synthetic-test-secret-at-least-32-chars",TRINITY_PREPAID_ONLY:"true"})});
@@ -31,8 +31,9 @@ describe("durable commercial journey (synthetic provider transport)",()=>{
   let writes=0;
   const ghl=new GhlAdapter({apiKey:"synthetic",locationId:"loc1",fetchImpl:async url=>{
     const u=String(url);
+    if(options.revokeConsentDuringReadback && u.includes("/contacts/ct1")) await db.query("UPDATE customer_profiles SET consent_status=$1 WHERE id=$2",["revoked",customer.customerId]);
     const data=u.includes("/contacts/ct1")?{contact:{id:"ct1",locationId:"loc1",email:options.wrongContact?"other@example.invalid":"buyer@example.invalid"}}
-      :u.includes("/opportunities/opp1")?{opportunity:{id:"opp1",contactId:"ct1",pipelineId:"p1",pipelineStageId:"stage1",status:"open",monetaryValue:13}}
+      :u.includes("/opportunities/opp1")?{opportunity:{id:"opp1",contactId:"ct1",pipelineId:"p1",pipelineStageId:"stage1",status:"open",monetaryValue:options.fractionalCrm?13.001:13}}
       :{pipelines:[{id:"p1",stages:[{id:"stage1"}]}]};
     return new Response(JSON.stringify(data),{status:200});
   }});
@@ -77,6 +78,14 @@ describe("durable commercial journey (synthetic provider transport)",()=>{
   expect(await payment(true)).toMatchObject({deduplicated:true});
   expect(await create().status(workspaceId,args.orderId,"owner")).toMatchObject({verifiedPayment:true,verifiedProfitCents:null,deliveryManifest:null});
   expect(Number((await db.query<{n:number}>("SELECT COUNT(*) n FROM entitlements")).rows[0]?.n)).toBe(1);
+ });
+ it("rejects fractional CRM amounts and consent revoked during readback before checkout",async()=>{
+  const fractional=await setup({fractionalCrm:true});
+  await expect(fractional.create().createCheckout(fractional.args)).rejects.toThrow(/readback does not match/);
+  expect(fractional.writes()).toBe(0);
+  const revoked=await setup({revokeConsentDuringReadback:true});
+  await expect(revoked.create().createCheckout(revoked.args)).rejects.toThrow(/Order changed before checkout claim/);
+  expect(revoked.writes()).toBe(0);
  });
  it("rejects legacy unbound approvals before external writes",async()=>{
   const {create,args,s,workspaceId,writes}=await setup();
