@@ -54,3 +54,27 @@ Paths below are relative to the repository; API module paths are under
 A provider post readback verifies only the fields checked. It is not proof of
 asset bytes, platform reach, actual Instagram permalink or financial outcomes.
 The production decision remains NO-GO.
+
+## Incremental reconciliation — publication receipt integrity
+
+- Baseline: `04fd838a0b6d5d38854b06af785c5a759b5959db` (main after PR #160).
+- Phase 7 / 12: `cinema/cinema-service.ts` revalidates the authorized GHL
+  binding inside the transaction (row lock on PostgreSQL), conditions the
+  publication state transition on the exact observed account, caption and
+  schedule, and refuses conflicting reuse of append-only receipt evidence.
+- Phase 9 / 10: `nexus/worker-runtime.ts` reads the publication, current
+  mapping and immutable receipt in a single query; only matching evidence
+  is reported as verified, and the result explicitly excludes media and
+  analytics verification. This is not social performance ingestion.
+- Regression coverage: `social-publication-readback.test.ts` exercises schedule edits and
+  revoked mappings during provider readback, stale historical receipts,
+  schedule changes after verification, and correct repeat reconciliation.
+- No schema, endpoint or external write added. Real account ownership,
+  final asset checksums, publication dispatch, analytics ingestion and
+  platform permalink verification remain separate uncommissioned gates.
+- On the candidate with the above regression cases: guards, integrity audit,
+  build and typecheck passed; Vitest reported 175 passing files, 1,754
+  passing tests and 3 skipped tests after regenerating the test-count manifest.
+  The existing credential-like test fixture file was left unchanged; the new test
+  uses an ephemeral local signing value and the secret scan found zero violations.
+  Exact-head GitHub CI still required before merge; no production certification implied.

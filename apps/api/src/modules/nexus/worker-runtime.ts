@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { publicationReadbackMatches } from "../cinema/cinema-service.js";
 import type { DatabaseClient } from "../../db/types.js";
 import {
   GATED_JOB_TYPES,
@@ -691,17 +692,33 @@ export function buildNexusHandlers(
       const postId = String(job.payload.postId ?? "").trim();
       const receipt = String(job.payload.platformReceiptId ?? "").trim();
       if (!postId) throw new BlockedJobError("VALIDATION_ERROR", "social.distribution_reconcile requires payload.postId");
-      const row = await one<{ id: string; status: string; external_post_id: string | null; channel: string }>(
-        "SELECT id, status, external_post_id, channel FROM publication_schedules WHERE workspace_id=$1 AND (id=$2 OR external_post_id=$2)",
-        [job.workspaceId, postId]);
+      // Read schedule, authorization binding and immutable evidence in one DB snapshot.
+      const matches = await db.query<{ id: string; status: string; external_post_id: string | null; channel: string;
+        ghl_account_ref: string; caption: string; scheduled_for: string;
+        evidence_id: string | null; metadata_json: string | null; external_account_id: string | null }>(
+        `SELECT p.id, p.status, p.external_post_id, p.channel, p.ghl_account_ref, p.caption, p.scheduled_for,
+                a.id AS evidence_id, a.metadata_json, m.external_account_id
+         FROM publication_schedules p
+         LEFT JOIN audit_logs a ON a.workspace_id=p.workspace_id AND a.resource_id=p.id
+           AND a.resource_type='publication_schedule' AND a.action='cinema.publication.readback'
+           AND a.outcome='allowed' AND a.actor_id='ghl-readback' AND a.id=$3
+         LEFT JOIN integration_sync_mappings m ON m.workspace_id=p.workspace_id
+           AND m.external_provider='ghl' AND m.external_entity_type='social_post' AND m.internal_entity_id=p.id
+           AND m.external_entity_id=$4 AND m.source_of_truth='ghl' AND m.sync_status IN ('pending_verification','synced')
+         WHERE p.workspace_id=$1 AND (p.id=$2 OR p.external_post_id=$2)`,
+        [job.workspaceId, postId, "cinema.publication.readback:" + createHash("sha256").update(receipt).digest("hex"), receipt]);
+      const row = matches.rows[0];
       if (!row) throw new BlockedJobError("PUBLICATION_NOT_FOUND", `publication ${postId} not found in workspace`);
-      const evidence = await one<{ id: string }>(
-        "SELECT id FROM audit_logs WHERE workspace_id=$1 AND resource_type='publication_schedule' AND resource_id=$2 AND action='cinema.publication.readback' AND outcome='allowed' AND actor_id='ghl-readback' AND id=$3",
-        [job.workspaceId, row.id, "cinema.publication.readback:" + createHash("sha256").update(receipt).digest("hex")]);
-      const verified = Boolean(evidence) && Boolean(receipt) && row.external_post_id === receipt && row.status === "published";
+      if (matches.rows.length !== 1) throw new BlockedJobError("PUBLICATION_AMBIGUOUS", "Publication identifier matches multiple rows");
+      const verified = Boolean(receipt) && row.external_post_id === receipt && row.status === "published" &&
+        !!row.external_account_id && !!row.evidence_id && !!row.metadata_json &&
+        publicationReadbackMatches(row.metadata_json, { externalPostId: receipt,
+          accountId: row.ghl_account_ref, caption: row.caption, scheduledFor: row.scheduled_for, locationId: row.external_account_id });
       return { result: { ok: true, status: verified ? "verified_published" : "scheduled_unverified",
         publicationId: row.id, channel: row.channel, dbStatus: row.status,
-        platformReceiptId: receipt || null, evidenceId: verified ? evidence?.id : null }, actualCostCents: 0 };
+        platformReceiptId: receipt || null, evidenceId: verified ? row.evidence_id : null,
+        verificationScope: verified ? "provider_status_account_caption_schedule" : null,
+        mediaVerified: false, analyticsVerified: false }, actualCostCents: 0 };
     },
     "learning.experiment_evaluate": learningEvaluate,
     "revenue.experiment-review": learningEvaluate,

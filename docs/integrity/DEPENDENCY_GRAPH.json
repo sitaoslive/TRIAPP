@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T03:13:32.838Z",
-  "headSha": "c123226",
+  "generatedAt": "2026-12-26T10:15:12.184Z",
+  "headSha": "04fd838",
   "nodeCount": 303,
-  "edgeCount": 946,
+  "edgeCount": 947,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -3089,6 +3089,11 @@
     {
       "from": "apps/api/src/modules/nexus/nexus-orchestrator.ts",
       "to": "apps/api/src/modules/control/emergency-controls.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "to": "apps/api/src/modules/cinema/cinema-service.ts",
       "relation": "imports"
     },
     {

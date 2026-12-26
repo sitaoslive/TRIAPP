@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T03:13:32.838Z",
-  "headSha": "c123226",
+  "generatedAt": "2026-12-26T10:15:12.184Z",
+  "headSha": "04fd838",
   "totals": {
-    "exportedSymbols": 1212,
+    "exportedSymbols": 1213,
     "httpRoutes": 460,
     "duplicateRoutes": 0,
     "databaseTables": 128,
@@ -3138,6 +3138,13 @@
       "file": "apps/api/src/modules/cinema/brand-tokens.ts",
       "kind": "function",
       "symbol": "validateBrandUsage",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/cinema/cinema-service.ts",
+      "kind": "function",
+      "symbol": "publicationReadbackMatches",
       "classification": "verified"
     },
     {
