@@ -274,6 +274,9 @@ describe("D-010/D-011 drill + rollback guards", () => {
     const security = plan.find((entry) => entry.file.includes("commercial_evidence_write_boundary"));
     expect(security?.primary).toBe("policy");
     expect(security?.annotated).toBe(true);
+    const financial = plan.find((entry) => entry.file.includes("financial_evidence_write_boundary"));
+    expect(financial?.primary).toBe("expand");
+    expect(financial?.annotated).toBe(true);
     const guard = execFileSync("node", ["scripts/migration-guard.mjs"], {
       cwd: repoRoot, encoding: "utf8",
     });

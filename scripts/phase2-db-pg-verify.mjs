@@ -205,6 +205,172 @@ try {
   await expectDenied("owner cannot forge bound order payment","authenticated",u1,"UPDATE triapp.orders SET status='payment_verified' WHERE id='co_a'");
   await expectDenied("owner cannot forge bound entitlement","authenticated",u1,"INSERT INTO triapp.entitlements (id,workspace_id,order_id,product_id,customer_ref,status) VALUES ('ce_a','ws_a','co_a','cp_a','cc_a','active')");
 
+  // Financial evidence + trust inputs are server-owned (20261226110000):
+  // a workspace owner/member cannot forge payment, approval, webhook,
+  // pricing, budget, subscription or journey evidence directly.
+  await client.query(`
+    INSERT INTO triapp.financial_transactions (id,workspace_id,category,amount_cents,external_ref,verified)
+      VALUES ('ft_a','ws_a','gross_sale',1300,'fixture-pay-1',true);
+    INSERT INTO triapp.audit_logs (id,workspace_id,actor_id,action,resource_type,resource_id,outcome)
+      VALUES ('al_a','ws_a','fixture','commerce.checkout.create','order','co_a','allowed');
+    INSERT INTO triapp.webhook_receipts (id,provider,external_event_id,workspace_id,signature_verified,payload_sha256,status)
+      VALUES ('wr_a','stripe','evt_fixture_1','ws_a',true,'fixture','processed');
+    INSERT INTO triapp.budget_policies (workspace_id,daily_cap_cents,weekly_cap_cents,monthly_cap_cents)
+      VALUES ('ws_a',500,2500,10000);
+  `);
+  await expectDenied("owner cannot forge financial transaction","authenticated",u1,
+    "INSERT INTO triapp.financial_transactions (id,workspace_id,category,amount_cents,external_ref,verified) VALUES ('ft_evil','ws_a','gross_sale',999999,'evil-1',true)");
+  await expectDenied("owner cannot alter financial transaction","authenticated",u1,
+    "UPDATE triapp.financial_transactions SET amount_cents=1 WHERE id='ft_a'");
+  await expectDenied("owner cannot forge approval","authenticated",u1,
+    "INSERT INTO triapp.approval_requests (id,workspace_id,requested_by,action_type,target_id,summary,status) VALUES ('ca_evil','ws_a','evil','commerce.checkout.create','co_a','evil','approved')");
+  await expectDenied("owner cannot forge webhook receipt","authenticated",u1,
+    "INSERT INTO triapp.webhook_receipts (id,provider,external_event_id,workspace_id,signature_verified,payload_sha256,status) VALUES ('wr_evil','stripe','evt_evil','ws_a',true,'evil','processed')");
+  await expectDenied("owner cannot reprice product","authenticated",u1,
+    "UPDATE triapp.products SET price_cents=0, checkout_enabled=true WHERE id='cp_a'");
+  await expectDenied("owner cannot raise budget cap","authenticated",u1,
+    "UPDATE triapp.budget_policies SET daily_cap_cents=999999999, prepaid_only=false WHERE workspace_id='ws_a'");
+  await expectDenied("owner cannot forge subscription entitlement","authenticated",u1,
+    "INSERT INTO triapp.subscription_entitlements (id,workspace_id,provider,plan_name,integration_mode,eligible_capabilities_json,status) VALUES ('se_evil','ws_a','evil','pro','api_credits','[]','active')");
+  await expectDenied("owner cannot forge customer payment journey","authenticated",u1,
+    "UPDATE triapp.customer_profiles SET journey_state='payment_confirmed' WHERE id='cc_a'");
+  await expectDenied("anon cannot read financial transactions","anon",null,
+    "SELECT id FROM triapp.financial_transactions");
+  await expectDenied("cross-workspace financial read denied","authenticated",u2,
+    "SELECT id FROM triapp.financial_transactions");
+  const ownFinancial = await asRole("authenticated",u1,()=>client.query("SELECT id FROM triapp.financial_transactions"));
+  record("own financial transaction readback (SELECT retained)",
+    ownFinancial.rows.length===1&&ownFinancial.rows[0].id==="ft_a");
+
+  // Append-only: even the DB owner cannot rewrite/delete evidence rows.
+  for (const [name, sql] of [
+    ["append-only: owner UPDATE financial_transactions denied",
+      "UPDATE triapp.financial_transactions SET verified=false WHERE id='ft_a'"],
+    ["append-only: owner DELETE audit_logs denied",
+      "DELETE FROM triapp.audit_logs WHERE id='al_a'"],
+  ]) {
+    try {
+      await client.query(sql);
+      record(name, false, "mutation succeeded");
+    } catch (err) {
+      record(name, err.code === "42501", `${err.code ?? "unknown"}: ${err.message.split("\n")[0]}`);
+    }
+  }
+
+  // Grant + policy matrix over every server-owned table.
+  const serverOwned = [
+    "commercial_checkout_bindings","orders","entitlements","financial_transactions",
+    "approval_requests","webhook_receipts","products","budget_policies",
+    "budget_reservations","subscription_entitlements","recurring_subscriptions",
+    "audit_logs","certification_evidence","journey_certifications",
+    "integration_sync_mappings","customer_profiles","commercial_offers",
+    "commercial_funnels","delivery_records","content_attributions","customer_referrals",
+    "event_outbox","model_usage_logs","tool_invocations","sales_proposals",
+    "execution_traces","quality_inspections","hermes_suppressions",
+    "portfolio_items","private_assets","nexus_jobs","missions",
+    "mission_agent_steps","mission_agent_dependencies","phone_idempotency_keys",
+    "phone_upload_intents","hermes_dispatches","media_generation_jobs",
+    "publication_schedules",
+  ];
+  const grantMatrix = await client.query(
+    `SELECT c.relname AS tbl,
+       has_table_privilege('authenticated', c.oid, 'INSERT') AS auth_insert,
+       has_table_privilege('authenticated', c.oid, 'UPDATE') AS auth_update,
+       has_table_privilege('authenticated', c.oid, 'DELETE') AS auth_delete,
+       has_table_privilege('anon', c.oid, 'SELECT') AS anon_select,
+       has_table_privilege('anon', c.oid, 'INSERT') AS anon_insert,
+       has_table_privilege('authenticated', c.oid, 'TRUNCATE') AS auth_truncate,
+       has_table_privilege('authenticated', c.oid, 'SELECT') AS auth_select,
+       EXISTS (SELECT 1 FROM aclexplode(c.relacl) a
+               WHERE a.grantee = 0
+                 AND a.privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE')) AS public_write
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'triapp' AND c.relname = ANY($1)`,
+    [serverOwned]);
+  const grantLeaks = grantMatrix.rows.filter((r) =>
+    r.auth_insert || r.auth_update || r.auth_delete || r.anon_select || r.anon_insert || r.auth_truncate || !r.auth_select || r.public_write);
+  record("server-owned grant matrix: no member/anon/PUBLIC writes",
+    grantMatrix.rows.length === serverOwned.length && grantLeaks.length === 0,
+    grantLeaks.length ? JSON.stringify(grantLeaks) : `${grantMatrix.rows.length} tables`);
+  const writePolicies = await client.query(
+    `SELECT tablename, policyname, cmd FROM pg_policies
+     WHERE schemaname = 'triapp' AND tablename = ANY($1)
+       AND ('authenticated' = ANY(roles) OR 'public' = ANY(roles)) AND cmd <> 'SELECT'`,
+    [serverOwned]);
+  record("server-owned policies: authenticated/PUBLIC SELECT-only",
+    writePolicies.rows.length === 0, JSON.stringify(writePolicies.rows));
+  const permissiveSelect = await client.query(
+    `SELECT tablename, policyname FROM pg_policies
+     WHERE schemaname = 'triapp' AND tablename = ANY($1) AND cmd = 'SELECT'
+       AND (qual IS NULL OR qual = 'true')`,
+    [serverOwned]);
+  record("server-owned SELECT policies are workspace-scoped (no permissive qual)",
+    permissiveSelect.rows.length === 0, JSON.stringify(permissiveSelect.rows));
+  // Latent revenue/quant set: no member write privilege, no ALL policy.
+  const latent = [
+    "revenue_businesses","revenue_opportunities","revenue_research_evidence",
+    "digital_product_variants","digital_product_bundles","marketplace_connections",
+    "marketplace_listings","revenue_royalties","revenue_payouts",
+    "revenue_portfolio_entries","revenue_campaigns","automation_policies",
+    "quant_accounts","quant_risk_policies","quant_order_intents","quant_orders",
+    "quant_positions","asset_provenance","asset_licenses","asset_derivatives",
+    "kdp_book_projects","kdp_book_pages","kdp_publication_packages",
+    "revenue_qa_results","quant_strategies","quant_experiments","quant_backtests",
+    "quant_signals","quant_risk_events","quant_market_snapshots",
+  ];
+  const latentMatrix = await client.query(
+    `SELECT c.relname AS tbl,
+       has_table_privilege('authenticated', c.oid, 'INSERT') AS auth_insert,
+       has_table_privilege('authenticated', c.oid, 'UPDATE') AS auth_update,
+       has_table_privilege('authenticated', c.oid, 'DELETE') AS auth_delete,
+       has_table_privilege('anon', c.oid, 'SELECT') AS anon_select
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'triapp' AND c.relname = ANY($1)`,
+    [latent]);
+  const latentLeaks = latentMatrix.rows.filter((r) =>
+    r.auth_insert || r.auth_update || r.auth_delete || r.anon_select);
+  const latentPolicies = await client.query(
+    `SELECT tablename, policyname, cmd FROM pg_policies
+     WHERE schemaname = 'triapp' AND tablename = ANY($1) AND cmd <> 'SELECT'`,
+    [latent]);
+  record("latent revenue/quant: no member writes, no write policies",
+    latentMatrix.rows.length === latent.length && latentLeaks.length === 0 &&
+    latentPolicies.rows.length === 0,
+    JSON.stringify({ leaks: latentLeaks, policies: latentPolicies.rows }));
+  // Backend positive path: service_role can still write evidence.
+  try {
+    const r = await asRole("service_role", null, () => client.query(
+      "INSERT INTO triapp.financial_transactions (id,workspace_id,category,amount_cents,external_ref,verified) VALUES ('ft_svc','ws_a','settled_cash',1300,'fixture-svc-1',true) RETURNING id"));
+    record("backend service_role can insert financial evidence", r.rows[0]?.id === "ft_svc");
+  } catch (err) {
+    record("backend service_role can insert financial evidence", false, err.message);
+  }
+
+  // enterprise_ledger: locked + append-only wherever it landed.
+  const ledgerLoc = await client.query(
+    `SELECT n.nspname AS sch, c.relrowsecurity AS rls,
+       has_table_privilege('authenticated', c.oid, 'SELECT') AS auth_select,
+       has_table_privilege('anon', c.oid, 'SELECT') AS anon_select
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relname = 'enterprise_ledger' AND c.relkind = 'r'`);
+  record("enterprise_ledger exists once, RLS on, no member/anon read",
+    ledgerLoc.rows.length === 1 && ledgerLoc.rows[0].rls &&
+    !ledgerLoc.rows[0].auth_select && !ledgerLoc.rows[0].anon_select,
+    JSON.stringify(ledgerLoc.rows));
+  if (ledgerLoc.rows.length === 1) {
+    const sch = ledgerLoc.rows[0].sch;
+    await client.query(
+      `INSERT INTO ${sch}.enterprise_ledger (id,idempotency_key,business,kind,amount_cents,synthetic)
+       VALUES ('el_a','fixture-1','fixture','gross_sale',1300,1)`);
+    try {
+      await client.query(`UPDATE ${sch}.enterprise_ledger SET amount_cents=1 WHERE id='el_a'`);
+      record("append-only: owner UPDATE enterprise_ledger denied", false, "mutation succeeded");
+    } catch (err) {
+      record("append-only: owner UPDATE enterprise_ledger denied",
+        err.code === "42501", `${err.code ?? "unknown"}: ${err.message.split("\n")[0]}`);
+    }
+  }
+
   // A-010 inventory view: owner/service view of the 18 isolated mirrors.
   const inv = await client.query(
     "SELECT count(*)::int AS n, count(*) FILTER (WHERE legacy_rls_enabled)::int AS rls, " +
