@@ -49,6 +49,7 @@ import {
 import {
   brandWorkspacesGate, digitalProductFactoryGate, omni18Summary,
   phaseEvidenceGate, unifiedExecutionGate, youtubeMediaFactoryGate,
+  defectRepairGate, duplicatePreventionGate, evolutionScenarioGate, gapIntelligenceGate, omniEvolutionSummary,
 } from "../modules/omni18/runbook.js";
 import {
   TRINITY_AD_BRAND_DNA, IMAGE_VIDEO_PRODUCTION_VERSION, FLAGSHIP_EXCLUSIVE_MIN,
@@ -3778,7 +3779,7 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       handler: async (ctx) => {
         await enterpriseNative?.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
-        sendJson(ctx.res, 200, { omni18: omni18Summary() });
+        sendJson(ctx.res, 200, { omni18: omni18Summary(), evolution: omniEvolutionSummary() });
       },
     },
     {
@@ -3796,6 +3797,10 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           digital_product_factory: digitalProductFactoryGate,
           youtube_media_factory: youtubeMediaFactoryGate,
           unified_execution: unifiedExecutionGate,
+          duplicate_prevention: duplicatePreventionGate,
+          gap_intelligence: gapIntelligenceGate,
+          defect_repair: defectRepairGate,
+          evolution_scenario: evolutionScenarioGate,
         };
         const gate = gates[String(body.gate ?? "")];
         if (!gate) {
