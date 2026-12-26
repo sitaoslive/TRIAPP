@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T00:06:20.784Z",
-  "headSha": "121e240",
-  "nodeCount": 302,
-  "edgeCount": 943,
+  "generatedAt": "2026-12-26T00:53:06.941Z",
+  "headSha": "28450e9",
+  "nodeCount": 303,
+  "edgeCount": 944,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -286,6 +286,7 @@
     "apps/web/src/components/PetwiseExperience.tsx",
     "apps/web/src/components/RevenueQuantWorkspace.tsx",
     "apps/web/src/components/TriIntelligence.tsx",
+    "apps/web/src/css.d.ts",
     "apps/web/src/lib/action-registry.ts",
     "apps/web/src/lib/api-client.ts",
     "apps/web/src/lib/contract-coverage.ts",
@@ -1858,6 +1859,11 @@
     {
       "from": "apps/api/src/modules/cinema/cinema-service.ts",
       "to": "apps/api/src/modules/financial/financial-governor.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/cinema/cinema-service.ts",
+      "to": "apps/api/src/modules/integrations/ghl-adapter.ts",
       "relation": "imports"
     },
     {

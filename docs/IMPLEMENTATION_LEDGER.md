@@ -1388,3 +1388,10 @@ Production NO-GO; verified revenue USD 0; parent deploys staging.
 - Routes 458 -> 460 (`GET /v1/enterprise/omni18`, `POST /v1/enterprise/omni18/evaluate`); manifest/OpenAPI/integrity/counts regenerated; CAPABILITIES registry completed for 6 modules and disk-completeness test added.
 - Evidence: targeted OMNI18 7/7; full suite before route-count pin fix 1720 passed/1 failed/3 skipped, pin corrected and route contracts 6/6. Final exact-head CI required.
 - Honest state: 16 partial, 2 blocked, 0 verified-complete; revenue USD 0; production NO-GO. Rollback: revert gate-plane commit; canonical data/engines unchanged.
+
+## TRIAPP OMNI18 QA72 P1 follow-up — 2026-12-25
+- Base main `28450e92136f6cb8b37014cc47ace86af9883db8`; branch `fix/omni18-qa72-p1-20261225`. Independent QA scored the OMNI18 gate plane 72; this change closes its P1 findings only.
+- Strict runtime schemas for `POST /v1/enterprise/omni18/evaluate` (discriminated union, unknown keys rejected, enums/bounds enforced, non-empty independent verifier/scorer); smuggled `capUsd` is stripped at the schema and in `unifiedExecutionGate`, and `providerChargeGate` rejects any cap above the authorized USD 5/day ceiling or negative/non-finite amounts.
+- Reused canonical `isIsolatedBusiness` (case/space/underscore-normalized, incl. Atomé Design/personal-hq) instead of a local set; wired `resolveBrandIdentity` into brand-workspaces (fixed target 12, invented/paused/isolated rejected), digital-product and YouTube factory gates (businessId now required).
+- `GET/POST /v1/enterprise/omni18*` fail closed with 503 when `enterpriseNative` is not injected, instead of serving unauthenticated.
+- Adversarial tests added (capUsd smuggling, unknown keys, bad enums/bounds, empty verifier/scorer, invented/paused/isolated brands, 503 routes). Honest state unchanged: 16 partial, 2 blocked, 0 verified-complete, 5/12 active validated brands (8 canonical incl. 3 paused), revenue USD 0, production NO-GO. Rollback: revert this commit; no schema/data/external change.
