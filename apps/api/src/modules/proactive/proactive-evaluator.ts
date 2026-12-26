@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ValidationError } from "../../errors/app-error.js";
 import type { DatabaseClient } from "../../db/types.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
@@ -77,6 +78,13 @@ export class ProactiveTriggerEvaluator {
     workspaceId: string; eventId: string; triggerType: ProactiveTriggerType;
     summary: string; localHour?: number; now?: Date; trustedOutbox?: boolean;
   }): Promise<ProactiveDecision> {
+    if (!params.eventId.trim() || !params.summary.trim()) {
+      throw new ValidationError("Proactive event ID and summary are required");
+    }
+    const hour = params.localHour ?? (params.now ?? new Date()).getUTCHours();
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+      throw new ValidationError("Proactive local hour must be an integer from 0 to 23");
+    }
     // Event IDs are global in the outbox; hash the workspace and source together.
     const outboxEventId = "proactive.briefing:" + createHash("sha256")
       .update(JSON.stringify([params.workspaceId, params.eventId, params.trustedOutbox === true])).digest("hex");
@@ -97,7 +105,6 @@ export class ProactiveTriggerEvaluator {
       };
     }
 
-    const hour = params.localHour ?? (params.now ?? new Date()).getUTCHours();
     const inQuietHours = hour >= 20 || hour < 6;
     const action: ProactiveDecision["action"] =
       inQuietHours && urgency !== "critical" ? "defer_quiet_hours" : "notify_now";
