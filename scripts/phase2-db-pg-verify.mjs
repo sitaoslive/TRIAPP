@@ -23,6 +23,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { analyzeSchema } from "./phase2-db-schema-check.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const results = [];
@@ -210,7 +211,7 @@ try {
     "count(*) FILTER (WHERE anon_can_select OR authenticated_can_select)::int AS exposed " +
     "FROM triapp.public_duplicate_inventory");
   record("public_duplicate_inventory lists isolated mirrors",
-    inv.rows[0].n === c.public_tables && inv.rows[0].rls === inv.rows[0].n && inv.rows[0].exposed === 0,
+    inv.rows[0].n === analyzeSchema(repoRoot).inventory.legacyPublicMirrors.length && inv.rows[0].rls === inv.rows[0].n && inv.rows[0].exposed === 0,
     JSON.stringify(inv.rows[0]));
   await expectDenied("authenticated cannot read public_duplicate_inventory", "authenticated", u1,
     "SELECT table_name FROM triapp.public_duplicate_inventory");
