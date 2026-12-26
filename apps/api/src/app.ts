@@ -470,6 +470,7 @@ export function buildApiApplication(deps: {
   const delegations = new SpecialistDelegationService(workspaces, emergency);
   const evaluator = new AgentEvaluationRunner(jarvis);
   const cinema = new CinemaService({
+    ghl: integrations.ghlAdapter,
     db: deps.db,
     workspaces,
     financial,
