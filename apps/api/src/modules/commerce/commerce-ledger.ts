@@ -673,12 +673,15 @@ export class CommerceAndFinancialLedger {
         throw new ConflictError("Dispute amount exceeds order amount; blocked");
       }
       // C-006: replay of the same dispute ref never duplicates ledger rows.
-      const existing = await tx.query<{ id: string }>(
-        `SELECT id FROM financial_transactions
+      const existing = await tx.query<{ id: string; amount_cents: number | string }>(
+        `SELECT id, amount_cents FROM financial_transactions
          WHERE workspace_id = $1 AND category = 'chargeback' AND external_ref IN ($2, $3) LIMIT 1`,
         [params.workspaceId, ledgerRef, params.disputeRef],
       );
       if (existing.rows.length > 0) {
+        if (Number(existing.rows[0]?.amount_cents) !== params.disputeAmountCents) {
+          throw new ConflictError("Conflicting chargeback replay amount; reconciliation required", "IDEMPOTENCY_CONFLICT");
+        }
         return { deduplicated: true, entitlementRevoked: true };
       }
       // A dispute can only claw back a captured payment.
@@ -761,12 +764,15 @@ export class CommerceAndFinancialLedger {
       );
       const priorRefundedCents = Number(priorRes.rows[0]?.total ?? 0);
       // C-006: replay of the same refund ref never duplicates ledger rows.
-      const existing = await tx.query<{ id: string }>(
-        `SELECT id FROM financial_transactions
+      const existing = await tx.query<{ id: string; amount_cents: number | string }>(
+        `SELECT id, amount_cents FROM financial_transactions
          WHERE workspace_id = $1 AND category = 'refund' AND external_ref IN ($2, $3) LIMIT 1`,
         [params.workspaceId, ledgerRef, params.refundRef],
       );
       if (existing.rows.length > 0) {
+        if (Number(existing.rows[0]?.amount_cents) !== params.refundAmountCents) {
+          throw new ConflictError("Conflicting refund replay amount; reconciliation required", "IDEMPOTENCY_CONFLICT");
+        }
         return {
           deduplicated: true,
           entitlementRevoked: priorRefundedCents >= orderAmountCents,
