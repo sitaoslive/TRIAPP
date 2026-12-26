@@ -118,6 +118,15 @@ describe("Prompt 03: Voice Interruption, Proactive Evaluator, Capability Store &
     });
     const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
 
+    for (const localHour of [-1, 24, 12.5]) {
+      const invalid = await fetch(`${baseUrl}/v1/proactive/evaluate`, {
+        method: "POST", headers,
+        body: JSON.stringify({ workspaceId: workspace.id, eventId: "invalid-hour",
+          triggerType: "mission.completed", summary: "Invalid hour", localHour }),
+      });
+      expect(invalid.status).toBe(400);
+    }
+
     // Non-critical event during quiet hours (22:00) -> deferred
     const quietRes = await fetch(`${baseUrl}/v1/proactive/evaluate`, {
       method: "POST",
