@@ -46,7 +46,7 @@ const SafeProviderUrlSchema = OptionalNonEmptyStringSchema.refine(
   { message: "Provider base URL must be https with a public host (SSRF guard)" },
 );
 
-export const EnvSchema = z
+const EnvObjectSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
     APP_VERSION: z.string().trim().min(1).default("0.1.0"),
@@ -223,8 +223,9 @@ export const EnvSchema = z
     N8N_BACKUP_ENABLED: BooleanEnvSchema.default(false),
     N8N_BACKUP_WEBHOOK_URL: SafeProviderUrlSchema,
     N8N_BACKUP_SIGNING_SECRET: OptionalNonEmptyStringSchema,
-  })
-  .superRefine((env, ctx) => {
+  });
+export const EnvShapeKeys = Object.keys(EnvObjectSchema.shape);
+export const EnvSchema = EnvObjectSchema.superRefine((env, ctx) => {
     if (env.DATABASE_URL !== undefined) {
       const lower = env.DATABASE_URL.toLowerCase();
       if (!lower.startsWith("postgres://") && !lower.startsWith("postgresql://")) {
