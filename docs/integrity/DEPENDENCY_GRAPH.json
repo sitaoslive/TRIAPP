@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T00:53:06.941Z",
-  "headSha": "28450e9",
+  "generatedAt": "2026-12-26T03:13:32.838Z",
+  "headSha": "c123226",
   "nodeCount": 303,
-  "edgeCount": 944,
+  "edgeCount": 945,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -2379,6 +2379,11 @@
     {
       "from": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
       "to": "apps/api/src/errors/app-error.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
+      "to": "apps/api/src/modules/execution-readiness/priorities-6-15.ts",
       "relation": "imports"
     },
     {

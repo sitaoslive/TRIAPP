@@ -3,6 +3,9 @@
   "total": 147,
   "license_permitted_bodies": 21,
   "manifest_only": 126,
-  "manifest": "docs/skills-enhanced-manifest-20261224.json",
-  "rule": "skill file existing is not competence; unlicensed bodies never pushed to public repo"
+  "manifest": "docs/enterprise/skills-enhanced/manifest.json",
+  "rule": "skill file existing is not competence; unlicensed bodies never pushed to public repo",
+  "asOf": "2026-12-24 manifest snapshot; later workspace reports of 150 skills are not repo-verified here",
+  "manifestSha256": "0b0a6800379a4003b901757d9576607d2cecb88f208b16a6d3ad60374fb790f4",
+  "historicalPointer": "docs/skills-enhanced-manifest-20261224.json"
 }

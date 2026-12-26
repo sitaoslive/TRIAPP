@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  PRIORITIES_6_15, apexHermesDispatchGate, businessIntegrationGate,
+  PRIORITIES_6_15, PrioritiesEvaluateBodySchema, apexHermesDispatchGate, businessIntegrationGate,
   certificationGate, creativeSocialGate, nexusRecoveryGate,
   prioritiesSummary, providerChargeGate, sentinelSettlementGate,
 } from "../src/modules/execution-readiness/priorities-6-15.js";
@@ -59,6 +59,9 @@ describe("NEXUS recovery + APEX/Hermes dispatch", () => {
     expect(apexHermesDispatchGate({ ...ok, routeCost: "paid" }).allowed).toBe(false);
     expect(apexHermesDispatchGate({ ...ok, businessId: "lex" }).allowed).toBe(false);
     expect(apexHermesDispatchGate({ ...ok, businessId: "atome" }).allowed).toBe(false);
+    expect(apexHermesDispatchGate({ ...ok, businessId: "lex.supreme" }).allowed).toBe(false);
+    expect(apexHermesDispatchGate({ ...ok, businessId: "lex-foo" }).allowed).toBe(false);
+    expect(apexHermesDispatchGate({ ...ok, businessId: "personal-foo" }).allowed).toBe(false);
     expect(apexHermesDispatchGate({ ...ok, skillIds: ["copywriting", "copywriting"] }).allowed).toBe(false);
     expect(apexHermesDispatchGate({ ...ok, agentId: "ghost" }).allowed).toBe(false);
   });
@@ -79,6 +82,10 @@ describe("creative/social + businesses + certification", () => {
   it("uncertified TO START is MAP-only", () => {
     expect(creativeSocialGate({ ...ok, businessId: "trinity-to-start", caption: "Buy now $19" }).allowed).toBe(false);
     expect(creativeSocialGate({ ...ok, businessId: "trinity-to-start", caption: "Comment MAP for the free map" }).allowed).toBe(true);
+    expect(creativeSocialGate({ ...ok, businessId: "TRINITY_TO_START", caption: "Buy now $13 checkout" }).allowed).toBe(false);
+    expect(creativeSocialGate({ ...ok, businessId: "trinity_to_start", caption: "Buy now $13 checkout" }).allowed).toBe(false);
+    expect(creativeSocialGate({ ...ok, businessId: "invented-brand", caption: "Buy now" }).allowed).toBe(false);
+    expect(creativeSocialGate({ ...ok, businessId: "trinity--to--start", caption: "Buy now" }).allowed).toBe(false);
   });
   it("business integration: validated only, paused/isolated blocked", () => {
     const ctx = { validatedBusinessIds: ["trinity-studio"], pausedBusinessIds: ["petwise"] };
@@ -95,5 +102,46 @@ describe("creative/social + businesses + certification", () => {
     expect(certificationGate({ ...okCert, contaboHostKeyVerifiedOutOfBand: false }).allowed).toBe(false);
     expect(certificationGate({ ...okCert, ownerProductionGo: false }).allowed).toBe(false);
     expect(certificationGate({ ...okCert, openP0: 2 }).allowed).toBe(false);
+  });
+});
+
+
+describe("strict HTTP gate boundary (QA scout P1)", () => {
+  it("string-typed certification/creative evidence is rejected, never coerced", () => {
+    expect(PrioritiesEvaluateBodySchema.safeParse({ gate: "certification", input: {
+      contaboHostKeyVerifiedOutOfBand: "false", ciGreenExactHead: "false",
+      stagingSmokePassed: "false", branchProtectionVerified: "false",
+      releaseTag: "x", ownerProductionGo: "false", openP0: 0,
+    } }).success).toBe(false);
+    expect(PrioritiesEvaluateBodySchema.safeParse({ gate: "creative_social", input: {
+      businessId: "trinity-studio", qaScore: "999", flagship: false,
+      criticalDefects: "0", producerId: "", scorerId: "qa",
+      exactBatchApproved: true, caption: "Comment MAP", productCertified: false,
+    } }).success).toBe(false);
+    expect(PrioritiesEvaluateBodySchema.safeParse({ gate: "apex_hermes_dispatch", input: {
+      businessId: "lex-supreme", modelId: "Qwen/Qwen4-35B-A3B", routeCost: "free",
+      paidFallbackAuthorized: false, agentId: "hermes",
+    } }).success).toBe(false);
+  });
+  it("direct gates fail closed on empty producer, lex-supreme, out-of-range score", () => {
+    expect(certificationGate({
+      contaboHostKeyVerifiedOutOfBand: "false", ciGreenExactHead: true,
+      stagingSmokePassed: true, branchProtectionVerified: true,
+      releaseTag: "v1", ownerProductionGo: true, openP0: 0,
+    } as never).allowed).toBe(false);
+    expect(creativeSocialGate({
+      businessId: "trinity-studio", qaScore: 999, flagship: false, criticalDefects: 0,
+      producerId: "", scorerId: "qa", exactBatchApproved: true,
+      caption: "Comment MAP", productCertified: false,
+    }).allowed).toBe(false);
+    expect(apexHermesDispatchGate({
+      businessId: "lex-supreme", modelId: "Qwen/Qwen4-35B-A3B", routeCost: "free",
+      paidFallbackAuthorized: false, agentId: "hermes", skillIds: [],
+      registeredAgentIds: ["hermes"], registeredSkillIds: [],
+    }).allowed).toBe(false);
+    expect(sentinelSettlementGate({
+      producerId: "", verifierId: "sentinel", claimedUsd: 1, settledUsd: 1,
+      synthetic: false, duplicateIds: [], mismatchedIds: [],
+    }).allowed).toBe(false);
   });
 });

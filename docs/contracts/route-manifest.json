@@ -985,9 +985,9 @@
       "method": "POST",
       "path": "/v1/autonomous-os/identity/register",
       "auth": "authenticated",
-      "requiredRole": "viewer",
+      "requiredRole": "member",
       "rolesDetected": [
-        "viewer"
+        "member"
       ],
       "workspaceSource": "body",
       "idempotencyKeyReferenced": false,

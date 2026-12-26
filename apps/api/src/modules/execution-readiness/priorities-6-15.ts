@@ -5,6 +5,7 @@
 // effects; it decides fail-closed and names the exact owner gate. Existing
 // engines (financial governor, NEXUS, cinema, commerce-readiness) stay the
 // executors — this module is the SENTINEL-style independent check on top.
+import { z } from "zod";
 
 export type PriorityStatus = "verified" | "partial" | "blocked";
 
@@ -19,7 +20,7 @@ export interface PriorityRecord {
   nextAction: string;
 }
 
-/** Honest registry at main 8c73e2d; revenue USD 0, production NO-GO. */
+/** Honest registry as of main c123226 (2026-12-25); revenue USD 0, production NO-GO. */
 export const PRIORITIES_6_15: PriorityRecord[] = [
   { id: 6, name: "APEX executive intelligence", severity: "high", status: "partial",
     evidence: "apex-executive-engine + enterprise missions merged; staging ready/DB up 2026-12-25",
@@ -41,10 +42,10 @@ export const PRIORITIES_6_15: PriorityRecord[] = [
     ownerGate: "Samsung wow verdict",
     nextAction: "owner recheck on device, then tunnel decision" },
   { id: 10, name: "Creative Studio", severity: "high", status: "partial",
-    evidence: "cinema pipeline + creative QA in main; MAP heroes v3 scored 0/3 >=92",
-    blocker: "no hero >=92 validation / >96 flagship; publisher dispatch gated below",
+    evidence: "cinema pipeline + image/video production gate in main; best MAP hero N1 92/100",
+    blocker: "no hero >96 flagship; publisher dispatch gated below",
     ownerGate: "exact batch approval",
-    nextAction: "redo heroes until independent >=92" },
+    nextAction: "fix sent heroes until independent >96 with zero criticals" },
   { id: 11, name: "Social media automation", severity: "high", status: "partial",
     evidence: "GHL Social Planner adapter approval-gated/idempotent; MAP-only posts scheduled",
     blocker: "dispatch must pass creative gate + exact batch (enforced below)",
@@ -52,24 +53,24 @@ export const PRIORITIES_6_15: PriorityRecord[] = [
     nextAction: "wire dispatch only through creativeSocialGate" },
   { id: 12, name: "Commercial infrastructure", severity: "high", status: "partial",
     evidence: "genuine-customer proof + provider/gateway reconciliation (#122); Stripe live USD 0",
-    blocker: "TO START uncertified (QA 61/100), no traffic, no genuine customer yet",
+    blocker: "TO START uncertified (independent QA 81/100 NO-GO), no traffic, no genuine customer yet",
     ownerGate: "certification + traffic decision",
     nextAction: "fix TO START, independent re-score, attachment readback" },
   { id: 13, name: "All 12 business integrations", severity: "high", status: "blocked",
-    evidence: "8 businesses with 17-file DNA in main; 12-brand portfolio draft PR #113",
-    blocker: "4 brands unvalidated; Atomé/LEX/personal permanently isolated",
+    evidence: "8 canonical business lanes in main (5 active, 3 paused); no unvalidated brand created",
+    blocker: "4 target brands unvalidated; Atomé/LEX/personal permanently isolated",
     ownerGate: "brand validation per business",
-    nextAction: "rescope #113, merge only validated brands CI-green" },
+    nextAction: "owner validates each target brand before creation/activation" },
   { id: 14, name: "Contabo and production infrastructure", severity: "critical", status: "blocked",
     evidence: "Render staging live/ready; Contabo verified 2026-12-22 then host-key failure",
     blocker: "SSH host-key unverified — never blind-accept; Render Free sleeps",
     ownerGate: "out-of-band fingerprint + renewal 2027-01-20 decision",
     nextAction: "verify fingerprint out-of-band, pin deliberately, backup check" },
   { id: 15, name: "GitHub reconciliation and certification", severity: "critical", status: "partial",
-    evidence: "main 8c73e2d CI-green merges through #128; open #113/#129 + dependabot",
-    blocker: "no branch protection/tag verified; stale dependabot; production NO-GO",
+    evidence: "main c123226 staging-deployed exact; open PRs 0 after #141; full regression green",
+    blocker: "no branch protection/tag verified; production NO-GO",
     ownerGate: "branch protection + production GO",
-    nextAction: "close superseded, regenerate dependabot, protect main" },
+    nextAction: "protect main, tag only after certification gates pass" },
 ];
 
 export interface GateVerdict { allowed: boolean; reasons: string[]; ownerGate?: string }
@@ -77,16 +78,31 @@ const deny = (reasons: string[], ownerGate?: string): GateVerdict =>
   ({ allowed: false, reasons, ...(ownerGate ? { ownerGate } : {}) });
 const allow = (): GateVerdict => ({ allowed: true, reasons: [] });
 
-const ISOLATED = new Set(["atome", "atome-design", "atomé", "atomé-design", "lex", "lex-supreme-colombia", "personal", "personal-hq"]);
-/** Canonical isolation check (QA72 P1): normalize case/space/underscore
- * variants so "LEX_SUPREME_COLOMBIA" or " Atomé Design " cannot slip past. */
-export const isIsolatedBusiness = (id: string): boolean =>
-  typeof id === "string" && ISOLATED.has(id.trim().toLowerCase().replace(/[\s_]+/g, "-"));
+/** Canonical isolation check: fold every non-alphanumeric run to one
+ * separator, strip edge separators, and prefix-deny isolated worlds so
+ * "LEX_SUPREME_COLOMBIA", " Atomé Design ", "lex.supreme", "lex--foo"
+ * and "personal-foo" cannot slip past. */
+export const normalizeBusinessId = (id: unknown): string =>
+  typeof id === "string"
+    ? id.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    : "";
+export const isIsolatedBusiness = (id: string): boolean => {
+  const normalized = normalizeBusinessId(id);
+  return ["atome", "lex", "personal"].some((prefix) =>
+    normalized === prefix || normalized.startsWith(`${prefix}-`));
+};
+const nonEmptyId = (id: unknown): id is string =>
+  typeof id === "string" && id.trim().length > 0;
+const sameActor = (a: unknown, b: unknown): boolean =>
+  !nonEmptyId(a) || !nonEmptyId(b) || normalizeBusinessId(a) === normalizeBusinessId(b);
+const stringArray = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every(nonEmptyId);
 
 /** Provider charging: $5/day prepaid cap, unknown cost is never zero. */
 export function providerChargeGate(input: {
   estimatedCostUsd: number | null; spentTodayUsd: number; reservedUsd: number;
-  prepaidBalanceUsd: number; autoTopUp: boolean; capUsd?: number;
+  prepaidBalanceUsd: number; autoTopUp: boolean; capUsd?: number | undefined;
 }): GateVerdict {
   const cap = input.capUsd ?? 5;
   const reasons: string[] = [];
@@ -113,13 +129,19 @@ export function sentinelSettlementGate(input: {
   synthetic: boolean; duplicateIds: string[]; mismatchedIds: string[];
 }): GateVerdict {
   const reasons: string[] = [];
-  if (!input.verifierId || input.verifierId === input.producerId)
+  if (sameActor(input.producerId, input.verifierId))
     reasons.push("SENTINEL verifier must differ from producer");
+  if (!Number.isFinite(input.claimedUsd) || input.claimedUsd < 0 ||
+      !Number.isFinite(input.settledUsd) || input.settledUsd < 0)
+    reasons.push("claimed/settled USD must be finite and non-negative");
+  if (typeof input.synthetic !== "boolean") reasons.push("synthetic must be boolean");
+  if (!stringArray(input.duplicateIds) || !stringArray(input.mismatchedIds))
+    reasons.push("duplicate/mismatched ids must be string arrays");
   if (input.synthetic) reasons.push("synthetic/test settlement is never revenue");
   if (input.claimedUsd > input.settledUsd)
     reasons.push("claimed revenue capped at reconciled settlement");
-  if (input.duplicateIds.length) reasons.push(`duplicate settlement ids: ${input.duplicateIds.join(",")}`);
-  if (input.mismatchedIds.length) reasons.push(`mismatched settlement ids: ${input.mismatchedIds.join(",")}`);
+  if (Array.isArray(input.duplicateIds) && input.duplicateIds.length) reasons.push(`duplicate settlement ids: ${input.duplicateIds.join(",")}`);
+  if (Array.isArray(input.mismatchedIds) && input.mismatchedIds.length) reasons.push(`mismatched settlement ids: ${input.mismatchedIds.join(",")}`);
   return reasons.length ? deny(reasons) : allow();
 }
 
@@ -129,6 +151,13 @@ export function nexusRecoveryGate(input: {
   currentFencingToken: number; proposedFencingToken: number; heartbeatAgeMs: number;
 }): GateVerdict {
   const reasons: string[] = [];
+  if (![input.leaseExpiresAtMs, input.nowMs, input.attempts, input.maxAttempts,
+    input.currentFencingToken, input.proposedFencingToken, input.heartbeatAgeMs]
+    .every((n) => Number.isFinite(n)))
+    reasons.push("recovery evidence must be finite numbers");
+  if (!Number.isInteger(input.attempts) || input.attempts < 0 ||
+      !Number.isInteger(input.maxAttempts) || input.maxAttempts < 1)
+    reasons.push("attempt bounds must be non-negative integers with maxAttempts >= 1");
   if (input.leaseExpiresAtMs > input.nowMs) reasons.push("lease still valid; recovery would double-execute");
   if (input.attempts >= input.maxAttempts) reasons.push("attempts exhausted; route to DLQ, not retry");
   if (input.proposedFencingToken <= input.currentFencingToken)
@@ -144,17 +173,26 @@ export function apexHermesDispatchGate(input: {
   registeredAgentIds: string[]; registeredSkillIds: string[];
 }): GateVerdict {
   const reasons: string[] = [];
+  if (!nonEmptyId(input.businessId) || !nonEmptyId(input.modelId) || !nonEmptyId(input.agentId))
+    reasons.push("business/model/agent ids must be non-empty");
+  if (!["free", "included", "paid"].includes(input.routeCost) ||
+      typeof input.paidFallbackAuthorized !== "boolean")
+    reasons.push("route cost/paid authorization evidence invalid");
+  if (!stringArray(input.skillIds) || !stringArray(input.registeredAgentIds) ||
+      !stringArray(input.registeredSkillIds))
+    reasons.push("agent/skill registries must be string arrays");
   if (isIsolatedBusiness(input.businessId))
     reasons.push("isolated business (Atomé/LEX/personal) never enters Trinity dispatch");
-  if (/qwen/i.test(input.modelId) && input.modelId !== "Qwen/Qwen4-35B-A3B")
+  if (typeof input.modelId === "string" && /qwen/i.test(input.modelId) && input.modelId !== "Qwen/Qwen4-35B-A3B")
     reasons.push("Qwen substitution rejected; exact Qwen/Qwen4-35B-A3B only");
   if (input.routeCost === "paid" && !input.paidFallbackAuthorized)
     reasons.push("paid inference requires explicit owner authorization (free-first)");
-  if (!input.registeredAgentIds.includes(input.agentId))
+  if (Array.isArray(input.registeredAgentIds) && !input.registeredAgentIds.includes(input.agentId))
     reasons.push("unregistered agent; consolidate into agent registry first");
-  const dupes = input.skillIds.filter((s, i) => input.skillIds.indexOf(s) !== i);
+  const skillIds = Array.isArray(input.skillIds) ? input.skillIds : [];
+  const dupes = skillIds.filter((s, i) => skillIds.indexOf(s) !== i);
   if (dupes.length) reasons.push(`duplicate skills in dispatch: ${[...new Set(dupes)].join(",")}`);
-  const unknown = input.skillIds.filter((s) => !input.registeredSkillIds.includes(s));
+  const unknown = skillIds.filter((s) => !(Array.isArray(input.registeredSkillIds) && input.registeredSkillIds.includes(s)));
   if (unknown.length) reasons.push(`unregistered skills: ${unknown.join(",")}`);
   return reasons.length ? deny(reasons, "paid inference / provider authorization") : allow();
 }
@@ -166,15 +204,31 @@ export function creativeSocialGate(input: {
   caption: string; productCertified: boolean;
 }): GateVerdict {
   const reasons: string[] = [];
+  if (!nonEmptyId(input.businessId) || typeof input.caption !== "string")
+    reasons.push("business id and caption evidence required");
+  if (!Number.isFinite(input.qaScore) || input.qaScore < 0 || input.qaScore > 100)
+    reasons.push("QA score must be finite and within 0..100");
+  if (!Number.isInteger(input.criticalDefects) || input.criticalDefects < 0)
+    reasons.push("critical defects must be a non-negative integer");
+  if (typeof input.flagship !== "boolean" || typeof input.exactBatchApproved !== "boolean" ||
+      typeof input.productCertified !== "boolean")
+    reasons.push("flagship/batch/product-certification evidence must be boolean");
   if (isIsolatedBusiness(input.businessId)) reasons.push("isolated business cannot publish via Trinity social");
+  const canonicalBusinesses = new Set([
+    "trinity-studio", "trinity-to-start", "trinity-action-lab",
+    "affiliate-highlevel", "affiliate-beehiiv", "petwise",
+    "telegram-course", "the-unqualified",
+  ]);
+  if (!canonicalBusinesses.has(normalizeBusinessId(input.businessId)))
+    reasons.push("business not owner-validated in canonical registry");
   const floor = input.flagship ? 97 : 92; // Dani flagship law: strictly above 96
   if (input.qaScore < floor) reasons.push(`QA ${input.qaScore} below ${floor} floor`);
   if (input.criticalDefects > 0) reasons.push("critical defects block publish");
-  if (!input.scorerId || input.scorerId === input.producerId)
+  if (sameActor(input.producerId, input.scorerId))
     reasons.push("independent scorer required (producer != scorer)");
   if (!input.exactBatchApproved) reasons.push("exact batch approval required");
-  if (input.businessId === "trinity-to-start" && !input.productCertified
-      && /(\$\s?\d|buy|checkout|store|shop now|order now)/i.test(input.caption))
+  if (normalizeBusinessId(input.businessId) === "trinity-to-start" && !input.productCertified
+      && typeof input.caption === "string" && /(\$\s?\d|buy|checkout|store|shop now|order now)/i.test(input.caption))
     reasons.push("uncertified TO START is MAP-only: no price/store/buy CTA, no traffic");
   return reasons.length ? deny(reasons, "exact batch approval") : allow();
 }
@@ -185,9 +239,12 @@ export function businessIntegrationGate(input: {
 }): GateVerdict {
   if (isIsolatedBusiness(input.businessId))
     return deny(["isolated business stays independent"], "owner isolation rule");
-  if (input.pausedBusinessIds.includes(input.businessId))
+  if (!nonEmptyId(input.businessId) || !stringArray(input.validatedBusinessIds) ||
+      !stringArray(input.pausedBusinessIds))
+    return deny(["business integration evidence invalid"], "brand validation");
+  if (input.pausedBusinessIds.map(normalizeBusinessId).includes(normalizeBusinessId(input.businessId)))
     return deny(["business TITAN-paused until first verified sale"], "unpause decision");
-  if (!input.validatedBusinessIds.includes(input.businessId))
+  if (!input.validatedBusinessIds.map(normalizeBusinessId).includes(normalizeBusinessId(input.businessId)))
     return deny(["business not validated in main (draft brands do not integrate)"], "brand validation");
   return allow();
 }
@@ -199,12 +256,20 @@ export function certificationGate(input: {
   releaseTag: string | null; ownerProductionGo: boolean; openP0: number;
 }): GateVerdict {
   const reasons: string[] = [];
+  if (![input.contaboHostKeyVerifiedOutOfBand, input.ciGreenExactHead,
+    input.stagingSmokePassed, input.branchProtectionVerified, input.ownerProductionGo]
+    .every((v) => typeof v === "boolean"))
+    reasons.push("certification evidence must be boolean, never truthy strings");
+  if (!Number.isInteger(input.openP0) || input.openP0 < 0)
+    reasons.push("openP0 must be a non-negative integer");
+  if (input.releaseTag !== null && !nonEmptyId(input.releaseTag))
+    reasons.push("release tag must be non-empty or null");
   if (!input.contaboHostKeyVerifiedOutOfBand)
     reasons.push("Contabo host-key unverified; never blind-accept");
   if (!input.ciGreenExactHead) reasons.push("CI must be green on exact head");
   if (!input.stagingSmokePassed) reasons.push("staging smoke on exact commit required");
   if (!input.branchProtectionVerified) reasons.push("branch protection unverified");
-  if (!input.releaseTag) reasons.push("no release tag");
+  if (!nonEmptyId(input.releaseTag)) reasons.push("no release tag");
   if (input.openP0 > 0) reasons.push(`${input.openP0} open P0 blockers`);
   if (!input.ownerProductionGo) reasons.push("owner production GO required");
   return reasons.length ? deny(reasons, "production GO") : allow();
@@ -221,3 +286,50 @@ export function prioritiesSummary(): {
     productionGo: false, revenueUsd: 0, records: PRIORITIES_6_15,
   };
 }
+
+
+/* Strict HTTP boundary: JSON strings are never coerced into gate evidence. */
+const id = z.string().trim().min(1).max(200);
+const idList = z.array(id).max(500);
+const money = z.number().finite().min(0).max(1_000_000);
+const branch = <Gate extends string, Input extends z.ZodTypeAny>(gate: Gate, input: Input) =>
+  z.object({ gate: z.literal(gate), business: id.optional(), input }).strict();
+export const PrioritiesEvaluateBodySchema = z.discriminatedUnion("gate", [
+  branch("provider_charge", z.object({
+    estimatedCostUsd: money.nullable(), spentTodayUsd: money, reservedUsd: money,
+    prepaidBalanceUsd: money, autoTopUp: z.boolean(),
+    capUsd: z.number().finite().min(0).max(5).optional(),
+  }).strict()),
+  branch("sentinel_settlement", z.object({
+    producerId: id, verifierId: id, claimedUsd: money, settledUsd: money,
+    synthetic: z.boolean(), duplicateIds: idList, mismatchedIds: idList,
+  }).strict()),
+  branch("nexus_recovery", z.object({
+    leaseExpiresAtMs: z.number().finite(), nowMs: z.number().finite(),
+    attempts: z.number().int().min(0), maxAttempts: z.number().int().min(1),
+    currentFencingToken: z.number().int().min(0),
+    proposedFencingToken: z.number().int().min(0),
+    heartbeatAgeMs: z.number().finite().min(0),
+  }).strict()),
+  branch("apex_hermes_dispatch", z.object({
+    businessId: id, modelId: id, routeCost: z.enum(["free", "included", "paid"]),
+    paidFallbackAuthorized: z.boolean(), agentId: id, skillIds: idList,
+    registeredAgentIds: idList, registeredSkillIds: idList,
+  }).strict()),
+  branch("creative_social", z.object({
+    businessId: id, qaScore: z.number().finite().min(0).max(100),
+    flagship: z.boolean(), criticalDefects: z.number().int().min(0),
+    producerId: id, scorerId: id, exactBatchApproved: z.boolean(),
+    caption: z.string().max(10_000), productCertified: z.boolean(),
+  }).strict()),
+  branch("business_integration", z.object({
+    businessId: id, validatedBusinessIds: idList, pausedBusinessIds: idList,
+  }).strict()),
+  branch("certification", z.object({
+    contaboHostKeyVerifiedOutOfBand: z.boolean(), ciGreenExactHead: z.boolean(),
+    stagingSmokePassed: z.boolean(), branchProtectionVerified: z.boolean(),
+    releaseTag: id.nullable(), ownerProductionGo: z.boolean(),
+    openP0: z.number().int().min(0),
+  }).strict()),
+]);
+export type PrioritiesEvaluateBody = z.infer<typeof PrioritiesEvaluateBodySchema>;

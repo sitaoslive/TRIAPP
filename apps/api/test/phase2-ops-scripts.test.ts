@@ -34,6 +34,12 @@ describe("D-012/A-015 env manifest checker", () => {
     const r = run("check-env-manifest.mjs", ["--root", dir]);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("UNDECLARED_KEY");
+    writeFileSync(join(dir, ".env.example"), readFileSync(resolve(ROOT, ".env.example")));
+    writeFileSync(join(dir, "apps/api/src/config/undeclared.ts"),
+      "export const leaked = process" + ".env.UNDECLARED_SOURCE_KEY;\n");
+    const sourceDrift = run("check-env-manifest.mjs", ["--root", dir]);
+    expect(sourceDrift.status).toBe(1);
+    expect(sourceDrift.stderr).toContain("UNDECLARED_SOURCE_KEY");
   });
 });
 
@@ -119,5 +125,36 @@ describe("D-017/D-022 hot-query bounds and docs truth", () => {
     const out = JSON.parse(r.stdout);
     expect(out.apiRoutes).toBeGreaterThan(200);
     expect(out.schemaTables).toBeGreaterThan(80);
+  });
+});
+
+
+describe("integrity generated-artifact drift gate", () => {
+  it("check mode fails on stale artifacts and does not rewrite them", () => {
+    const dir = mkdtempSync(join(tmpdir(), "integrity-drift-"));
+    const write = (rel: string, content: string) => {
+      mkdirSync(join(dir, rel, ".."), { recursive: true });
+      writeFileSync(join(dir, rel), content);
+    };
+    write("apps/api/src/http/routes.ts",
+      'export const routes = [{ method: "GET",\n  path: "/v1/test" }];\n');
+    write("apps/api/src/db/schema.ts", "CREATE TABLE IF NOT EXISTS things (id TEXT);\n");
+    write("apps/web/src/lib/action-registry.ts", "export const actions = [];\n");
+    write("services/python-worker/src/triapp_worker/db.py",
+      "CREATE TABLE IF NOT EXISTS things (id TEXT);\n");
+    write(".env.example", "NODE_ENV=development\n");
+    const generated = run("integrity-engine.mjs", ["--root", dir, "--write"]);
+    expect(generated.status, generated.stderr).toBe(0);
+    expect(run("integrity-engine.mjs", ["--root", dir, "--check"]).status).toBe(0);
+    const inventory = join(dir, "docs/integrity/FUNCTION_INVENTORY.json");
+    const parsed = JSON.parse(readFileSync(inventory, "utf8")) as {
+      totals: { exportedSymbols: number };
+    };
+    parsed.totals.exportedSymbols = 999;
+    writeFileSync(inventory, `${JSON.stringify(parsed, null, 2)}\n`);
+    const checked = run("integrity-engine.mjs", ["--root", dir, "--check"]);
+    expect(checked.status).toBe(1);
+    expect(checked.stderr).toContain("FUNCTION_INVENTORY.json:stale");
+    expect(JSON.parse(readFileSync(inventory, "utf8")).totals.exportedSymbols).toBe(999);
   });
 });

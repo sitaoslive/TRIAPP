@@ -11,7 +11,8 @@ describe("OMNI 18-phase runbook honesty", () => {
     const s = omni18Summary();
     expect(s.verifiedComplete).toBe(0); expect(s.productionGo).toBe(false);
     expect(s.revenueUsd).toBe(0); expect(s.partial + s.blocked).toBe(18);
-    expect(s.validatedBrandWorkspaces).toBe(8); expect(s.targetBrandWorkspaces).toBe(12);
+    expect(s.validatedBrandWorkspaces).toBe(8); expect(s.activeBrandWorkspaces).toBe(5);
+    expect(s.pausedBrandWorkspaces).toBe(3); expect(s.targetBrandWorkspaces).toBe(12);
     for (const p of OMNI18_PHASES) {
       expect(p.canonicalModules.length).toBeGreaterThan(0);
       expect(p.evidence.length).toBeGreaterThan(10);
@@ -32,6 +33,7 @@ describe("OMNI 18-phase runbook honesty", () => {
       externalReadbackRef:"provider-readback"}).allowed).toBe(true);
     expect(phaseEvidenceGate({...ok, reusedModules:[]}).allowed).toBe(false);
     expect(phaseEvidenceGate({...ok, testsFailed:1}).allowed).toBe(false);
+    expect(phaseEvidenceGate({...ok, reusedModules:["invented-engine"]}).allowed).toBe(false);
   });
 });
 
@@ -176,7 +178,14 @@ describe("QA72 P1 adversarial hardening", () => {
   it("omni18 routes return 503 when enterpriseNative is not injected", async () => {
     const routes = createCoreRoutes({} as never);
     for (const [method, path] of [["GET", "/v1/enterprise/omni18"],
-      ["POST", "/v1/enterprise/omni18/evaluate"]] as const) {
+      ["POST", "/v1/enterprise/omni18/evaluate"],
+      ["GET", "/v1/enterprise/priorities-6-15"],
+      ["POST", "/v1/enterprise/priorities-6-15/evaluate"],
+      ["GET", "/v1/enterprise/creative-production"],
+      ["POST", "/v1/enterprise/creative-production/evaluate"],
+      ["POST", "/v1/enterprise/dispatch"],
+      ["POST", "/v1/enterprise/missions"],
+      ["GET", "/v1/enterprise/jarvis/missions"]] as const) {
       const route = routes.find((r) => r.method === method && r.path === path);
       expect(route, `${method} ${path}`).toBeDefined();
       let payload = "";
@@ -192,10 +201,35 @@ describe("QA72 P1 adversarial hardening", () => {
 });
 import { OMNI_EVOLUTION_PHASES, defectRepairGate, duplicatePreventionGate, evolutionScenarioGate, gapIntelligenceGate, omniEvolutionSummary } from "../src/modules/omni18/runbook.js";
 describe("OMNI EVOLUTION 1-25",()=>{
-  it("25 phases honest partial/blocked",()=>{expect(OMNI_EVOLUTION_PHASES).toHaveLength(25);const s=omniEvolutionSummary();expect(s.verifiedComplete).toBe(0);expect(s.partial+s.blocked).toBe(25);});
+  it("25 phases honest partial/blocked",()=>{
+    expect(OMNI_EVOLUTION_PHASES.map((p)=>p.id)).toEqual(Array.from({length:25},(_,i)=>i+1));
+    const s=omniEvolutionSummary();
+    expect(s.verifiedComplete).toBe(0); expect(s.partial).toBe(23); expect(s.blocked).toBe(2);
+    for (const p of OMNI_EVOLUTION_PHASES) {
+      expect(p.canonicalModules.length).toBeGreaterThan(0);
+      expect(p.evidence.length).toBeGreaterThan(10);
+      expect(p.blocker.length).toBeGreaterThan(10);
+      expect(p.nextAction.length).toBeGreaterThan(10);
+      expect(p.rollback.length).toBeGreaterThan(10);
+    }
+  });
+  it("canonical module roots exist in CAPABILITIES registry", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const caps = JSON.parse(readFileSync(resolve(process.cwd(), "CAPABILITIES.yaml"), "utf8")) as {
+      modules: Array<{ id: string }>;
+    };
+    const roots = new Set([...caps.modules.map((m) => m.id), "apps", "businesses", "db"]);
+    for (const p of [...OMNI18_PHASES, ...OMNI_EVOLUTION_PHASES]) {
+      for (const mod of p.canonicalModules) {
+        expect(roots.has(mod.split("/")[0]!), `${p.name}: ${mod}`).toBe(true);
+      }
+    }
+  });
   it("duplicate/gap/defect/scenario gates fail closed",()=>{
     expect(duplicatePreventionGate({canonicalModule:"nexus",existingModules:["nexus"],newEngine:true}).allowed).toBe(false);
     expect(duplicatePreventionGate({canonicalModule:"nexus",existingModules:["nexus"],newEngine:false}).allowed).toBe(true);
+    expect(duplicatePreventionGate({canonicalModule:"company-brain/knowledge",existingModules:["company-brain-knowledge"],newEngine:true}).allowed).toBe(false);
     expect(gapIntelligenceGate({gap:"x",evidenceRefs:["e"],owner:"o",nextAction:"n",duplicateChecked:false}).allowed).toBe(false);
     expect(defectRepairGate({reproduced:true,rootCause:"r",regressionTest:true,producerId:"a",verifierId:"b",rollback:"revert"}).allowed).toBe(true);
     expect(evolutionScenarioGate({scenario:"A",evidenceRefs:["e"],synthetic:true,claimedLive:true,producerId:"a",verifierId:"b"}).allowed).toBe(false);

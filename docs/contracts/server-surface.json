@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "apps/api/src/http/server.ts direct handlers",
+  "scopeNote": "createCoreRoutes() paths are inventoried separately in docs/contracts/route-manifest.json",
+  "routeCount": 16,
+  "routes": [
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/",
+      "auth": "public_identity",
+      "data": "service identity and pointers only"
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "path": "/health/live",
+      "auth": "public_probe",
+      "data": "liveness, version, uptime, commit SHA"
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "path": "/healthz",
+      "auth": "public_probe",
+      "data": "liveness alias"
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "path": "/health",
+      "auth": "public_probe",
+      "data": "liveness alias"
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "path": "/health/ready",
+      "auth": "public_probe",
+      "data": "database/owner-provisioned/rate-limit readiness booleans and commit SHA"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis",
+      "auth": "public_static_shell",
+      "data": "Jarvis PWA shell; data APIs remain authenticated"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis/",
+      "auth": "public_static_shell",
+      "data": "Jarvis PWA shell; data APIs remain authenticated"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis/index.html",
+      "auth": "public_static_shell",
+      "data": "Jarvis PWA shell; data APIs remain authenticated"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis/manifest.webmanifest",
+      "auth": "public_static_shell",
+      "data": "PWA manifest"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis/sw.js",
+      "auth": "public_static_shell",
+      "data": "service worker; API responses are not cached"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis/icon.svg",
+      "auth": "public_static_shell",
+      "data": "icon"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis/icon-192.png",
+      "auth": "public_static_shell",
+      "data": "icon"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/jarvis/icon-512.png",
+      "auth": "public_static_shell",
+      "data": "icon"
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "path": "/setup/owner-password-hash",
+      "auth": "conditional_setup",
+      "data": "client-side hash helper only while owner hash is unprovisioned; 404 thereafter"
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "path": "/metrics",
+      "auth": "internal_worker_secret",
+      "data": "metrics; fail-closed 503 when token unconfigured"
+    },
+    {
+      "methods": [
+        "OPTIONS"
+      ],
+      "path": "*",
+      "auth": "cors_preflight",
+      "data": "no application data"
+    }
+  ]
+}

@@ -197,14 +197,21 @@ export type IdentityKind = "customer" | "product" | "subscription" | "license" |
 export class CanonicalIdentityRegistry {
   private readonly byCanonical = new Map<string, Map<string, string>>();
   private readonly byExternal = new Map<string, string>();
-  public register(kind: IdentityKind, canonicalId: string, external: Record<string, string>) {
+  private static key(parts: string[]): string { return JSON.stringify(parts); }
+  public register(workspaceId: string, kind: IdentityKind, canonicalId: string,
+                  external: Record<string, string>) {
+    if (!workspaceId?.trim()) throw new ValidationError("workspaceId required");
     if (!canonicalId?.trim()) throw new ValidationError("canonicalId required");
-    const key = `${kind}:${canonicalId}`;
-    const existing = this.byCanonical.get(key) ?? new Map<string, string>();
-    for (const [system, externalId] of Object.entries(external)) {
-      if (!externalId?.trim()) throw new ValidationError(`external id for ${system} required`);
-      const extKey = `${kind}:${system}:${externalId}`;
-      const owner = this.byExternal.get(extKey);
+    workspaceId = workspaceId.trim(); canonicalId = canonicalId.trim();
+    const key = CanonicalIdentityRegistry.key([workspaceId, kind, canonicalId]);
+    const existing = new Map(this.byCanonical.get(key) ?? []);
+    const pendingExternal = new Map<string, string>();
+    for (const [rawSystem, rawExternalId] of Object.entries(external)) {
+      const system = rawSystem?.trim(); const externalId = rawExternalId?.trim();
+      if (!system) throw new ValidationError("external system required");
+      if (!externalId) throw new ValidationError(`external id for ${system} required`);
+      const extKey = CanonicalIdentityRegistry.key([workspaceId, kind, system, externalId]);
+      const owner = this.byExternal.get(extKey) ?? pendingExternal.get(extKey);
       if (owner && owner !== canonicalId)
         throw new PolicyBlockedError(
           `identity conflict: ${system} id already mapped to another ${kind} (duplicate-contact prevention)`,
@@ -213,13 +220,17 @@ export class CanonicalIdentityRegistry {
       if (prior && prior !== externalId)
         throw new PolicyBlockedError(
           `identity conflict: ${kind} already has a different ${system} id`, "APPROVAL_REQUIRED", 409);
-      existing.set(system, externalId); this.byExternal.set(extKey, canonicalId);
+      existing.set(system, externalId);
+      pendingExternal.set(extKey, canonicalId);
     }
+    for (const [extKey, owner] of pendingExternal) this.byExternal.set(extKey, owner);
     this.byCanonical.set(key, existing);
-    return { kind, canonicalId, external: Object.fromEntries(existing) };
+    return { workspaceId, kind, canonicalId, external: Object.fromEntries(existing) };
   }
-  public resolve(kind: IdentityKind, system: string, externalId: string): string | null {
-    return this.byExternal.get(`${kind}:${system}:${externalId}`) ?? null;
+  public resolve(workspaceId: string, kind: IdentityKind, system: string,
+                 externalId: string): string | null {
+    return this.byExternal.get(CanonicalIdentityRegistry.key(
+      [workspaceId?.trim() ?? "", kind, system?.trim() ?? "", externalId?.trim() ?? ""])) ?? null;
   }
   public grantEntitlement(input: { canonicalCustomerId: string; canonicalProductId: string;
     paymentEvidenceKind: "verified_payment" | "ghl_report" | "test_mode" | "simulated" }) {

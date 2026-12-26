@@ -95,15 +95,26 @@ describe("workforce, factories, intelligence", () => {
 describe("canonical identity + certification + status", () => {
   it("dedup conflicts blocked; GHL/test evidence never grants entitlement", () => {
     const reg = new CanonicalIdentityRegistry();
-    reg.register("customer", "cust-1", { ghl: "g1", stripe: "s1" });
-    expect(reg.resolve("customer", "ghl", "g1")).toBe("cust-1");
-    expect(() => reg.register("customer", "cust-2", { ghl: "g1" })).toThrow(/conflict/);
+    reg.register("ws-1", "customer", "cust-1", { ghl: "g1", stripe: "s1" });
+    expect(reg.resolve("ws-1", "customer", "ghl", "g1")).toBe("cust-1");
+    expect(reg.resolve("ws-2", "customer", "ghl", "g1")).toBeNull();
+    reg.register("ws-2", "customer", "cust-9", { ghl: "g1" });
+    expect(() => reg.register("ws-1", "customer", "cust-2", { ghl: "g1" })).toThrow(/conflict/);
     expect(() => reg.grantEntitlement({ canonicalCustomerId: "cust-1",
       canonicalProductId: "p1", paymentEvidenceKind: "ghl_report" })).toThrow(/verified payment/);
     expect(() => reg.grantEntitlement({ canonicalCustomerId: "cust-1",
       canonicalProductId: "p1", paymentEvidenceKind: "test_mode" })).toThrow(/verified payment/);
     expect(reg.grantEntitlement({ canonicalCustomerId: "cust-1",
       canonicalProductId: "p1", paymentEvidenceKind: "verified_payment" }).granted).toBe(true);
+    const atomic = new CanonicalIdentityRegistry();
+    atomic.register("ws-1", "customer", "cust-a", { ghl: "ga" });
+    expect(() => atomic.register("ws-1", "customer", "cust-b",
+      { stripe: "sb", ghl: "ga" })).toThrow(/conflict/);
+    expect(atomic.resolve("ws-1", "customer", "stripe", "sb")).toBeNull();
+    atomic.register("ws-1", "customer", "cust-c", { "a:b": "c" });
+    atomic.register("ws-1", "customer", "cust-d", { a: "b:c" });
+    expect(atomic.resolve("ws-1", "customer", "a:b", "c")).toBe("cust-c");
+    expect(atomic.resolve("ws-1", "customer", "a", "b:c")).toBe("cust-d");
   });
   it("7-level certification is sequential and kind-gated", () => {
     const sandbox = evaluateCertification("core-api", [

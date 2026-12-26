@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T00:53:06.941Z",
-  "headSha": "28450e9",
+  "generatedAt": "2026-12-26T03:13:32.838Z",
+  "headSha": "c123226",
   "totals": {
-    "exportedSymbols": 1208,
+    "exportedSymbols": 1212,
     "httpRoutes": 460,
     "duplicateRoutes": 0,
     "databaseTables": 128,
@@ -4052,13 +4052,6 @@
     },
     {
       "language": "typescript",
-      "file": "apps/api/src/modules/enterprise-native/enterprise-native.ts",
-      "kind": "function",
-      "symbol": "createEnterpriseNativeRoutes",
-      "classification": "verified"
-    },
-    {
-      "language": "typescript",
       "file": "apps/api/src/modules/enterprise-native/structure-registry.ts",
       "kind": "function",
       "symbol": "validateAgentRegistry",
@@ -6029,6 +6022,41 @@
       "file": "apps/api/src/modules/omni18/runbook.ts",
       "kind": "function",
       "symbol": "resolveBrandIdentity",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "duplicatePreventionGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "gapIntelligenceGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "defectRepairGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "evolutionScenarioGate",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/omni18/runbook.ts",
+      "kind": "function",
+      "symbol": "omniEvolutionSummary",
       "classification": "verified"
     },
     {
