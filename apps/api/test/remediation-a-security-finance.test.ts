@@ -145,6 +145,24 @@ describe("Remediation A: security/finance/API auth/RLS (code-side)", () => {
     expect(r.status).toBe("held");
   });
 
+  it("rejects malformed approval expiry at decision and execution", async () => {
+    const { db, workspaces, workspace } = await setupDb();
+    const governance = new GovernanceService(db, workspaces, new EventOutboxService(db));
+    const approval = await governance.createApprovalRequest({
+      workspaceId: workspace.id, requestedBy: "owner-1",
+      actionType: "paid_job", targetId: "job-1", summary: "test expiry",
+    });
+    await db.query("UPDATE approval_requests SET expires_at=$1 WHERE id=$2", ["invalid-date", approval.id]);
+    await expect(governance.decideApproval({
+      workspaceId: workspace.id, approvalId: approval.id, decidedBy: "owner-1",
+      decision: "approved", reason: "test",
+    })).rejects.toThrow(/expired/);
+    await db.query("UPDATE approval_requests SET status='approved' WHERE id=$1", [approval.id]);
+    await expect(governance.assertApprovedForExecution({
+      workspaceId: workspace.id, approvalId: approval.id,
+    })).rejects.toThrow(/expired/);
+  });
+
   it("C-002/C-006: Stripe replay window enforced; refund/dispute replay deduplicated", async () => {
     const { db, workspace } = await setupDb();
     const commerce = new CommerceAndFinancialLedger(db, new EventOutboxService(db));
