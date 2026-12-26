@@ -30,6 +30,14 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
     return { workspace, commerce, db };
   }
 
+  it("rejects unsafe product prices and blank order identities before persistence", async () => {
+    const { workspace, commerce } = await setup();
+    await expect(commerce.registerProduct({ workspaceId: workspace.id, code: "INVALID", name: "Invalid", priceCents: Number.MAX_SAFE_INTEGER + 1 })).rejects.toThrow(ValidationError);
+    const product = await commerce.registerProduct({ workspaceId: workspace.id, code: "VALID", name: "Valid", priceCents: 1300, stripePriceId: "price_synthetic", checkoutEnabled: true });
+    await expect(commerce.createOrder({ workspaceId: workspace.id, productId: product.id, customerRef: " " })).rejects.toThrow(ValidationError);
+    await expect(commerce.generateAgenticQuote({ workspaceId: workspace.id, productCode: "VALID", quantity: 1, buyerAgentId: " " })).rejects.toThrow(ValidationError);
+  });
+
   it("rejects unreconciled currency even if a legacy ledger returns it", async () => {
     const { workspace, commerce, db } = await setup();
     const { vi } = await import("vitest");
