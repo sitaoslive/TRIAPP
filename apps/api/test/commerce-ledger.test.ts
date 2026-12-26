@@ -27,8 +27,20 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
       name: "Trinity To Start",
       ownerUserId: "daniela",
     });
-    return { workspace, commerce };
+    return { workspace, commerce, db };
   }
+
+  it("rejects unreconciled currency even if a legacy ledger returns it", async () => {
+    const { workspace, commerce, db } = await setup();
+    const { vi } = await import("vitest");
+    const query = vi.spyOn(db, "query").mockResolvedValueOnce({
+      rows: [{ category: "collected_revenue", currency: "EUR", total: 100 }],
+      rowCount: 1,
+    });
+    try {
+      await expect(commerce.computeVerifiedProfitLoss(workspace.id)).rejects.toThrow(/currency reconciliation/);
+    } finally { query.mockRestore(); }
+  });
 
   it("blocks checkout without verified Stripe price ID and blocks unverified payment grants", async () => {
     const { workspace, commerce } = await setup();

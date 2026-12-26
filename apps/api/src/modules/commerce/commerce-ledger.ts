@@ -832,18 +832,23 @@ export class CommerceAndFinancialLedger {
     workspaceId: string,
     period?: { from: Date; through: Date },
   ): Promise<VerifiedProfitLossSummary> {
-    const res = await this.db.query<{ category: string; total: number | string }>(
-      `SELECT category, COALESCE(SUM(amount_cents), 0) AS total
+    const res = await this.db.query<{ category: string; currency: string; total: number | string }>(
+      `SELECT category, currency, COALESCE(SUM(amount_cents), 0) AS total
        FROM financial_transactions
        WHERE workspace_id = $1 AND verified = $2
        ${period ? "AND occurred_at >= $3 AND occurred_at <= $4" : ""}
-       GROUP BY category`,
+       GROUP BY category, currency`,
       period ? [workspaceId, true, period.from.toISOString(), period.through.toISOString()] : [workspaceId, true],
     );
 
     const byCategory = new Map<string, number>();
     for (const row of res.rows) {
-      byCategory.set(row.category, Number(row.total));
+      if (row.currency !== "USD") {
+        throw new ConflictError("Verified P&L requires USD-only ledger entries; currency reconciliation required");
+      }
+      const total = Number(row.total);
+      if (!Number.isSafeInteger(total)) throw new ConflictError("Verified P&L exceeds safe integer precision");
+      byCategory.set(row.category, total);
     }
 
     const grossSalesCents = byCategory.get("gross_sale") ?? 0;
@@ -867,6 +872,9 @@ export class CommerceAndFinancialLedger {
       providerCostsCents -
       operatingExpensesCents;
 
+    if (!Number.isSafeInteger(netProfitCents) || !Number.isSafeInteger(operatingExpensesCents)) {
+      throw new ConflictError("Verified P&L exceeds safe integer precision");
+    }
     return {
       workspaceId,
       grossSalesCents,
