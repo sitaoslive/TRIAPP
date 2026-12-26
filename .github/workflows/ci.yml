@@ -73,6 +73,13 @@ jobs:
       - run: npm run schema:check
       - run: npm run migrations:guard
       - run: npm run build
+      - name: Install PostgreSQL 16 matching client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          /usr/lib/postgresql/16/bin/pg_dump --version
+          /usr/lib/postgresql/16/bin/pg_restore --version
+          echo "TRIAPP_PG_BIN_DIR=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
       - name: Create isolated databases
         run: |
           createdb -h 127.0.0.1 -U postgres triapp_rls_test
