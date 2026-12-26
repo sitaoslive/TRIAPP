@@ -413,6 +413,8 @@ export class GovernanceService {
   public async assertApprovedForExecution(params: {
     workspaceId: string;
     approvalId: string;
+    /** Actor context only; assert does not consume the approval. */
+    consumedBy?: string;
     actionType?: string;
     targetId?: string;
     payload?: unknown;
