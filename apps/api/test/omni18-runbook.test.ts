@@ -101,6 +101,18 @@ describe("brand identity reconciliation", () => {
   });
 });
 
+import { OMNI_EVOLUTION_PHASES, defectRepairGate, duplicatePreventionGate, evolutionScenarioGate, gapIntelligenceGate, omniEvolutionSummary } from "../src/modules/omni18/runbook.js";
+describe("OMNI EVOLUTION 1-25",()=>{
+  it("25 phases honest partial/blocked",()=>{expect(OMNI_EVOLUTION_PHASES).toHaveLength(25);const s=omniEvolutionSummary();expect(s.verifiedComplete).toBe(0);expect(s.partial+s.blocked).toBe(25);});
+  it("duplicate/gap/defect/scenario gates fail closed",()=>{
+    expect(duplicatePreventionGate({canonicalModule:"nexus",existingModules:["nexus"],newEngine:true}).allowed).toBe(false);
+    expect(duplicatePreventionGate({canonicalModule:"nexus",existingModules:["nexus"],newEngine:false}).allowed).toBe(true);
+    expect(gapIntelligenceGate({gap:"x",evidenceRefs:["e"],owner:"o",nextAction:"n",duplicateChecked:false}).allowed).toBe(false);
+    expect(defectRepairGate({reproduced:true,rootCause:"r",regressionTest:true,producerId:"a",verifierId:"b",rollback:"revert"}).allowed).toBe(true);
+    expect(evolutionScenarioGate({scenario:"A",evidenceRefs:["e"],synthetic:true,claimedLive:true,producerId:"a",verifierId:"b"}).allowed).toBe(false);
+    expect(evolutionScenarioGate({scenario:"O",evidenceRefs:["e"],synthetic:false,claimedLive:true,externalReadbackRef:"r",producerId:"a",verifierId:"b"}).allowed).toBe(true);
+  });
+});
 import {
   Omni18EvaluateBodySchema, UnifiedExecutionInputSchema,
 } from "../src/modules/omni18/runbook.js";
@@ -188,5 +200,15 @@ describe("QA72 P1 adversarial hardening", () => {
       expect(res.statusCode).toBe(503);
       expect(payload).toContain("enterprise bridge not configured");
     }
+  });
+});
+
+describe("QA72 P1 evolution gates via strict schema", () => {
+  it("evolution gates reject empty verifier/scorer and unknown keys", () => {
+    expect(defectRepairGate({reproduced:true,rootCause:"r",regressionTest:true,producerId:"a",verifierId:"",rollback:"revert"}).allowed).toBe(false);
+    expect(evolutionScenarioGate({scenario:"A",evidenceRefs:["e"],synthetic:false,claimedLive:false,producerId:"a",verifierId:" "}).allowed).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse({gate:"evolution_scenario",input:{scenario:"Z",evidenceRefs:["e"],synthetic:false,claimedLive:false,producerId:"a",verifierId:"b"}}).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse({gate:"defect_repair",input:{reproduced:true,rootCause:"r",regressionTest:true,producerId:"a",verifierId:"b",rollback:"revert",admin:true}}).success).toBe(false);
+    expect(Omni18EvaluateBodySchema.safeParse({gate:"gap_intelligence",input:{gap:"g",evidenceRefs:["e"],owner:"o",nextAction:"n",duplicateChecked:true}}).success).toBe(true);
   });
 });

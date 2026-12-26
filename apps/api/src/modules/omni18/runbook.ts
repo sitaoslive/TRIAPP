@@ -240,6 +240,68 @@ export function resolveBrandIdentity(businessId: string, purpose: "factory" | "s
   return { allowed:true, reason:"canonical DNA identity resolved", identity };
 }
 
+/* OMNI EVOLUTION 1-25: reuse map + admission gates. No new engine. */
+export const OMNI_EVOLUTION_PHASES = [
+  [1,"Knowledge graph/repository intelligence","company-brain/knowledge + integrity"],
+  [2,"Duplicate prevention/drift CI","integrity + duplicate-module-consolidation test"],
+  [3,"Mission ledger","missions + events/outbox"],
+  [4,"GitHub/PR reconciliation","integrity + repository delivery evidence"],
+  [5,"Capability registry","capabilities + CAPABILITIES.yaml"],
+  [6,"12 brand profiles","business-dna (8 validated; 4 owner-gated)"],
+  [7,"Gap intelligence","company-brain/capability-gap"],
+  [8,"Product evolution","revenue-engine/digital-products"],
+  [9,"Business evolution","ventures + revenue-engine/portfolio-autonomy"],
+  [10,"Workflow composition","workflows/native-workflow-catalog + nexus"],
+  [11,"Provider/model intelligence","providers/model-routing + capability-brain/cards"],
+  [12,"Company Brain sync","company-brain memory/knowledge/retrieval"],
+  [13,"Learning/evaluation","learning-intelligence evidence levels"],
+  [14,"Defect repair","company-brain/failure-recovery + nexus recovery"],
+  [15,"Test/isolation safety","vitest + workspace isolation"],
+  [16,"DB/event safety","db/schema + events/outbox + idempotency"],
+  [17,"Observability","integrity + logging + health commitSha"],
+  [18,"Release intelligence","platform/deployment-readiness + certification gate"],
+  [19,"JARVIS command center","jarvis + enterprise routes"],
+  [20,"Department command centers","enterprise-native + departments registry"],
+  [21,"Operating cadence","workflows/autonomous-scheduler"],
+  [22,"Brand certification","business-dna + commerce-readiness"],
+  [23,"Commercial certification","genuine-customer reconciliation"],
+  [24,"Independent SENTINEL certification","excellence/critic-council"],
+  [25,"Final production decision","certificationGate + owner GO"],
+] as const;
+export function duplicatePreventionGate(i:{canonicalModule:string;existingModules:string[];newEngine:boolean;equivalenceEvidence?:string|undefined}):GateVerdict{
+  const r:string[]=[];
+  if(!i.canonicalModule.trim())r.push("canonical module required");
+  if(i.newEngine&&!i.equivalenceEvidence?.trim())r.push("new engine requires equivalence/gap evidence; reuse first");
+  if(i.existingModules.includes(i.canonicalModule)&&i.newEngine)r.push("duplicate of existing canonical module");
+  return verdict(r,r.length?"architecture review":undefined);
+}
+export function gapIntelligenceGate(i:{gap:string;evidenceRefs:string[];owner:string;nextAction:string;duplicateChecked:boolean}):GateVerdict{
+  const r:string[]=[];
+  if(!i.gap.trim()||!nonEmptyStrings(i.evidenceRefs))r.push("evidence-backed gap required");
+  if(!i.owner.trim()||!i.nextAction.trim())r.push("owner and next action required");
+  if(!i.duplicateChecked)r.push("duplicate check required before building");
+  return verdict(r,r.length?"gap review":undefined);
+}
+export function defectRepairGate(i:{reproduced:boolean;rootCause:string;regressionTest:boolean;producerId:string;verifierId:string;rollback:string}):GateVerdict{
+  const r:string[]=[];
+  if(!i.reproduced)r.push("defect must be reproduced");
+  if(!i.rootCause.trim())r.push("root cause required");
+  if(!i.regressionTest)r.push("regression test required");
+  if(!independent(i.producerId,i.verifierId))r.push("independent verifier must be non-empty and differ from producer");
+  if(!i.rollback.trim())r.push("rollback required");
+  return verdict(r,r.length?"SENTINEL defect verification":undefined);
+}
+export function evolutionScenarioGate(i:{scenario:string;evidenceRefs:string[];synthetic:boolean;claimedLive:boolean;externalReadbackRef?:string|undefined;producerId:string;verifierId:string}):GateVerdict{
+  const r:string[]=[];
+  if(!/^[A-O]$/.test(i.scenario))r.push("scenario must be A-O");
+  if(!nonEmptyStrings(i.evidenceRefs))r.push("scenario evidence required");
+  if(i.claimedLive&&(i.synthetic||!i.externalReadbackRef?.trim()))r.push("live scenario requires non-synthetic external readback");
+  if(!independent(i.producerId,i.verifierId))r.push("independent scorer must be non-empty and differ from producer");
+  return verdict(r,r.length?"SENTINEL scenario verification":undefined);
+}
+export function omniEvolutionSummary(){
+  return {version:"omni-evolution-25-v1-20261225",total:25,partial:23,blocked:2,verifiedComplete:0,productionGo:false,revenueUsd:0,phases:OMNI_EVOLUTION_PHASES.map(([id,name,canonical])=>({id,name,canonical,status:id===6||id===25?"blocked":"partial"}))};
+}
 /* ------------------------------------------------------------------ *
  * QA72 P1 strict runtime schemas for POST /v1/enterprise/omni18/evaluate.
  * Unknown keys are rejected (.strict), enums/bounds/non-empty verifier and
@@ -313,6 +375,24 @@ export const UnifiedExecutionInputSchema = z.preprocess((value) => {
   return value;
 }, UnifiedExecutionObjectSchema);
 
+export const DuplicatePreventionInputSchema = z.object({
+  canonicalModule: nonEmpty, existingModules: stringList, newEngine: z.boolean(),
+  equivalenceEvidence: nonEmpty.optional(),
+}).strict();
+export const GapIntelligenceInputSchema = z.object({
+  gap: nonEmpty, evidenceRefs: stringList.min(1), owner: actorId,
+  nextAction: nonEmpty, duplicateChecked: z.boolean(),
+}).strict();
+export const DefectRepairInputSchema = z.object({
+  reproduced: z.boolean(), rootCause: nonEmpty, regressionTest: z.boolean(),
+  producerId: actorId, verifierId: actorId, rollback: nonEmpty,
+}).strict();
+export const EvolutionScenarioInputSchema = z.object({
+  scenario: z.enum(["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O"]),
+  evidenceRefs: stringList.min(1), synthetic: z.boolean(), claimedLive: z.boolean(),
+  externalReadbackRef: nonEmpty.optional(), producerId: actorId, verifierId: actorId,
+}).strict();
+
 const evaluateBranch = <G extends string, S extends z.ZodTypeAny>(gate: G, input: S) =>
   z.object({ gate: z.literal(gate), business: actorId.optional(), input }).strict();
 
@@ -322,5 +402,9 @@ export const Omni18EvaluateBodySchema = z.discriminatedUnion("gate", [
   evaluateBranch("digital_product_factory", DigitalProductFactoryInputSchema),
   evaluateBranch("youtube_media_factory", YoutubeMediaFactoryInputSchema),
   evaluateBranch("unified_execution", UnifiedExecutionInputSchema),
+  evaluateBranch("duplicate_prevention", DuplicatePreventionInputSchema),
+  evaluateBranch("gap_intelligence", GapIntelligenceInputSchema),
+  evaluateBranch("defect_repair", DefectRepairInputSchema),
+  evaluateBranch("evolution_scenario", EvolutionScenarioInputSchema),
 ]);
 export type Omni18EvaluateBody = z.infer<typeof Omni18EvaluateBodySchema>;
