@@ -7,35 +7,40 @@ import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { createLogger } from "../src/logging/logger.js";
 import { buildNexusHandlers } from "../src/modules/nexus/worker-runtime.js";
 
+async function setupPublicationFixture(db: SqliteDatabaseClient) {
+  await applyCoreSchema(db);
+  const { services } = buildApiApplication({
+    db, logger: createLogger("error", () => {}),
+    config: loadConfig({ NODE_ENV: "test", PORT: "0", LOG_LEVEL: "error",
+      TRINITY_AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), TRINITY_PREPAID_ONLY: "true" }),
+  });
+  const owner = "fixture-owner";
+  const { workspace } = await services.workspaces.createWorkspace({
+    slug: "publication-fixture", name: "Publication fixture", ownerUserId: owner,
+  });
+  const workspaceId = workspace.id;
+  const campaign = await services.cinema.createCampaign({
+    workspaceId, actorUserId: owner, title: "Fixture launch", commercialObjective: "Fixture", budgetCapCents: 0,
+  });
+  const asset = await services.assets.registerAsset({
+    workspaceId, actorUserId: owner, assetType: "image", filename: "fixture.png",
+    mimeType: "image/png", content: "fixture media",
+  });
+  const post = { id: "fixture-post", summary: "Fixture caption", status: "published",
+    accountIds: ["fixture-account"], scheduleDate: "2026-12-20T15:00:00.000Z" };
+  const schedule = await services.cinema.schedulePublication({
+    workspaceId, actorUserId: owner, campaignId: campaign.id, channel: "instagram_reels",
+    ghlAccountRef: post.accountIds[0]!, approvedAssetId: asset.id, approvedAssetVersion: asset.version,
+    caption: post.summary, scheduledForIso: post.scheduleDate, idempotencyKey: "fixture-schedule",
+  });
+  return { services, owner, workspaceId, campaign, asset, post, schedule };
+}
+
 describe("Social Planner — immutable publication readback", () => {
   it("rejects stale local content and binding changes without inventing media or analytics proof", async () => {
     const db = new SqliteDatabaseClient(":memory:");
     try {
-      await applyCoreSchema(db);
-      const { services } = buildApiApplication({
-        db, logger: createLogger("error", () => {}),
-        config: loadConfig({ NODE_ENV: "test", PORT: "0", LOG_LEVEL: "error",
-          TRINITY_AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), TRINITY_PREPAID_ONLY: "true" }),
-      });
-      const owner = "fixture-owner";
-      const { workspace } = await services.workspaces.createWorkspace({
-        slug: "publication-fixture", name: "Publication fixture", ownerUserId: owner,
-      });
-      const workspaceId = workspace.id;
-      const campaign = await services.cinema.createCampaign({
-        workspaceId, actorUserId: owner, title: "Fixture launch", commercialObjective: "Fixture", budgetCapCents: 0,
-      });
-      const asset = await services.assets.registerAsset({
-        workspaceId, actorUserId: owner, assetType: "image", filename: "fixture.png",
-        mimeType: "image/png", content: "fixture media",
-      });
-      const post = { id: "fixture-post", summary: "Fixture caption", status: "published",
-        accountIds: ["fixture-account"], scheduleDate: "2026-12-20T15:00:00.000Z" };
-      const schedule = await services.cinema.schedulePublication({
-        workspaceId, actorUserId: owner, campaignId: campaign.id, channel: "instagram_reels",
-        ghlAccountRef: post.accountIds[0]!, approvedAssetId: asset.id, approvedAssetVersion: asset.version,
-        caption: post.summary, scheduledForIso: post.scheduleDate, idempotencyKey: "fixture-schedule",
-      });
+      const { services, workspaceId, post, schedule } = await setupPublicationFixture(db);
       await services.ghlSync.recordSyncMapping({
         workspaceId, locationId: "fixture-location", entityType: "social_post", internalEntityId: schedule.id,
         externalEntityId: post.id, sourceOfTruth: "ghl", verifiedReadAfterWrite: false,
@@ -85,6 +90,69 @@ describe("Social Planner — immutable publication readback", () => {
       expect((await handler(job)).result.status).toBe("scheduled_unverified");
       await setMapping("pending_verification");
       expect((await handler(job)).result.status).toBe("verified_published");
+    } finally {
+      vi.restoreAllMocks();
+      await db.close();
+    }
+  });
+  it("requires a real schedule, exact asset-bound approval and valid state; never calls a generic live executor", async () => {
+    const db = new SqliteDatabaseClient(":memory:");
+    try {
+      const { services, owner, workspaceId, campaign, asset, post, schedule } = await setupPublicationFixture(db);
+      const transport = vi.fn(async () => ({ result: { readbackVerified: true }, actualCostCents: 0 }));
+      const handler = buildNexusHandlers(db, { transports: { "social.publishing": transport } })["social.publishing"]!;
+      const approvalPayload = { campaignId: campaign.id, channel: schedule.channel, ghlAccountRef: schedule.ghlAccountRef,
+        approvedAssetId: asset.id, approvedAssetVersion: asset.version, assetSha256: asset.sha256Checksum,
+        caption: post.summary, scheduledForIso: post.scheduleDate, timezone: schedule.timezone };
+      const approve = async (targetId: string, payload: Record<string, unknown>) => {
+        const approval = await services.governance.createApprovalRequest({
+          workspaceId, requestedBy: owner, actionType: "job:social.publishing", targetId,
+          summary: "Fixture approval", payload, ttlSeconds: 3600,
+        });
+        await services.governance.decideApproval({ workspaceId, approvalId: approval.id,
+          decidedBy: owner, decision: "approved", reason: "Fixture approval" });
+        return approval.id;
+      };
+      const valid = await approve(schedule.id, approvalPayload);
+      const invoke = (payload: Record<string, unknown>) => handler({ id: "fixture-social-job", workspaceId,
+        jobType: "social.publishing", attempt: 1, estimatedCostCents: 0, payload });
+      await expect(invoke({ sandbox: true, approvalId: valid, approvalTargetId: schedule.id }))
+        .rejects.toMatchObject({ code: "PUBLICATION_REQUIRED" });
+      await expect(invoke({ sandbox: true, approvalId: valid, approvalTargetId: schedule.id, postId: "different" }))
+        .rejects.toMatchObject({ code: "APPROVAL_SCOPE_MISMATCH" });
+      const missing = await approve("missing", approvalPayload);
+      await expect(invoke({ sandbox: true, approvalId: missing, postId: "missing" }))
+        .rejects.toMatchObject({ code: "PUBLICATION_NOT_FOUND" });
+      const wrong = await approve(schedule.id, { ...approvalPayload, caption: "Wrong caption" });
+      await expect(invoke({ sandbox: true, approvalId: wrong, postId: schedule.id }))
+        .rejects.toMatchObject({ code: "APPROVAL_PAYLOAD_MISMATCH" });
+      await db.query("UPDATE publication_schedules SET caption=$1 WHERE id=$2", ["Edited after approval", schedule.id]);
+      await expect(invoke({ sandbox: true, approvalId: valid, postId: schedule.id }))
+        .rejects.toMatchObject({ code: "APPROVAL_PAYLOAD_MISMATCH" });
+      await db.query("UPDATE publication_schedules SET caption=$1 WHERE id=$2", [post.summary, schedule.id]);
+      await db.query("UPDATE publication_schedules SET status='cancelled' WHERE id=$1", [schedule.id]);
+      await expect(invoke({ sandbox: true, approvalId: valid, postId: schedule.id }))
+        .rejects.toMatchObject({ code: "PUBLICATION_STATE_INVALID" });
+      await db.query("UPDATE publication_schedules SET status='scheduled', external_post_id=$1 WHERE id=$2", ["previous-receipt", schedule.id]);
+      await expect(invoke({ sandbox: true, approvalId: valid, postId: schedule.id }))
+        .rejects.toMatchObject({ code: "PUBLICATION_STATE_INVALID" });
+      await db.query("UPDATE publication_schedules SET external_post_id=NULL WHERE id=$1", [schedule.id]);
+      await db.query("UPDATE private_assets SET deleted_at=$1 WHERE id=$2", [new Date().toISOString(), asset.id]);
+      await expect(invoke({ sandbox: true, approvalId: valid, postId: schedule.id }))
+        .rejects.toMatchObject({ code: "PUBLICATION_NOT_FOUND" });
+      await db.query("UPDATE private_assets SET deleted_at=NULL WHERE id=$1", [asset.id]);
+      await db.query("UPDATE private_assets SET sha256_checksum=$1 WHERE id=$2", ["0".repeat(64), asset.id]);
+      await expect(invoke({ sandbox: true, approvalId: valid, postId: schedule.id }))
+        .rejects.toMatchObject({ code: "APPROVAL_PAYLOAD_MISMATCH" });
+      await db.query("UPDATE private_assets SET sha256_checksum=$1 WHERE id=$2", [asset.sha256Checksum, asset.id]);
+      await expect(invoke({ sandbox: true, approvalId: valid, postId: schedule.id })).resolves.toMatchObject({
+        result: { status: "sandbox_executed_external_action_not_taken", externalActionTaken: false, liveVerified: false },
+      });
+      await expect(invoke({ approvalId: valid, postId: schedule.id })).rejects.toMatchObject({ code: "TRANSPORT_NOT_WIRED" });
+      expect(transport).not.toHaveBeenCalled();
+      await db.query("UPDATE approval_requests SET consumed_at=$1 WHERE id=$2", [new Date().toISOString(), valid]);
+      await expect(invoke({ sandbox: true, approvalId: valid, postId: schedule.id }))
+        .rejects.toMatchObject({ code: "APPROVAL_PAYLOAD_MISMATCH" });
     } finally {
       vi.restoreAllMocks();
       await db.close();

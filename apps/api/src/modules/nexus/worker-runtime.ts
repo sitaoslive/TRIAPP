@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { publicationReadbackMatches } from "../cinema/cinema-service.js";
+import { approvalPayloadHash } from "../governance/governance-service.js";
 import type { DatabaseClient } from "../../db/types.js";
 import {
   GATED_JOB_TYPES,
@@ -793,8 +794,10 @@ export function buildNexusHandlers(
         `${gate.jobType} requires a recorded owner approval (payload.approvalId) bound to job type + workspace + scope + expiry; commissioning: ${gate.commissioningAction}`);
     }
     const row = await one<{ id: string; action_type: string; target_id: string;
-      status: string; expires_at: string | null }>(
-      "SELECT id, action_type, target_id, status, expires_at FROM approval_requests WHERE id=$1 AND workspace_id=$2",
+      status: string; expires_at: string | null; payload_hash: string | null;
+      consumed_at: string | null; estimated_cost_cents: number | string }>(
+      `SELECT id, action_type, target_id, status, expires_at, payload_hash, consumed_at, estimated_cost_cents
+       FROM approval_requests WHERE id=$1 AND workspace_id=$2`,
       [approvalId, job.workspaceId]);
     if (!row) throw new BlockedJobError("APPROVAL_NOT_FOUND",
       `approval ${approvalId} not found in workspace for ${gate.jobType}`);
@@ -808,15 +811,44 @@ export function buildNexusHandlers(
     const allowedActions = new Set([
       `job:${gate.jobType}`, `workflow:${gate.jobType}`, `schedule:${gate.jobType}`,
     ]);
-    const scopeTarget = String(
+    const social = gate.jobType === "social.publishing";
+    const postId = typeof job.payload.postId === "string" ? job.payload.postId.trim() : "";
+    if (social && !postId) {
+      throw new BlockedJobError("PUBLICATION_REQUIRED", "Social publishing requires a durable publication schedule ID");
+    }
+    const scopeTarget = social ? postId : String(
       job.payload.approvalTargetId ?? job.payload.targetId ?? job.payload.orderId
       ?? job.payload.postId ?? job.payload.planId ?? job.id);
-    const targetMatches = row.target_id === scopeTarget
-      || row.target_id === job.id
-      || row.target_id === `${gate.jobType}:${scopeTarget}`;
+    const targetMatches = row.target_id === scopeTarget ||
+      (!social && (row.target_id === job.id || row.target_id === `${gate.jobType}:${scopeTarget}`));
     if (!allowedActions.has(row.action_type) || !targetMatches) {
       throw new BlockedJobError("APPROVAL_SCOPE_MISMATCH",
         `approval ${approvalId} action_type=${row.action_type} target_id=${row.target_id} does not bind ${gate.jobType} scope ${scopeTarget}`);
+    }
+    if (social) {
+      // The caller cannot replace postId with a different approval target.
+      // A schedule approval is bound to the current stored snapshot, not job payload claims.
+      const post = await one<{ id: string; status: string; external_post_id: string | null; campaign_id: string; channel: string;
+        ghl_account_ref: string; approved_asset_id: string; approved_asset_version: number | string;
+        caption: string; scheduled_for: string; timezone: string; sha256_checksum: string }>(
+        `SELECT p.id, p.status, p.external_post_id, p.campaign_id, p.channel, p.ghl_account_ref, p.approved_asset_id,
+                p.approved_asset_version, p.caption, p.scheduled_for, p.timezone, a.sha256_checksum
+         FROM publication_schedules p
+         JOIN creative_campaigns c ON c.id=p.campaign_id AND c.workspace_id=p.workspace_id
+         JOIN private_assets a ON a.id=p.approved_asset_id AND a.workspace_id=p.workspace_id
+           AND a.version=p.approved_asset_version AND a.deleted_at IS NULL
+         WHERE p.id=$1 AND p.workspace_id=$2`, [postId, job.workspaceId]);
+      if (!post) throw new BlockedJobError("PUBLICATION_NOT_FOUND", "Current publication and approved asset version not found in workspace");
+      if (post.status !== "scheduled" || post.external_post_id !== null) throw new BlockedJobError("PUBLICATION_STATE_INVALID", "Only an unsubmitted scheduled publication can pass the gate");
+      if (row.consumed_at !== null || Number(row.estimated_cost_cents) !== 0 || job.estimatedCostCents !== 0 ||
+          !/^[a-f0-9]{64}$/i.test(post.sha256_checksum) || !Number.isFinite(Date.parse(post.scheduled_for)) ||
+          row.payload_hash !== approvalPayloadHash({ actionType: row.action_type, targetId: postId,
+            estimatedCostCents: 0, payload: { campaignId: post.campaign_id, channel: post.channel,
+              ghlAccountRef: post.ghl_account_ref, approvedAssetId: post.approved_asset_id,
+              approvedAssetVersion: Number(post.approved_asset_version), assetSha256: post.sha256_checksum,
+              caption: post.caption, scheduledForIso: new Date(post.scheduled_for).toISOString(), timezone: post.timezone } })) {
+        throw new BlockedJobError("APPROVAL_PAYLOAD_MISMATCH", "Social approval must bind the exact current schedule and asset checksum");
+      }
     }
     return approvalId;
   };
@@ -858,13 +890,10 @@ export function buildNexusHandlers(
           `order status is ${order.status}; ${gate.jobType} blocked until payment is verified`);
       }
     }
-    const postId = String(job.payload.postId ?? "").trim();
-    if (postId && gate.jobType === "social.publishing") {
-      const post = await one<{ id: string; status: string }>(
-        "SELECT id, status FROM publication_schedules WHERE id=$1 AND workspace_id=$2",
-        [postId, job.workspaceId]);
-      if (!post) throw new BlockedJobError("PUBLICATION_NOT_FOUND",
-        `publication ${postId} not found in workspace`);
+    // Social publishing has no commissioned durable write/claim adapter yet.
+    // Even a supplied generic executor must not turn preflight into a live publication.
+    if (!sandbox && gate.jobType === "social.publishing") {
+      throw new BlockedJobError("TRANSPORT_NOT_WIRED", "Social publishing requires a durable approval-consuming provider dispatch and readback adapter");
     }
     // Gate 3: commissioned transport (live) or labeled sandbox execution.
     if (sandbox) {

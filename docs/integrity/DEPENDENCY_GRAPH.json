@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T10:15:12.184Z",
-  "headSha": "04fd838",
+  "generatedAt": "2026-12-26T10:20:37.180Z",
+  "headSha": "505cd5c",
   "nodeCount": 303,
-  "edgeCount": 947,
+  "edgeCount": 948,
   "circularDependencies": [],
   "fitnessViolations": [],
   "nodes": [
@@ -3094,6 +3094,11 @@
     {
       "from": "apps/api/src/modules/nexus/worker-runtime.ts",
       "to": "apps/api/src/modules/cinema/cinema-service.ts",
+      "relation": "imports"
+    },
+    {
+      "from": "apps/api/src/modules/nexus/worker-runtime.ts",
+      "to": "apps/api/src/modules/governance/governance-service.ts",
       "relation": "imports"
     },
     {
