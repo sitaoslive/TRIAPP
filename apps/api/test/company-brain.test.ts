@@ -109,6 +109,13 @@ describe('capability gap + learning promotion', () => {
     expect(CompanyBrainNextGapStage({ capability: 'x', registered: true })).toBe('resume-mission');
     expect(CompanyBrainShouldEscalateToOwner({ capability: 'x', safeToImplement: true, isolatedTestPassed: false })).toBe(true);
   });
+  it('rejects disguised self-verification and blank learning evidence', () => {
+    const valid = { producer: 'agent', verifier: 'sentinel', evidence: ['artifact-1'], measuredImprovement: true };
+    for (const patch of [{ verifier: ' AGENT ' }, { verifier: ' ' }, { producer: '' }, { evidence: [' '] }, { evidence: [] }, { measuredImprovement: false }]) {
+      expect(CompanyBrainCanPromote({ ...valid, ...patch }).ok).toBe(false);
+    }
+    expect(CompanyBrainCanPromote(valid).ok).toBe(true);
+  });
   it('promotion needs independent verifier + measured improvement', () => {
     expect(CompanyBrainCanPromote({ producer: 'a', verifier: 'a', evidence: ['e'], measuredImprovement: true }).ok).toBe(false);
     expect(CompanyBrainCanPromote({ producer: 'a', verifier: 'sentinel', evidence: ['e'], measuredImprovement: true }).ok).toBe(true);
