@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -17,6 +17,9 @@ describe("duplicate-module consolidation equivalence", () => {
     for (const m of registry.modules) {
       expect(existsSync(resolve(repoRoot, m.path)), m.path).toBe(true);
     }
+    const onDisk = readdirSync(resolve(repoRoot, "apps/api/src/modules"), { withFileTypes: true })
+      .filter((e) => e.isDirectory()).map((e) => e.name).sort();
+    expect([...ids].sort()).toEqual(onDisk);
   });
 
   it("similarly named pairs stay distinct registered modules (no silent merge)", () => {

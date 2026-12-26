@@ -346,3 +346,4 @@ Revenue USD 0; production NO-GO; live-verified 0%.
 
 | `RTM-CIN-OMNI-01` | Cinema reference-first | Bind latest inspected image asset identity/checksum/version to workspace-scoped queued job and reject changed idempotency payload | `cinema-service.ts`, `routes.ts` | `part04-cinema.test.ts` (synthetic DB) | `SANDBOX_VERIFIED_CODE_ONLY` |
 | `RTM-CIN-OMNI-02` | Cinema reference-first | Actual approved still conditioning, pinned local ComfyUI recipe, LTX V2 contract, brand-specific prompt DNA | `creative-studio.ts`, `comfyui-provider.ts`, `providers.ts`, `creative-production.ts` | `cinema-omni-reference.test.ts` and existing creative regression suites | `SANDBOX_VERIFIED_CODE_ONLY`; live GPU and job consumer pending |
+| OMNI18-1 | 18-phase evidence, factories, brands, NEXUS/SENTINEL/FINANCE gates | `omni18/runbook.ts`, enterprise routes | `omni18-runbook.test.ts` | sandbox | PARTIAL; 8/12 brands validated, live commissioning/production blocked |
