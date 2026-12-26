@@ -268,10 +268,12 @@ describe("D-010/D-011 drill + rollback guards", () => {
     const revenueQuant = plan.find((entry) => entry.file.includes("revenue_quant"));
     expect(revenueQuant?.primary).toBe("expand");
     expect(revenueQuant?.annotated).toBe(true);
-    const latest = plan[plan.length - 1]!;
-    expect(latest.file).toContain("jarvis_bridge_messages");
-    expect(latest.primary).toBe("expand");
-    expect(latest.annotated).toBe(true);
+    const bridge = plan.find((entry) => entry.file.includes("jarvis_bridge_messages"));
+    expect(bridge?.primary).toBe("expand");
+    expect(bridge?.annotated).toBe(true);
+    const security = plan.find((entry) => entry.file.includes("commercial_evidence_write_boundary"));
+    expect(security?.primary).toBe("policy");
+    expect(security?.annotated).toBe(true);
     const guard = execFileSync("node", ["scripts/migration-guard.mjs"], {
       cwd: repoRoot, encoding: "utf8",
     });
