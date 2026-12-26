@@ -3,7 +3,7 @@
 > Generated from live source code by `scripts/integrity-engine.mjs` at commit `c123226`.
 
 - **Discovered Source Nodes:** 303
-- **Discovered Import Edges:** 945
+- **Discovered Import Edges:** 946
 - **Circular Dependencies:** 0
 - **Architecture Fitness Violations:** 0
 - **HTTP Endpoints:** 460
