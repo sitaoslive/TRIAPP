@@ -70,6 +70,7 @@ export interface GhlSocialPost {
   status: string | undefined;
   summary: string | undefined;
   scheduleDate: string | undefined;
+  accountIds?: string[];
 }
 
 export interface GhlAdapterConfig {
@@ -125,6 +126,8 @@ export class GhlAdapter {
     this.locationId = config.locationId?.trim() || undefined;
     this.webhookPublicKey = config.webhookPublicKey?.trim() || undefined;
   }
+
+  public getConfiguredLocationId(): string | undefined { return this.locationId; }
 
   public isConfigured(): boolean {
     return Boolean(this.apiKey && this.locationId);
@@ -415,7 +418,7 @@ export class GhlAdapter {
 
   public async listSocialPosts(): Promise<GhlSocialPost[]> {
     const { locationId } = this.requireAuth();
-    const payload = await this.request<{ results?: { posts?: Array<{ _id?: string; status?: string; summary?: string; scheduleDate?: string }> } }>(
+    const payload = await this.request<{ results?: { posts?: Array<{ _id?: string; status?: string; summary?: string; scheduleDate?: string; accountIds?: unknown }> } }>(
       "social.posts", `/social-media-posting/${encodeURIComponent(locationId)}/posts`, { method: "GET" },
     );
     const posts = payload.results?.posts;
@@ -424,7 +427,8 @@ export class GhlAdapter {
     }
     return posts.map((p) => {
       if (!p._id) throw new AppError({ code: "INTERNAL_ERROR", statusCode: 502, message: "GHL social post missing _id" });
-      return { id: p._id, status: p.status, summary: p.summary, scheduleDate: p.scheduleDate };
+      return { id: p._id, status: p.status, summary: p.summary, scheduleDate: p.scheduleDate,
+        ...(Array.isArray(p.accountIds) && p.accountIds.every((id): id is string => typeof id === "string") ? { accountIds: p.accountIds } : {}) };
     });
   }
 

@@ -6069,8 +6069,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           workspaceId: body.workspaceId, actorUserId: principal.userId,
           ...(body.approvalId !== undefined ? { approvalId: body.approvalId } : {}),
           actionType: "cinema.publication_schedule", targetId: body.idempotencyKey,
-          payload: { campaignId: body.campaignId, channel: body.channel,
-            approvedAssetId: body.approvedAssetId, scheduledForIso: body.scheduledForIso },
+          payload: { campaignId: body.campaignId, channel: body.channel, ghlAccountRef: body.ghlAccountRef,
+            approvedAssetId: body.approvedAssetId, approvedAssetVersion: body.approvedAssetVersion,
+            caption: body.caption, scheduledForIso: body.scheduledForIso, timezone: body.timezone },
         });
         const { approvalId: _scheduleApprovalId, ...scheduleBody } = body;
         const schedule = await services.cinema.schedulePublication({
