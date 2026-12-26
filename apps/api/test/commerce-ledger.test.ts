@@ -149,6 +149,9 @@ describe("WP-4B: CommerceAndFinancialLedger (Sections 17, 42-44, 67)", () => {
       refundAmountCents: 1300,
     });
 
+    await expect(commerce.processRefund({
+      workspaceId: workspace.id, orderId: order.id, refundRef: "re_12345", refundAmountCents: 100,
+    })).rejects.toThrow(/Conflicting refund replay/);
     const pnlAfterRefund = await commerce.computeVerifiedProfitLoss(workspace.id);
     expect(pnlAfterRefund.refundsCents).toBe(1300);
     expect(pnlAfterRefund.netProfitCents).toBe(-68);
