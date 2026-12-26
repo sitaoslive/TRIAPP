@@ -18,6 +18,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { evaluateReconciliation } from "./public-duplicate-reconcile.mjs";
+import { analyzeSchema } from "./phase2-db-schema-check.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const results = [];
@@ -80,7 +81,10 @@ try {
   const tables = await client.query(
     "SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='triapp' AND c.relkind='r'",
   );
-  record("89 triapp tables", tables.rows[0].n === 89, `got ${tables.rows[0].n}`);
+  const schema = analyzeSchema(repoRoot);
+  record("canonical static schema valid", schema.errors.length === 0 && schema.warnings.length === 0);
+  const expectedTables = schema.inventory.triappTables;
+  record("live ephemeral table count matches canonical migrations", tables.rows[0].n === expectedTables, `expected ${expectedTables}, got ${tables.rows[0].n}`);
 
   // A-019: concurrent hits against the real store SQL.
   const pool = new pg.Pool({ connectionString: url, max: 10 });
