@@ -276,7 +276,7 @@ export class GovernanceService {
         throw new ConflictError(`Approval request is already '${row.status}'`);
       }
       // C-008 expiry: an approval decided after its TTL is expired, never approved.
-      if (!row.expires_at || Date.parse(row.expires_at) <= now.getTime()) {
+      if (!row.expires_at || !Number.isFinite(Date.parse(row.expires_at)) || Date.parse(row.expires_at) <= now.getTime()) {
         await tx.query(
           `UPDATE approval_requests SET status = 'expired' WHERE id = $1 AND workspace_id = $2 AND status = 'pending'`,
           [params.approvalId, params.workspaceId],
@@ -291,7 +291,7 @@ export class GovernanceService {
           `SELECT COUNT(*) AS cnt FROM workspace_memberships
            WHERE workspace_id = $1 AND role = 'owner' AND user_id <> $2`,
           [params.workspaceId, params.decidedBy],
-        ).catch(() => ({ rows: [{ cnt: 0 }] }));
+        );
         if (Number(owners.rows[0]?.cnt ?? 0) > 0) {
           throw new AuthorizationError(
             "Separation of duties: requester cannot decide their own approval while another owner exists",
@@ -366,7 +366,7 @@ export class GovernanceService {
         "AUTHORIZATION_DENIED",
       );
     }
-    if (!row.expires_at || Date.parse(row.expires_at) <= params.now.getTime()) {
+    if (!row.expires_at || !Number.isFinite(Date.parse(row.expires_at)) || Date.parse(row.expires_at) <= params.now.getTime()) {
       throw new AuthorizationError("Execution blocked: approval has expired", "AUTHORIZATION_DENIED");
     }
     if (params.actionType !== undefined && params.actionType !== row.action_type) {
