@@ -235,8 +235,7 @@ describe("Full Audit Coverage: Restart-Safe Proactive Deduplication & All Wired 
         externalPostId: "ghl_live_post_999",
       }),
     });
-    expect(confirmRes.status).toBe(200);
-    expect(((await confirmRes.json()) as { status: string }).status).toBe("published");
+    expect(confirmRes.status).toBe(503); // no provider credentials; a caller receipt cannot prove publication
 
     // Completing campaign blocks further transitions (409)
     const doneRes = await fetch(`${baseUrl}/v1/cinema/campaigns/transition`, {

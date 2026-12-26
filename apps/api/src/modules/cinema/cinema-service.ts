@@ -1,9 +1,10 @@
-import { randomUUID } from "node:crypto";
-import type { DatabaseClient } from "../../db/types.js";
-import { ConflictError, NotFoundError, ValidationError } from "../../errors/app-error.js";
+import { createHash, randomUUID } from "node:crypto";
+import type { DatabaseClient, QueryExecutor } from "../../db/types.js";
+import { ConflictError, NotFoundError, PolicyBlockedError, ValidationError } from "../../errors/app-error.js";
 import type { EmergencyControlsService } from "../control/emergency-controls.js";
 import type { EventOutboxService } from "../events/outbox-service.js";
 import type { FinancialGovernor } from "../financial/financial-governor.js";
+import type { GhlAdapter } from "../integrations/ghl-adapter.js";
 import type { WorkspaceService } from "../workspaces/workspace-service.js";
 
 export type CampaignStatus =
@@ -90,6 +91,7 @@ export class CinemaService {
   private readonly financial: FinancialGovernor;
   private readonly emergency: EmergencyControlsService;
   private readonly outbox: EventOutboxService;
+  private readonly ghl: Pick<GhlAdapter, "listSocialPosts" | "getConfiguredLocationId">;
 
   public constructor(deps: {
     db: DatabaseClient;
@@ -97,12 +99,14 @@ export class CinemaService {
     financial: FinancialGovernor;
     emergency: EmergencyControlsService;
     outbox: EventOutboxService;
+    ghl: Pick<GhlAdapter, "listSocialPosts" | "getConfiguredLocationId">;
   }) {
     this.db = deps.db;
     this.workspaces = deps.workspaces;
     this.financial = deps.financial;
     this.emergency = deps.emergency;
     this.outbox = deps.outbox;
+    this.ghl = deps.ghl;
   }
 
   public async upsertBrandProfile(params: {
@@ -678,130 +682,161 @@ export class CinemaService {
   }): Promise<PublicationScheduleRecord> {
     await this.workspaces.assertWorkspaceAccess(params.workspaceId, params.actorUserId, "owner");
 
-    const dup = await this.db.query<{
-      id: string;
-      campaign_id: string;
-      channel: PublicationChannel;
-      ghl_account_ref: string;
-      approved_asset_id: string;
-      approved_asset_version: number | string;
-      caption: string;
-      scheduled_for: string;
-      timezone: string;
-      status: PublicationScheduleRecord["status"];
-      external_post_id: string | null;
-    }>(
-      `SELECT id, campaign_id, channel, ghl_account_ref, approved_asset_id, approved_asset_version,
-              caption, scheduled_for, timezone, status, external_post_id
-       FROM publication_schedules WHERE workspace_id = $1 AND idempotency_key = $2`,
-      [params.workspaceId, params.idempotencyKey],
-    );
-    if (dup.rows[0]) {
-      const r = dup.rows[0];
-      return {
-        id: r.id,
-        workspaceId: params.workspaceId,
-        campaignId: r.campaign_id,
-        channel: r.channel,
-        ghlAccountRef: r.ghl_account_ref,
-        approvedAssetId: r.approved_asset_id,
-        approvedAssetVersion: Number(r.approved_asset_version),
-        caption: r.caption,
-        scheduledFor: r.scheduled_for,
-        timezone: r.timezone,
-        status: r.status,
-        externalPostId: r.external_post_id,
-        deduplicated: true,
-      };
-    }
-
-    const assetCheck = await this.db.query<{ version: number | string }>(
-      "SELECT version FROM private_assets WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
-      [params.approvedAssetId, params.workspaceId],
-    );
-    const assetRow = assetCheck.rows[0];
-    if (!assetRow || Number(assetRow.version) !== params.approvedAssetVersion) {
-      throw new ConflictError(
-        "Approved asset version mismatch; an approval for one version cannot authorize modified content.",
-      );
-    }
-
-    const id = randomUUID();
+    const key = params.idempotencyKey.trim();
+    const account = params.ghlAccountRef.trim();
+    const caption = params.caption.trim();
     const timezone = params.timezone ?? "America/New_York";
+    if (!key || !account || !caption || !Number.isSafeInteger(params.approvedAssetVersion) || params.approvedAssetVersion < 1) {
+      throw new ValidationError("Publication requires an account, caption, idempotency key and positive asset version");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(params.scheduledForIso) || !Number.isFinite(Date.parse(params.scheduledForIso))) {
+      throw new ValidationError("scheduledForIso must be a valid date-time with an explicit offset");
+    }
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone });
+    } catch {
+      throw new ValidationError("Invalid publication timezone");
+    }
+    const scheduledFor = new Date(params.scheduledForIso).toISOString();
     const now = params.now ?? new Date();
     const nowIso = now.toISOString();
+    const id = randomUUID();
 
-    await this.db.withTransaction(async (tx) => {
-      await tx.query(
+    const find = async (tx: QueryExecutor): Promise<PublicationScheduleRecord | null> => {
+      const result = await tx.query<{
+        id: string; campaign_id: string; channel: PublicationChannel; ghl_account_ref: string;
+        approved_asset_id: string; approved_asset_version: number | string; caption: string;
+        scheduled_for: string; timezone: string; status: PublicationScheduleRecord["status"];
+        external_post_id: string | null;
+      }>(`SELECT id, campaign_id, channel, ghl_account_ref, approved_asset_id, approved_asset_version,
+              caption, scheduled_for, timezone, status, external_post_id
+       FROM publication_schedules WHERE workspace_id = $1 AND idempotency_key = $2`,
+      [params.workspaceId, key]);
+      const r = result.rows[0];
+      if (!r) return null;
+      if (r.campaign_id !== params.campaignId || r.channel !== params.channel ||
+          r.ghl_account_ref !== account || r.approved_asset_id !== params.approvedAssetId ||
+          Number(r.approved_asset_version) !== params.approvedAssetVersion || r.caption !== caption ||
+          Date.parse(r.scheduled_for) !== Date.parse(scheduledFor) || r.timezone !== timezone) {
+        throw new ConflictError("Publication idempotency key already binds different content or destination");
+      }
+      return {
+        id: r.id, workspaceId: params.workspaceId, campaignId: r.campaign_id, channel: r.channel,
+        ghlAccountRef: r.ghl_account_ref, approvedAssetId: r.approved_asset_id,
+        approvedAssetVersion: Number(r.approved_asset_version), caption: r.caption,
+        scheduledFor: r.scheduled_for, timezone: r.timezone, status: r.status,
+        externalPostId: r.external_post_id, deduplicated: true,
+      };
+    };
+
+    await this.emergency.assertExecutionNotHalted(params.workspaceId, { externalComms: true });
+    return this.db.withTransaction(async (tx) => {
+      const existing = await find(tx);
+      if (existing) return existing;
+      const campaign = await tx.query("SELECT id FROM creative_campaigns WHERE id = $1 AND workspace_id = $2",
+        [params.campaignId, params.workspaceId]);
+      if (!campaign.rows[0]) throw new NotFoundError("Campaign not found in workspace");
+      const assetCheck = await tx.query<{ version: number | string }>(
+        "SELECT version FROM private_assets WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL",
+        [params.approvedAssetId, params.workspaceId]);
+      if (!assetCheck.rows[0] || Number(assetCheck.rows[0].version) !== params.approvedAssetVersion) {
+        throw new ConflictError("Approved asset version mismatch; an approval for one version cannot authorize modified content.");
+      }
+      const inserted = await tx.query(
         `INSERT INTO publication_schedules
           (id, workspace_id, campaign_id, channel, ghl_account_ref, approved_asset_id,
            approved_asset_version, caption, scheduled_for, timezone, idempotency_key,
            status, external_post_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'scheduled', NULL, $12, $13)`,
-        [
-          id,
-          params.workspaceId,
-          params.campaignId,
-          params.channel,
-          params.ghlAccountRef.trim(),
-          params.approvedAssetId,
-          params.approvedAssetVersion,
-          params.caption.trim(),
-          params.scheduledForIso,
-          timezone,
-          params.idempotencyKey.trim(),
-          nowIso,
-          nowIso,
-        ],
-      );
-      await this.outbox.enqueue(
-        {
-          eventId: `cinema.publication.scheduled:${id}`,
-          workspaceId: params.workspaceId,
-          eventType: "cinema.publication.scheduled",
-          payload: { scheduleId: id, channel: params.channel, ghlAccountRef: params.ghlAccountRef },
-          now,
-        },
-        tx,
-      );
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'scheduled', NULL, $12, $13)
+         ON CONFLICT (workspace_id, idempotency_key) DO NOTHING`,
+        [id, params.workspaceId, params.campaignId, params.channel, account, params.approvedAssetId,
+          params.approvedAssetVersion, caption, scheduledFor, timezone, key, nowIso, nowIso]);
+      if (inserted.rowCount === 0) {
+        const replay = await find(tx);
+        if (!replay) throw new ConflictError("Concurrent publication schedule requires reconciliation");
+        return replay;
+      }
+      await this.outbox.enqueue({
+        eventId: `cinema.publication.scheduled:${id}`, workspaceId: params.workspaceId,
+        eventType: "cinema.publication.scheduled", payload: { scheduleId: id, channel: params.channel, ghlAccountRef: account }, now,
+      }, tx);
+      return {
+        id, workspaceId: params.workspaceId, campaignId: params.campaignId, channel: params.channel,
+        ghlAccountRef: account, approvedAssetId: params.approvedAssetId,
+        approvedAssetVersion: params.approvedAssetVersion, caption, scheduledFor, timezone,
+        status: "scheduled", externalPostId: null, deduplicated: false,
+      };
     });
-
-    return {
-      id,
-      workspaceId: params.workspaceId,
-      campaignId: params.campaignId,
-      channel: params.channel,
-      ghlAccountRef: params.ghlAccountRef.trim(),
-      approvedAssetId: params.approvedAssetId,
-      approvedAssetVersion: params.approvedAssetVersion,
-      caption: params.caption.trim(),
-      scheduledFor: params.scheduledForIso,
-      timezone,
-      status: "scheduled",
-      externalPostId: null,
-      deduplicated: false,
-    };
   }
 
+  /** Read-only provider reconciliation. A caller-supplied ID alone is never proof. */
   public async confirmPublished(params: {
     workspaceId: string;
     scheduleId: string;
     externalPostId: string;
     now?: Date;
   }): Promise<void> {
-    if (!params.externalPostId.trim()) {
-      throw new ValidationError("externalPostId is required to confirm live publication");
+    const externalId = params.externalPostId.trim();
+    if (!externalId) throw new ValidationError("externalPostId is required to confirm live publication");
+    const result = await this.db.query<{
+      ghl_account_ref: string; caption: string; scheduled_for: string;
+      status: PublicationScheduleRecord["status"]; external_post_id: string | null;
+    }>(`SELECT ghl_account_ref, caption, scheduled_for, status, external_post_id
+       FROM publication_schedules WHERE id = $1 AND workspace_id = $2`, [params.scheduleId, params.workspaceId]);
+    const row = result.rows[0];
+    if (!row) throw new NotFoundError("Scheduled publication not found");
+    if (!["scheduled", "publishing", "published"].includes(row.status) ||
+        (row.external_post_id !== null && row.external_post_id !== externalId)) {
+      throw new ConflictError("Publication state or external ID does not allow reconciliation");
     }
-    const nowIso = (params.now ?? new Date()).toISOString();
-    const res = await this.db.query(
-      `UPDATE publication_schedules
-       SET status = 'published', external_post_id = $1, updated_at = $2
-       WHERE id = $3 AND workspace_id = $4 AND status IN ('scheduled', 'publishing')`,
-      [params.externalPostId.trim(), nowIso, params.scheduleId, params.workspaceId],
-    );
-    if (res.rowCount === 0) {
-      throw new NotFoundError(`Scheduled publication not found: ${params.scheduleId}`);
+    const locationId = this.ghl.getConfiguredLocationId();
+    if (!locationId) throw new PolicyBlockedError("GHL location is not configured", "TRANSPORT_UNCONFIGURED", 503);
+    // Reuse the canonical owner-authorized GHL mapping; an arbitrary external ID
+    // from a shared GHL location is not a business-scoped publication binding.
+    const binding = await this.db.query(
+      `SELECT id FROM integration_sync_mappings WHERE workspace_id=$1 AND external_provider='ghl'
+       AND external_account_id=$2 AND external_entity_type='social_post' AND internal_entity_id=$3
+       AND external_entity_id=$4 AND source_of_truth='ghl' AND sync_status IN ('pending_verification','synced')`,
+      [params.workspaceId, locationId, params.scheduleId, externalId]);
+    if (binding.rowCount !== 1) throw new ConflictError("Publication has no authorized GHL post binding in this workspace");
+    const matches = (await this.ghl.listSocialPosts()).filter(post => post.id === externalId);
+    const post = matches[0];
+    if (matches.length !== 1 || !post || post.status?.toLowerCase() !== "published" ||
+        post.accountIds?.length !== 1 || post.accountIds[0] !== row.ghl_account_ref ||
+        post.summary !== row.caption || !post.scheduleDate ||
+        Date.parse(post.scheduleDate) !== Date.parse(row.scheduled_for)) {
+      throw new ConflictError("GHL publication readback did not verify the approved account, caption, schedule and published status");
     }
+    const now = (params.now ?? new Date()).toISOString();
+    const evidenceId = "cinema.publication.readback:" + createHash("sha256").update(externalId).digest("hex");
+    await this.db.withTransaction(async (tx) => {
+      // A provider receipt can belong to only one publication across workspaces.
+      await tx.query(
+        `INSERT INTO audit_logs (id, workspace_id, actor_id, action, resource_type, resource_id, outcome, metadata_json, created_at)
+         VALUES ($1,$2,'ghl-readback','cinema.publication.readback','publication_schedule',$3,'allowed',$4,$5)
+         ON CONFLICT (id) DO NOTHING`,
+        [evidenceId, params.workspaceId, params.scheduleId, JSON.stringify({
+          provider: "ghl", externalPostId: externalId, accountId: row.ghl_account_ref, locationId,
+          providerStatus: post.status, captionSha256: createHash("sha256").update(row.caption).digest("hex"),
+          scheduledFor: row.scheduled_for, verificationScope: "provider_status_account_caption_schedule",
+        }), now]);
+      const evidence = await tx.query<{ workspace_id: string; resource_id: string }>(
+        "SELECT workspace_id, resource_id FROM audit_logs WHERE id = $1", [evidenceId]);
+      if (evidence.rows[0]?.workspace_id !== params.workspaceId || evidence.rows[0]?.resource_id !== params.scheduleId) {
+        throw new ConflictError("Provider receipt already belongs to another publication");
+      }
+      const res = await tx.query(
+        `UPDATE publication_schedules
+         SET status = 'published', external_post_id = $1, updated_at = $2
+         WHERE id = $3 AND workspace_id = $4 AND status IN ('scheduled', 'publishing', 'published')
+         AND (external_post_id IS NULL OR external_post_id = $1)
+         AND EXISTS (SELECT 1 FROM integration_sync_mappings m WHERE m.workspace_id=$4
+           AND m.external_provider='ghl' AND m.external_account_id=$5
+           AND m.external_entity_type='social_post' AND m.internal_entity_id=$3
+           AND m.external_entity_id=$1 AND m.source_of_truth='ghl' AND m.sync_status IN ('pending_verification','synced'))`,
+        [externalId, now, params.scheduleId, params.workspaceId, locationId]);
+      if (res.rowCount === 0) throw new ConflictError("Publication state changed during reconciliation");
+    });
   }
 
   /**

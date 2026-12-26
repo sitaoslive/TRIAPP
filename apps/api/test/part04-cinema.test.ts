@@ -1,9 +1,10 @@
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApiApplication } from "../src/app.js";
 import { loadConfig } from "../src/config/env.js";
 import { applyCoreSchema } from "../src/db/schema.js";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
+import { buildNexusHandlers } from "../src/modules/nexus/worker-runtime.js";
 import { createLogger } from "../src/logging/logger.js";
 import {
   LtxDirectVideoAdapter,
@@ -42,7 +43,7 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
       await new Promise<void>((resolve) => app.server.close(() => resolve()));
       await db.close();
     });
-    return { baseUrl, services: app.services };
+    return { baseUrl, services: app.services, db };
   }
 
   it("enforces Provider Constitution: fail-closed adapters without keys and strictly forbids fal.ai", async () => {
@@ -75,7 +76,7 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
   });
 
   it("certifies Vertical Slices 1–5: OpenAI image -> SENTINEL gate -> Direct LTX -> Timeline -> Carousel -> GHL Schedule", async () => {
-    const { baseUrl, services } = await startApp();
+    const { baseUrl, services, db } = await startApp();
     const owner = "owner-daniela";
     const token = services.auth.signToken(owner);
     const headers = { "content-type": "application/json", authorization: `Bearer ${token}` };
@@ -332,11 +333,53 @@ describe("Part 04: Trinity Cinema — OpenAI Images, Direct LTX Video & All 5 Ve
     expect(schedule.status).toBe("scheduled"); // NEVER 'published' on schedule!
     expect(schedule.deduplicated).toBe(false);
 
-    // Confirm explicit live publication
-    await services.cinema.confirmPublished({
-      workspaceId,
-      scheduleId: schedule.id,
-      externalPostId: "ghl_post_verified_123",
+    // No external action; all provider responses below are test fixtures.
+    const confirm = { workspaceId, scheduleId: schedule.id, externalPostId: "fixture-post" };
+    await expect(services.cinema.confirmPublished(confirm)).rejects.toMatchObject({ code: "TRANSPORT_UNCONFIGURED" });
+    const post = { id: "fixture-post", status: "published", summary: "Launch film — verified export",
+      scheduleDate: "2026-12-20T15:00:00.000Z", accountIds: ["ghl_ig_trinitystudio"] };
+    vi.spyOn(services.integrations.ghlAdapter, "getConfiguredLocationId").mockReturnValue("fixture-location");
+    const readback = vi.spyOn(services.integrations.ghlAdapter, "listSocialPosts");
+    await expect(services.cinema.confirmPublished(confirm)).rejects.toThrow(/no authorized GHL post binding/);
+    expect(readback).not.toHaveBeenCalled();
+    await services.ghlSync.recordSyncMapping({
+      workspaceId, locationId: "fixture-location", entityType: "social_post",
+      internalEntityId: schedule.id, externalEntityId: post.id,
+      sourceOfTruth: "ghl", verifiedReadAfterWrite: false,
     });
+    for (const invalid of [{ ...post, status: "scheduled" }, { ...post, accountIds: ["wrong-account"] },
+      { ...post, summary: "Different caption" }, { ...post, scheduleDate: "2026-12-20T16:00:00Z" },
+      { ...post, accountIds: [] }]) {
+      readback.mockResolvedValueOnce([invalid]);
+      await expect(services.cinema.confirmPublished(confirm)).rejects.toThrow(/readback did not verify/);
+    }
+    const reconcile = buildNexusHandlers(db)["social.distribution_reconcile"]!;
+    const job = { id: "fixture-reconcile", workspaceId, jobType: "social.distribution_reconcile",
+      payload: { postId: schedule.id, platformReceiptId: post.id }, attempt: 1, estimatedCostCents: 0 };
+    // Legacy database claims also cannot be counted as provider evidence.
+    await db.query("UPDATE publication_schedules SET status='published', external_post_id=$1 WHERE id=$2", [post.id, schedule.id]);
+    expect((await reconcile(job)).result.status).toBe("scheduled_unverified");
+    readback.mockResolvedValueOnce([post]);
+    await expect(services.cinema.confirmPublished(confirm)).resolves.toBeUndefined();
+    expect((await reconcile(job)).result.status).toBe("verified_published");
+    expect((await reconcile({ ...job, payload: { postId: schedule.id, platformReceiptId: "wrong" } })).result.status).toBe("scheduled_unverified");
+
+    const replay = { workspaceId, campaignId: campaign.id, actorUserId: owner,
+      channel: "instagram_reels" as const, ghlAccountRef: "ghl_ig_trinitystudio",
+      approvedAssetId: keyframeAsset.id, approvedAssetVersion: 1, caption: "Launch film — verified export",
+      scheduledForIso: "2026-12-20T10:00:00-05:00", idempotencyKey: " pub-001 " };
+    await expect(services.cinema.schedulePublication(replay)).resolves.toMatchObject({ id: schedule.id, deduplicated: true });
+    await expect(services.cinema.schedulePublication({ ...replay, caption: "Changed caption" })).rejects.toThrow(/binds different content/);
+    await expect(services.cinema.schedulePublication({ ...replay, ghlAccountRef: "wrong-account" })).rejects.toThrow(/binds different content/);
+    await expect(services.cinema.schedulePublication({ ...replay, timezone: "Invalid/Zone" })).rejects.toThrow(/timezone/);
+    await expect(services.cinema.schedulePublication({ ...replay, scheduledForIso: "2026-12-20T15:00:00" })).rejects.toThrow(/explicit offset/);
+    await expect(services.cinema.schedulePublication({ ...replay, campaignId: "wrong-campaign", idempotencyKey: "wrong-campaign" })).rejects.toThrow(/Campaign not found/);
+    const concurrent = { ...replay, idempotencyKey: "concurrent-pub" };
+    const results = await Promise.all([services.cinema.schedulePublication(concurrent), services.cinema.schedulePublication(concurrent)]);
+    expect(results[0]?.id).toBe(results[1]?.id);
+    expect(results.filter(r => !r.deduplicated)).toHaveLength(1);
+    await expect(services.cinema.confirmPublished({ ...confirm, scheduleId: results[0]!.id })).rejects.toThrow(/no authorized GHL post binding/);
+    await services.emergency.setControl({ scopeType: "global_external_comms", scopeId: "global", halted: true, reason: "test pause", updatedBy: owner });
+    await expect(services.cinema.schedulePublication({ ...replay, idempotencyKey: "halted-pub" })).rejects.toMatchObject({ code: "EMERGENCY_HALT_ACTIVE" });
   });
 });
