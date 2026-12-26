@@ -240,17 +240,17 @@ export class MissionAndSentinelEngine {
     );
 
     const evidenceSummary =
-      `[${evaluatorId} policy=${policyVersion} sha256=${artifactHash.slice(0, 16)}] ` +
+      `[${evaluatorId} policy=${policyVersion} sha256=${artifactHash}] ` +
       `producer=${params.producerAgent} criteria=${criteriaEvaluated.length} defects=${combinedDefects.length}`;
 
-    const inspection = await this.recordSentinelInspection({
+    const inspection = await this.persistSentinelInspection({
       workspaceId: params.workspaceId,
       targetType: params.targetType,
       targetId: params.targetId,
       criticalDefects: combinedDefects,
       evidenceSummary,
       ...(params.now !== undefined ? { now: params.now } : {}),
-    });
+    }, { artifactHash, producerAgent: params.producerAgent, evaluatorId, policyVersion });
 
     return {
       inspection,
@@ -273,6 +273,13 @@ export class MissionAndSentinelEngine {
     evidenceSummary: string;
     now?: Date;
   }): Promise<QualityInspectionContract> {
+    return this.persistSentinelInspection(params);
+  }
+
+  private async persistSentinelInspection(params: {
+    workspaceId: string; targetType: QualityInspectionContract["targetType"]; targetId: string;
+    criticalDefects: string[]; evidenceSummary: string; now?: Date;
+  }, independent?: { artifactHash: string; producerAgent: string; evaluatorId: string; policyVersion: string }): Promise<QualityInspectionContract> {
     if (!params.evidenceSummary.trim()) {
       throw new ValidationError("SENTINEL inspection requires explicit evidenceSummary");
     }
@@ -311,6 +318,15 @@ export class MissionAndSentinelEngine {
           inspection.inspectedAt,
         ],
       );
+      if (independent) {
+        // Internal-only provenance; manual inspection requests cannot mint it.
+        await tx.query(
+          `INSERT INTO audit_logs (id,workspace_id,actor_id,action,resource_type,resource_id,outcome,metadata_json,created_at)
+           VALUES ($1,$2,'SENTINEL_INDEPENDENT_V1','sentinel.artifact.evaluated','quality_inspection',$3,$4,$5,$6)`,
+          ["sentinel-independent:" + inspection.id, inspection.workspaceId, inspection.id,
+            passed ? "allowed" : "denied", JSON.stringify({ ...independent, targetId: inspection.targetId,
+              targetType: inspection.targetType }), nowIso]);
+      }
       await this.outbox.enqueue(
         {
           eventId: `quality.inspection:${inspection.id}`,

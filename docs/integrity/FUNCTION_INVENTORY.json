@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T15:00:39.618Z",
-  "headSha": "59de19e",
+  "generatedAt": "2026-12-26T15:17:21.130Z",
+  "headSha": "6785ca9",
   "totals": {
-    "exportedSymbols": 1217,
+    "exportedSymbols": 1219,
     "httpRoutes": 460,
     "duplicateRoutes": 0,
     "databaseTables": 128,
@@ -5933,6 +5933,20 @@
       "file": "apps/api/src/modules/memory/memory-service.ts",
       "kind": "class",
       "symbol": "ScopedMemoryService",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/missions/agent-artifact-evidence.ts",
+      "kind": "function",
+      "symbol": "agentArtifactDigest",
+      "classification": "verified"
+    },
+    {
+      "language": "typescript",
+      "file": "apps/api/src/modules/missions/agent-artifact-evidence.ts",
+      "kind": "function",
+      "symbol": "verifyAgentArtifactEvidence",
       "classification": "verified"
     },
     {

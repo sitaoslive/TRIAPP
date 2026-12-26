@@ -9,6 +9,7 @@ import { FLAG_AUTONOMOUS_MISSIONS, type FeatureFlagService } from "../flags/feat
 import type { HermesSessionService, HermesAgentRole } from "../hermes/hermes-session-service.js";
 import type { GoalAndAutonomyEngine } from "../intelligence/goal-and-autonomy-engine.js";
 import { redactSensitiveContent, isLexWorkspaceSlug } from "../memory/memory-service.js";
+import { verifyAgentArtifactEvidence } from "../missions/agent-artifact-evidence.js";
 import type { MissionAndSentinelEngine } from "../missions/mission-engine.js";
 import { AGENT_MISSION_JOB_TYPE, type NexusOrchestrator } from "../nexus/nexus-orchestrator.js";
 import { BlockedJobError, type NexusHandlerJob } from "../nexus/worker-runtime.js";
@@ -24,6 +25,7 @@ const stepSchema = z.object({
   dependsOn: z.array(identifier).max(11),
   allowedTools: z.array(identifier).max(5),
   maxTurns: z.number().int().min(1).max(4),
+  modelTier: z.enum(["routine", "standard", "reasoning"]).optional(),
 }).strict();
 export const AgentMissionPlanSchema = z.object({
   workspaceId: identifier, missionId: identifier,
@@ -171,8 +173,8 @@ export class DurableAgentFabric {
       return mission;
     };
     const mission = await guard();
-    const predecessors = (await this.deps.db.query<{step_key: string; result_json: string; status: string}>(
-      `SELECT s.step_key,j.result_json,j.status FROM mission_agent_dependencies d
+    const predecessors = (await this.deps.db.query<{step_key: string; job_id: string; result_json: string; status: string; spec_json: string; actor_user_id: string; mission_id: string; plan_sha256: string}>(
+      `SELECT s.step_key,s.job_id,s.spec_json,s.actor_user_id,s.mission_id,s.plan_sha256,j.result_json,j.status FROM mission_agent_dependencies d
        JOIN mission_agent_steps s ON s.job_id=d.prerequisite_job_id AND s.workspace_id=d.workspace_id
        JOIN nexus_jobs j ON j.id=s.job_id AND j.workspace_id=s.workspace_id
        WHERE d.job_id=$1 AND d.workspace_id=$2 ORDER BY s.step_key`, [job.id, job.workspaceId])).rows;
@@ -180,9 +182,14 @@ export class DurableAgentFabric {
     const inputs = [];
     for (const p of predecessors) {
       const result = JSON.parse(p.result_json ?? "{}");
+      const predecessor = bindingSchema.parse(JSON.parse(p.spec_json));
       if (!grant.step.dependsOn.includes(p.step_key) || p.status !== "completed" ||
-        result.status !== "sentinel_verified_draft" || typeof result.draft !== "string" ||
-        !hashPattern.test(result.artifactHash ?? "")) throw new BlockedJobError("DEPENDENCY_UNVERIFIED", "Verified predecessor draft required");
+          p.mission_id !== row.mission_id || p.plan_sha256 !== row.plan_sha256 ||
+          p.actor_user_id !== row.actor_user_id || predecessor.step.key !== p.step_key ||
+          !await verifyAgentArtifactEvidence(this.deps.db, { workspaceId: job.workspaceId, jobId: p.job_id,
+            missionId: row.mission_id, agentId: predecessor.step.agentId, actorUserId: p.actor_user_id, result })) {
+        throw new BlockedJobError("DEPENDENCY_UNVERIFIED", "Exact independently verified predecessor draft required");
+      }
       inputs.push(wrapUntrustedContent(p.step_key, redactSensitiveContent(result.draft).slice(0, 1000)));
     }
     const role: HermesAgentRole = grant.step.agentId === "agent-apex-omni" ? "APEX"
@@ -196,6 +203,7 @@ export class DurableAgentFabric {
         workspaceId: job.workspaceId, actorUserId: row.actor_user_id, agentId: grant.step.agentId,
         objective: `Role: ${manifest.mission}. ${manifest.responsibility}\nMission: ${mission.objective.slice(0,1800)}\nStep: ${grant.step.objective}\nStop conditions: ${mission.stop_conditions_json.slice(0,1000)}\nProduce a draft, identify uncertainty; never claim real execution or revenue.\n${inputs.join("\n").slice(0,4500)}`,
         idempotencyKey: "fabric:" + job.id, maxCostCents: 0, maxTurns: grant.step.maxTurns,
+        tier: grant.step.modelTier ?? "routine",
         maxToolCalls: grant.step.maxTurns - 1, allowedToolIds: grant.step.allowedTools,
         readOnlyFreeToolsOnly: true, strictEvidence: true, suppressLearningHints: true,
         hermesSessionId: session.id, deadlineMs: 45000, beforeAction: async () => { await guard(); },
