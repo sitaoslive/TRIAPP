@@ -15,6 +15,7 @@
  * owner approval and the $5/day prepaid cap.
  */
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { evaluateCreativeQa, type CreativeQaInput, type CreativeQaReport } from "./creative-qa.js";
 
 export const IMAGE_VIDEO_PRODUCTION_VERSION = "image-video-production-v2-20261225";
@@ -145,7 +146,7 @@ export function validateContinuity(
 
 /* ---------------- Count / claim QA -------------------------------------- */
 
-export interface ClaimCheck { claim: string; evidenceRef?: string; verified: boolean }
+export interface ClaimCheck { claim: string; evidenceRef?: string | undefined; verified: boolean }
 
 export function validateCountsAndClaims(input: {
   expectedCounts: Record<string, number>;
@@ -227,7 +228,7 @@ export function compileTrinityAdImagePrompt(i: ImagePromptInput): string {
 export interface SceneSpec {
   id: string; startFrameId: string; endFrameId: string; durationSeconds: number;
   subjectAction: string; cameraPath: string; liquidParticlePath: string;
-  lightChange: string; audioBeat: string; dialogueBeat?: string;
+  lightChange: string; audioBeat: string; dialogueBeat?: string | undefined;
 }
 
 export function compileSceneVideoPrompt(input: {
@@ -353,3 +354,44 @@ export function evaluateFlagshipQa(input: {
     failReasons,
   };
 }
+
+
+/* Strict HTTP boundary for creative-production evaluation. */
+const text = z.string().trim().min(1).max(2_000);
+const countMap = z.record(z.string().trim().min(1).max(100),
+  z.number().int().min(0).max(10_000));
+export const StoryPlanSchema = z.object({
+  id: text, hookFirstSecond: text, shown: text, subject: text, turn: text,
+  proofOrPunchline: text, ask: text, keyword: z.enum(["MAP", "ICON"]),
+  language: z.enum(["en", "es"]), heroConcept: text, saveOrShareAsset: text,
+  dmDeliveryTested: z.boolean(),
+}).strict();
+export const SceneSpecSchema = z.object({
+  id: text, startFrameId: text, endFrameId: text,
+  durationSeconds: z.number().finite().positive().max(15),
+  subjectAction: text, cameraPath: text, liquidParticlePath: text,
+  lightChange: text, audioBeat: text, dialogueBeat: text.optional(),
+}).strict();
+export const CreativeProductionEvaluateBodySchema = z.object({
+  business: text.optional(),
+  story: StoryPlanSchema.optional(),
+  reelPlan: z.object({
+    story: StoryPlanSchema,
+    totalSeconds: z.number().finite().positive().max(60),
+    scenes: z.array(SceneSpecSchema).min(1).max(20),
+    posterHoldSeconds: z.number().finite().min(0).max(5),
+    loopBridge: text,
+  }).strict().optional(),
+  countsAndClaims: z.object({
+    expectedCounts: countMap, observedCounts: countMap,
+    claims: z.array(z.object({
+      claim: text, evidenceRef: text.optional(), verified: z.boolean(),
+    }).strict()).max(100),
+    headlineExpected: text, headlineObservedOcr: z.string().max(2_000),
+    ctaExpected: text, ctaObservedOcr: z.string().max(2_000),
+  }).strict().optional(),
+}).strict().refine((b) => Boolean(b.story || b.reelPlan || b.countsAndClaims), {
+  message: "expected story, reelPlan, or countsAndClaims",
+});
+export type CreativeProductionEvaluateBody =
+  z.infer<typeof CreativeProductionEvaluateBodySchema>;

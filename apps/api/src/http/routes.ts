@@ -42,6 +42,7 @@ import { assertPlatformAdmin, verifyOwnerLogin } from "../modules/auth/platform.
 import type { CapabilityStoreService } from "../modules/capabilities/capability-store.js";
 import type { CinemaService } from "../modules/cinema/cinema-service.js";
 import {
+  PrioritiesEvaluateBodySchema, normalizeBusinessId,
   apexHermesDispatchGate, businessIntegrationGate, certificationGate,
   creativeSocialGate, nexusRecoveryGate, prioritiesSummary,
   providerChargeGate, sentinelSettlementGate,
@@ -52,6 +53,7 @@ import {
   defectRepairGate, duplicatePreventionGate, evolutionScenarioGate, gapIntelligenceGate,
 } from "../modules/omni18/runbook.js";
 import {
+  CreativeProductionEvaluateBodySchema,
   TRINITY_AD_BRAND_DNA, IMAGE_VIDEO_PRODUCTION_VERSION, FLAGSHIP_EXCLUSIVE_MIN,
   validateStoryPlan, validateReelPlan, validateCountsAndClaims,
 } from "../modules/cinema/image-video-production.js";
@@ -2079,8 +2081,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
           external: z.record(z.string(), z.string()),
         }).strict(), await readJsonBody(ctx.req));
         const principal = services.auth.authenticateRequest(ctx.req);
-        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "viewer");
-        sendJson(ctx.res, 200, { identity: identityRegistry.register(body.kind, body.canonicalId, body.external),
+        await services.workspaces.assertWorkspaceAccess(body.workspaceId, principal.userId, "member");
+        sendJson(ctx.res, 200, { identity: identityRegistry.register(
+          body.workspaceId, body.kind, body.canonicalId, body.external),
           honesty: "In-memory sandbox registry; persistence + consent ledger land with staging DB. GHL alone never grants entitlement." });
       },
     },
@@ -3565,6 +3568,11 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
   // Always registered for the route manifest; handlers fail closed (503)
   // when the service is not injected.
   const enterpriseNative = services.enterpriseNative;
+  const requireEnterpriseNative = (ctx: { res: Parameters<typeof sendJson>[0] }): boolean => {
+    if (enterpriseNative) return true;
+    sendJson(ctx.res, 503, { ok: false, error: "enterprise bridge not configured" });
+    return false;
+  };
   const enterpriseBearer = (ctx: { req: { headers: { authorization?: unknown } } }): string => {
     const header = ctx.req.headers.authorization;
     return typeof header === "string" && header.startsWith("Bearer ")
@@ -3618,10 +3626,11 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/enterprise/dispatch",
       handler: async (ctx) => {
+        if (!requireEnterpriseNative(ctx)) return;
         const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
         const params = (body.params && typeof body.params === "object" && !Array.isArray(body.params))
           ? body.params as Record<string, unknown> : {};
-        await enterpriseNative?.authenticateRequest(
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), ENTERPRISE_METHOD_SCOPES[String(body.method ?? "")] ?? "admin",
           typeof params.business === "string" ? params.business : undefined);
         await enterpriseDispatch(ctx as never, String(body.method ?? ""), params);
@@ -3631,8 +3640,9 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/enterprise/missions",
       handler: async (ctx) => {
+        if (!requireEnterpriseNative(ctx)) return;
         const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
-        await enterpriseNative?.authenticateRequest(
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "mission:write",
           typeof body.business === "string" ? body.business : undefined);
         await enterpriseDispatch(ctx as never, "mission.create", body);
@@ -3642,7 +3652,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/mission",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "mission.status", enterpriseQuery(ctx.url));
       },
@@ -3651,7 +3662,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/jarvis/today",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "jarvis.today", enterpriseQuery(ctx.url));
       },
@@ -3660,7 +3672,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/jarvis/missions",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "jarvis.missions", enterpriseQuery(ctx.url));
       },
@@ -3669,7 +3682,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/jarvis/activity",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "jarvis.activity", enterpriseQuery(ctx.url));
       },
@@ -3678,7 +3692,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/jarvis/requirements",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "jarvis.requirements", enterpriseQuery(ctx.url));
       },
@@ -3687,7 +3702,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/jarvis/money",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "jarvis.money", enterpriseQuery(ctx.url));
       },
@@ -3696,7 +3712,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/jarvis/approvals",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         await enterpriseDispatch(ctx as never, "jarvis.approvals", enterpriseQuery(ctx.url));
       },
@@ -3705,7 +3722,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/priorities-6-15",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         sendJson(ctx.res, 200, { priorities: prioritiesSummary() });
       },
@@ -3714,27 +3732,28 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/enterprise/priorities-6-15/evaluate",
       handler: async (ctx) => {
-        const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
-        await enterpriseNative?.authenticateRequest(
-          enterpriseBearer(ctx), "read",
-          typeof body.business === "string" ? body.business : undefined);
-        const input = (body.input ?? {}) as never;
-        const gates: Record<string, (i: never) => unknown> = {
-          provider_charge: providerChargeGate,
-          sentinel_settlement: sentinelSettlementGate,
-          nexus_recovery: nexusRecoveryGate,
-          apex_hermes_dispatch: apexHermesDispatchGate,
-          creative_social: creativeSocialGate,
-          business_integration: businessIntegrationGate,
-          certification: certificationGate,
-        };
-        const gate = gates[String(body.gate ?? "")];
-        if (!gate) {
-          sendJson(ctx.res, 400, { error: { code: "VALIDATION_ERROR",
-            message: `unknown gate; expected one of ${Object.keys(gates).join(", ")}` } });
-          return;
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(enterpriseBearer(ctx), "read");
+        const body = parseBody(PrioritiesEvaluateBodySchema, await readJsonBody(ctx.req));
+        const inputBusiness = "businessId" in body.input ? body.input.businessId : undefined;
+        if (body.business && inputBusiness &&
+            normalizeBusinessId(body.business) !== normalizeBusinessId(inputBusiness)) {
+          throw new AuthorizationError("business scope mismatch");
         }
-        sendJson(ctx.res, 200, { gate: String(body.gate), verdict: gate(input) });
+        await enterpriseNative!.authenticateRequest(
+          enterpriseBearer(ctx), "read", body.business ?? inputBusiness);
+        const verdict = (() => {
+          switch (body.gate) {
+            case "provider_charge": return providerChargeGate(body.input);
+            case "sentinel_settlement": return sentinelSettlementGate(body.input);
+            case "nexus_recovery": return nexusRecoveryGate(body.input);
+            case "apex_hermes_dispatch": return apexHermesDispatchGate(body.input);
+            case "creative_social": return creativeSocialGate(body.input);
+            case "business_integration": return businessIntegrationGate(body.input);
+            case "certification": return certificationGate(body.input);
+          }
+        })();
+        sendJson(ctx.res, 200, { gate: body.gate, verdict });
       },
     },
 
@@ -3742,7 +3761,8 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "GET",
       path: "/v1/enterprise/creative-production",
       handler: async (ctx) => {
-        await enterpriseNative?.authenticateRequest(
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(
           enterpriseBearer(ctx), "read", ctx.url.searchParams.get("business") ?? undefined);
         sendJson(ctx.res, 200, {
           version: IMAGE_VIDEO_PRODUCTION_VERSION,
@@ -3757,19 +3777,16 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
       method: "POST",
       path: "/v1/enterprise/creative-production/evaluate",
       handler: async (ctx) => {
-        const body = (await readJsonBody(ctx.req)) as Record<string, unknown>;
-        await enterpriseNative?.authenticateRequest(
-          enterpriseBearer(ctx), "read",
-          typeof body.business === "string" ? body.business : undefined);
+        if (!requireEnterpriseNative(ctx)) return;
+        await enterpriseNative!.authenticateRequest(enterpriseBearer(ctx), "read");
+        const body = parseBody(CreativeProductionEvaluateBodySchema,
+          await readJsonBody(ctx.req));
+        await enterpriseNative!.authenticateRequest(
+          enterpriseBearer(ctx), "read", body.business);
         const violations: string[] = [];
-        if (body.story) violations.push(...validateStoryPlan(body.story as never));
-        if (body.reelPlan) violations.push(...validateReelPlan(body.reelPlan as never));
-        if (body.countsAndClaims) violations.push(...validateCountsAndClaims(body.countsAndClaims as never));
-        if (!body.story && !body.reelPlan && !body.countsAndClaims) {
-          sendJson(ctx.res, 400, { error: { code: "VALIDATION_ERROR",
-            message: "expected story, reelPlan, or countsAndClaims" } });
-          return;
-        }
+        if (body.story) violations.push(...validateStoryPlan(body.story));
+        if (body.reelPlan) violations.push(...validateReelPlan(body.reelPlan));
+        if (body.countsAndClaims) violations.push(...validateCountsAndClaims(body.countsAndClaims));
         sendJson(ctx.res, 200, { ok: violations.length === 0, violations });
       },
     },
@@ -3798,8 +3815,13 @@ export function createCoreRoutes(services: CoreRouteServices): RouteDefinition[]
         }
         // QA72 P1: strict runtime schema (unknown keys rejected, capUsd
         // stripped, bounds/enums/non-empty verifier+scorer enforced).
+        await enterpriseNative.authenticateRequest(enterpriseBearer(ctx), "read");
         const body = parseBody(Omni18EvaluateBodySchema, await readJsonBody(ctx.req));
         const inputBusiness = "businessId" in body.input ? body.input.businessId : undefined;
+        if (body.business && inputBusiness &&
+            normalizeBusinessId(body.business) !== normalizeBusinessId(inputBusiness)) {
+          throw new AuthorizationError("business scope mismatch");
+        }
         await enterpriseNative.authenticateRequest(
           enterpriseBearer(ctx), "read", body.business ?? inputBusiness);
         const verdict = (() => {

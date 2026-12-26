@@ -2,12 +2,16 @@
 
 Greenfield, fail-closed, evidence-verified backend and domain foundation for **TRINITY REBIRTH**.
 
-**Status (measured 2026-12-22, blueprint branch reconciled with main
-`372f407`):** sandbox-verified foundation — 326 HTTP routes, 119 DB tables in
-source (not live DB size), 29 migrations, 108 TS test files, 24 Android
-tracked files. Production is **NO-GO**
+**Status (base main `c123226`, 2026-12-25):** sandbox/staging-verified
+foundation. Current generated counts live in
+[docs/operations/COUNTS.generated.json](./docs/operations/COUNTS.generated.json)
+(routes, tables, migrations, tests, env variables); do not copy counts into
+prose. Core routes are inventoried in `docs/contracts/route-manifest.json`,
+direct server paths in `docs/contracts/server-surface.json`, and the mobile
+contract is drift-checked against the manifest. Production is **NO-GO**
 (`autoDeploy: false`), verified revenue **USD 0**; live commissioning,
-Android build on main and physical-device acceptance remain blocked. See
+Android physical-device acceptance, branch protection/tag and owner GO remain
+blocked. See
 [docs/REQUIREMENTS_TRACEABILITY_MATRIX.md](./docs/REQUIREMENTS_TRACEABILITY_MATRIX.md)
 and [docs/RELEASE_DECISION_RECORD.md](./docs/RELEASE_DECISION_RECORD.md).
 
@@ -26,8 +30,9 @@ and [docs/RELEASE_DECISION_RECORD.md](./docs/RELEASE_DECISION_RECORD.md).
 
 ```bash
 npm ci
+npm run build
 npm run typecheck
 npm run test
-npm run build
+npm run verify:organization
 npm run backup:verify
 ```

@@ -1,12 +1,11 @@
+import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SqliteDatabaseClient } from "../src/db/sqlite.js";
 import { PostgresDatabaseClient } from "../src/db/postgres.js";
 import type { DatabaseClient } from "../src/db/types.js";
-import {
-  createEnterpriseNativeRoutes,
-  EnterpriseNativeService,
-} from "../src/modules/enterprise-native/enterprise-native.js";
+import { EnterpriseNativeService } from "../src/modules/enterprise-native/enterprise-native.js";
+import { createCoreRoutes } from "../src/http/routes.js";
 
 /**
  * Stage 4 native enterprise integration tests.
@@ -42,7 +41,7 @@ function suite(name: string, makeDb: () => DatabaseClient): void {
       await expect(svc.ensureMissionForRequirement("REQ-MAIN"))
         .rejects.toThrow(/broken dependency/);
       await svc.upsertRequirement({ id: "REQ-DEP", business: "trinity", type: "functional",
-        title: "dependency", source: "test", status: "deployed" });
+        title: "dependency", source: "test", status: "deployed", evidence: ["staging-smoke"] });
       const mission = await svc.ensureMissionForRequirement("REQ-MAIN");
       expect(mission?.requirement_id).toBe("REQ-MAIN");
       const again = await svc.ensureMissionForRequirement("REQ-MAIN");
@@ -157,13 +156,177 @@ function suite(name: string, makeDb: () => DatabaseClient): void {
       expect(missions.length).toBeGreaterThanOrEqual(3);
     });
 
+    it("scoped principal cannot cross businesses by omitting business", async () => {
+      const other = await svc.createMission({ idempotencyKey: "scope-other",
+        business: "petwise", title: "other business mission", priority: 100 });
+      const own = await svc.createMission({ idempotencyKey: "scope-own",
+        business: "trinity", title: "own business mission", priority: 1 });
+      await svc.addPrincipal("scoped-token", ["read", "mission:write", "admin"], ["trinity"]);
+      await expect(svc.dispatch("scoped-token", "mission.status",
+        { mission_id: String(other.id) })).rejects.toThrow(/cross-business/);
+      await expect(svc.dispatch("scoped-token", "mission.cancel",
+        { mission_id: String(other.id) })).rejects.toThrow(/cross-business/);
+      await expect(svc.dispatch("scoped-token", "evidence",
+        { mission_id: String(other.id) })).rejects.toThrow(/cross-business/);
+      await expect(svc.dispatch("scoped-token", "mission.create",
+        { idempotency_key: "scope-empty", title: "empty" }))
+        .rejects.toThrow(/business required/);
+      await expect(svc.dispatch("scoped-token", "mission.create",
+        { business: "lex-supreme", idempotency_key: "scope-lex", title: "lex" }))
+        .rejects.toThrow(/isolated/);
+      const listed = await svc.dispatch("scoped-token", "jarvis.missions", {}) as
+        Array<{ id: string; business: string }>;
+      expect(listed.map((m) => m.id)).toContain(String(own.id));
+      expect(listed.map((m) => m.id)).not.toContain(String(other.id));
+      expect(listed.every((m) => m.business === "trinity")).toBe(true);
+      const claimed = await svc.dispatch("scoped-token", "mission.claim",
+        { worker: "scoped-worker", lease_seconds: 60 }) as { business: string } | null;
+      expect(claimed?.business).toBe("trinity");
+      await expect(svc.createMission({ idempotencyKey: "scope-other",
+        business: "trinity", title: "hijack" })).rejects.toThrow(/another business/);
+    });
+
+    it("wildcard and legacy principals never see isolated legacy rows", async () => {
+      const now = Date.now() / 1000;
+      await db.query(
+        `INSERT INTO enterprise_missions
+           (id, idempotency_key, business, title, status, priority, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'queued', 100, $5, $5)`,
+        ["legacy-lex-mission", "legacy-lex-key", "lex", "isolated legacy", now]);
+      await db.query(
+        `INSERT INTO enterprise_requirements
+           (id, business, type, title, source, status, version, updated_at)
+         VALUES ($1, $2, 'functional', 'isolated', 'legacy', 'discovered', 1, $3)`,
+        ["REQ-LEX-LEGACY", "lex", now]);
+      for (const [id, business] of [
+        ["legacy-atome-mission", "Atomé Design"],
+        ["legacy-spaced-lex-mission", " lex-supreme "],
+        ["legacy-double-lex-mission", "lex--supreme"],
+        ["legacy-dot-lex-mission", "lex.supreme"],
+        ["legacy-empty-mission", ""],
+        ["legacy-double-space-lex", "  lex-supreme"],
+        ["legacy-double-hyphen-lex", "--lex-supreme"],
+        ["legacy-whitespace-only", "  "],
+        ["legacy-upper-atome", "ATOMÉ DESIGN"],
+        ["legacy-tab-lex", "\tlex-supreme"],
+        ["legacy-quote-lex", "lex'foo"],
+        ["legacy-nbsp-lex", "lex\u00a0foo"],
+        ["legacy-combining-atome", "atome\u0301-foo"],
+        ["legacy-endash-lex", "lex\u2013foo"],
+      ] as const) {
+        await db.query(
+          `INSERT INTO enterprise_missions
+             (id, idempotency_key, business, title, status, priority, created_at, updated_at)
+           VALUES ($1, $2, $3, 'isolated variant', 'queued', 100, $4, $4)`,
+          [id, `${id}-key`, business, now]);
+      }
+      const listed = await svc.dispatch(TOKEN, "jarvis.missions", {}) as
+        Array<{ id: string; business: string }>;
+      expect(listed.map((m) => m.id)).not.toContain("legacy-lex-mission");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-atome-mission");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-spaced-lex-mission");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-double-lex-mission");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-dot-lex-mission");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-empty-mission");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-double-space-lex");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-double-hyphen-lex");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-whitespace-only");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-upper-atome");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-tab-lex");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-quote-lex");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-nbsp-lex");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-combining-atome");
+      expect(listed.map((m) => m.id)).not.toContain("legacy-endash-lex");
+      expect(listed.every((m) => m.business !== "lex")).toBe(true);
+      const claimed = await svc.dispatch(TOKEN, "mission.claim",
+        { worker: "wildcard-worker", lease_seconds: 60 }) as { business: string } | null;
+      expect(claimed?.business).not.toBe("lex");
+      const dash = await svc.dashboard();
+      const state = await svc.dispatch(TOKEN, "state", {}) as {
+        requirements: { total: number } };
+      expect(state.requirements.total).toBe(dash.total);
+      const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+      await db.query(
+        `INSERT INTO enterprise_principals (id, token_hash, scopes, businesses, revoked)
+         VALUES ($1, $2, $3, $4, 0)`,
+        ["legacy-lex-principal", hash("legacy-lex-token"),
+         JSON.stringify(["read"]), JSON.stringify(["lex"])]);
+      await expect(svc.dispatch("legacy-lex-token", "state", {}))
+        .rejects.toThrow(/unauthorized/);
+      await db.query(
+        `INSERT INTO enterprise_principals (id, token_hash, scopes, businesses, revoked)
+         VALUES ($1, $2, $3, $4, 0)`,
+        ["corrupt-principal", hash("corrupt-token"),
+         JSON.stringify("readx"), JSON.stringify(["trinity"])]);
+      await expect(svc.dispatch("corrupt-token", "state", {}))
+        .rejects.toThrow(/unauthorized/);
+      await db.query(
+        `INSERT INTO enterprise_principals (id, token_hash, scopes, businesses, revoked)
+         VALUES ($1, $2, $3, $4, 0)`,
+        ["legacy-alias-wildcard", hash("legacy-alias-token"),
+         JSON.stringify(["read"]), JSON.stringify([" * "])]);
+      await expect(svc.dispatch("legacy-alias-token", "state", {}))
+        .rejects.toThrow(/unauthorized/);
+      await expect(svc.addPrincipal("alias-wildcard", ["read"], [" * "]))
+        .rejects.toThrow(/isolated|invalid/);
+      await expect(svc.addPrincipal("nan-expiry", ["read"], ["trinity"], Number.NaN))
+        .rejects.toThrow(/invalid/);
+    });
+
+    it("requirement linkage/status and idempotency duplicates stay business-bound", async () => {
+      await svc.upsertRequirement({ id: "REQ-PETWISE", business: "petwise",
+        type: "functional", title: "other", source: "test" });
+      await expect(svc.createMission({ idempotencyKey: "cross-req",
+        business: "trinity", title: "cross", requirementId: "REQ-PETWISE" }))
+        .rejects.toThrow(/another business/);
+      await expect(svc.dispatch(TOKEN, "requirement.upsert", {
+        id: "REQ-SELF-CERT", business: "trinity", title: "self cert",
+        status: "independently_verified",
+      })).rejects.toThrow(/self-certify/);
+      await expect(svc.outboxEnqueue("effect-1", "petwise", { kind: "grant" }))
+        .rejects.toThrow(/another business/);
+      await expect(svc.ledgerPost("syn-1", "petwise", "sale", 6100, true))
+        .rejects.toThrow(/another business/);
+      await expect(svc.dispatch(TOKEN, "mission.create", {
+        business: "trinity", idempotency_key: "strict-priority",
+        title: "strict", priority: "50",
+      })).rejects.toThrow(/priority must be an integer/);
+      await expect(svc.dispatch(TOKEN, "mission.claim", {
+        worker: "strict", lease_seconds: true,
+      })).rejects.toThrow(/lease_seconds must be an integer/);
+      await expect(svc.dispatch(TOKEN, "requirement.upsert", {
+        id: "REQ-EVIDENCE", business: "trinity", title: "evidence",
+        evidence: "not-array",
+      })).rejects.toThrow(/evidence must be an array/);
+      await expect(svc.upsertRequirement({ id: "REQ-CROSS-DEP", business: "trinity",
+        type: "functional", title: "cross dep", source: "test",
+        dependencies: ["REQ-PETWISE"] })).rejects.toThrow(/another business/);
+      await expect(svc.upsertRequirement({ id: "REQ-DEPLOYED-NO-EVIDENCE",
+        business: "trinity", type: "functional", title: "deployed", source: "test",
+        status: "deployed" })).rejects.toThrow(/requires evidence/);
+      for (const business of ["lex.supreme", "lex--supreme", "lex-foo",
+                              "atome-foo", "personal-foo"]) {
+        await expect(svc.createMission({ idempotencyKey: `iso-${business}`,
+          business, title: "isolated variant" })).rejects.toThrow(/isolated/);
+        await expect(svc.addPrincipal(`iso-token-${business}`, ["read"], [business]))
+          .rejects.toThrow(/isolated/);
+      }
+    });
+
     it("authenticated HTTP endpoints: mission create -> Jarvis progress trace", async () => {
-      const routes = createEnterpriseNativeRoutes(svc);
+      const routes = createCoreRoutes({ enterpriseNative: svc } as never);
       const server: Server = createServer((req, res) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
         const route = routes.find((r) => r.method === req.method && r.path === url.pathname);
         if (!route) { res.statusCode = 404; res.end("{}"); return; }
-        void route.handler({ req, res, url });
+        void Promise.resolve(route.handler({ req, res, url } as never)).catch((error: unknown) => {
+          const status = typeof error === "object" && error !== null &&
+            "statusCode" in error && typeof error.statusCode === "number"
+            ? error.statusCode : 500;
+          res.statusCode = status;
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify({ ok: false }));
+        });
       });
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       const address = server.address();

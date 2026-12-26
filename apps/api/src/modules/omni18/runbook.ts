@@ -22,7 +22,7 @@ const P = (id: number, name: string, status: OmniPhaseStatus,
   rollback: "revert this gate-plane commit; canonical engines/data unchanged" });
 
 export const OMNI18_PHASES: readonly OmniPhase[] = [
-  P(1,"Repository, PR and duplicate reconciliation","partial",["integrity","enterprise-native/structure-registry"],"main/PR inventory + guards/integrity scripts","open draft/dependabot PRs require exact-head CI/review","reconcile each PR semantically; merge green only"),
+  P(1,"Repository, PR and duplicate reconciliation","partial",["integrity","enterprise-native/structure-registry"],"main c123226, open PRs 0, integrity drift gate + guards","local/branch unique-work classification and generated-artifact freshness require continuing exact-head evidence","classify unique local work; merge green only"),
   P(2,"Constitution, governance and isolation","partial",["governance","company-brain/agent-contracts"],"AGENTS constitution + scoped contracts","owner gates remain for identity/live/production","keep Atomé/LEX/personal fail-closed"),
   P(3,"Durable state, schemas and migrations","partial",["db/schema","missions","events/outbox-service"],"128 CREATE TABLE statements; mission/outbox persistence","live schema parity/commissioning evidence incomplete","staging migration + rollback drill on exact head"),
   P(4,"APEX executive intelligence","partial",["apex","intelligence/goal-and-autonomy-engine"],"APEX engine + priorities gate","live provider commissioning/cost readback","commission free-first route in test"),
@@ -78,6 +78,17 @@ export function phaseEvidenceGate(i: PhaseEvidenceInput): GateVerdict {
   if (!/^[0-9a-f]{7,40}$/i.test(i.commitSha)) r.push("exact commit SHA required");
   if (!nonEmptyStrings(i.filesChanged)) r.push("files changed required");
   if (!nonEmptyStrings(i.reusedModules)) r.push("reused canonical modules required; no duplicate engine");
+  const phase = OMNI18_PHASES.find((p) => p.id === i.phaseId);
+  if (phase && Array.isArray(i.reusedModules)) {
+    const canonical = new Set(phase.canonicalModules.map((m) =>
+      m.toLowerCase().replace(/[\s_/]+/g, "-")));
+    for (const reused of i.reusedModules) {
+      if (typeof reused !== "string" ||
+          !canonical.has(reused.trim().toLowerCase().replace(/[\s_/]+/g, "-"))) {
+        r.push(`reused module ${String(reused)} is not canonical for phase ${i.phaseId}`);
+      }
+    }
+  }
   if (i.testsFailed > 0) r.push("failed tests block phase claim");
   if (i.claimedState !== "implemented" && i.testsPassed === 0) r.push("tested/integrated claim requires passing tests");
   if (!nonEmptyStrings(i.evidenceRefs)) r.push("evidence references required");
@@ -206,7 +217,10 @@ export function omni18Summary() {
     partial: OMNI18_PHASES.filter((p) => p.status === "partial").length,
     blocked: OMNI18_PHASES.filter((p) => p.status === "blocked").length,
     verifiedComplete: 0, productionGo: false, revenueUsd: 0,
-    validatedBrandWorkspaces: 8, targetBrandWorkspaces: 12,
+    validatedBrandWorkspaces: BRAND_IDENTITY_MAP.length,
+    activeBrandWorkspaces: BRAND_IDENTITY_MAP.filter((b) => b.status === "active").length,
+    pausedBrandWorkspaces: BRAND_IDENTITY_MAP.filter((b) => b.status === "paused").length,
+    targetBrandWorkspaces: OMNI18_BRAND_TARGET,
     excluded: ["Atomé Design", "LEX", "personal"],
     authorities: { execution: "NEXUS", verification: "SENTINEL", finance: "FINANCE" },
     phases: OMNI18_PHASES,
@@ -337,36 +351,37 @@ const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isA
 const str=(v:unknown):v is string=>typeof v==="string"&&v.trim().length>0;
 const bool=(v:unknown):v is boolean=>typeof v==="boolean";
 const arrStr=(v:unknown):v is string[]=>Array.isArray(v)&&v.every(str);
-const normId=(v:unknown)=>typeof v==="string"?v.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s_]+/g,"-"):"";
+const normId=(v:unknown)=>typeof v==="string"?v.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s_/]+/g,"-"):"";
 const sameId=(a:unknown,b:unknown)=>!str(a)||!str(b)||normId(a)===normId(b);
 /* OMNI EVOLUTION 1-25: reuse map + admission gates. No new engine. */
-export const OMNI_EVOLUTION_PHASES = [
-  [1,"Knowledge graph/repository intelligence","company-brain/knowledge + integrity"],
-  [2,"Duplicate prevention/drift CI","integrity + duplicate-module-consolidation test"],
-  [3,"Mission ledger","missions + events/outbox"],
-  [4,"GitHub/PR reconciliation","integrity + repository delivery evidence"],
-  [5,"Capability registry","capabilities + CAPABILITIES.yaml"],
-  [6,"12 brand profiles","business-dna (8 validated; 4 owner-gated)"],
-  [7,"Gap intelligence","company-brain/capability-gap"],
-  [8,"Product evolution","revenue-engine/digital-products"],
-  [9,"Business evolution","ventures + revenue-engine/portfolio-autonomy"],
-  [10,"Workflow composition","workflows/native-workflow-catalog + nexus"],
-  [11,"Provider/model intelligence","providers/model-routing + capability-brain/cards"],
-  [12,"Company Brain sync","company-brain memory/knowledge/retrieval"],
-  [13,"Learning/evaluation","learning-intelligence evidence levels"],
-  [14,"Defect repair","company-brain/failure-recovery + nexus recovery"],
-  [15,"Test/isolation safety","vitest + workspace isolation"],
-  [16,"DB/event safety","db/schema + events/outbox + idempotency"],
-  [17,"Observability","integrity + logging + health commitSha"],
-  [18,"Release intelligence","platform/deployment-readiness + certification gate"],
-  [19,"JARVIS command center","jarvis + enterprise routes"],
-  [20,"Department command centers","enterprise-native + departments registry"],
-  [21,"Operating cadence","workflows/autonomous-scheduler"],
-  [22,"Brand certification","business-dna + commerce-readiness"],
-  [23,"Commercial certification","genuine-customer reconciliation"],
-  [24,"Independent SENTINEL certification","excellence/critic-council"],
-  [25,"Final production decision","certificationGate + owner GO"],
-] as const;
+export type OmniEvolutionPhase = OmniPhase;
+export const OMNI_EVOLUTION_PHASES: readonly OmniEvolutionPhase[] = [
+  P(1,"Knowledge graph/repository intelligence","partial",["company-brain/knowledge","integrity"],"integrity graph + Company Brain provenance","runtime-verified graph freshness incomplete","regenerate/check graph on exact head"),
+  P(2,"Duplicate prevention/drift CI","partial",["integrity","enterprise-native/structure-registry"],"duplicate-module test + integrity/route/mobile drift gates","workflow-file CI steps owner-applied","keep canonical registries drift-checked"),
+  P(3,"Mission ledger","partial",["missions","events/outbox-service","enterprise-native"],"durable missions/events/approvals persisted","live soak and cross-system reconciliation incomplete","staging recovery/idempotency drill"),
+  P(4,"GitHub/PR reconciliation","partial",["integrity"],"main c123226 and open PRs 0 verified","branch/local unique-work classification continues","semantic reconciliation before any close/merge"),
+  P(5,"Capability registry","partial",["capabilities","capability-brain"],"CAPABILITIES.yaml matches 57 module dirs","capability states need per-capability live evidence","promote only with execution/readback evidence"),
+  P(6,"12 brand profiles","blocked",["business-dna","revenue-engine/business-registry"],"8 canonical lanes, 5 active and 3 paused","4 target brands lack owner validation","owner validates identity/assets/accounts per brand"),
+  P(7,"Gap intelligence","partial",["company-brain/capability-gap","omni18"],"gap gate requires evidence/owner/next/duplicate check","gap disposition not yet live-verified across all brands","close or gate every registered gap with evidence"),
+  P(8,"Product evolution","partial",["revenue-engine/digital-products","commerce-readiness"],"factory and certification gates in main","TO START 81/100 NO-GO; no genuine customer proof","certify package/delivery/refund before traffic"),
+  P(9,"Business evolution","partial",["ventures","revenue-engine/portfolio-autonomy"],"venture/portfolio gates fail closed","no verified profit/customer evidence","controlled experiment after first verified sale"),
+  P(10,"Workflow composition","partial",["workflows","nexus"],"native workflow catalog + NEXUS authority","live workflow soak/readbacks incomplete","compose only registered workflows with idempotency"),
+  P(11,"Provider/model intelligence","partial",["providers/model-routing","capability-brain"],"free-first routing and exact Qwen4 policy","endpoint/catalog/cost readback uncommissioned","secret-drawer commissioning and roundtrip"),
+  P(12,"Company Brain sync","partial",["company-brain","memory","knowledge"],"memory/knowledge/retrieval modules with provenance","authorized live corpus ingestion not certified","ingest approved corpus with permission filters"),
+  P(13,"Learning/evaluation","partial",["learning-intelligence","excellence/critic-council"],"evidence-level learning and independent critic gates","blind competence/commercial evaluation incomplete","evaluate against verified outcomes only"),
+  P(14,"Defect repair","partial",["company-brain/failure-recovery","nexus"],"defect gate requires reproduction/root cause/regression/independent verifier","autonomous repair soak not live-verified","repair only reproduced defects with regression tests"),
+  P(15,"Test/isolation safety","partial",["governance","workspaces","enterprise-native"],"full regression + workspace/business isolation tests","physical/live isolation readbacks pending","keep adversarial isolation tests in regression"),
+  P(16,"DB/event safety","partial",["missions","events/outbox-service"],"128-table schema parity, outbox/idempotency gates","live migration/rollback drill incomplete","staging migration and rollback evidence"),
+  P(17,"Observability","partial",["integrity","platform"],"health commitSha, logging, integrity inventories","24/7 runtime and alert readbacks incomplete","verify staging exact SHA and alert delivery"),
+  P(18,"Release intelligence","partial",["platform","execution-readiness/priorities-6-15"],"merged/deployed/live-verified states separated","branch protection/tag and owner GO pending","exact-head CI plus staging smoke before release"),
+  P(19,"JARVIS command center","partial",["jarvis","enterprise-native"],"staging Jarvis and enterprise reads","Samsung NC-02 acceptance pending","device acceptance on exact deployed head"),
+  P(20,"Department command centers","partial",["enterprise-native","governance"],"department/ownership registries and enterprise routes","live department outcomes not verified","read only persisted registry/mission state"),
+  P(21,"Operating cadence","partial",["workflows","nexus"],"scheduler/workflow registries with NEXUS authority","persistent 24/7 cadence proof incomplete","soak cadence on commissioned runtime"),
+  P(22,"Brand certification","partial",["business-dna","commerce-readiness"],"brand identity and commerce-readiness gates","4 brands unvalidated; no brand commercially autonomous","certify each brand journey independently"),
+  P(23,"Commercial certification","partial",["commerce-readiness","financial"],"genuine-customer and settlement reconciliation gates","verified revenue USD 0; no settled genuine sale","payment-to-delivery-to-refund proof"),
+  P(24,"Independent SENTINEL certification","partial",["excellence/critic-council","omni18"],"producer/verifier separation and adversarial gates","external/live evidence readbacks pending","independent exact-head and live-system QA"),
+  P(25,"Final production decision","blocked",["platform","execution-readiness/priorities-6-15"],"certification gate separates staging from production","Contabo host-key, branch protection/tag, P0s, owner GO","close blockers then owner production decision"),
+];
 export function duplicatePreventionGate(i:{canonicalModule:string;existingModules:string[];newEngine:boolean;equivalenceEvidence?:string|undefined}):GateVerdict{
   const r:string[]=[];
   const v=rec(i); if(!str(v.canonicalModule)||!arrStr(v.existingModules)||!bool(v.newEngine)||(v.equivalenceEvidence!==undefined&&!str(v.equivalenceEvidence)))r.push("invalid duplicate gate types"); if(!str(i.canonicalModule))r.push("canonical module required");
@@ -399,5 +414,12 @@ export function evolutionScenarioGate(i:{scenario:string;evidenceRefs:string[];s
   return verdict(r,r.length?"SENTINEL scenario verification":undefined);
 }
 export function omniEvolutionSummary(){
-  return {version:"omni-evolution-25-v1-20261225",total:25,partial:23,blocked:2,verifiedComplete:0,productionGo:false,revenueUsd:0,phases:OMNI_EVOLUTION_PHASES.map(([id,name,canonical])=>({id,name,canonical,status:id===6||id===25?"blocked":"partial"}))};
+  return {
+    version:"omni-evolution-25-v2-20261225",
+    total:OMNI_EVOLUTION_PHASES.length,
+    partial:OMNI_EVOLUTION_PHASES.filter((p)=>p.status==="partial").length,
+    blocked:OMNI_EVOLUTION_PHASES.filter((p)=>p.status==="blocked").length,
+    verifiedComplete:0, productionGo:false, revenueUsd:0,
+    phases:OMNI_EVOLUTION_PHASES,
+  };
 }

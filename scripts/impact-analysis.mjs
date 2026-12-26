@@ -6,7 +6,7 @@ const ROOT = process.cwd();
 const GRAPH_PATH = join(ROOT, "docs", "integrity", "DEPENDENCY_GRAPH.json");
 
 if (!existsSync(GRAPH_PATH)) {
-  console.error("DEPENDENCY_GRAPH.json missing. Run `npm run integrity:audit` first.");
+  console.error("DEPENDENCY_GRAPH.json missing. Run `npm run integrity:write` first.");
   process.exit(1);
 }
 

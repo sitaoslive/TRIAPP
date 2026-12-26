@@ -67,7 +67,7 @@ function describeRoute(method, path, body) {
   const isLogin = /verifyOwnerLogin/.test(body);
   const isSessionToken = /tokenFromRequest|refreshToken/.test(body);
   const authenticated =
-    /authenticateRequest/.test(body) || /\brqViewer\s*\(/.test(body);
+    /(?<!\?\.)\bauthenticateRequest\s*\(/.test(body) || /\brqViewer\s*\(/.test(body);
 
   const auth = isWebhook
     ? "webhook_signature"

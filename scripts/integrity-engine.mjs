@@ -2,9 +2,12 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 
-const ROOT = process.cwd();
+const rootArgIndex = process.argv.indexOf("--root");
+const ROOT = resolve(rootArgIndex >= 0 ? process.argv[rootArgIndex + 1] : process.cwd());
+const WRITE = process.argv.includes("--write");
+const CHECK = !WRITE;
 const OUT_DIR = join(ROOT, "docs", "integrity");
-mkdirSync(OUT_DIR, { recursive: true });
+if (WRITE) mkdirSync(OUT_DIR, { recursive: true });
 
 function walkFiles(dir, exts, results = []) {
   if (!existsSync(dir)) return results;
@@ -304,12 +307,14 @@ if (existsSync(envExamplePath)) {
 
 let headSha = "unknown";
 try {
-  headSha = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+  headSha = execSync("git rev-parse --short HEAD", { cwd: ROOT, encoding: "utf8" }).trim();
 } catch {
   // ignore if git unavailable
 }
 
 const generatedAt = new Date().toISOString();
+const artifacts = new Map();
+const artifact = (name, content) => artifacts.set(name, content);
 
 // Write machine-readable artifacts
 const depGraph = {
@@ -322,7 +327,7 @@ const depGraph = {
   nodes: [...nodes].sort(),
   edges,
 };
-writeFileSync(join(OUT_DIR, "DEPENDENCY_GRAPH.json"), `${JSON.stringify(depGraph, null, 2)}\n`);
+artifact("DEPENDENCY_GRAPH.json", `${JSON.stringify(depGraph, null, 2)}\n`);
 
 const fnInventory = {
   generatedAt,
@@ -339,12 +344,9 @@ const fnInventory = {
   uiActions,
   symbols: functions,
 };
-writeFileSync(join(OUT_DIR, "FUNCTION_INVENTORY.json"), `${JSON.stringify(fnInventory, null, 2)}\n`);
+artifact("FUNCTION_INVENTORY.json", `${JSON.stringify(fnInventory, null, 2)}\n`);
 
-writeFileSync(
-  join(OUT_DIR, "ENV_CONFIG_REGISTRY.json"),
-  `${JSON.stringify({ generatedAt, headSha, variableCount: envEntries.length, variables: envEntries }, null, 2)}\n`,
-);
+artifact("ENV_CONFIG_REGISTRY.json", `${JSON.stringify({ generatedAt, headSha, variableCount: envEntries.length, variables: envEntries }, null, 2)}\n`);
 
 // 7. Auto-extract Canonical Event Registry (Part 06 Section 44)
 const discoveredEvents = new Map();
@@ -368,10 +370,7 @@ for (const file of tsFiles) {
 const eventList = [...discoveredEvents.values()].sort((a, b) =>
   a.eventType.localeCompare(b.eventType),
 );
-writeFileSync(
-  join(OUT_DIR, "EVENT_REGISTRY.json"),
-  `${JSON.stringify({ generatedAt, headSha, eventCount: eventList.length, events: eventList }, null, 2)}\n`,
-);
+artifact("EVENT_REGISTRY.json", `${JSON.stringify({ generatedAt, headSha, eventCount: eventList.length, events: eventList }, null, 2)}\n`);
 
 // 8. Canonical Workflow & Scheduler Ownership Registry (Part 06 Sections 31 & 45)
 const workflowRegistry = {
@@ -425,10 +424,7 @@ const workflowRegistry = {
     duplicateTriggers: [],
   },
 };
-writeFileSync(
-  join(OUT_DIR, "WORKFLOW_REGISTRY.json"),
-  `${JSON.stringify(workflowRegistry, null, 2)}\n`,
-);
+artifact("WORKFLOW_REGISTRY.json", `${JSON.stringify(workflowRegistry, null, 2)}\n`);
 
 // Generate Mermaid Architecture Map from discovered module directories
 const moduleDirs = [...new Set([...nodes].filter((n) => n.startsWith("apps/api/src/modules/")).map((n) => n.split("/")[4]))].sort();
@@ -457,7 +453,7 @@ const mermaidLines = [
   "```",
   "",
 ];
-writeFileSync(join(OUT_DIR, "ARCHITECTURE_MAP.md"), mermaidLines.join("\n"));
+artifact("ARCHITECTURE_MAP.md", mermaidLines.join("\n"));
 
 const releaseReport = {
   generatedAt,
@@ -479,15 +475,41 @@ const releaseReport = {
     "JDK 17 + Android SDK + physical Android device for TRI acceptance (J21, J33, J34)",
   ],
 };
-writeFileSync(
-  join(OUT_DIR, "RELEASE_CERTIFICATION_REPORT.json"),
-  `${JSON.stringify(releaseReport, null, 2)}\n`,
-);
+artifact("RELEASE_CERTIFICATION_REPORT.json", `${JSON.stringify(releaseReport, null, 2)}\n`);
 
-if (circularDependencies.length > 0 || fitnessViolations.length > 0 || duplicateRoutes.length > 0) {
+function normalizeArtifact(name, content) {
+  if (name.endsWith(".json")) {
+    const parsed = JSON.parse(content);
+    delete parsed.generatedAt;
+    delete parsed.headSha;
+    return JSON.stringify(parsed);
+  }
+  return content.replace(/at commit `[^`]+`/, "at commit `<generated>`");
+}
+const drift = [];
+if (WRITE) {
+  for (const [name, content] of artifacts) writeFileSync(join(OUT_DIR, name), content);
+} else {
+  for (const [name, content] of artifacts) {
+    const path = join(OUT_DIR, name);
+    if (!existsSync(path)) {
+      drift.push(`${name}:missing`);
+      continue;
+    }
+    try {
+      if (normalizeArtifact(name, readFileSync(path, "utf8")) !== normalizeArtifact(name, content)) {
+        drift.push(`${name}:stale`);
+      }
+    } catch {
+      drift.push(`${name}:invalid`);
+    }
+  }
+}
+
+if (circularDependencies.length > 0 || fitnessViolations.length > 0 || duplicateRoutes.length > 0 || drift.length > 0) {
   console.error(
     JSON.stringify(
-      { status: "failed", circularDependencies, fitnessViolations, duplicateRoutes },
+      { status: "failed", circularDependencies, fitnessViolations, duplicateRoutes, drift, hint: drift.length ? "run npm run integrity:write and commit regenerated artifacts" : undefined },
       null,
       2,
     ),
@@ -507,5 +529,7 @@ console.log(
     dbTables: dbTables.length,
     exportedSymbols: functions.length,
     envVariables: envEntries.length,
+    mode: WRITE ? "write" : "check",
+    drift,
   }),
 );

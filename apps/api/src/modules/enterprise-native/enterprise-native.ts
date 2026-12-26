@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import type { DatabaseClient, QueryExecutor } from "../../db/types.js";
 import { AppError } from "../../errors/app-error.js";
+import { isIsolatedBusiness, normalizeBusinessId } from "../execution-readiness/priorities-6-15.js";
 
 /**
  * Stage 4 native enterprise integration (RC 80dd670 ported to TRIAPP).
@@ -48,6 +48,65 @@ function canon(value: unknown): string {
 }
 
 const nowSec = (): number => Date.now() / 1000;
+const requiredText = (value: unknown, field: string): string => {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new EnterpriseGateError(`${field} required`, 400);
+  }
+  return value.trim();
+};
+const requiredBusiness = (value: unknown): string => {
+  const business = normalizeBusinessId(requiredText(value, "business"));
+  if (!business || isIsolatedBusiness(business)) {
+    throw new EnterpriseGateError("isolated/unknown business denied", 403);
+  }
+  return business;
+};
+const boundedInt = (value: number, field: string, min: number, max: number): number => {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw new EnterpriseGateError(`${field} must be an integer ${min}..${max}`, 400);
+  }
+  return value;
+};
+const strictInt = (value: unknown, field: string, min: number, max: number): number =>
+  boundedInt(value as number, field, min, max);
+const ISOLATED_SQL = (column = "business", engine = "sqlite"): string => {
+  let norm = `COALESCE(${column}, '')`;
+  for (const [from, to] of [
+    ["É", "e"], ["È", "e"], ["Ê", "e"], ["Á", "a"], ["Í", "i"],
+    ["Ó", "o"], ["Ú", "u"], ["é", "e"], ["è", "e"], ["ê", "e"],
+    ["á", "a"], ["í", "i"], ["ó", "o"], ["ú", "u"],
+  ] as const) norm = `REPLACE(${norm}, '${from}', '${to}')`;
+  norm = `LOWER(${norm})`;
+  for (const sep of ["_", " ", "/", ".", ":", ";", ",", "(", ")", "[", "]",
+                     "+", "=", "@", "#", "!", "?", "*", "&", "%", "$",
+                     "~", "`", "^", "|", "\\", "\t", "\n", "\r"]) {
+    norm = `REPLACE(${norm}, '${sep}', '-')`;
+  }
+  // Strip every leading/trailing separator so double-space,
+  // double-hyphen and whitespace-only rows cannot pass.
+  norm = engine === "postgres" ? `BTRIM(${norm}, '-')` : `TRIM(${norm}, '-')`;
+  const allowlist = engine === "postgres"
+    ? `${norm} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`
+    : `${norm} NOT GLOB '*[^a-z0-9-]*' AND ${norm} NOT LIKE '%--%'`;
+  return `${norm} <> '' AND ${allowlist} ` +
+    `AND ${norm} NOT IN ('atome','lex','personal') ` +
+    `AND ${norm} NOT LIKE 'atome-%' AND ${norm} NOT LIKE 'lex-%' ` +
+    `AND ${norm} NOT LIKE 'personal-%'`;
+};
+const parseStringArray = (value: unknown): string[] | null => {
+  try {
+    const parsed = JSON.parse(String(value)) as unknown;
+    return Array.isArray(parsed) && parsed.every((v) => typeof v === "string")
+      ? parsed : null;
+  } catch { return null; }
+};
+const REQUIREMENT_STATUSES = new Set([
+  "discovered", "planned", "in_progress", "implemented", "tested",
+  "integrated", "sandbox_verified", "deployed", "blocked", "superseded",
+]);
+export interface EnterprisePrincipal {
+  id: string; scopes: string[]; businesses: string[];
+}
 
 export const ENTERPRISE_NATIVE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS enterprise_principals (
@@ -147,12 +206,27 @@ export class EnterpriseNativeService {
   // --- scoped service identities: hashed tokens, expiry, revocation
   public async addPrincipal(token: string, scopes: string[], businesses: string[],
                             expiresAt?: number): Promise<string> {
+    requiredText(token, "token");
+    if (!Array.isArray(scopes) || scopes.length === 0 ||
+        scopes.some((v) => typeof v !== "string" || !v.trim()) ||
+        !Array.isArray(businesses) || businesses.length === 0 ||
+        businesses.some((v) => typeof v !== "string" || !v.trim()) ||
+        (expiresAt !== undefined && !Number.isFinite(expiresAt))) {
+      throw new EnterpriseGateError("principal scopes/businesses invalid", 400);
+    }
+    if (businesses.some((b) => b.trim() === "*" && b !== "*")) {
+      throw new EnterpriseGateError("principal scopes/businesses invalid", 400);
+    }
+    const normalizedBusinesses = [...new Set(businesses.map((b) =>
+      b === "*" ? "*" : requiredBusiness(b)))];
+    const normalizedScopes = [...new Set(scopes.map((v) => v.trim()))];
     await this.ensureSchema();
     const id = randomUUID();
     await this.db.query(
       `INSERT INTO enterprise_principals (id, token_hash, scopes, businesses, expires_at, revoked)
        VALUES ($1, $2, $3, $4, $5, 0)`,
-      [id, hash(token), JSON.stringify(scopes), JSON.stringify(businesses), expiresAt ?? null],
+      [id, hash(token), JSON.stringify(normalizedScopes),
+       JSON.stringify(normalizedBusinesses), expiresAt ?? null],
     );
     return id;
   }
@@ -162,7 +236,8 @@ export class EnterpriseNativeService {
     await this.db.query(`UPDATE enterprise_principals SET revoked = 1 WHERE id = $1`, [id]);
   }
 
-  public async authenticate(token: string, scope: string, business?: string): Promise<string> {
+  public async authenticatePrincipal(token: string, scope: string,
+                                     business?: string): Promise<EnterprisePrincipal> {
     await this.ensureSchema();
     if (!token) throw new EnterpriseGateError("unauthorized", 401);
     const { rows } = await this.db.query(
@@ -176,20 +251,32 @@ export class EnterpriseNativeService {
     if (stored.length !== presented.length || !timingSafeEqual(stored, presented)) {
       throw new EnterpriseGateError("unauthorized", 401);
     }
-    if (row.expires_at !== null && row.expires_at !== undefined && nowSec() > Number(row.expires_at)) {
+    if (row.expires_at !== null && row.expires_at !== undefined &&
+        (!Number.isFinite(Number(row.expires_at)) || nowSec() > Number(row.expires_at))) {
       throw new EnterpriseGateError("credential expired", 401);
     }
-    const scopes = JSON.parse(String(row.scopes)) as string[];
+    const scopes = parseStringArray(row.scopes);
+    const storedBusinesses = parseStringArray(row.businesses);
+    if (!scopes || !storedBusinesses) throw new EnterpriseGateError("unauthorized", 401);
     if (!scopes.includes(scope) && !scopes.includes("*")) {
       throw new EnterpriseGateError(`missing scope ${scope}`);
     }
+    const businesses = [...new Set(storedBusinesses
+      .filter((b) => b === "*" || b.trim() !== "*")
+      .map((b) => b === "*" ? b : normalizeBusinessId(b))
+      .filter((b) => b === "*" || (b.length > 0 && !isIsolatedBusiness(b))))];
+    if (businesses.length === 0) throw new EnterpriseGateError("unauthorized", 401);
     if (business) {
-      const businesses = JSON.parse(String(row.businesses)) as string[];
-      if (!businesses.includes(business) && !businesses.includes("*")) {
+      const requested = requiredBusiness(business);
+      if (!businesses.includes(requested) && !businesses.includes("*")) {
         throw new EnterpriseGateError("cross-business access denied");
       }
     }
-    return String(row.id);
+    return { id: String(row.id), scopes, businesses };
+  }
+
+  public async authenticate(token: string, scope: string, business?: string): Promise<string> {
+    return (await this.authenticatePrincipal(token, scope, business)).id;
   }
 
   // --- requirements registry, computed dashboard, requirement -> mission
@@ -198,12 +285,56 @@ export class EnterpriseNativeService {
     status?: string | undefined; parentId?: string | undefined;
     dependencies?: string[] | undefined; evidence?: unknown[] | undefined;
   }): Promise<number> {
+    const status = input.status === undefined ? "discovered" :
+      requiredText(input.status, "status");
+    if (!REQUIREMENT_STATUSES.has(status)) {
+      throw new EnterpriseGateError(
+        "requirement status cannot self-certify verified/proven states", 400);
+    }
+    if (["sandbox_verified", "deployed"].includes(status) &&
+        (!Array.isArray(input.evidence) || input.evidence.length === 0 ||
+         input.evidence.some((e) => typeof e !== "string" || !e.trim()))) {
+      throw new EnterpriseGateError(
+        "sandbox_verified/deployed requirement status requires evidence", 400);
+    }
+    if (input.dependencies !== undefined &&
+        (!Array.isArray(input.dependencies) ||
+         input.dependencies.some((d) => typeof d !== "string" || !d.trim()))) {
+      throw new EnterpriseGateError("dependencies must be non-empty strings", 400);
+    }
+    if (input.parentId !== undefined) {
+      input = { ...input, parentId: requiredText(input.parentId, "parent_id") };
+    }
+    if (input.dependencies !== undefined) {
+      input = { ...input, dependencies: input.dependencies.map((d) => d.trim()) };
+    }
+    if (input.parentId === input.id || input.dependencies?.includes(input.id)) {
+      throw new EnterpriseGateError("requirement cannot link to itself", 400);
+    }
+    input = { ...input, id: requiredText(input.id, "requirement id"),
+      business: requiredBusiness(input.business), type: requiredText(input.type, "type"),
+      title: requiredText(input.title, "title"), source: requiredText(input.source, "source"),
+      status };
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const old = await tx.query(
-        `SELECT version FROM enterprise_requirements WHERE id = $1`, [input.id]);
+        `SELECT version, business FROM enterprise_requirements WHERE id = $1`, [input.id]);
+      if (old.rows[0] && normalizeBusinessId(String((old.rows[0] as Row).business)) !== input.business) {
+        throw new EnterpriseGateError("requirement business cannot be moved", 409);
+      }
+      for (const linkedId of [input.parentId, ...(input.dependencies ?? [])]) {
+        if (!linkedId) continue;
+        const linked = await tx.query(
+          `SELECT business FROM enterprise_requirements WHERE id = $1`, [linkedId]);
+        if (!linked.rows[0]) {
+          throw new EnterpriseGateError(`unknown linked requirement ${linkedId}`, 404);
+        }
+        if (normalizeBusinessId(String((linked.rows[0] as Row).business)) !== input.business) {
+          throw new EnterpriseGateError("linked requirement belongs to another business", 409);
+        }
+      }
       const version = old.rows[0] ? Number((old.rows[0] as Row).version) + 1 : 1;
-      await tx.query(
+      const upserted = await tx.query(
         `INSERT INTO enterprise_requirements
            (id, parent_id, business, type, title, source, status, dependencies, evidence, superseded_by, version, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11)
@@ -211,20 +342,31 @@ export class EnterpriseNativeService {
            business = EXCLUDED.business, type = EXCLUDED.type, title = EXCLUDED.title,
            source = EXCLUDED.source, status = EXCLUDED.status,
            dependencies = EXCLUDED.dependencies, evidence = EXCLUDED.evidence,
-           version = EXCLUDED.version, updated_at = EXCLUDED.updated_at`,
+           version = enterprise_requirements.version + 1,
+           updated_at = EXCLUDED.updated_at
+         WHERE enterprise_requirements.business = EXCLUDED.business`,
         [input.id, input.parentId ?? null, input.business, input.type, input.title,
-         input.source, input.status ?? "discovered",
+         input.source, status,
          JSON.stringify(input.dependencies ?? []), JSON.stringify(input.evidence ?? []),
          version, nowSec()],
       );
+      if (upserted.rowCount === 0) {
+        throw new EnterpriseGateError("requirement business cannot be moved", 409);
+      }
       return version;
     });
   }
 
-  public async dashboard(): Promise<{ total: number; byStatus: Record<string, number> }> {
+  public async dashboard(businesses?: string[] | null):
+      Promise<{ total: number; byStatus: Record<string, number> }> {
     await this.ensureSchema();
+    const visible = businesses?.map((b) => requiredBusiness(b));
+    const filter = visible === undefined || visible === null ?
+      `WHERE ${ISOLATED_SQL("business", this.db.engine)}` :
+      visible.length ? `WHERE business IN (${visible.map((_, i) => `$${i + 1}`).join(",")}) AND ${ISOLATED_SQL("business", this.db.engine)}` : "WHERE 1 = 0";
     const { rows } = await this.db.query(
-      `SELECT status, COUNT(*) AS c FROM enterprise_requirements GROUP BY status`);
+      `SELECT status, COUNT(*) AS c FROM enterprise_requirements ${filter} GROUP BY status`,
+      visible ?? []);
     const byStatus: Record<string, number> = {};
     let total = 0;
     for (const r of rows as Row[]) {
@@ -266,11 +408,33 @@ export class EnterpriseNativeService {
     priority?: number | undefined; budgetCents?: number | undefined;
     requirementId?: string | undefined; maxAttempts?: number | undefined;
   }): Promise<Row> {
+    input = { ...input,
+      idempotencyKey: requiredText(input.idempotencyKey, "idempotency_key"),
+      business: requiredBusiness(input.business), title: requiredText(input.title, "title"),
+      priority: boundedInt(input.priority ?? 50, "priority", 0, 100),
+      budgetCents: boundedInt(input.budgetCents ?? 0, "budget_cents", 0, 1_000_000),
+      maxAttempts: boundedInt(input.maxAttempts ?? 3, "max_attempts", 1, 10),
+      requirementId: input.requirementId === undefined ? undefined :
+        requiredText(input.requirementId, "requirement_id") };
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
+      if (input.requirementId) {
+        const req = await tx.query(
+          `SELECT business FROM enterprise_requirements WHERE id = $1`,
+          [input.requirementId]);
+        if (!req.rows[0]) throw new EnterpriseGateError("unknown requirement", 404);
+        if (normalizeBusinessId(String((req.rows[0] as Row).business)) !== input.business) {
+          throw new EnterpriseGateError("requirement belongs to another business", 409);
+        }
+      }
       const old = await tx.query(
         `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE idempotency_key = $1`, [input.idempotencyKey]);
-      if (old.rows[0]) return { ...(old.rows[0] as Row), duplicate: true };
+      if (old.rows[0]) {
+        if (normalizeBusinessId(String((old.rows[0] as Row).business)) !== input.business) {
+          throw new EnterpriseGateError("idempotency key belongs to another business", 409);
+        }
+        return { ...(old.rows[0] as Row), duplicate: true };
+      }
       const id = randomUUID();
       const now = nowSec();
       await tx.query(
@@ -284,26 +448,38 @@ export class EnterpriseNativeService {
       const created = await tx.query(
         `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions WHERE idempotency_key = $1`, [input.idempotencyKey]);
       const row = created.rows[0] as Row;
+      if (normalizeBusinessId(String(row.business)) !== input.business) {
+        throw new EnterpriseGateError("idempotency key belongs to another business", 409);
+      }
       if (String(row.id) === id) await this.event(tx, id, input.business, "created", input.title);
       return { ...row, duplicate: String(row.id) !== id };
     });
   }
 
-  public async claim(worker: string, leaseSeconds = 60): Promise<Row | null> {
+  public async claim(worker: string, leaseSeconds = 60,
+                     businesses?: string[] | null): Promise<Row | null> {
+    worker = requiredText(worker, "worker");
+    if (!Number.isFinite(leaseSeconds) || leaseSeconds < 0 || leaseSeconds > 3600) {
+      throw new EnterpriseGateError("lease_seconds must be 0..3600", 400);
+    }
     await this.ensureSchema();
     const now = nowSec();
+    const allowed = businesses === undefined ? null :
+      businesses?.map((b) => requiredBusiness(b)) ?? null;
     if (this.db.engine === "postgres") {
+      const filter = allowed === null ? `AND ${ISOLATED_SQL("business", this.db.engine)}` : allowed.length ?
+        `AND business IN (${allowed.map((_, i) => `$${i + 4}`).join(",")}) AND ${ISOLATED_SQL("business", this.db.engine)}` : "AND 1 = 0";
       // Real concurrency: row lock + SKIP LOCKED, single statement.
       const { rows } = await this.db.query(
         `UPDATE enterprise_missions SET status = 'running', worker = $1,
            fence = fence + 1, lease_expires_at = $2, attempts = attempts + 1, updated_at = $3
          WHERE id = (SELECT id FROM enterprise_missions
-                     WHERE status = 'queued'
-                        OR (status = 'running' AND lease_expires_at < $3)
+                     WHERE (status = 'queued'
+                        OR (status = 'running' AND lease_expires_at < $3)) ${filter}
                      ORDER BY priority DESC, created_at ASC
                      FOR UPDATE SKIP LOCKED LIMIT 1)
          RETURNING id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at`,
-        [worker, now + leaseSeconds, now],
+        [worker, now + leaseSeconds, now, ...(allowed ?? [])],
       );
       const row = rows[0] as Row | undefined;
       if (!row) return null;
@@ -312,10 +488,12 @@ export class EnterpriseNativeService {
       return row;
     }
     return this.db.withTransaction(async (tx) => {
+      const filter = allowed === null ? `AND ${ISOLATED_SQL("business", this.db.engine)}` : allowed.length ?
+        `AND business IN (${allowed.map((_, i) => `$${i + 2}`).join(",")}) AND ${ISOLATED_SQL("business", this.db.engine)}` : "AND 1 = 0";
       const { rows } = await tx.query(
         `SELECT id, idempotency_key, requirement_id, business, title, status, priority, budget_cents, spent_cents, worker, fence, lease_expires_at, attempts, max_attempts, checkpoint, result, created_at, updated_at FROM enterprise_missions
-         WHERE status = 'queued' OR (status = 'running' AND lease_expires_at < $1)
-         ORDER BY priority DESC, created_at ASC LIMIT 1`, [now]);
+         WHERE (status = 'queued' OR (status = 'running' AND lease_expires_at < $1)) ${filter}
+         ORDER BY priority DESC, created_at ASC LIMIT 1`, [now, ...(allowed ?? [])]);
       const row = rows[0] as Row | undefined;
       if (!row) return null;
       const fence = Number(row.fence) + 1;
@@ -377,6 +555,7 @@ export class EnterpriseNativeService {
 
   public async spend(missionId: string, worker: string, fence: number,
                      cents: number): Promise<boolean> {
+    boundedInt(cents, "cents", 1, 1_000_000);
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const row = await this.leased(tx, missionId, worker, fence);
@@ -459,6 +638,7 @@ export class EnterpriseNativeService {
 
   // --- approvals: exact-action hash, expiry, single-use
   public async createApproval(business: string, action: unknown, ttlSeconds = 3600): Promise<string> {
+    business = requiredBusiness(business);
     await this.ensureSchema();
     const nonce = randomBytes(8).toString("hex");
     const id = randomUUID();
@@ -473,6 +653,7 @@ export class EnterpriseNativeService {
   }
 
   public async consumeApproval(id: string, business: string, action: unknown): Promise<boolean> {
+    business = requiredBusiness(business);
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const { rows } = await tx.query(
@@ -515,11 +696,18 @@ export class EnterpriseNativeService {
 
   public async outboxEnqueue(idempotencyKey: string, business: string,
                              effect: unknown): Promise<Row> {
+    idempotencyKey = requiredText(idempotencyKey, "idempotency_key");
+    business = requiredBusiness(business);
     await this.ensureSchema();
     return this.db.withTransaction(async (tx) => {
       const old = await tx.query(
         `SELECT id, idempotency_key, business, effect, status, result, created_at FROM enterprise_outbox WHERE idempotency_key = $1`, [idempotencyKey]);
-      if (old.rows[0]) return { ...(old.rows[0] as Row), duplicate: true };
+      if (old.rows[0]) {
+        if (normalizeBusinessId(String((old.rows[0] as Row).business)) !== business) {
+          throw new EnterpriseGateError("idempotency key belongs to another business", 409);
+        }
+        return { ...(old.rows[0] as Row), duplicate: true };
+      }
       const id = randomUUID();
       await tx.query(
         `INSERT INTO enterprise_outbox (id, idempotency_key, business, effect, status, result, created_at)
@@ -530,6 +718,9 @@ export class EnterpriseNativeService {
       const created = await tx.query(
         `SELECT id, idempotency_key, business, effect, status, result, created_at FROM enterprise_outbox WHERE idempotency_key = $1`, [idempotencyKey]);
       const row = created.rows[0] as Row;
+      if (normalizeBusinessId(String(row.business)) !== business) {
+        throw new EnterpriseGateError("idempotency key belongs to another business", 409);
+      }
       return { ...row, duplicate: String(row.id) !== id };
     });
   }
@@ -551,16 +742,29 @@ export class EnterpriseNativeService {
   // --- ledger: synthetic/test never counts as real revenue
   public async ledgerPost(key: string, business: string, kind: string,
                           amountCents: number, synthetic = false): Promise<{ duplicate: boolean }> {
+    key = requiredText(key, "idempotency_key");
+    business = requiredBusiness(business);
+    kind = requiredText(kind, "kind");
+    boundedInt(amountCents, "amount_cents", -1_000_000_000, 1_000_000_000);
     await this.ensureSchema();
     const res = await this.db.query(
       `INSERT INTO enterprise_ledger (id, idempotency_key, business, kind, amount_cents, synthetic, ts)
        VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (idempotency_key) DO NOTHING`,
       [randomUUID(), key, business, kind, amountCents, synthetic ? 1 : 0, nowSec()],
     );
+    if (res.rowCount === 0) {
+      const old = await this.db.query(
+        `SELECT business FROM enterprise_ledger WHERE idempotency_key = $1`, [key]);
+      if (old.rows[0] &&
+          normalizeBusinessId(String((old.rows[0] as Row).business)) !== business) {
+        throw new EnterpriseGateError("idempotency key belongs to another business", 409);
+      }
+    }
     return { duplicate: res.rowCount === 0 };
   }
 
   public async money(business: string): Promise<Row> {
+    business = requiredBusiness(business);
     await this.ensureSchema();
     const real = await this.db.query(
       `SELECT COALESCE(SUM(amount_cents), 0) AS s FROM enterprise_ledger
@@ -604,78 +808,155 @@ export class EnterpriseNativeService {
     const scopes = ENTERPRISE_METHOD_SCOPES;
     const scope = scopes[method];
     if (!scope) throw new EnterpriseGateError(`unknown method ${method}`, 400);
-    const business = typeof params.business === "string" ? params.business : undefined;
-    await this.authenticate(token, scope, business);
+    await this.authenticatePrincipal(token, scope);
+    const requestedBusiness = params.business === undefined ? undefined :
+      requiredBusiness(params.business);
+    const principal = await this.authenticatePrincipal(token, scope, requestedBusiness);
+    const allowed: string[] | null = principal.businesses.includes("*") ? null :
+      principal.businesses;
+    const visibleBusinesses = requestedBusiness ? [requestedBusiness] : allowed;
+    const assertAllowed = (business: unknown): string => {
+      const normalized = requiredBusiness(business);
+      if (allowed !== null && !allowed.includes(normalized)) {
+        throw new EnterpriseGateError("cross-business access denied");
+      }
+      if (requestedBusiness && requestedBusiness !== normalized) {
+        throw new EnterpriseGateError("business scope mismatch");
+      }
+      return normalized;
+    };
+    const missionForPrincipal = async (): Promise<Row> => {
+      const missionId = requiredText(params.mission_id, "mission_id");
+      const row = await this.mission(missionId);
+      if (!row) throw new EnterpriseGateError("unknown mission", 404);
+      assertAllowed(row.business);
+      return row;
+    };
+    const businessFilter = (column = "business"): { sql: string; values: string[] } => {
+      if (visibleBusinesses === null) {
+        return { sql: `WHERE ${ISOLATED_SQL(column, this.db.engine)}`, values: [] };
+      }
+      if (visibleBusinesses.length === 0) return { sql: "WHERE 1 = 0", values: [] };
+      return {
+        sql: `WHERE ${column} IN (${visibleBusinesses.map((_, i) => `$${i + 1}`).join(",")}) AND ${ISOLATED_SQL(column, this.db.engine)}`,
+        values: visibleBusinesses,
+      };
+    };
     switch (method) {
       case "capabilities":
         return { methods: Object.keys(scopes).sort(), engine: this.db.engine,
                  production: "NO-GO", verifiedRevenueCents: 0 };
-      case "mission.create":
+      case "mission.create": {
+        const business = assertAllowed(requestedBusiness);
         return this.createMission({
-          idempotencyKey: String(params.idempotency_key ?? ""),
-          business: business ?? "", title: String(params.title ?? ""),
-          priority: Number(params.priority ?? 50),
-          budgetCents: Number(params.budget_cents ?? 0),
-          requirementId: typeof params.requirement_id === "string" ? params.requirement_id : undefined,
+          idempotencyKey: requiredText(params.idempotency_key, "idempotency_key"),
+          business, title: requiredText(params.title, "title"),
+          priority: params.priority === undefined ? 50 :
+            strictInt(params.priority, "priority", 0, 100),
+          budgetCents: params.budget_cents === undefined ? 0 :
+            strictInt(params.budget_cents, "budget_cents", 0, 1_000_000),
+          requirementId: params.requirement_id === undefined ? undefined :
+            requiredText(params.requirement_id, "requirement_id"),
+          maxAttempts: params.max_attempts === undefined ? undefined :
+            strictInt(params.max_attempts, "max_attempts", 1, 10),
         });
+      }
       case "mission.status":
-        return this.mission(String(params.mission_id ?? ""));
-      case "mission.cancel":
-        return { cancelled: await this.cancel(String(params.mission_id ?? "")) };
-      case "mission.resume":
-        return { resumed: await this.resume(String(params.mission_id ?? "")) };
+        return missionForPrincipal();
+      case "mission.cancel": {
+        const row = await missionForPrincipal();
+        return { cancelled: await this.cancel(String(row.id)) };
+      }
+      case "mission.resume": {
+        const row = await missionForPrincipal();
+        return { resumed: await this.resume(String(row.id)) };
+      }
       case "mission.claim":
-        return this.claim(String(params.worker ?? "muse"), Number(params.lease_seconds ?? 60));
-      case "mission.complete":
+        return this.claim(requiredText(params.worker ?? "muse", "worker"),
+          params.lease_seconds === undefined ? 60 :
+            strictInt(params.lease_seconds, "lease_seconds", 0, 3600),
+          visibleBusinesses);
+      case "mission.complete": {
+        const row = await missionForPrincipal();
         return { completed: await this.complete(
-          String(params.mission_id ?? ""), String(params.worker ?? ""),
-          Number(params.fence ?? -1), params.result ?? {}) };
-      case "requirement.upsert":
+          String(row.id), requiredText(params.worker, "worker"),
+          strictInt(params.fence, "fence", 0, Number.MAX_SAFE_INTEGER),
+          params.result ?? {}) };
+      }
+      case "requirement.upsert": {
+        const business = assertAllowed(requestedBusiness);
+        if (params.dependencies !== undefined &&
+            (!Array.isArray(params.dependencies) ||
+             params.dependencies.some((d) => typeof d !== "string" || !d.trim()))) {
+          throw new EnterpriseGateError("dependencies must be non-empty strings", 400);
+        }
         return { version: await this.upsertRequirement({
-          id: String(params.id ?? ""), business: business ?? "",
-          type: String(params.type ?? "functional"), title: String(params.title ?? ""),
-          source: String(params.source ?? "muse"),
-          status: typeof params.status === "string" ? params.status : undefined,
-          dependencies: Array.isArray(params.dependencies)
-            ? params.dependencies.map(String) : undefined,
+          id: requiredText(params.id, "id"), business,
+          type: requiredText(params.type ?? "functional", "type"),
+          title: requiredText(params.title, "title"),
+          source: requiredText(params.source ?? "muse", "source"),
+          status: params.status === undefined ? undefined :
+            requiredText(params.status, "status"),
+          parentId: params.parent_id === undefined ? undefined :
+            requiredText(params.parent_id, "parent_id"),
+          dependencies: params.dependencies as string[] | undefined,
+          evidence: params.evidence === undefined ? undefined :
+            Array.isArray(params.evidence) ? params.evidence :
+            (() => { throw new EnterpriseGateError("evidence must be an array", 400); })(),
         }) };
-      case "requirement.mission":
-        return this.ensureMissionForRequirement(String(params.requirement_id ?? ""));
+      }
+      case "requirement.mission": {
+        const requirementId = requiredText(params.requirement_id, "requirement_id");
+        const { rows } = await this.db.query(
+          `SELECT business FROM enterprise_requirements WHERE id = $1`, [requirementId]);
+        if (!rows[0]) throw new EnterpriseGateError("unknown requirement", 404);
+        assertAllowed((rows[0] as Row).business);
+        return this.ensureMissionForRequirement(requirementId);
+      }
       case "evidence": {
+        const row = await missionForPrincipal();
         const { rows } = await this.db.query(
           `SELECT id, mission_id, business, kind, detail, cost_cents, ts FROM enterprise_mission_events WHERE mission_id = $1 ORDER BY ts ASC`,
-          [String(params.mission_id ?? "")]);
+          [String(row.id)]);
         return rows;
       }
       case "jarvis.money":
-        return this.money(business ?? "");
+        return this.money(assertAllowed(requestedBusiness));
       case "jarvis.missions": {
+        const filter = businessFilter();
         const { rows } = await this.db.query(
           `SELECT id, business, title, status, priority, attempts, spent_cents,
                   budget_cents, checkpoint, result, requirement_id, updated_at
-           FROM enterprise_missions ORDER BY created_at DESC LIMIT 50`);
+           FROM enterprise_missions ${filter.sql}
+           ORDER BY created_at DESC LIMIT 50`, filter.values);
         return rows;
       }
       case "jarvis.activity": {
+        const filter = businessFilter();
         const { rows } = await this.db.query(
-          `SELECT id, mission_id, business, kind, detail, cost_cents, ts FROM enterprise_mission_events ORDER BY ts DESC LIMIT 50`);
+          `SELECT id, mission_id, business, kind, detail, cost_cents, ts
+           FROM enterprise_mission_events ${filter.sql}
+           ORDER BY ts DESC LIMIT 50`, filter.values);
         return rows;
       }
       case "jarvis.approvals": {
+        const filter = businessFilter();
         const { rows } = await this.db.query(
           `SELECT id, business, expires_at, consumed_at FROM enterprise_approvals
-           ORDER BY created_at DESC LIMIT 50`);
+           ${filter.sql} ORDER BY created_at DESC LIMIT 50`, filter.values);
         return rows;
       }
       default: { // state | jarvis.today | jarvis.requirements
+        const filter = businessFilter();
         const { rows } = await this.db.query(
-          `SELECT status, COUNT(*) AS c FROM enterprise_missions GROUP BY status`);
+          `SELECT status, COUNT(*) AS c FROM enterprise_missions ${filter.sql} GROUP BY status`,
+          filter.values);
         const missionsByStatus: Record<string, number> = {};
         for (const r of rows as Row[]) missionsByStatus[String(r.status)] = Number(r.c);
         return {
-          requirements: await this.dashboard(),
+          requirements: await this.dashboard(visibleBusinesses),
           missionsByStatus,
-          money: business ? await this.money(business) : null,
+          money: requestedBusiness ? await this.money(requestedBusiness) : null,
           production: "NO-GO",
         };
       }
@@ -697,103 +978,4 @@ export class EnterpriseNativeService {
     }
     return this.dispatch(this.bootstrapToken, method, params);
   }
-}
-
-function bearerToken(req: IncomingMessage): string {
-  const header = req.headers.authorization;
-  return typeof header === "string" && header.startsWith("Bearer ")
-    ? header.slice("Bearer ".length).trim() : "";
-}
-
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
-    size += buf.length;
-    if (size > 1024 * 1024) throw new EnterpriseGateError("body too large", 413);
-    chunks.push(buf);
-  }
-  if (size === 0) return {};
-  const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new EnterpriseGateError("JSON object body required", 400);
-  }
-  return parsed as Record<string, unknown>;
-}
-
-function send(res: ServerResponse, status: number, body: unknown): void {
-  const payload = JSON.stringify(body);
-  res.statusCode = status;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Content-Length", Buffer.byteLength(payload));
-  res.end(payload);
-}
-
-export interface EnterpriseRouteDefinition {
-  method: "GET" | "POST";
-  path: string;
-  handler: (ctx: { req: IncomingMessage; res: ServerResponse; url: URL }) => Promise<void>;
-}
-
-/**
- * Authenticated HTTP surface. Service-token bearer auth on every route;
- * the token is a server-side secret (INTERNAL_WORKER_SECRET bootstrap or a
- * scoped principal) and must never ship to the Jarvis frontend — Jarvis
- * reads go through the owner-session routes in http/routes.ts, which call
- * dispatch() server-side with the bootstrap identity.
- */
-export function createEnterpriseNativeRoutes(
-  service: EnterpriseNativeService,
-): EnterpriseRouteDefinition[] {
-  const handle = (method: string, paramsFrom: (ctx: { url: URL; body: Record<string, unknown> }) => Record<string, unknown>) =>
-    async (ctx: { req: IncomingMessage; res: ServerResponse; url: URL }): Promise<void> => {
-      try {
-        const body = ctx.req.method === "POST" ? await readJson(ctx.req) : {};
-        const result = await service.dispatch(bearerToken(ctx.req), method, paramsFrom({ url: ctx.url, body }));
-        send(ctx.res, 200, { ok: true, result });
-      } catch (error) {
-        if (error instanceof EnterpriseGateError) {
-          send(ctx.res, error.statusCode, { ok: false, error: error.message });
-        } else {
-          send(ctx.res, 500, { ok: false, error: "enterprise-native failure" });
-        }
-      }
-    };
-  const query = (url: URL): Record<string, unknown> =>
-    Object.fromEntries(url.searchParams.entries());
-  return [
-    { method: "POST", path: "/v1/enterprise/dispatch",
-      handler: async (ctx) => {
-        try {
-          const body = await readJson(ctx.req);
-          const params = (body.params && typeof body.params === "object" && !Array.isArray(body.params))
-            ? body.params as Record<string, unknown> : {};
-          const result = await service.dispatch(bearerToken(ctx.req), String(body.method ?? ""), params);
-          send(ctx.res, 200, { ok: true, result });
-        } catch (error) {
-          if (error instanceof EnterpriseGateError) {
-            send(ctx.res, error.statusCode, { ok: false, error: error.message });
-          } else {
-            send(ctx.res, 500, { ok: false, error: "enterprise-native failure" });
-          }
-        }
-      } },
-    { method: "POST", path: "/v1/enterprise/missions",
-      handler: handle("mission.create", ({ body }) => body) },
-    { method: "GET", path: "/v1/enterprise/mission",
-      handler: handle("mission.status", ({ url }) => query(url)) },
-    { method: "GET", path: "/v1/enterprise/jarvis/today",
-      handler: handle("jarvis.today", ({ url }) => query(url)) },
-    { method: "GET", path: "/v1/enterprise/jarvis/missions",
-      handler: handle("jarvis.missions", ({ url }) => query(url)) },
-    { method: "GET", path: "/v1/enterprise/jarvis/activity",
-      handler: handle("jarvis.activity", ({ url }) => query(url)) },
-    { method: "GET", path: "/v1/enterprise/jarvis/requirements",
-      handler: handle("jarvis.requirements", ({ url }) => query(url)) },
-    { method: "GET", path: "/v1/enterprise/jarvis/money",
-      handler: handle("jarvis.money", ({ url }) => query(url)) },
-    { method: "GET", path: "/v1/enterprise/jarvis/approvals",
-      handler: handle("jarvis.approvals", ({ url }) => query(url)) },
-  ];
 }

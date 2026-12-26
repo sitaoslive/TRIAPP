@@ -5,6 +5,8 @@ import { RouteManifestSchema } from "@triapp/contracts";
 import { createCoreRoutes } from "../src/http/routes.js";
 // @ts-expect-error plain .mjs generator shared with the CLI script
 import { renderArtifacts } from "../../../scripts/generate-route-manifest.mjs";
+// @ts-expect-error plain .mjs inventory shared with the CLI script
+import { renderServerSurface } from "../../../scripts/server-surface.mjs";
 
 /**
  * Blueprint Section 18: the committed route manifest/OpenAPI must match
@@ -91,5 +93,95 @@ describe("Section 18 — canonical route manifest contract", () => {
     expect(openApiKeys).toEqual(
       manifest.routes.map((r) => `${r.method} ${r.path}`).sort(),
     );
+  });
+});
+
+
+describe("mobile contract + auth classification drift", () => {
+  it("mobile serverRoutes exactly match the canonical manifest", () => {
+    const root = process.cwd();
+    const manifest = JSON.parse(readFileSync(
+      resolve(root, "docs/contracts/route-manifest.json"), "utf8")) as {
+        routes: Array<{ path: string; method: string; sideEffectPolicy: string;
+          requiredRole: string | null; idempotencyKeyReferenced: boolean }>;
+      };
+    const mobile = readFileSync(
+      resolve(root, "apps/mobile-expo/lib/tri/contract/routes.ts"), "utf8");
+    const tuples = [...mobile.matchAll(
+      /^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]*)", (true|false)\],$/gm)]
+      .map((m) => [m[1], m[2], m[3], m[4], m[5] === "true"]);
+    const expected = [...manifest.routes]
+      .sort((a, b) => a.path === b.path ? a.method.localeCompare(b.method) :
+        a.path.localeCompare(b.path))
+      .map((r) => [r.path, r.method, r.sideEffectPolicy, r.requiredRole ?? "",
+        r.idempotencyKeyReferenced]);
+    expect(tuples).toEqual(expected);
+  });
+
+  it("optional-chained authenticateRequest is not auth evidence", () => {
+    const source = `export const routes = [
+      {
+        method: "GET",
+        path: "/v1/optional",
+        handler: async (ctx) => {
+          await enterpriseNative?.authenticateRequest(ctx);
+        },
+      },
+      {
+        method: "GET",
+        path: "/v1/required",
+        handler: async (ctx) => {
+          if (!enterpriseNative) return;
+          await enterpriseNative.authenticateRequest(ctx);
+        },
+      },
+    ];`;
+    const rendered = renderArtifacts(source) as { manifestJson: string };
+    const parsed = JSON.parse(rendered.manifestJson) as {
+      routes: Array<{ path: string; auth: string }>;
+    };
+    expect(parsed.routes.find((r) => r.path === "/v1/optional")?.auth)
+      .toBe("none_detected");
+    expect(parsed.routes.find((r) => r.path === "/v1/required")?.auth)
+      .toBe("authenticated");
+  });
+});
+
+describe("direct server surface + canonical skills manifest", () => {
+  it("server.ts direct paths are classified and artifact has no drift", () => {
+    const root = process.cwd();
+    const source = readFileSync(resolve(root, "apps/api/src/http/server.ts"), "utf8");
+    const artifact = readFileSync(
+      resolve(root, "docs/contracts/server-surface.json"), "utf8");
+    expect(renderServerSurface(source)).toBe(artifact);
+    const parsed = JSON.parse(artifact) as {
+      routeCount: number;
+      routes: Array<{ path: string; auth: string }>;
+    };
+    expect(parsed.routeCount).toBe(16);
+    expect(parsed.routes.find((r) => r.path === "/metrics")?.auth)
+      .toBe("internal_worker_secret");
+    expect(parsed.routes.find((r) => r.path === "/setup/owner-password-hash")?.auth)
+      .toBe("conditional_setup");
+  });
+
+  it("dated skills manifest is a pointer to the one canonical copy", async () => {
+    const { createHash } = await import("node:crypto");
+    const root = process.cwd();
+    const pointer = JSON.parse(readFileSync(
+      resolve(root, "docs/skills-enhanced-manifest-20261224.json"), "utf8")) as {
+        status: string; canonicalManifest: string; canonicalSha256: string;
+      };
+    expect(pointer.status).toBe("pointer_only");
+    expect(pointer.canonicalManifest)
+      .toBe("docs/enterprise/skills-enhanced/manifest.json");
+    const canonical = readFileSync(resolve(root, pointer.canonicalManifest));
+    expect(createHash("sha256").update(canonical).digest("hex"))
+      .toBe(pointer.canonicalSha256);
+    const skills = JSON.parse(readFileSync(resolve(root, "SKILLS.yaml"), "utf8")) as {
+      manifest: string; manifestSha256: string;
+    };
+    expect(skills.manifest).toBe(pointer.canonicalManifest);
+    expect(skills.manifestSha256).toBe(pointer.canonicalSha256);
   });
 });

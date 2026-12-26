@@ -2571,7 +2571,7 @@
         "operationId": "post_v1_autonomous_os_identity_register",
         "summary": "POST /v1/autonomous-os/identity/register",
         "x-triapp-auth": "authenticated",
-        "x-triapp-required-role": "viewer",
+        "x-triapp-required-role": "member",
         "x-triapp-workspace-source": "body",
         "x-triapp-idempotency-key-referenced": false,
         "x-triapp-side-effect-policy": "authenticated_mutation",
